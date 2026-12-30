@@ -8,6 +8,7 @@ import { ladeEvakuierung } from '../api/evakuierung';
 import { einsatzKeys } from '../api/queryKeys';
 import BezirkTabelle from '../betreuung/BezirkTabelle';
 import EvakuierungKennzahlen from '../betreuung/EvakuierungKennzahlen';
+import { useFilterImKopf } from '../betreuung/useFilterImKopf';
 import { useBezirkHandlungen } from '../betreuung/useBezirkHandlungen';
 import EinsatzSeite from '../components/EinsatzSeite';
 import { SeitenFehler, SeitenStandVeraltet } from '../components/SeitenZustand';
@@ -19,6 +20,9 @@ import { evakuierungsbezirkPfad, parseRouteId } from '../routing/deeplinks';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { IconAbmelden } from '../icons';
 import { SeitenAnfang } from '../components/SeitenAnfang';
+
+/** Fläche mit Sortierung und Filtern, die „Filter“ am Handy im neuen Rahmen aufklappt. */
+const WAHLEN_ID = 'evakuierung-wahlen';
 
 /**
  * Fachmodul Evakuierung (LLH-1034, bis dahin der obere Block der Betreuungsseite): Räumungsbezirke
@@ -55,6 +59,7 @@ export default function EvakuierungPage() {
   const bezirke = useMemo(() => evakuierungQuery.data?.bezirke ?? [], [evakuierungQuery.data]);
 
   const handlungen = useBezirkHandlungen({ einsatzId, bezirke, darfSchreiben });
+  const filter = useFilterImKopf(WAHLEN_ID);
 
   // Altadresse `?bezirk=<id>` (LLH-1076, design.md D2): auf die Detailseite. Ein unbekannter oder
   // fremder Bezirk führt von dort zurück hierher, ohne Parameter.
@@ -113,12 +118,15 @@ export default function EvakuierungPage() {
           ]}
         />
       }
+      // Auch beim Laden: Käme die Taste erst mit den Daten, rückte alles darunter.
+      aktionen={!gescheitert && !leer && filter.knopf}
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         <Button type="primary" disabled={!darfSchreiben} onClick={handlungen.oeffneAnlegen}>
           Evakuierungsbezirk anlegen
         </Button>
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben ? handlungen.oeffneAnlegen : undefined}
       hinweis={
         <SeitenHinweise
@@ -154,6 +162,7 @@ export default function EvakuierungPage() {
             onStandMelden={handlungen.oeffneStand}
             onAktion={handlungen.bezirkAktion}
             anfang={anfang}
+            filter={filter.liste}
           />
         </>
       )}

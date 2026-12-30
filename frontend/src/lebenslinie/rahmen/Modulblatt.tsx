@@ -47,6 +47,11 @@ export function Modulblatt({
   const [hasAlle, setHasAlle] = useState(form === 'alle');
   const bereich = bereiche.find((b) => b.key === gewaehlt) ?? bereiche[0];
   const gezeigt = hasAlle ? bereiche : [bereich];
+  // Mit Handschuh nimmt ihm die Haupttaste unten den Platz: Hier steht er vor der Wahl des Bereichs.
+  const ueberblick =
+    form === 'wahl'
+      ? bereiche.flatMap((b) => b.punkte).find((p) => p.key === 'ueberblick')
+      : undefined;
 
   // Am Tablet hochkant stehen die Bereiche in zwei Reihen, das Blatt rollt.
   const startRef = useRef<HTMLElement>(null);
@@ -62,15 +67,17 @@ export function Modulblatt({
       aria-label={b.text}
     >
       {hasAlle && <h4 className="ll-modulblatt-bereich">{b.text}</h4>}
-      {b.punkte.map((p) => (
-        <Punkt
-          key={p.key}
-          punkt={p}
-          isAktuell={p.key === modul}
-          hasBeschreibung={form === 'alle'}
-          onNavigate={onNavigate}
-        />
-      ))}
+      {b.punkte
+        .filter((p) => p !== ueberblick)
+        .map((p) => (
+          <Punkt
+            key={p.key}
+            punkt={p}
+            isAktuell={p.key === modul}
+            hasBeschreibung={form === 'alle'}
+            onNavigate={onNavigate}
+          />
+        ))}
       {b.punkte.length === 0 && <p className="ll-modulblatt-hinweis">Alle Module ausgeblendet</p>}
       {b.key === 'fuehrung' && (
         <a
@@ -102,6 +109,14 @@ export function Modulblatt({
       hand={hand}
       onSchliessen={onSchliessen}
     >
+      {ueberblick && (
+        <Punkt
+          punkt={ueberblick}
+          isAktuell={ueberblick.key === modul}
+          hasBeschreibung={false}
+          onNavigate={onNavigate}
+        />
+      )}
       {form === 'wahl' && !hasAlle && (
         <div className="ll-modulblatt-wahl" role="group" aria-label="Bereich wählen">
           {bereiche.map((b) => {

@@ -29,6 +29,7 @@ import {
 import PrioritaetMarke from './PrioritaetMarke';
 import ZeilenSichtung from './ZeilenSichtung';
 import { Status } from '../components/instrument/Status';
+import { innenkante } from '../theme/randkante';
 
 /**
  * Sichtungsboard (LLH-1332, Change `y4l621ih-patientenverbleib-uebergabe`, design.md D9, Spec
@@ -202,7 +203,7 @@ function BahnKopf({ k, zahl, hoch }: { k: SichtungsbildSchluessel; zahl: number;
     padding: `${token.paddingXS}px ${token.paddingSM}px`,
     background: leer ? rollen.flaeche : (flaeche?.flaeche ?? rollen.flaeche3),
     color: leer ? rollen.gedaempft : (flaeche?.schrift ?? rollen.text),
-    boxShadow: leer && flaeche ? `inset 4px 0 0 ${flaeche.flaeche}` : undefined,
+    boxShadow: leer && flaeche ? innenkante(flaeche.flaeche, 4) : undefined,
     fontSize: token.fontSize,
     fontWeight: 600,
     minWidth: 0,

@@ -113,6 +113,11 @@ Handler (`JsonBody`, LFH-1074).
   der Schreibtransaktion über `check_zeile_tx` oder als Suffix des einen UPDATE, 0 Zeilen über
   `ohne_treffer` zu 409 `Veraltet` oder 404). Die Stärke-Position vergleicht den wirksamen Wert,
   der Material-Ort ist eine Gruppe aller vier Spalten. Kein Eintrag in `einsatz_feld_vermerk`.
+  Der **Transportstand** (`POST …/persons/{pid}/transport`, LLH-2744) ist ein anhängender voller
+  Stand: `erwartet` ist dort der Stand beim Öffnen, und `transport_repo::abgleichen` gleicht je
+  Angabe in der Schreibtransaktion ab (Unberührtes kommt vom aktuellen Stand, 409 `Veraltet` nur,
+  wenn zwei dieselbe Angabe ändern). Vorgemerkt (mit `zeitpunkt_at`) gibt es keinen 409, die
+  eigene Erfassung gilt; ein nachgereichter älterer Stand wird nicht abgeglichen.
   Am Fahrzeug gilt das auch für den **Status** (`erwartet.status_id`, `null` = kein Status
   gesehen), am Material (`erwartet.status`) und für den Handstatus einer Einheit
   (`PUT …/units/{eid}/status`); Personal vergleicht ihn nicht. Wege ohne gesehenen Status

@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HandyRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import KlappBand, { klappBandSchluessel, klappBandKopfStil } from './KlappBand';
 import { readFileSync } from 'node:fs';
@@ -46,6 +47,20 @@ describe('KlappBand', () => {
     expect(screen.getByTestId('band')).toBeInTheDocument();
     // Offen steht die Kurzform nicht im Kopf: das Band selbst zeigt die Zahlen.
     expect(kopf).not.toHaveTextContent('12 in Betreuung');
+  });
+
+  it('am Handy im neuen Rahmen ist das Band selbst eine Zeile: kein Klappkopf, auch wenn „zu“ gemerkt ist', () => {
+    window.localStorage.setItem(klappBandSchluessel('test'), 'zu');
+    renderMitProviders(
+      <HandyRahmen>
+        <KlappBand seite="test" titel="Unterbringung in Zahlen" kurzform="12 in Betreuung">
+          <div data-testid="band">Band</div>
+        </KlappBand>
+      </HandyRahmen>,
+    );
+    expect(screen.getByTestId('band')).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('12 in Betreuung')).toBeNull();
   });
 
   it('klappt ein: eine Zeile mit der Kurzform bleibt, das Band fehlt', async () => {

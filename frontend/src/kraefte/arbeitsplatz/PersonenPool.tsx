@@ -7,6 +7,7 @@ import { Augenbraue, monoStil, schriftStil, useRollen } from '../../components/i
 import { ZeilenFehler } from '../../components/SpeicherHinweis';
 import type { ZeilenGrund } from '../../components/useZeilenFehler';
 import type { PersonenFilter, PersonenPool as Pool, PoolPerson } from './arbeitsplatzKern';
+import { innenkante } from '../../theme/randkante';
 
 /** Datentyp beim Ziehen einer Person auf die Besatzung (nur innerhalb der Seite). */
 export const PERSON_ZIEHEN_TYP = 'application/x-lfh-einsatzperson';
@@ -216,7 +217,7 @@ function FreiePerson({
         gap: token.marginXXS,
         padding: token.paddingSM,
         borderBlockEnd: `1px solid ${rollen.linie}`,
-        boxShadow: `inset 3px 0 0 ${rollen.normal}`,
+        boxShadow: innenkante(rollen.normal),
         background: zieht ? rollen.bedienFlaeche : rollen.flaeche,
         cursor: ziehbar ? 'grab' : undefined,
       }}

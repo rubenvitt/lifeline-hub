@@ -174,7 +174,7 @@ describe('Ortszeile', () => {
         mehr: [{ text: 'Drucken', onWahl: vi.fn() }],
       },
     });
-    expect(screen.getByRole('heading', { name: 'Gefahren', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gefahren', level: 1 })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Gefahr eintragen' }));
     expect(onClick).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('button', { name: 'Mehr' }));

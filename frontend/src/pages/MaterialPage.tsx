@@ -51,6 +51,8 @@ import { kraefteuebersichtPfad, nachforderungenPfad } from '../routing/deeplinks
 import { deeplinkStand, useQueryParamSelektion } from '../routing/useQueryParamSelektion';
 import { DeeplinkHinweis } from '../components/DeeplinkHinweis';
 import MaterialVerdichtung from '../kraefte/MaterialVerdichtung';
+import { verdichtungsLinkStil } from '../kraefte/Verdichtungszeile';
+import { useSprungSperre } from '../einsatz/useSprungSperre';
 import MaterialOrtAngabe, {
   ortSuchText,
   useMaterialOrtKontext,
@@ -92,6 +94,7 @@ import {
 } from '../components/offeneBearbeitung';
 import { useOptimistischesZeilenUpdate } from '../kraefte/useOptimistischesZeilenUpdate';
 import { useMaterialStatusQuittung } from '../kraefte/useStatusQuittung';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import { SeitenHinweise } from '../components/SpeicherHinweis';
 import { MenueAusloeser } from '../components/MenueAusloeser';
@@ -267,6 +270,7 @@ function MaterialInhalt() {
   const { message } = App.useApp();
   const { dichte } = useDichte();
   const [adhocOffen, setAdhocOffen] = useState(false);
+  const isHandy = useHandyRahmen() !== null;
   const [disponierenOffen, setDisponierenOffen] = useState(false);
   /** „Einheit aus Vorlage bilden“ der Startfläche (LLH-2640): die Vorlage bringt ihre Beladung mit. */
   const [bildenOffen, setBildenOffen] = useState(false);
@@ -319,6 +323,7 @@ function MaterialInhalt() {
    * Startfläche der leeren Liste (LLH-2640): erst wenn feststeht, dass nichts disponiert ist,
    * lädt sie, was ihre Wege zählen (Vorlagen mit Beladung, erwartete Nachforderungen).
    */
+  const kraefteGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
   const leerGeladen = emQuery.isSuccess && emQuery.data.length === 0;
   const vorlagenWeg = useVorlagenWeg({
     einsatzId,
@@ -1122,6 +1127,15 @@ function MaterialInhalt() {
       : []),
   ]);
 
+  const gruppierungWahl = (
+    <Segmentleiste<Gruppierung>
+      beschriftung="Material gruppieren"
+      wert={gruppierung}
+      onWechsel={setzeGruppierung}
+      optionen={GRUPPIERUNG_OPTIONEN}
+    />
+  );
+
   return (
     <EinsatzSeite
       breadcrumb={
@@ -1165,26 +1179,29 @@ function MaterialInhalt() {
        * Der Kopf ÖFFNET nur (LFH-983, `frontend/AGENTS.md`, Bedien-Leitlinie): disponiert wird im
        * Dialog mit Absende-Knopf im `<form>`. Vorher stand hier eine Maske, die direkt absendete.
        */
-      aktionen={
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+            Material disponieren
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
           {/* Gruppierung (LLH-1225 D4): eine Segmentleiste darf im Kopf stehen
-              (`frontend/AGENTS.md`, „Nebenwege im Kopf“); Zustand der Adresse (LLH-1826). */}
-          <Segmentleiste<Gruppierung>
-            beschriftung="Material gruppieren"
-            wert={gruppierung}
-            onWechsel={setzeGruppierung}
-            optionen={GRUPPIERUNG_OPTIONEN}
-          />
-          {darfSchreiben && (
-            <>
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Material disponieren
-              </Button>
-              <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>
-            </>
+              (`frontend/AGENTS.md`, „Nebenwege im Kopf“); Zustand der Adresse (LLH-1826). Am Handy
+              hinter „Filter“ der Liste. */}
+          {!isHandy && gruppierungWahl}
+          {/* Auch bei leerer Liste: Käme oder ginge der Link mit den Daten, rückte der Kopf. */}
+          {isHandy && !kraefteGesperrt && (
+            <Link to={kraefteuebersichtPfad(einsatzId)} style={verdichtungsLinkStil(token, 'meta')}>
+              {modulName('kraefteuebersicht')}
+            </Link>
           )}
+          {haupt}
+          {darfSchreiben && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Material</Button>}
         </>
-      }
+      )}
     >
       {/* Der Status steht im `karte.status`-Slot mit der Vertragsrolle aus
           `theme/statusFarben.ts` (`materialStatus`), und `statusBedienung` macht das Etikett
@@ -1232,6 +1249,18 @@ function MaterialInhalt() {
             // Der EINE Sperrgrund, solange eine Angabe einen Entwurf hat (LLH-1480).
             werkzeuge={<OffeneBearbeitungGrundZeile />}
             mehrzahl="Posten"
+            wahlen={isHandy && gruppierungWahl}
+            gesetzt={
+              gruppierung === 'status'
+                ? [
+                    {
+                      text: 'Gruppiert nach Status',
+                      onAufheben: () => setzeGruppierung('ort'),
+                      isEinschraenkung: false,
+                    },
+                  ]
+                : undefined
+            }
             gedaechtnis={gedaechtnis}
             zeilenFehler={(em) => zeilen.grund(em.id)}
             zeilenKlasse={(em) => (em.id === highlightId ? HERVORGEHOBEN : undefined)}

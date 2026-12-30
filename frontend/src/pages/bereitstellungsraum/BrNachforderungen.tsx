@@ -81,7 +81,7 @@ export default function BrNachforderungen({
       <SektionHeader
         titel={TITEL}
         extra={
-          <Space size={token.marginSM}>
+          <Space size={token.marginSM} wrap>
             {zustand === 'daten' && (
               <Typography.Text type="secondary">{offene.length} offen</Typography.Text>
             )}

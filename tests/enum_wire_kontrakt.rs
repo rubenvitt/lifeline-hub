@@ -619,6 +619,11 @@ fn serde_wire_gleich_as_str() {
     enum_wire!(lifeline_hub::routes::uebung::SprungZiel {
         NaechsteEinlage => "next_inject",
     });
+    enum_wire!(lifeline_hub::routes::einsatz_fahrzeug_sammelstatus::NichtGeaendertGrund {
+        Veraltet => "veraltet",
+        Unveraendert => "unveraendert",
+        Frist => "frist",
+    } in lifeline_hub::routes::einsatz_fahrzeug_sammelstatus::NichtGeaendertGrund::ALLE);
     enum_wire!(lifeline_hub::uebung::drehbuch::format::Reaktion {
         Etb => "etb",
         Meldung => "meldung",

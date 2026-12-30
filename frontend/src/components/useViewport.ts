@@ -76,6 +76,16 @@ interface ViewportZustand {
   istNiedrigerAls: (hoehe: (typeof HOEHEN)[number]) => boolean;
 }
 
+/**
+ * Am Handy, auch quer: Im neuen Einsatzrahmen weicht hier die Ortszeile, das Übungsband ist flacher,
+ * und die Haupttaste der Seite steht unten (`HauptPlatz.tsx`).
+ */
+export const isAmHandy = ({
+  istSchmal,
+  istNiedrigerAls,
+}: Pick<ViewportZustand, 'istSchmal' | 'istNiedrigerAls'>): boolean =>
+  istSchmal || istNiedrigerAls(500);
+
 /** Ab hier passen die fünf Bereiche in den Kopf (`docs/design/…/ansichten/15-rahmen.md`, 1). */
 export const RECHNER_AB = 1366;
 

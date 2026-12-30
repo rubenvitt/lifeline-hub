@@ -416,7 +416,14 @@ export default function SchaedenDetailPage() {
           </Stapel>
         )
       }
-      aktionen={
+      haupt={
+        primaer && (
+          <Button type="primary" onClick={() => fuehreKopfaktionAus(primaer)}>
+            {primaer.label}
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
         /**
          * Genau eine Primäraktion je Status, „Bearbeiten“ sekundär daneben, der Rest im Menü
          * (LLH-1105). Einen „Zurück zur Liste“-Knopf gibt es nicht: die Brotkrume trägt denselben
@@ -424,11 +431,7 @@ export default function SchaedenDetailPage() {
          */
         aktionenPlan && (
           <>
-            {primaer && (
-              <Button type="primary" onClick={() => fuehreKopfaktionAus(primaer)}>
-                {primaer.label}
-              </Button>
-            )}
+            {haupt}
             <Button
               onClick={() => {
                 if (!editMutation.isPending) editMutation.reset();

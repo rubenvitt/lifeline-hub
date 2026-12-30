@@ -1,6 +1,7 @@
 import { Fragment, useId, type ReactNode } from 'react';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { AusgabeEingabe, VerpflegungEmpfaenger, VerpflegungZeitfenster } from '../api/types';
+import { useTrenner, WortMitZahl } from '../components/instrument/kette';
 import { Augenbraue, monoStil, schriftStil, useRollen, Kennung } from '../components/instrument';
 import {
   betreuungsstellenVon,
@@ -31,14 +32,15 @@ function ausgabenText(ausgaben: readonly AusgabeKurz[], uhr: (s: string) => stri
   return ausgaben.map((a) => `${a.menge} EP ${uhr(a.zeitpunkt_at)}`).join(', ');
 }
 
-/** Teile einer Zeile, getrennt durch „ · “; leere fallen weg. */
+/** Teile einer Zeile, getrennt (`useTrenner`); leere fallen weg. */
 function Teile({ teile }: { teile: readonly (ReactNode | null | undefined | false)[] }) {
   const da = teile.filter((t) => t != null && t !== false && t !== '');
+  const trenner = useTrenner();
   return (
     <>
       {da.map((t, i) => (
         <Fragment key={i}>
-          {i > 0 && ' · '}
+          {i > 0 && trenner}
           {t}
         </Fragment>
       ))}
@@ -126,7 +128,7 @@ export default function EmpfaengerStand({
   return (
     <section data-lfh="verpflegung-stand" aria-labelledby={`${id}-offen`} style={{ minWidth: 0 }}>
       <Augenbraue als={ueberschrift} id={`${id}-offen`}>
-        Ohne Ausgabe · {stand.offen.length}
+        <WortMitZahl wort="Ohne Ausgabe" zahl={stand.offen.length} />
       </Augenbraue>
       {stand.offen.length > 0 && (
         <ul data-lfh="stand-offen" style={listeStil}>
@@ -136,7 +138,7 @@ export default function EmpfaengerStand({
       {stand.ohneEintreffen.length > 0 && (
         <>
           <Augenbraue als={UNTER[ueberschrift]} style={{ marginTop: token.marginXS }}>
-            ohne Eintreffen · {stand.ohneEintreffen.length}
+            <WortMitZahl wort="ohne Eintreffen" zahl={stand.ohneEintreffen.length} />
           </Augenbraue>
           <ul data-lfh="stand-ohne-eintreffen" style={listeStil}>
             {stand.ohneEintreffen.map(standZeile)}
@@ -144,7 +146,7 @@ export default function EmpfaengerStand({
         </>
       )}
       <Augenbraue als={ueberschrift} style={{ marginTop: token.marginSM }}>
-        Mit Ausgabe · {stand.verpflegt.length}
+        <WortMitZahl wort="Mit Ausgabe" zahl={stand.verpflegt.length} />
       </Augenbraue>
       {stand.verpflegt.length > 0 && (
         <ul data-lfh="stand-verpflegt" style={listeStil}>

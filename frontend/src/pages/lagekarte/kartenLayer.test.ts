@@ -33,7 +33,9 @@ function fakeMap(istGeladen: () => boolean, stil?: unknown) {
   const layers = new Set<string>();
   const handler: Record<string, Array<() => void>> = {};
   const setData = vi.fn();
+  const container = document.createElement('div');
   const map = {
+    getContainer: () => container,
     isStyleLoaded: istGeladen,
     // Bereit ist für `wendeKartenDatenAn` der angewandte Stil (LFH-943, D3).
     get style() {
@@ -70,6 +72,7 @@ function fakeMapMitBild() {
   >();
   const layers = new Set<string>();
   return {
+    getContainer: () => document.body,
     isStyleLoaded: () => true,
     on: vi.fn(),
     off: vi.fn(),
@@ -325,6 +328,23 @@ describe('Zonen im Entwurfsstil', () => {
     expect(label.layout?.['text-transform']).toBe('uppercase');
     expect(label.layout?.['icon-image']).toEqual(['get', 'plakette']);
     expect(label.layout?.['icon-text-fit']).toBe('both');
+  });
+
+  it('schreibt den Namen einer Zone im neuen Einsatzrahmen gemischt, bisher groß und gesperrt', () => {
+    const satz = (versal?: string) => {
+      const { map } = fakeMap(() => true);
+      document.body.append(map.getContainer());
+      if (versal) map.getContainer().style.setProperty('--lfh-versal', versal);
+      sorgeFuerZonenLayer(map, baueZonenFc([ZONE]));
+      const specs = map.addLayer.mock.calls.map((c: [{ id: string }]) => c[0]) as Array<{
+        id: string;
+        layout?: Record<string, unknown>;
+      }>;
+      return specs.find((l) => l.id === 'zonen-label')!.layout!;
+    };
+    expect(satz()).toMatchObject({ 'text-transform': 'uppercase', 'text-letter-spacing': 0.06 });
+    expect(satz('none')).not.toHaveProperty('text-transform');
+    expect(satz('none')).not.toHaveProperty('text-letter-spacing');
   });
 
   // Ohne `text-font` forderte MapLibre „Open Sans Regular,Arial Unicode MS Regular" an — die führt

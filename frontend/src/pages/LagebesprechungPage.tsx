@@ -137,18 +137,24 @@ export default function LagebesprechungPage() {
         />
       }
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
-        <Flex gap="small" wrap>
-          {abBreite('md') && (
-            <Button icon={<IconPfeileAuswaerts />} onClick={() => setIsGrossbild(true)}>
-              Großbild
-            </Button>
-          )}
-          <Button type="primary" disabled={!canAbschliessen} onClick={openAbschluss}>
-            Lagebesprechung abschließen
-          </Button>
-        </Flex>
+      aktionen={(haupt) =>
+        (haupt || abBreite('md')) && (
+          <Flex gap="small" wrap>
+            {abBreite('md') && (
+              <Button icon={<IconPfeileAuswaerts />} onClick={() => setIsGrossbild(true)}>
+                Großbild
+              </Button>
+            )}
+            {haupt}
+          </Flex>
+        )
       }
+      haupt={
+        <Button type="primary" disabled={!canAbschliessen} onClick={openAbschluss}>
+          Lagebesprechung abschließen
+        </Button>
+      }
+      isHauptImKopf={!darfSchreiben}
       // Derselbe Riegel wie am Knopf — die Palette ist ein zweiter Weg auf dieselbe Aktion.
       neueZeile={canAbschliessen ? openAbschluss : undefined}
       hinweis={

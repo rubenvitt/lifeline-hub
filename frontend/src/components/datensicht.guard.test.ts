@@ -120,14 +120,21 @@ const NUR_KARTE: string[] = [
 const NUR_TABELLE: string[] = [
   // Aufbewahrungsübersicht, Vergleichsfläche in jeder Breite.
   '/src/aufbewahrung/AufbewahrungUebersicht.tsx',
-  // Evakuierungsbezirke werden seit LLH-1034 VERGLICHEN („wo läuft die Räumung, wo fehlt ein
-  // Stand?“), Tabelle in jeder Breite; das Lesen eines Bezirks übernimmt seine Detailseite.
-  '/src/betreuung/BezirkTabelle.tsx',
-  // Betreuungsstellen werden VERGLICHEN („welche hat noch Platz?“), Tabelle in jeder Breite.
-  '/src/betreuung/StellenBlock.tsx',
   // Das Meldeblatt der Kräfteübersicht (LLH-2241 D9): der Baum steht nur auf Papier, und Papier
   // kennt keine Karte. Die Einheitenliste am Schirm ist seitdem Karte am Handy.
   '/src/kraefte/meldebild/MeldeblattDruck.tsx',
+];
+
+/**
+ * Vergleichsflächen, die nur am Handy im neuen Rahmen Karten zeigen (nj8658vv, Aufgabe 7), sonst und im
+ * Druck in jeder Breite eine Tabelle. Umgeschaltet wird an der Aufrufstelle, nicht am Primitiv.
+ */
+const TABELLE_AUSSER_HANDY: string[] = [
+  // Evakuierungsbezirke werden seit LLH-1034 VERGLICHEN („wo läuft die Räumung, wo fehlt ein
+  // Stand?“); das Lesen eines Bezirks übernimmt seine Detailseite.
+  '/src/betreuung/BezirkTabelle.tsx',
+  // Betreuungsstellen werden VERGLICHEN („welche hat noch Platz?“).
+  '/src/betreuung/StellenBlock.tsx',
 ];
 
 /**
@@ -701,19 +708,29 @@ describe('Datensicht-Guard (LFH-330 · B2)', () => {
     // ein Vorschlag.
     expect(KARTEN_EIGENBAU).toHaveLength(0);
     // Kein Kartenmodul mehr (die Befehlsliste steht seit oxgob5gk auf `ListeDetail`, die Bezirke
-    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), vier
-    // Vergleichsflächen; die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“,
+    // seit LLH-1034 als Tabelle, die Lageberichte seit LLH-1064 auf Paneelen), zwei
+    // Vergleichsflächen und zwei, die nur am Handy Karten zeigen (nj8658vv); die Einheiten-Gliederung ist seit LLH-2542 die Tafel der Seite „Kräfte“,
     // der Funkplan seit LLH-2602 eine eigene Tabelle je Sprechgruppe (Blöcke), der
     // Kommunikationsplan seit LLH-2601 ein Organigramm. Wer einträgt, ohne umzubauen, fällt am
     // Anwesenheits-Gegentest auf; wer umbaut, ohne einzutragen, an der Formprüfung.
     expect(NUR_KARTE).toHaveLength(0);
-    expect(NUR_TABELLE).toHaveLength(4);
+    expect(NUR_TABELLE).toHaveLength(2);
+    expect(TABELLE_AUSSER_HANDY).toHaveLength(2);
     // Eine PFLICHT, dateibezogen: das Meldeblatt der Seite „Kräfte“ (es kumuliert über den
     // Kräftebaum; die Seite selbst zeigt seit LLH-2540 eine Tafel, die Einheiten-Gliederung ging
     // mit LLH-2542 in ihr auf). Ein weiterer Eintrag braucht dieselbe Herleitung.
     expect(VOLLMENGE_PFLICHT).toHaveLength(1);
     // Eine SCHULD, auf 0 geschrumpft. Ein Eintrag wäre eine zweite Seite mit demselben Fehler.
     expect(REITERSCHLUESSEL_OFFEN).toHaveLength(0);
+  });
+
+  it('Karten nur am Handy im neuen Rahmen, sonst und im Druck die Tabelle', () => {
+    for (const pfad of TABELLE_AUSSER_HANDY) {
+      const quelle = dateien[pfad] ?? '';
+      expect(quelle, pfad).toContain("form={isKarte ? 'karte' : 'tabelle'}");
+      expect(quelle, pfad).toContain('const isKarte = useHandyRahmen() !== null && !druckt;');
+      expect(quelle.match(/<Datensicht\b/g), pfad).toHaveLength(1);
+    }
   });
 
   it('Sentinel: der Scan sieht das Primitiv und mehr als 200 Dateien', () => {

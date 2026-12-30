@@ -56,6 +56,8 @@ import {
   type PzcDringlichkeit,
 } from './pzc';
 import { usePzcListen } from './PzcAnzeige';
+import { transportErwartet } from './transportAbgleich';
+import { useTransportSenden } from './useTransportSenden';
 import { pflicht } from '../components/pflichtRegel';
 
 /**
@@ -131,7 +133,8 @@ const FACHRICHTUNG_OPTIONEN = (Object.keys(FACHRICHTUNG_WORT) as Fachrichtung[])
  * (LLH-2550) schickt das Paneel mit seiner Liste, damit ein vorgemerkter Stand nicht in eine
  * inzwischen andere Wahl der Organisation rutscht; `ausSichtung` heißt, die Dringlichkeit ist der
  * unveränderte Vorschlag. Die Zielklinik (LLH-2552) zeigt das Paneel nicht; `zielklinik` trägt sie
- * unverändert weiter, sonst höbe jeder Stand die Zuweisung der Leitstelle auf.
+ * unverändert weiter, sonst höbe jeder Stand die Zuweisung der Leitstelle auf. Mit dem Stand beim
+ * Öffnen als `erwartet` übernimmt der Server eine inzwischen eingetragene Zielklinik (LLH-2744).
  */
 export function transportEingabe(
   v: TransportWerte,
@@ -203,6 +206,9 @@ export function TransportPaneel({
   const listen = usePzcListen();
   const liste = listen.data?.lists.find((l) => l.key === listenKennung);
   const [vorbelegung] = useState(() => dringlichkeitVorbelegung(person));
+  // Der Stand beim Öffnen (LLH-2744), wie die Vorbelegung: der Server gleicht je Angabe dagegen ab.
+  const [erwartet] = useState(() => transportErwartet(person));
+  const senden = useTransportSenden(einsatzId, person.id, mutation.mutateAsync);
   const [ausSichtung, setAusSichtung] = useState(vorbelegung.ausSichtung);
   const indikation = Form.useWatch('pzc_indikation', form) ?? null;
   const code = pzcCode(listen.data?.lists, listenKennung, indikation);
@@ -240,9 +246,10 @@ export function TransportPaneel({
             vorbelegung.wert != null ? (String(vorbelegung.wert) as DringlichkeitWert) : OHNE,
         }}
         onErfassen={(v) =>
-          mutation.mutateAsync(
-            transportEingabe(v, { liste: listenKennung, ausSichtung }, person.transport_zielklinik),
-          )
+          senden({
+            ...transportEingabe(v, { liste: listenKennung, ausSichtung }, erwartet.zielklinik),
+            erwartet,
+          })
         }
         onFertig={onSchliessen}
         onAbbrechen={onSchliessen}

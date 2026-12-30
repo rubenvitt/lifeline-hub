@@ -103,10 +103,13 @@ import {
 } from './verpflegungText';
 import { zaehltasteStil, zaehltastenAbstand } from './zaehltasteStil';
 import { flaeche as flaechenMass } from '../theme/tokens';
+import { Kette, KopfKette, Wortlaut } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
 import { vorgemerktText } from '../offline/vorgemerktText';
+import { kartenkante, stattKante } from '../theme/randkante';
+import { drangVon } from '../components/instrument/Kennzahl';
 
 /** So viele Buchungen stehen unter „Letzte Buchungen“; ältere führt ein Link zur Karte (D6). */
 const LETZTE = 10;
@@ -140,11 +143,6 @@ const einzeilig = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 } as const;
-
-/** „ · an 2. Gruppe“; leer ohne Text. */
-function mitPunkt(text: string): string {
-  return text ? ` · ${text}` : '';
-}
 
 /** „ (davon 2 vegetarisch)“ zu einem Bündel, leer ohne Sonderkost. */
 function davon(b: Buendel): string {
@@ -628,20 +626,28 @@ export default function AusgabeAnsicht() {
               paddingInline: `calc(${token.padding}px + var(--lfh-seiten-polsterung, 0px))`,
               background: rollen.paneel,
               borderBlockEnd: `1px solid ${rollen.linie}`,
-              borderInlineStart: `3px solid ${stufe === 'offen' ? rollen.linie : ausgegebenFarbe}`,
+              borderInlineStart: kartenkante(stufe === 'offen' ? rollen.linie : ausgegebenFarbe),
               boxShadow: token.boxShadowTertiary,
             }}
           >
             {(
               [
-                ['Bedarf', zf.bedarf.gesamt, rollen.text],
-                ['ausgegeben', zf.ausgegeben.gesamt, rollen.text],
-                ['fehlt', zf.fehlmenge.gesamt, zahlFarbe(rollen, FEHLT_TON[stufe], 'daten')],
+                ['Bedarf', zf.bedarf.gesamt, rollen.text, null],
+                ['ausgegeben', zf.ausgegeben.gesamt, rollen.text, null],
+                [
+                  'fehlt',
+                  zf.fehlmenge.gesamt,
+                  zahlFarbe(rollen, FEHLT_TON[stufe], 'daten'),
+                  drangVon(FEHLT_TON[stufe]),
+                ],
               ] as const
-            ).map(([titel, wert, farbe]) => (
+            ).map(([titel, wert, farbe, drang]) => (
               <div key={titel} data-lfh="kurzzeile-zahl" style={{ minWidth: 0 }}>
                 <Augenbraue style={{ ...einzeilig, display: 'block' }}>{titel}</Augenbraue>
-                <div style={{ ...einzeilig, ...monoStil(15, 500), color: farbe }}>
+                <div
+                  {...stattKante(drang)}
+                  style={{ ...einzeilig, ...monoStil(15, 500), color: farbe }}
+                >
                   {wert}
                   <span style={{ ...schriftStil('meta'), color: rollen.text2 }}> EP</span>
                 </div>
@@ -659,7 +665,7 @@ export default function AusgabeAnsicht() {
             minWidth: 0,
             background: rollen.paneel,
             border: `1px solid ${rollen.linie}`,
-            borderInlineStart: `3px solid ${stufe === 'offen' ? rollen.linie : ausgegebenFarbe}`,
+            borderInlineStart: kartenkante(stufe === 'offen' ? rollen.linie : ausgegebenFarbe),
           }}
         >
           <Flex
@@ -687,20 +693,20 @@ export default function AusgabeAnsicht() {
           {/* Die Hülle misst, wann das Band unter die Kante rollt (Kurzzeile, LLH-1504). */}
           <div ref={kurzzeile.bandRef}>
             <Kennzahlenband
+              alsInhalt
               beschriftung={`Deckung ${zf.bezeichnung}`}
               // Bedarf, ausgegeben und fehlt möglichst in einer Zeile: zwei Zeilen kosteten bei
               // 390 × 700 so viel Höhe, dass die Ansicht rollen müsste und der Kopf aus dem Bild
               // ginge (LLH-1294). Wo die Zelle für eine vierstellige Zahl zu schmal wird, bricht das
               // Band um, statt überzulaufen.
-              style={{
-                gridTemplateColumns: `repeat(auto-fit, minmax(min(${KENNZAHL_ZELLE_MIN[dichte]}px, 100%), 1fr))`,
-              }}
+              zellenbreite={KENNZAHL_ZELLE_MIN[dichte]}
+              isRandlos
             >
               {/* „Bedarf“ wie an der Karte und in der Erfassung (LLH-2419 V3), nie „Soll“. */}
               <Kennzahl titel="Bedarf" wert={zf.bedarf.gesamt} einheit="EP" />
-              <Kennzahl titel="ausgegeben" wert={zf.ausgegeben.gesamt} einheit="EP" />
+              <Kennzahl titel="Ausgegeben" wert={zf.ausgegeben.gesamt} einheit="EP" />
               <Kennzahl
-                titel="fehlt"
+                titel="Fehlt"
                 wert={zf.fehlmenge.gesamt}
                 einheit="EP"
                 ton={FEHLT_TON[stufe]}
@@ -722,11 +728,15 @@ export default function AusgabeAnsicht() {
                 // Stelle mehr bei Sammlung oder Rest ändert so nie die Höhe des Kopfs.
                 <>
                   <span style={{ ...einzeilig, display: istSchmal ? 'block' : 'inline' }}>
-                    ausgegeben {zf.ausgegeben.gesamt} · Sammlung {sammlung.menge}
+                    <Kette>
+                      ausgegeben {zf.ausgegeben.gesamt} · Sammlung {sammlung.menge}
+                    </Kette>
                   </span>
-                  {istSchmal ? null : ' · '}
+                  {istSchmal ? null : <Kette>{' · '}</Kette>}
                   <span style={{ ...einzeilig, display: istSchmal ? 'block' : 'inline' }}>
-                    ausstehend {ausstehendMenge} · Rest {rest}
+                    <Kette>
+                      ausstehend {ausstehendMenge} · Rest {rest}
+                    </Kette>
                   </span>
                 </>
               }
@@ -998,7 +1008,7 @@ export default function AusgabeAnsicht() {
             items={[
               {
                 key: 'einheiten',
-                label: standKopf(stand, ohneEmpfaengerMenge(zf)),
+                label: <KopfKette>{standKopf(stand, ohneEmpfaengerMenge(zf))}</KopfKette>,
                 children: (
                   <EmpfaengerStand
                     zeitfenster={zf}
@@ -1053,12 +1063,22 @@ export default function AusgabeAnsicht() {
                     typwort={v.antrag ? 'beantragt' : 'ausstehend'}
                   >
                     <span style={{ color: rollen.text2 }}>
-                      <span style={monoStil('mono', 500)}>{d.menge} EP</span>
-                      {d.verpflegungsstelle_id != null
-                        ? ` · ${stellenName(d.verpflegungsstelle_id, stellen)}`
-                        : ''}
-                      {mitPunkt(empfaengerText(d, empfaengerListe))}
-                      {sk ? ` · ${sk}` : ''}
+                      <Kette>
+                        <span style={monoStil('mono', 500)}>{d.menge} EP</span>
+                        {d.verpflegungsstelle_id != null && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{stellenName(d.verpflegungsstelle_id, stellen)}</Wortlaut>
+                          </>
+                        )}
+                        {empfaengerText(d, empfaengerListe) && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{empfaengerText(d, empfaengerListe)}</Wortlaut>
+                          </>
+                        )}
+                        {sk ? ` · ${sk}` : ''}
+                      </Kette>
                     </span>
                   </Zeitachseneintrag>
                 );
@@ -1090,12 +1110,22 @@ export default function AusgabeAnsicht() {
                     }
                   >
                     <span style={{ textDecoration: zurueck ? 'line-through' : undefined }}>
-                      <span style={monoStil('mono', 500)}>{a.menge} EP</span>
-                      {a.verpflegungsstelle_id != null
-                        ? ` · ${stellenName(a.verpflegungsstelle_id, stellen)}`
-                        : ''}
-                      {mitPunkt(empfaengerText(a, empfaengerListe))}
-                      {sk ? ` · ${sk}` : ''}
+                      <Kette>
+                        <span style={monoStil('mono', 500)}>{a.menge} EP</span>
+                        {a.verpflegungsstelle_id != null && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{stellenName(a.verpflegungsstelle_id, stellen)}</Wortlaut>
+                          </>
+                        )}
+                        {empfaengerText(a, empfaengerListe) && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{empfaengerText(a, empfaengerListe)}</Wortlaut>
+                          </>
+                        )}
+                        {sk ? ` · ${sk}` : ''}
+                      </Kette>
                     </span>
                   </Zeitachseneintrag>
                 );

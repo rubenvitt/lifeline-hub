@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import { dauer } from '../../anzeige/dauer';
 import { fehlendesRechtGrund } from '../../components/nurAnsicht';
 import { WORTUMBRUCH_STIL } from '../../anzeige/wortumbruch';
@@ -119,6 +120,7 @@ import { WIRD_GEHOLT_WORT, isAnhangWirdGeholt } from '../../api/anhangAbruf';
 import { useSpiegelAusCache } from '../../einsatz/spiegel/useSpiegelAntraege';
 import { ZahlFeld } from '../../components/ZahlFeld';
 import { vorgemerktDauer, vorgemerktText } from '../../offline/vorgemerktText';
+import { innenkante } from '../../theme/randkante';
 
 // Grundhöhe der Karte: unter dem Raster-Zeilenabstand (`raster_position` SCHRITT_Y=120 im Backend),
 // damit absolut platzierte Karten nicht überlappen, und groß genug für den Worst Case (2-zeiliger
@@ -407,7 +409,8 @@ function Personenkarte({ person, kompakt, testId }: PersonenkartenProps) {
       >
         <span style={{ ...monoStil(token.fontSizeSM), whiteSpace: 'nowrap' }}>{nr}</span>
         {/* `||` wie in `personLabel`: ein leerer Name ist „unbekannt“, nicht „R-007 · “. */}
-        {` · ${person.name || 'unbekannt'}`}
+        <Kette>{' · '}</Kette>
+        {person.name || 'unbekannt'}
       </span>
     </span>
   );
@@ -1251,7 +1254,7 @@ function UeberlaufKante({
         alignItems: 'flex-start',
         justifyContent: rechts ? 'flex-end' : 'flex-start',
         pointerEvents: 'none',
-        boxShadow: `inset ${rechts ? -3 : 3}px 0 0 0 ${rollen.bedien}`,
+        boxShadow: innenkante(rollen.bedien, rechts ? -3 : 3),
       }}
     >
       <span
@@ -2353,7 +2356,8 @@ function KandidatenWahl({
                   <span style={monoStil(token.fontSizeSM)}>
                     {registrierAnzeige(p.registrier_nr)}
                   </span>
-                  {` · ${p.name || 'unbekannt'}`}
+                  <Kette>{' · '}</Kette>
+                  {p.name || 'unbekannt'}
                 </span>
                 {(seit || p.zustand) && (
                   <span

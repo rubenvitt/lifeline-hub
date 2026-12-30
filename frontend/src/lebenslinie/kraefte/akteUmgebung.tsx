@@ -712,6 +712,22 @@ export const lehneAb = (
     ),
   );
 
+/** Das nächste Schreiben an `pfad` geht hinaus, aber die Antwort bleibt aus (LLH-2740). */
+export const verliertAntwort = (
+  pfad: string,
+  methode: 'patch' | 'put' | 'post' | 'delete' = 'patch',
+) =>
+  server.use(
+    http[methode](
+      `${API}/${pfad}`,
+      async ({ request }) => {
+        await note(request);
+        return HttpResponse.error();
+      },
+      { once: true },
+    ),
+  );
+
 /** Einsatz 8 ist derselbe Stand unter anderer Nummer. */
 export const zeigeAuchAcht = () => {
   const ACHT = '/api/incidents/8';

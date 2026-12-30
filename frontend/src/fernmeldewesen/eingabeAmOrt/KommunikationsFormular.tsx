@@ -36,6 +36,7 @@ import {
   type KommunikationsAngaben,
   type SprechgruppenWahl,
 } from './kommunikationsangaben';
+import { kanteneinzug, randkante, stattKante } from '../../theme/randkante';
 
 /**
  * Das Formular der Eingabe am Ort (LLH-2600, Bild K2 aus LLH-2309): Kopf mit Name und Einordnung,
@@ -329,8 +330,8 @@ export default function KommunikationsFormular({
         // Ungespeichert sichtbar (LLH-1829): Achtungskante, solange ein Entwurf offen ist.
         ...(geaendert
           ? {
-              borderInlineStart: `2px solid ${rollen.achtung}`,
-              paddingInlineStart: token.paddingXS,
+              borderInlineStart: randkante(rollen.achtung, 2),
+              paddingInlineStart: kanteneinzug(token.paddingXS),
             }
           : {}),
       }}
@@ -448,7 +449,7 @@ export default function KommunikationsFormular({
         </Button>
       </Knopfreihe>
       {geaendert ? (
-        <div aria-live="polite" style={{ color: rollen.achtungText }}>
+        <div aria-live="polite" {...stattKante('achtung')} style={{ color: rollen.achtungText }}>
           Nicht gespeichert
         </div>
       ) : null}

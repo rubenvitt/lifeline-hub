@@ -10,6 +10,7 @@ import { useAlarmZone, type ZonenEintrag } from './alarmZoneSpeicher';
 import { bandUnten } from './Eingangsband';
 import { oeffneEingaenge } from './eingaenge';
 import { useFokusInEingabe } from './useFokusInEingabe';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /** Höhe der Leiste in px (Spec: höchstens 48). */
 export const LEISTE_HOEHE = 48;
@@ -165,9 +166,9 @@ function Leiste({
         background: alarm ? rollen.alarmFlaeche : hinweise > 0 ? rollen.bedienFlaeche : rollen.kopf,
         borderBlockStart: `1px solid ${rollen.linieStark}`,
         boxShadow: alarm
-          ? `inset 4px 0 0 ${rollen.alarm}`
+          ? innenkante(rollen.alarm, 4)
           : hinweise > 0
-            ? `inset 4px 0 0 ${rollen.bedien}`
+            ? innenkante(rollen.bedien, 4)
             : undefined,
         color: rollen.text,
       }}
@@ -189,6 +190,7 @@ function Leiste({
       >
         <span
           role="status"
+          {...stattKante(alarm && 'alarm')}
           style={{
             fontWeight: 600,
             color: alarm ? rollen.alarmText : rollen.text,

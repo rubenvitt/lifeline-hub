@@ -120,7 +120,8 @@ export default function RegistrierlisteDruckSeite({
   return (
     <EinsatzSeite
       titel="Registrierliste – Druckansicht"
-      meta={stelleBezeichnung}
+      // Als Liste: Ein getippter Mittelpunkt im Namen der Stelle bleibt, wie er ist.
+      meta={stelleBezeichnung ? [stelleBezeichnung] : undefined}
       breadcrumb={breadcrumb?.(einsatz.bezeichnung)}
       aktionen={
         <>
@@ -140,10 +141,13 @@ export default function RegistrierlisteDruckSeite({
               Neu laden
             </Button>
           )}
-          {!isOhneDruck && !isLeer && (
-            <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
-          )}
         </>
+      }
+      haupt={
+        !isOhneDruck &&
+        !isLeer && (
+          <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
+        )
       }
     >
       {!isOhneDruck && (

@@ -8,12 +8,14 @@ import { meHandler, server } from '../test/server';
 import { neuerQueryClient, renderMitProviders, setzeOnline, sortTarget } from '../test/utils';
 import { setzeViewportBreite } from '../test/viewport';
 import MaterialPage from './MaterialPage';
-import type { ReactNode } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
+import { Fragment, type ReactNode } from 'react';
 import { listenGedaechtnisBinden } from '../components/listenGedaechtnis';
 import { einsatzKeys } from '../api/queryKeys';
 import { adminFixture, einsatzFixture, freigabenFixture } from '../test/fixtures';
 import { listeVon, oeffne, waehle } from '../test/auswahlListe';
 import { kopfFilterWaehlen } from '../test/kopfFilter';
+import { kraefteuebersichtPfad } from '../routing/deeplinks';
 import { waehleMenueEintrag, warteAufMenueFokus } from '../test/menue';
 
 /** Die API-Schicht legt jeder Anlage eine Kennung bei (LLH-2695). */
@@ -67,7 +69,9 @@ function render(
   route = '/einsaetze/1/material',
   client?: QueryClient,
   daneben?: ReactNode,
+  isHandyRahmen = false,
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   server.use(
     meHandler(admin),
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzObj)),
@@ -93,7 +97,9 @@ function render(
           path="/einsaetze/:id/material"
           element={
             <>
-              <MaterialPage />
+              <Rahmen>
+                <MaterialPage />
+              </Rahmen>
               <Link to="/einsaetze/2/material">Zu Einsatz 2</Link>
               {daneben}
             </>
@@ -303,6 +309,30 @@ describe('MaterialPage', () => {
       expect(container.querySelector('[data-row-key="10"]')).toHaveClass('zeile-hervorgehoben'),
     );
     expect(screen.queryByText('Wolldecke ist vom Filter verborgen')).toBeNull();
+  });
+
+  it('am Handy im neuen Rahmen steht die Gruppierung hinter „Filter“, Ad-hoc-Material im Kopf', async () => {
+    setzeViewportBreite(390);
+    render(einsatzAktiv, [em], [], {}, undefined, undefined, undefined, true);
+    const filter = await screen.findByRole('button', { name: 'Filter' });
+    // Der Sprung zu den Kräften bleibt ein Griff, kostet über der Liste aber keine Höhe.
+    const kraefte = screen.getByRole('link', { name: 'Kräfte' });
+    expect(kraefte).toHaveAttribute('href', kraefteuebersichtPfad(1));
+    expect(kraefte.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Material gruppieren' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Weitere Aktionen zum Material/ })).toBeNull();
+
+    await userEvent.click(filter);
+    await userEvent.click(screen.getByRole('radio', { name: 'Nach Status' }));
+    expect(screen.getByText('Gruppiert nach Status')).toBeInTheDocument();
+    // Eine Ordnung verbirgt nichts und zählt deshalb nicht.
+    expect(filter).toHaveAccessibleName('Filter');
+    await userEvent.click(screen.getByRole('button', { name: 'Gruppiert nach Status aufheben' }));
+    expect(screen.getByRole('radio', { name: 'Nach Ort' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ad-hoc-Material' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('auch im Kartenzweig trägt der angesprungene Posten die Markierung (LLH-1260)', async () => {

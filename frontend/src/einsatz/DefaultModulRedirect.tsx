@@ -1,4 +1,4 @@
-import { Navigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Spin } from 'antd';
 import { ladeEinstellungen, ladeModulFreigaben } from '../api/einsaetze';
@@ -9,6 +9,7 @@ import {
   parseModulHinweis,
   parseRouteId,
 } from '../routing/deeplinks';
+import { weiterleitungStand } from '../routing/platzAdresse';
 import {
   aufloeseStandardModul,
   istModulFreigegeben,
@@ -26,7 +27,8 @@ import {
  * der Einsatzwechsel im Modul: ist es im Ziel frei (`istModulFreigegeben`), führt die Weiche auf
  * seine Startseite, sonst still auf das Ziel von eben. Der Umweg über diese Route baut die
  * Modulseite neu auf, damit kein Zustand des vorigen Einsatzes stehen bleibt. Die Ankunft ist keine
- * Wahl: „Zuletzt besucht“ zeichnet hier nichts auf (`zuletztModule.ts`).
+ * Wahl: „Zuletzt besucht“ zeichnet hier nichts auf (`zuletztModule.ts`). Gedrückt hat sie auch
+ * niemand: Ein Blatt des Rahmens, das während des Ladens aufging, bleibt offen (LLH-2712).
  */
 export default function DefaultModulRedirect() {
   const einsatzId = parseRouteId(useParams().id);
@@ -50,6 +52,7 @@ function StandardModulWeiche({
   /** Die Adresse der Index-Route: der Link-Auftrag „Helfer alarmieren“ reist mit (LLH-2580). */
   params: URLSearchParams;
 }) {
+  const stand = weiterleitungStand(useLocation().key);
   const einstellungen = useQuery({
     queryKey: einsatzKeys.einstellungen(einsatzId),
     queryFn: () => ladeEinstellungen(einsatzId),
@@ -68,10 +71,10 @@ function StandardModulWeiche({
   const modul = modulRegistry.find((m) => m.key === modulHinweis);
   // Gesperrt, ausgeblendet, nicht fertig oder Freigaben unbekannt: still das bisherige Ziel.
   if (modul && istModulFreigegeben(modul, freigaben.data)) {
-    return <Navigate to={mitHelferAlarm(modulZielRoute(modul), params)} replace />;
+    return <Navigate to={mitHelferAlarm(modulZielRoute(modul), params)} replace state={stand} />;
   }
   const ziel = einstellungen.data
     ? aufloeseStandardModul(einstellungen.data.standard_modul)
     : redirectZiel();
-  return <Navigate to={mitHelferAlarm(ziel, params)} replace />;
+  return <Navigate to={mitHelferAlarm(ziel, params)} replace state={stand} />;
 }

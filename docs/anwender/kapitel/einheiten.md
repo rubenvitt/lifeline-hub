@@ -2,7 +2,7 @@
 titel: Einheiten
 gruppen: [fuehrung]
 reihenfolge: 210
-quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
+quellen: [frontend/src/pages/KraefteWeiche.tsx, frontend/src/lebenslinie/kraefte/, frontend/src/pages/einheit/ZuordnenAuswahl.tsx, frontend/src/components/anlegenInAuswahl.tsx, frontend/src/components/useHoldGeloest.ts, frontend/src/components/useFeldKonflikt.tsx, frontend/src/components/FeldVermerkAnzeige.tsx, crates/lifeline-einsatz/src/einsatz/feld_vermerk.rs, frontend/src/pages/EinheitenWeiterleitung.tsx, frontend/src/kraefte/EinheitBildenDialog.tsx, frontend/src/kraefte/arbeitsplatz/, frontend/src/pages/einsatzabschnitte/AbschnittWahl.tsx, frontend/src/pages/EinheitAusVorlagePage.tsx, frontend/src/einheit/ausVorlageKern.ts, frontend/src/pages/KraefteuebersichtPage.tsx, frontend/src/kraefte/kraeftebaumKern.ts, frontend/src/pages/EinheitDetailPage.tsx, frontend/src/pages/einheit/, frontend/src/kraefte/MaterialAmOrt.tsx, frontend/src/kraefte/MaterialHierherModal.tsx, frontend/src/kraefte/EntlassenBlock.tsx, frontend/src/kraefte/ErwartetBlock.tsx, frontend/src/kraefte/KraftZeitachse.tsx, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz_einheit.rs, crates/lifeline-fachmodule/src/einheit/mod.rs, crates/lifeline-fachmodule/src/einheit/repo.rs, crates/lifeline-fachmodule/src/einheit/mitglied_repo.rs, crates/lifeline-fachmodule/src/einheit/aus_vorlage.rs, crates/lifeline-fachmodule/src/kraefte_disposition.rs, src/routes/einsatz_fahrzeug.rs, src/routes/einsatz_fahrzeug_sammelstatus.rs, crates/lifeline-kern/src/katalog.rs, frontend/src/kraefte/NichtUebernommenMarke.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/components/Datensicht.tsx, frontend/src/pages/einheit/EinheitZeichenPaneel.tsx, frontend/src/kraefte/useStatusQuittung.ts, frontend/src/kraefte/useFahrzeugStatusWechsel.ts, crates/lifeline-fuehrung/src/status_ruecknahme.rs, frontend/src/auftraege/AuftraegeDesEmpfaengers.tsx, frontend/src/pages/lagekarte/taktischesZeichen.ts, frontend/src/kraefte/fmsTableauKern.ts, crates/lifeline-fachmodule/src/einheit/handstatus.rs, crates/lifeline-fachmodule/src/fahrzeug/mod.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/kraefte/useAnfangsWege.ts]
 ---
 
 ## Überblick
@@ -147,6 +147,24 @@ trägt auch die Mitarbeit ein:
    etwa „Zug mit 1 Untereinheit bilden“.
 6. Nach einem Schritt, der sich zurücknehmen lässt, steht unten und in der Akte „Zurücknehmen“.
    „Schließen“, am Handy „‹ zurück“, führt an dieselbe Stelle der Tafel.
+
+### Status mehrerer Fahrzeuge setzen
+
+Mit neuer Oberfläche, für Einheiten mit mindestens zwei Fahrzeugen. Den Status eines einzelnen
+Fahrzeugs unter „Fahrzeuge und Besatzung“ antippen und den neuen wählen. Für alle zugleich:
+
+1. In der Akte der Einheit unter „Fahrzeuge und Besatzung“ „Alle setzen“ wählen.
+2. Unter „Status für alle Fahrzeuge“ den Status wählen. Darunter steht je Fahrzeug, was sich
+   ändert, etwa „S2 → S3“. Ein Fahrzeug mit einem Status „nicht verfügbar“, etwa S6, ist abgewählt;
+   eines außer Dienst oder schon mit diesem Status lässt sich nicht wählen.
+
+   ![Teil „Fahrzeuge und Besatzung“ der Rettungsstaffel nach „Alle setzen“: Status S3 gewählt, Musterstadt 83-1 mit Haken und „S4 → S3“, Musterstadt 83-2 gesperrt mit „S3 steht“, darunter die Taste „1 Fahrzeug auf S3 setzen“ und die Fahrzeuge mit Besatzung](../bilder/einheiten/alle-setzen.png)
+
+3. Abwählen, was bleiben soll, und mit der Taste setzen, die nennt, wie viele es sind, etwa
+   „2 Fahrzeuge auf S3 setzen“. „Behalten“ schließt, ohne etwas zu setzen.
+4. Hat jemand ein Fahrzeug inzwischen anders gesetzt, bleibt es so und steht mit Namen darunter,
+   etwa „Musterstadt 83-2 nicht gesetzt: inzwischen S4“. Ins Einsatztagebuch kommt ein Eintrag für
+   alle. „Zurücknehmen“ nimmt alle Fahrzeuge auf einmal zurück.
 
 ### Angaben einer Einheit ändern
 

@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { useViewport } from '../../components/useViewport';
+import { isAmHandy, useViewport } from '../../components/useViewport';
 import { Akte } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import '../bausteine/Seite.css';
@@ -9,7 +9,6 @@ import { useBelegung } from './PlatzContext';
 import { useBlattTasten } from './useBlattTasten';
 import { usePlatzHoehe } from './usePlatzHoehe';
 import type { Hand, Licht } from './useUmstaende';
-import { isAmHandy } from './useWeichen';
 
 interface RahmenPlatzProps {
   art: BlattArt;

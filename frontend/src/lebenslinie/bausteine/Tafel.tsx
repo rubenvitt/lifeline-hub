@@ -88,7 +88,7 @@ export function Tafel({ spalten, block, klappen }: TafelProps) {
                 data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
                 data-klappe={isKlappe ? (isZu ? 'zu' : 'offen') : undefined}
               >
-                <h3 id={`${tafelId}-${key}`} className="ll-tafel-titel">
+                <h2 id={`${tafelId}-${key}`} className="ll-tafel-titel">
                   {isKlappe ? (
                     <KlappTaste
                       titel={titel}
@@ -99,7 +99,7 @@ export function Tafel({ spalten, block, klappen }: TafelProps) {
                   ) : (
                     <TafelZielName titel={titel} ziel={ziel} />
                   )}
-                </h3>
+                </h2>
                 <span className="ll-tafel-summe">{summe}</span>
                 {(zusatz || stand) && (
                   <span className="ll-tafel-lage">

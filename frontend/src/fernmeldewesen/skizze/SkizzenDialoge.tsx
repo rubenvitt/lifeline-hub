@@ -24,6 +24,7 @@ import {
 } from '../skizzenZeichen';
 import { filtereAuswahl, verbindenZiele, type VerbindenZiel } from './bedienung';
 import { pflicht } from '../../components/pflichtRegel';
+import { randkante, wahlGrund } from '../../theme/randkante';
 
 // ── Anlegen ──────────────────────────────────────────────────────────────────────────────────
 
@@ -279,7 +280,8 @@ export function SuchAuswahl({
               gap: token.marginSM,
               paddingInline: token.paddingSM,
               cursor: 'pointer',
-              borderInlineStart: `3px solid ${i === index ? rollen.bedien : 'transparent'}`,
+              borderInlineStart: randkante(i === index ? rollen.bedien : 'transparent'),
+              background: i === index ? wahlGrund() : undefined,
               fontWeight: i === index ? 600 : undefined,
             }}
           >

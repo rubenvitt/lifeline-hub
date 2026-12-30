@@ -213,6 +213,179 @@ pub async fn gueltige_pzc_liste(
     ))
 }
 
+/// Ein Stand je Angabe in Wire-Form (LLH-2744): was gesendet wurde, was die Oberfläche beim Öffnen
+/// sah (`erwartet`) und was am Server aktuell gilt. Verglichen wird je Angabe, wie sie eine
+/// Oberfläche einzeln ändert: Priorität, Art, Fachrichtung, PZC-Indikation mit ihrer Liste,
+/// PZC-Dringlichkeit mit der Marke „aus Sichtung“ und Zielklinik.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StandWerte {
+    pub prioritaet: Option<String>,
+    pub art: Option<String>,
+    pub fachrichtung: Option<String>,
+    pub pzc_indikation: Option<String>,
+    /// Nur mit Indikation.
+    pub pzc_liste: Option<String>,
+    pub pzc_dringlichkeit: Option<i64>,
+    /// Nur mit Dringlichkeit `true`.
+    pub pzc_dringlichkeit_aus_sk: bool,
+    pub zielklinik: Option<String>,
+}
+
+impl StandWerte {
+    /// Der gesendete Stand nach Prüfung der Katalogwerte.
+    pub fn aus_neu(neu: &NeuerTransport<'_>) -> Self {
+        Self {
+            prioritaet: neu.prioritaet.map(|p| p.as_str().to_owned()),
+            art: neu.art.map(|a| a.as_str().to_owned()),
+            fachrichtung: neu.fachrichtung.map(|f| f.as_str().to_owned()),
+            pzc_indikation: neu.pzc.indikation.map(str::to_owned),
+            pzc_liste: neu.pzc.liste.map(str::to_owned),
+            pzc_dringlichkeit: neu.pzc.dringlichkeit.map(i64::from),
+            pzc_dringlichkeit_aus_sk: neu.pzc.dringlichkeit_aus_sk,
+            zielklinik: neu.zielklinik.map(str::to_owned),
+        }
+    }
+
+    /// Ein gespeicherter Stand.
+    pub fn aus_anzeige(t: &TransportAnzeige) -> Self {
+        Self {
+            prioritaet: t.prioritaet.clone(),
+            art: t.art.clone(),
+            fachrichtung: t.fachrichtung.clone(),
+            pzc_indikation: t.pzc_indikation.clone(),
+            pzc_liste: t.pzc_indikation.as_ref().and(t.pzc_liste.clone()),
+            pzc_dringlichkeit: t.pzc_dringlichkeit,
+            pzc_dringlichkeit_aus_sk: t.pzc_dringlichkeit.is_some()
+                && t.pzc_dringlichkeit_aus_sk == Some(true),
+            zielklinik: t.zielklinik.clone(),
+        }
+    }
+
+    /// Die Angaben als Teil eines neuen Stands. Die Werte stammen aus geprüften Ständen (Body
+    /// oder Verlauf), deshalb liest das die Kataloge ohne Fehler; die Indikation bleibt nur mit
+    /// ihrer Liste.
+    pub fn als_angaben(
+        &self,
+    ) -> (
+        Option<TransportPrioritaet>,
+        Option<TransportArt>,
+        Option<Fachrichtung>,
+        Pzc,
+    ) {
+        let code = self
+            .pzc_indikation
+            .as_deref()
+            .zip(self.pzc_liste.as_deref())
+            .and_then(|(nr, liste)| pzc::liste(liste).map(|l| (l, l.code(nr))))
+            .and_then(|(l, c)| c.map(|c| (l, c)));
+        let dringlichkeit = self
+            .pzc_dringlichkeit
+            .and_then(|d| u8::try_from(d).ok())
+            .filter(|d| pzc::DRINGLICHKEITEN.contains(d));
+        (
+            self.prioritaet
+                .as_deref()
+                .and_then(TransportPrioritaet::parse),
+            self.art.as_deref().and_then(TransportArt::parse),
+            self.fachrichtung.as_deref().and_then(Fachrichtung::parse),
+            Pzc {
+                indikation: code.map(|(_, c)| c.nr.as_str()),
+                dringlichkeit,
+                liste: code.map(|(l, _)| l.kennung.as_str()),
+                dringlichkeit_aus_sk: dringlichkeit.is_some() && self.pzc_dringlichkeit_aus_sk,
+            },
+        )
+    }
+}
+
+/// Was bei einem Streit um dieselbe Angabe geschieht (LLH-2744).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Streitfall {
+    /// Online gesendet: 409 [`AppError::Veraltet`], die Oberfläche fragt „Zwischenzeitlich
+    /// geändert“.
+    Rueckfrage,
+    /// Ohne Netz vorgemerkt: die eigene, spätere Erfassung gilt. Eine vormerkbare Erfassung hängt
+    /// nie an einer Rückfrage des Servers (`src/AGENTS.md`, „Drei Sorten Grenze“).
+    EigeneGewinnt,
+}
+
+/// Abgleich je Angabe (LLH-2744): eine Angabe, die die Oberfläche nicht geändert hat (gesendet
+/// wie erwartet), nimmt den aktuellen Wert, damit eine Änderung eines anderen nicht still
+/// verschwindet. Eine geänderte gilt, solange am Server noch der erwartete oder schon derselbe
+/// Wert steht; sonst haben zwei dieselbe Angabe geändert ([`Streitfall`]).
+pub fn abgleichen(
+    gesendet: &StandWerte,
+    erwartet: &StandWerte,
+    aktuell: &StandWerte,
+    streitfall: Streitfall,
+) -> Result<StandWerte, AppError> {
+    let mut streit = false;
+    fn angabe<T: PartialEq + Clone>(g: T, e: T, a: T, streit: &mut bool) -> T {
+        if g == e {
+            a
+        } else {
+            if a != e && a != g {
+                *streit = true;
+            }
+            g
+        }
+    }
+    let (g, e, a) = (gesendet, erwartet, aktuell);
+    let prioritaet = angabe(&g.prioritaet, &e.prioritaet, &a.prioritaet, &mut streit);
+    let art = angabe(&g.art, &e.art, &a.art, &mut streit);
+    let fachrichtung = angabe(
+        &g.fachrichtung,
+        &e.fachrichtung,
+        &a.fachrichtung,
+        &mut streit,
+    );
+    let (pzc_indikation, pzc_liste) = angabe(
+        (&g.pzc_indikation, &g.pzc_liste),
+        (&e.pzc_indikation, &e.pzc_liste),
+        (&a.pzc_indikation, &a.pzc_liste),
+        &mut streit,
+    );
+    let (pzc_dringlichkeit, pzc_dringlichkeit_aus_sk) = angabe(
+        (g.pzc_dringlichkeit, g.pzc_dringlichkeit_aus_sk),
+        (e.pzc_dringlichkeit, e.pzc_dringlichkeit_aus_sk),
+        (a.pzc_dringlichkeit, a.pzc_dringlichkeit_aus_sk),
+        &mut streit,
+    );
+    let zielklinik = angabe(&g.zielklinik, &e.zielklinik, &a.zielklinik, &mut streit);
+    if streit && streitfall == Streitfall::Rueckfrage {
+        return Err(AppError::Veraltet);
+    }
+    Ok(StandWerte {
+        prioritaet: prioritaet.clone(),
+        art: art.clone(),
+        fachrichtung: fachrichtung.clone(),
+        pzc_indikation: pzc_indikation.clone(),
+        pzc_liste: pzc_liste.clone(),
+        pzc_dringlichkeit,
+        pzc_dringlichkeit_aus_sk,
+        zielklinik: zielklinik.clone(),
+    })
+}
+
+/// Der aktuelle Stand einer Person (jüngste Erfassungszeit, [`transportfolge`]) auf der offenen
+/// Verbindung; `None` ohne Stand.
+pub async fn aktuell_tx(
+    conn: &mut SqliteConnection,
+    einsatz_id: i64,
+    person_id: i64,
+) -> Result<Option<TransportAnzeige>, AppError> {
+    Ok(
+        sqlx::query_as::<_, TransportAnzeige>(sqlx::AssertSqlSafe(format!(
+            "{SELECT_TRANSPORT} WHERE einsatz_id = ? AND person_id = ? {} LIMIT 1",
+            transportfolge!()
+        )))
+        .bind(einsatz_id)
+        .bind(person_id)
+        .fetch_optional(&mut *conn)
+        .await?,
+    )
+}
+
 /// Ergebnis einer Erfassung.
 #[derive(Debug)]
 pub struct ErfassterTransport {
@@ -416,6 +589,68 @@ mod tests {
         );
         let p = Pzc::pruefen(None, Some(3), None, true, ost()).unwrap();
         assert_eq!((p.liste, p.dringlichkeit_aus_sk), (None, true));
+    }
+
+    fn stand(prio: Option<&str>, klinik: Option<&str>) -> StandWerte {
+        StandWerte {
+            prioritaet: prio.map(str::to_owned),
+            zielklinik: klinik.map(str::to_owned),
+            ..StandWerte::default()
+        }
+    }
+
+    #[test]
+    fn abgleich_nimmt_unberuehrtes_vom_aktuellen_und_streitet_nur_um_dieselbe_angabe() {
+        let erwartet = stand(Some("dringlich"), None);
+        let aktuell = stand(Some("dringlich"), Some("Nord"));
+        // Akte ändert die Priorität, die Zielklinik der Anmeldung bleibt.
+        let g = stand(Some("sofort"), None);
+        assert_eq!(
+            abgleichen(&g, &erwartet, &aktuell, Streitfall::Rueckfrage).unwrap(),
+            stand(Some("sofort"), Some("Nord"))
+        );
+        // Zwei setzen dieselbe Angabe verschieden.
+        let g = stand(Some("dringlich"), Some("Süd"));
+        assert!(matches!(
+            abgleichen(&g, &erwartet, &aktuell, Streitfall::Rueckfrage),
+            Err(AppError::Veraltet)
+        ));
+        assert_eq!(
+            abgleichen(&g, &erwartet, &aktuell, Streitfall::EigeneGewinnt).unwrap(),
+            stand(Some("dringlich"), Some("Süd")),
+            "vorgemerkt gilt die eigene Erfassung"
+        );
+        // Derselbe Wert ist kein Streit.
+        let g = stand(Some("dringlich"), Some("Nord"));
+        assert_eq!(
+            abgleichen(&g, &erwartet, &aktuell, Streitfall::Rueckfrage).unwrap(),
+            aktuell
+        );
+    }
+
+    #[test]
+    fn angaben_lesen_die_kataloge_und_lassen_eine_indikation_nur_mit_liste() {
+        let mut s = StandWerte {
+            prioritaet: Some("sofort".into()),
+            pzc_indikation: Some("332".into()),
+            pzc_liste: Some("ost-1.1".into()),
+            pzc_dringlichkeit: Some(1),
+            pzc_dringlichkeit_aus_sk: true,
+            ..StandWerte::default()
+        };
+        let (prio, _, _, pzc) = s.als_angaben();
+        assert_eq!(prio, Some(TransportPrioritaet::Sofort));
+        assert_eq!(
+            pzc,
+            Pzc {
+                indikation: Some("332"),
+                dringlichkeit: Some(1),
+                liste: Some("ost-1.1"),
+                dringlichkeit_aus_sk: true,
+            }
+        );
+        s.pzc_liste = None;
+        assert_eq!(s.als_angaben().3.indikation, None);
     }
 
     #[test]

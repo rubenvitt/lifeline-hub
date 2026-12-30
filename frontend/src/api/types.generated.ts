@@ -8690,6 +8690,21 @@ export interface components {
              */
             probe: string;
         };
+        /** @description Ein Fahrzeug, das der Sammelweg nicht angefasst hat, mit dem Stand, der jetzt gilt. */
+        NichtGeaendert: {
+            /** Format: int64 */
+            ef_id: number;
+            funkrufname: string;
+            grund: components["schemas"]["NichtGeaendertGrund"];
+            /** Format: int64 */
+            status_id?: number | null;
+            status_label?: string | null;
+        };
+        /**
+         * @description Warum der Sammelweg ein Fahrzeug nicht angefasst hat.
+         * @enum {string}
+         */
+        NichtGeaendertGrund: "veraltet" | "unveraendert" | "frist";
         /** @description Eine medizinische Verlaufsnotiz (1:1 zu `person_verlaufsnotiz`). */
         NotizAnzeige: {
             /**
@@ -10628,6 +10643,15 @@ export interface components {
          * @enum {string}
          */
         Sachgebiet: "s1" | "s2" | "s3" | "s4" | "s5" | "s6";
+        SammelRuecknahmeAntwort: {
+            nicht_zurueckgenommen: components["schemas"]["NichtGeaendert"][];
+            zurueckgenommen: components["schemas"]["EinsatzFahrzeugAnzeige"][];
+        };
+        SammelStatusAntwort: {
+            /** @description Die gesetzten Fahrzeuge wie beim Status-PATCH, je mit Beleg für die Rücknahme. */
+            gesetzt: components["schemas"]["FahrzeugPatchAntwort"][];
+            uebersprungen: components["schemas"]["NichtGeaendert"][];
+        };
         /** @enum {string} */
         SchadenAbschlussGrund: "behoben" | "kein_handlungsbedarf" | "abgewiesen";
         /**

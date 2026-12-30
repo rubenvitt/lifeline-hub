@@ -5,6 +5,7 @@ import { GROSS_BEZUG, grossMass } from './grossbild/grossMass';
 import { IM_RASTER } from './instrument/DashboardPaneel';
 import Paneel from './instrument/Paneel';
 import { schriftStil, useRollen } from './instrument/rollenwerte';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /**
  * Fehlergrenze je Kachel (LLH-1958; Regel „Jede Kachel einer Lagefläche hat ihre eigene
@@ -98,7 +99,7 @@ function KachelErsatz({
         style={{
           background: rollen.flaeche,
           border: `1px solid ${rollen.linie}`,
-          boxShadow: `inset 3px 0 0 0 ${rollen.alarm}`,
+          boxShadow: innenkante(rollen.alarm),
           borderRadius: 8,
           // Polster und Fuge wie die Kachel des Lagemonitors, aus dem Raster.
           padding: `${t.padding}px ${t.paddingLG}px`,
@@ -123,14 +124,14 @@ function KachelErsatz({
       titel={titel}
       koerperPolster
       // Die Kante trägt „gescheitert“ zusätzlich zum Wortlaut (WCAG 1.4.1), wie die Rahmengrenze.
-      style={{ ...IM_RASTER, boxShadow: `inset 3px 0 0 0 ${rollen.alarm}`, ...stil }}
+      style={{ ...IM_RASTER, boxShadow: innenkante(rollen.alarm), ...stil }}
     >
       <div
         data-lfh="kachelgrenze"
         style={{ display: 'flex', flexDirection: 'column', gap: t.marginXS }}
       >
         <div style={{ ...schriftStil('seitentitel'), color: rollen.text }}>
-          {KACHELGRENZE_TITEL}
+          <span {...stattKante('alarm')}>{KACHELGRENZE_TITEL}</span>
         </div>
         <p style={{ margin: 0, ...schriftStil('text'), lineHeight: 1.5, color: rollen.text2 }}>
           Der Fehler wurde gemeldet.

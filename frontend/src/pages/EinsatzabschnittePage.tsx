@@ -80,6 +80,8 @@ import { modulName } from '../einsatz/modulRegistry';
 import { ZugPointerSensor } from '../components/zugPointerSensor';
 import { MenueAusloeser } from '../components/MenueAusloeser';
 import { Filterhinweis, Sammelbanner } from '../components/instrument';
+import { GesetzteWahlen } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { useGehaltenerBaum } from '../components/organigramm/useGehaltenerBaum';
 import { wartendText } from '../components/organigramm/baumSchleuse';
@@ -163,8 +165,11 @@ function buildBaum(
     return {
       key: a.id,
       title: ziehbar ? (
-        <DropKnoten abschnitt={a} abschnitte={abschnitte}>
-          <DragHandle daten={{ art: 'abschnitt', id: a.id, name: a.name }} />
+        <DropKnoten
+          abschnitt={a}
+          abschnitte={abschnitte}
+          griff={<DragHandle daten={{ art: 'abschnitt', id: a.id, name: a.name }} />}
+        >
           {inhalt}
         </DropKnoten>
       ) : (
@@ -268,6 +273,7 @@ export default function EinsatzabschnittePage() {
   // Ansicht, ein Einzel-Deeplink und ein neu angelegter Abschnitt heben die Eingrenzung auf.
   const [nur, setNur] = useAdressWahl('nur', ABSCHNITTE_NUR_ERLAUBT);
   const eingrenzung = ansicht === 'gliederung' ? nur : undefined;
+  const isHandy = useHandyRahmen() !== null;
   const selectAnsicht = (neu: AbschnitteAnsicht) => {
     setzeAnsicht(neu);
     setNur(undefined);
@@ -950,12 +956,14 @@ export default function EinsatzabschnittePage() {
             wert={ansicht}
             onWechsel={selectAnsicht}
           />
-          {darfSchreiben && (
-            <Button type="primary" onClick={openAnlegen}>
-              Abschnitt anlegen
-            </Button>
-          )}
         </>
+      }
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={openAnlegen}>
+            Abschnitt anlegen
+          </Button>
+        )
       }
       hinweis={
         // Nur gesetzt, wenn er Inhalt hat: ein leerer Slot hielte Abstand frei. Das Rückgängig aus
@@ -974,11 +982,17 @@ export default function EinsatzabschnittePage() {
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Abschnitt" />
       {eingrenzung != null && (
         <div style={{ marginBottom: token.marginSM }}>
-          <Filterhinweis
-            merkmale={['kritisch']}
-            onZuruecksetzen={() => setNur(undefined)}
-            dinge="Abschnitten"
-          />
+          {isHandy ? (
+            <GesetzteWahlen
+              gesetzt={[{ text: 'Nur kritisch', onAufheben: () => setNur(undefined) }]}
+            />
+          ) : (
+            <Filterhinweis
+              merkmale={['kritisch']}
+              onZuruecksetzen={() => setNur(undefined)}
+              dinge="Abschnitten"
+            />
+          )}
         </div>
       )}
       {ansicht === 'organigramm' ? (
@@ -1089,7 +1103,11 @@ export default function EinsatzabschnittePage() {
                         data-lfh="gliederung-stand"
                         style={{
                           height: token.controlHeight + 2 * token.paddingXS + 2,
-                          marginBottom: token.marginXS,
+                          // Die Höhe ist am Handy Luft genug: ohne Polster darüber und Abstand darunter
+                          // steht der erste Abschnitt unter 300 px. Der Rahmen des Banners fällt auf
+                          // die Linie des Kopfs.
+                          marginTop: isHandy ? -token.padding - 1 : undefined,
+                          marginBottom: isHandy ? 0 : token.marginXS,
                           display: 'flex',
                         }}
                       >

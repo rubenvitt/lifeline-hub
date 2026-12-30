@@ -365,9 +365,9 @@ export default function EinsatzakteDruckPage() {
               Anhänge und Tabellen (ZIP)
             </Button>
           )}
-          {freigabe && !keinZugriff && <DruckKnopf typ="primary" gesperrt={!bereit} />}
         </>
       }
+      haupt={freigabe && !keinZugriff && <DruckKnopf typ="primary" gesperrt={!bereit} />}
     >
       {inhalt}
     </EinsatzSeite>

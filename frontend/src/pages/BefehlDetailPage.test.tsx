@@ -4,12 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
+import { Fragment } from 'react';
 import BefehlDetailPage from './BefehlDetailPage';
 import { AuthProvider } from '../auth/AuthContext';
 import * as befehleApi from '../api/befehle';
 import * as einsaetzeApi from '../api/einsaetze';
 import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
 import { einsatzKeys } from '../api/queryKeys';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite } from '../test/viewport';
 import { ApiError } from '../api/client';
 import { http, HttpResponse } from 'msw';
@@ -28,7 +30,7 @@ const einsatz = {
   meine_rechte: rechteFuer('einsatzleitung'),
 };
 
-function renderAt(bid: number | string) {
+function renderAt(bid: number | string, isHandyRahmen = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
     [
@@ -38,11 +40,14 @@ function renderAt(bid: number | string) {
     ],
     { initialEntries: ['/einsaetze/1/auftraege', `/einsaetze/1/auftraege/befehle/${bid}`] },
   );
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   const ergebnis = render(
     <QueryClientProvider client={qc}>
       <AntApp>
         <AuthProvider>
-          <RouterProvider router={router} />
+          <Rahmen>
+            <RouterProvider router={router} />
+          </Rahmen>
         </AuthProvider>
       </AntApp>
     </QueryClientProvider>,
@@ -751,6 +756,16 @@ describe('BefehlDetailPage — verankerte Aktionsleiste (LFH-465)', () => {
     expect(block).not.toBeNull();
     expect(block).toContainElement(freigeben);
     expect(block).toHaveStyle({ position: 'sticky', bottom: '0px' });
+  });
+
+  it('am Handy im neuen Rahmen steht „Freigeben“ in dessen Platz, der Rest in der Leiste', async () => {
+    setzeViewportBreite(390);
+    renderAt(7, true);
+    const freigeben = await screen.findByRole('button', { name: 'Freigeben' });
+    expect(screen.getByTestId('haupt-platz')).toContainElement(freigeben);
+    expect(aktionsblock()).toContainElement(
+      screen.getByRole('button', { name: 'Entwurf speichern' }),
+    );
   });
 
   it('lässt die Aktionen ab `lg` im Kopf stehen — dort ist nichts verankert', async () => {

@@ -768,6 +768,17 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
           pzc_liste: null,
           pzc_dringlichkeit_aus_sk: true,
           client_id: expect.any(String),
+          // Der Stand beim Öffnen (LLH-2744): noch keiner.
+          erwartet: {
+            prioritaet: null,
+            art: null,
+            fachrichtung: null,
+            pzc_indikation: null,
+            pzc_liste: null,
+            pzc_dringlichkeit: null,
+            pzc_dringlichkeit_aus_sk: false,
+            zielklinik: null,
+          },
         },
       },
     ]);
@@ -794,7 +805,57 @@ describe('Patientenkopf — Transport, Maßnahme, PAT und Kontamination (D14)', 
       pzc_liste: null,
       pzc_dringlichkeit_aus_sk: true,
       client_id: expect.any(String),
+      erwartet: expect.objectContaining({ prioritaet: 'dringlich', art: 'liegend' }),
     });
+  });
+
+  it('fragt, wenn ein anderer dieselbe Angabe geändert hat; Escape lässt das Paneel offen, Verwerfen sendet nichts (LLH-2744)', async () => {
+    let versuche = 0;
+    server.use(
+      http.post('/api/incidents/1/persons/10/transport', async ({ request }) => {
+        versuche += 1;
+        gesendet.push({ pfad: 'transport', body: await request.json() });
+        return HttpResponse.json(
+          { error: 'Der Datensatz wurde zwischenzeitlich geändert.', grund: 'veraltet' },
+          { status: 409 },
+        );
+      }),
+      // Inzwischen: Priorität „normal“ und eine Zielklinik aus der Anmeldung.
+      http.get('/api/incidents/1/persons/10', () =>
+        HttpResponse.json({
+          ...basis,
+          ...vollerKern,
+          transport_prioritaet: 'normal',
+          transport_zielklinik: 'Klinikum Nord',
+        }),
+      ),
+    );
+    const { kopf } = zeige(vollerKern);
+    await userEvent.click(within(kopf).getByRole('button', { name: 'Transport bearbeiten' }));
+    const paneel = screen.getByRole('region', { name: 'Transport festlegen' });
+    const prio = within(paneel).getByRole('radiogroup', { name: 'Priorität' });
+    await userEvent.click(within(prio).getByRole('radio', { name: 'sofort' }));
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+
+    const dialog = await screen.findByRole('dialog');
+    // Nur die strittige Angabe; die Zielklinik der Anmeldung übernimmt der Server still.
+    expect(dialog).toHaveTextContent(/Transport inzwischen: „Priorität normal“/);
+    await act(async () => {
+      await userEvent.keyboard('{Escape}');
+    });
+    // Escape entscheidet nichts: das Paneel bleibt mit der Eingabe offen.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole('region', { name: 'Transport festlegen' })).toBeInTheDocument();
+    expect(within(prio).getByRole('radio', { name: 'sofort' })).toBeChecked();
+
+    await userEvent.click(within(paneel).getByRole('button', { name: 'Transport festlegen' }));
+    await waitFor(() => expect(versuche).toBe(2));
+    const verwerfen = await screen.findAllByRole('button', { name: 'Verwerfen und neu laden' });
+    await userEvent.click(verwerfen[verwerfen.length - 1]);
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Transport festlegen' })).toBeNull(),
+    );
+    expect(versuche).toBe(2);
   });
 
   it('bildet den PZC im Paneel: Indikation aus der Liste, gesperrte Dringlichkeiten (LLH-2550)', async () => {

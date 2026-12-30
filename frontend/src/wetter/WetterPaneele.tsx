@@ -23,6 +23,8 @@
  * Kein Paneel trägt einen Fuß mit Quellenangabe: die Quellen nennt EINE Zeile am Seitenende
  * ({@link Quellenzeile}), ohne die Namen der Datenprodukte.
  */
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
 import type { WetterAktuell, WetterAnzeige, WetterOrt, WetterWarnung } from '../api/types';
@@ -71,6 +73,7 @@ import {
   wetterSymbolWort,
   zahlText,
 } from './wetterText';
+import { innenkante, stattKante } from '../theme/randkante';
 
 const QUELLE_WETTER = 'Datenbasis: Deutscher Wetterdienst, bezogen über Bright Sky';
 const QUELLE_PEGEL = 'Wasserstände: PEGELONLINE';
@@ -142,10 +145,13 @@ function StandHinweis({
           ...polster,
           display: 'grid',
           gap: token.marginXXS,
-          boxShadow: `inset 3px 0 0 ${rollen.achtung}`,
+          boxShadow: innenkante(rollen.achtung),
         }}
       >
-        <b style={{ ...schriftStil('text'), fontWeight: 700, color: rollen.achtungText }}>
+        <b
+          {...stattKante('achtung')}
+          style={{ ...schriftStil('text'), fontWeight: 700, color: rollen.achtungText }}
+        >
           {STAND_UNBEKANNT}
         </b>
         <Textstufe stufe="textKlein" ton="text2">
@@ -189,6 +195,7 @@ function WarnungEintrag({
   warnzelle?: string | null;
 }) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
   const [offen, setOffen] = useState(false);
   const textId = useId();
   const d = dwdWarnstufe[w.stufe];
@@ -242,8 +249,15 @@ function WarnungEintrag({
       >
         {abgelaufen && endeZeit
           ? `${endeWort} um ${standZeit(endeZeit, jetzt, konv)}`
-          : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
-        {andereZelle && ` · für ${andereZelle}`}
+          : isRuhig
+            ? warnZeitraum(w.beginn, w.ende, jetzt, konv).replace(' · ', ' ')
+            : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
+        {andereZelle && (
+          <Kette>
+            {' · für '}
+            <Wortlaut>{andereZelle}</Wortlaut>
+          </Kette>
+        )}
       </span>
       {hatText && (
         <span>
@@ -519,7 +533,7 @@ function Messwerte({ a }: { a: WetterAktuell }) {
     <div style={{ display: 'grid', gap: token.marginSM, padding: token.padding }}>
       {/* Vier in einer Reihe, unter md zwei mal zwei. Fest statt nach Breite: dort stünden vier
           Werte bei mittlerer Breite 3 + 1 mit leerer Zelle. */}
-      <Kennzahlenband beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
+      <Kennzahlenband alsInhalt beschriftung="Messwerte" spalten={istSchmal ? 2 : 4}>
         <Kennzahl
           titel="Temperatur"
           wert={zahlText(a.temperatur_c, 1)}
@@ -620,7 +634,7 @@ export function Quellenzeile({ mitPegel }: { mitPegel: boolean }) {
   return (
     <div data-lfh="wetter-quellen" style={{ paddingInline: token.padding }}>
       <Textstufe stufe="textKlein" ton="gedaempft">
-        {[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}
+        <Kette>{[QUELLE_WETTER, mitPegel ? QUELLE_PEGEL : null].filter(Boolean).join(' · ')}</Kette>
       </Textstufe>
     </div>
   );

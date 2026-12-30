@@ -39,6 +39,7 @@ import {
   Status,
   useRollen,
   Zeitachseneintrag,
+  useTrenner,
 } from '../components/instrument';
 import { zeitachsenAufbau } from '../components/instrument/Zeitachseneintrag';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -1186,6 +1187,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
   form,
 }: ZeilenProps) {
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const { konventionen, serverText } = useAnzeigeKonventionen();
   // EINE Liste für ⋮, Knöpfe und Kontextmenü (LLH-1597, `etb/zeilenAktionen.ts`); was die Zeile
   // nicht zeigt (Vermerke, Verfasser), steht dahinter (`zeilenZusatz`).
@@ -1579,7 +1581,7 @@ const EtbZeitachsenZeile = memo(function EtbZeitachsenZeile({
       toenung={ei.typ === 'berichtigung' ? 'berichtigung' : undefined}
       leise={ei.typ === 'system'}
       hinweis={eintragsHinweis(ei)}
-      verfasser={verfasserText(ei)}
+      verfasser={verfasserText(ei, trenner)}
       weg={ei.meldeweg ? MELDEWEG_LABEL[ei.meldeweg] : undefined}
     >
       <EtbInhalt

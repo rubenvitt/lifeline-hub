@@ -1,4 +1,5 @@
 import { useId, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import { useTrenner } from './instrument/kette';
 import { useRollen } from './instrument/rollenwerte';
 import { formatGroesse } from '../karten/formatGroesse';
 import {
@@ -136,6 +137,7 @@ export default function DownloadAnker({
   vorschauKennung,
 }: Props) {
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   // Das `aria-label` ersetzt den Inhalt im zugänglichen Namen; die Zusatzzeile (wer, wann) bleibt
   // über `aria-describedby` erreichbar. Ohne `aria-label` steht sie ohnehin im Namen.
   const zusatzId = useId();
@@ -152,7 +154,7 @@ export default function DownloadAnker({
         <span data-lfh="download-anker-name">{text ?? dateiname}</span>
         {groesse != null && (
           <span style={{ fontWeight: 'normal', color: rollen.text2 }}>
-            {' · '}
+            {trenner}
             {formatGroesse(groesse)}
           </span>
         )}

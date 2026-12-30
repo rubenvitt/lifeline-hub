@@ -730,7 +730,7 @@ export default function KraefteuebersichtPage() {
         }
         dataUpdatedAt={datenstand}
         weitere={{ name: 'Weitere Aktionen zu den Kräften', eintraege: nebenwege }}
-        aktionen={
+        aktionen={(haupt) => (
           <Knopfreihe className="kraefte-no-print">
             <Segmentleiste<AnsichtWahl>
               beschriftung="Ansicht"
@@ -752,24 +752,28 @@ export default function KraefteuebersichtPage() {
                 { wert: 'verlauf', label: 'Verlauf' },
               ]}
             />
-            {darfEinheiten && (
-              <Button
-                type="primary"
-                icon={
-                  <span aria-hidden style={{ display: 'inline-flex' }}>
-                    <IconPlus />
-                  </span>
-                }
-                disabled={einheitenGesperrt}
-                title={einheitenGesperrt ? KEINE_BERECHTIGUNG : undefined}
-                // Der Dialog fragt hier (LLH-2542); danach öffnet der Arbeitsplatz der neuen Einheit.
-                onClick={() => setBildenOffen(true)}
-              >
-                Einheit bilden
-              </Button>
-            )}
+            {haupt}
           </Knopfreihe>
+        )}
+        haupt={
+          darfEinheiten && (
+            <Button
+              type="primary"
+              icon={
+                <span aria-hidden style={{ display: 'inline-flex' }}>
+                  <IconPlus />
+                </span>
+              }
+              disabled={einheitenGesperrt}
+              title={einheitenGesperrt ? KEINE_BERECHTIGUNG : undefined}
+              // Der Dialog fragt hier (LLH-2542); danach öffnet der Arbeitsplatz der neuen Einheit.
+              onClick={() => setBildenOffen(true)}
+            >
+              Einheit bilden
+            </Button>
+          )
         }
+        isHauptImKopf={einheitenGesperrt}
       >
         {/* ── Druckkopf ── Einsatz und Stand; am Schirm verborgen. */}
         <Druckkopf

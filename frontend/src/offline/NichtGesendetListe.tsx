@@ -14,6 +14,7 @@ import {
 } from './queue';
 import { aktuelleSpeicherKennung } from '../auth/identitaet';
 import { ANLIEGEN_LABEL } from '../infotelefon/labels';
+import { kanteneinzug, randkante, stattKante } from '../theme/randkante';
 
 /** „Erinnerung erledigt: <Titel>“ bzw. „… erübrigt: …“ (LLH-2495); „quittiert“ heißt in der
  *  Oberfläche „Erübrigt“. */
@@ -159,12 +160,14 @@ export default function NichtGesendetListe({
       aria-label="Nicht gesendet"
       data-lfh="nicht-gesendet"
       style={{
-        borderInlineStart: `3px solid ${token.colorWarning}`,
-        paddingInlineStart: token.paddingSM,
+        borderInlineStart: randkante(token.colorWarning),
+        paddingInlineStart: kanteneinzug(token.paddingSM),
         color: rollen.text2,
       }}
     >
-      <Typography.Text strong>Nicht gesendet</Typography.Text>
+      <Typography.Text strong {...stattKante('achtung')}>
+        Nicht gesendet
+      </Typography.Text>
       <ul style={{ listStyle: 'none', margin: `${token.marginXS}px 0`, padding: 0 }}>
         {zeilen.map((z) => (
           <li key={z.schluessel}>

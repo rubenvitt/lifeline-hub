@@ -81,7 +81,8 @@
 .markdown blockquote {
   margin: 0.75em 0;
   padding: 2px var(--lfh-luft-4);
-  border-left: 3px solid var(--md-akzent);
+  /* Im neuen Einsatzrahmen eine neutrale Haarlinie (`theme/randkante.ts`). */
+  border-left: var(--lfh-randkante-zitat, 3px solid var(--md-akzent));
   color: var(--lfh-text-2);
 }
 

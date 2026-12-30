@@ -119,10 +119,12 @@ export default function PersonDruckPage() {
               Neu laden
             </Button>
           )}
-          {!isOhneDruck && (
-            <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
-          )}
         </>
+      }
+      haupt={
+        !isOhneDruck && (
+          <DruckKnopf typ="primary" gesperrt={!druckQuery.isSuccess || druckQuery.isFetching} />
+        )
       }
     >
       {status === 403 ? (

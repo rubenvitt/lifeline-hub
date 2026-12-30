@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { versalStil } from '../theme/randkante';
 import { useThemeMode } from '../theme/ThemeModeProvider';
 import { farbenDunkel, farbenHell, schrift, schriftskala, type Farbrollen } from '../theme/tokens';
 
@@ -30,8 +31,7 @@ export function augenbraueStil(farbe: string): CSSProperties {
     fontFamily: schrift[stufe.familie],
     fontSize: stufe.groesse,
     fontWeight: stufe.gewicht,
-    letterSpacing: stufe.sperrung,
-    textTransform: 'uppercase',
+    ...versalStil(stufe.sperrung),
     color: farbe,
   };
 }
