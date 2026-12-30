@@ -61,7 +61,7 @@ impl Rueckmeldungen {
 /// Die Personalverfügbarkeit einer Divera-Einheit als Zahl (LLH-2739).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[schema(as = DiveraVerfuegbarkeit)]
-pub struct Verfuegbarkeit {
+pub struct Personalverfuegbarkeit {
     /// Je Verfügbarkeitsstatus in der Reihenfolge der Einheit.
     pub status: Vec<Zahl>,
     /// Aufschlüsselung des ersten Status nach Qualifikation, nur Einträge über 0. Für die übrigen
@@ -73,9 +73,9 @@ pub struct Verfuegbarkeit {
     pub geaendert_at: String,
 }
 
-impl Verfuegbarkeit {
+impl Personalverfuegbarkeit {
     /// Dieselben Zahlen, gleich welcher Zeitpunkt.
-    pub fn gleiche_zahlen(&self, andere: &Verfuegbarkeit) -> bool {
+    pub fn gleiche_zahlen(&self, andere: &Personalverfuegbarkeit) -> bool {
         self.status == andere.status && self.qualifikationen == andere.qualifikationen
     }
 }
@@ -299,7 +299,7 @@ fn quali_zahlen(v: &Value) -> BTreeMap<i64, i64> {
 /// nach Status-ID, wiederum getrennt nach Qualifikation“) aus `data.monitor` einer
 /// `pull/all`-Antwort. `monitor.2` und `monitor.3` (IDs und Namen) liest es nie. `None`, wenn
 /// nichts Zählbares darin steht.
-pub fn verfuegbarkeit(monitor: &Value, namen: &Namen) -> Option<Verfuegbarkeit> {
+pub fn verfuegbarkeit(monitor: &Value, namen: &Namen) -> Option<Personalverfuegbarkeit> {
     let roh = monitor.get("1")?;
     // Der Swagger nennt `monitor.1` einen Text; dann steht das Objekt als JSON darin.
     let geparst;
@@ -344,7 +344,7 @@ pub fn verfuegbarkeit(monitor: &Value, namen: &Namen) -> Option<Verfuegbarkeit> 
             })
         })
         .unwrap_or_default();
-    Some(Verfuegbarkeit {
+    Some(Personalverfuegbarkeit {
         status,
         qualifikationen,
         geaendert_at: String::new(),
@@ -357,7 +357,7 @@ pub struct PullUngueltig;
 
 /// Liest aus einer `pull/all`-Antwort nur `cluster` (Namen) und `monitor` (Verfügbarkeit); alles
 /// andere bleibt ungelesen.
-pub fn aus_pull(antwort: &[u8]) -> Result<(Namen, Option<Verfuegbarkeit>), PullUngueltig> {
+pub fn aus_pull(antwort: &[u8]) -> Result<(Namen, Option<Personalverfuegbarkeit>), PullUngueltig> {
     let wurzel: Value = serde_json::from_slice(antwort).map_err(|_| PullUngueltig)?;
     if wurzel.get("success").and_then(Value::as_bool) != Some(true) {
         return Err(PullUngueltig);

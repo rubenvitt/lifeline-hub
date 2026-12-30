@@ -4463,6 +4463,8 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("aehnlich_id", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("letzte_sequence", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("meldungen_anzahl", Strategie::ZeileLoeschen, Z_EINSATZ),
+            // Rückmeldungen aus Divera, nur Zahlen (0509).
+            scrub("rueckmeldungen", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("einsatz_id", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("entschieden_von", Strategie::ZeileLoeschen, Z_EINSATZ),
             scrub("entschieden_at", Strategie::ZeileLoeschen, Z_EINSATZ),
