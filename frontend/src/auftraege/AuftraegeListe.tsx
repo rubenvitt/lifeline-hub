@@ -741,7 +741,8 @@ export default function AuftraegeListe({
           display: 'flex',
           flexWrap: 'wrap',
           gap: token.marginSM,
-          marginBottom: token.margin,
+          // Am Handy steht so der erste Auftrag unter 300 px (`lebenslinie/AGENTS.md`, „Am Handy“).
+          marginBottom: isHandy ? token.marginSM : token.margin,
           alignItems: 'center',
         }}
       >

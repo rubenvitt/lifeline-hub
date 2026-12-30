@@ -183,6 +183,92 @@ export async function saeLage(page: Page): Promise<Lage> {
   return { einsatzId, konten, raum, uhs, tier, person, schaden, einheit, bericht };
 }
 
+/**
+ * Füllt die Listen, die `saeLage` leer lässt, je mit einem Eintrag. Läuft direkt nach `saeLage`: Die
+ * Sitzung steht dann auf einem Konto der Einsatzleitung.
+ */
+export async function saeListen(page: Page, { einsatzId, einheit }: Lage) {
+  const basis = `/api/incidents/${einsatzId}`;
+  const sende = async (pfad: string, data: unknown) => {
+    const antwort = await page.request.post(`${basis}/${pfad}`, { data });
+    expect(antwort.ok(), `${pfad}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
+    return ((await antwort.json()) as { id: number }).id;
+  };
+  await sende('material', { adhoc: { bezeichnung: 'Wolldecke' }, menge: 5, art: 'verbrauchsgut' });
+  // Eine Marke für den Überblick.
+  await sende('reminders', {
+    titel: 'Lagemeldung an die Leitstelle',
+    faellig_at: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
+  });
+  await sende('personnel', { adhoc: { name: 'Mustermann, Max' } });
+  await sende('vehicles', {
+    adhoc: { funkrufname: 'Rotkreuz Musterstadt 1/83-1', kennzeichen: 'MU-RK 831' },
+  });
+  await sende('care/positions', {
+    bezeichnung: 'Gesamtschule',
+    art: 'notunterkunft',
+    kapazitaet_personen: 80,
+  });
+  await sende('evacuation/districts', {
+    bezeichnung: 'Uferstraße 12–40',
+    plan_personen: 640,
+    plan_erhebung: 'geschaetzt',
+  });
+  const stunde = 3_600_000;
+  const fenster = await sende('catering/time-slots', {
+    bezeichnung: 'Mittag Deich',
+    von_at: new Date(Date.now() - stunde).toISOString(),
+    bis_at: new Date(Date.now() + stunde).toISOString(),
+    bedarf_kraefte: 30,
+    bedarf_betreute: 10,
+    sonderkost: {},
+  });
+  await sende(`catering/time-slots/${fenster}/distributions`, { menge: 20, sonderkost: {} });
+  await sende('resource-requests', {
+    art: 'Sandsäcke',
+    anzahl: 2000,
+    adressat_kategorie: 'leitstelle',
+  });
+  await sende('reliefs', { einheit_id: einheit, rhythmus_minuten: 360 });
+  await sende('orders', { vorlage: 'befehl_lad', titel: 'Befehl an Abschnitt Unterstadt' });
+  await sende('zones', {
+    typ: 'gefahrengebiet',
+    geometrie_typ: 'Polygon',
+    geometrie: JSON.stringify({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [10.0, 50.0],
+          [10.01, 50.0],
+          [10.01, 50.01],
+          [10.0, 50.0],
+        ],
+      ],
+    }),
+    label: 'Unterstadt',
+  });
+  const gebiete = await page.request.get(`${basis}/hazard-areas`);
+  const [gebiet] = (await gebiete.json()) as { id: number }[];
+  const wertung = await page.request.put(`${basis}/hazard-areas/${gebiet.id}/matrix/rating`, {
+    data: {
+      gefahrentyp: 'ertrinken',
+      schutzobjekt: 'menschen',
+      warnstufe: 'hoch',
+      beschreibung: null,
+      gemeldet_von: null,
+    },
+  });
+  expect(wertung.ok(), `rating: ${wertung.status()} ${await wertung.text()}`).toBe(true);
+  const dokument = await page.request.post(`${basis}/documents`, {
+    multipart: {
+      datei: { name: 'deichplan.txt', mimeType: 'text/plain', buffer: Buffer.from('Deichplan') },
+      titel: 'Deichplan Musterstadt',
+      kategorie: 'sonstiges',
+    },
+  });
+  expect(dokument.ok(), `documents: ${dokument.status()} ${await dokument.text()}`).toBe(true);
+}
+
 /** Wartet, bis die Seite ihre Daten zeigt: Der leere Rahmen läuft nirgends über. */
 export async function seiteSteht(page: Page, { anker }: Seite, oberflaeche: Oberflaeche) {
   await expect(page.locator('[data-lfh="ll-rahmen-kopf"]')).toHaveCount(

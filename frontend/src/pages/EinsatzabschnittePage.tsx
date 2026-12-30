@@ -1103,7 +1103,11 @@ export default function EinsatzabschnittePage() {
                         data-lfh="gliederung-stand"
                         style={{
                           height: token.controlHeight + 2 * token.paddingXS + 2,
-                          marginBottom: token.marginXS,
+                          // Die Höhe ist am Handy Luft genug: ohne Polster darüber und Abstand darunter
+                          // steht der erste Abschnitt unter 300 px. Der Rahmen des Banners fällt auf
+                          // die Linie des Kopfs.
+                          marginTop: isHandy ? -token.padding - 1 : undefined,
+                          marginBottom: isHandy ? 0 : token.marginXS,
                           display: 'flex',
                         }}
                       >

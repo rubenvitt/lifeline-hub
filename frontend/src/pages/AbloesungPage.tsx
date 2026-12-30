@@ -84,6 +84,7 @@ import SchichtplanEinlesen from '../abloesung/schichtplan/SchichtplanEinlesen';
 import { isNichtGeladen, ohneStand as abrufOhneStand } from '../api/abrufZustand';
 import { Sammelbanner, sammelbannerKurz, Segmentleiste, useRollen } from '../components/instrument';
 import { useViewport } from '../components/useViewport';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { freigabeVon, istKeyFreigegeben } from '../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben, darfZielmodulSchreiben } from '../einsatz/schreibrecht';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
@@ -196,6 +197,7 @@ export default function AbloesungPage() {
   const { token } = useRollen();
   const jetzt = useUhr();
   const { istSchmal } = useViewport();
+  const isHandy = useHandyRahmen() !== null;
 
   const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -896,6 +898,20 @@ export default function AbloesungPage() {
     setAnsicht(w);
   };
 
+  const istAnsichtImKopf = isHandy && istSchmal;
+  const ansichtWahl = istSchmal && (
+    <Segmentleiste
+      beschriftung="Ansicht"
+      wert={wirksam === 'plan' ? 'plan' : 'schichten'}
+      onWechsel={(w) => wechsleAnsicht(w === 'plan' ? 'plan' : 'laufend')}
+      optionen={[
+        { wert: 'schichten', label: 'Schichten' },
+        { wert: 'plan', label: 'Plan' },
+      ]}
+      style={istAnsichtImKopf ? undefined : { marginBottom: token.margin }}
+    />
+  );
+
   return (
     <EinsatzSeite
       titel="Ablösung"
@@ -905,7 +921,13 @@ export default function AbloesungPage() {
       meta={
         laufendQuery.data != null &&
         !(laufende.length === 0 && wirksam === 'laufend' && anfangsHauptweg)
-          ? `${laufende.length} laufend · ${faellig} fällig${ohneZahl ? ` · ${ohneZahl} ohne Schicht` : ''}`
+          ? // Im Kopf am Handy ist neben der Ansicht oft nur für den ersten Teil Platz: Was drängt, vorn.
+            [
+              ...(istAnsichtImKopf && faellig > 0
+                ? [`${faellig} fällig`, `${laufende.length} laufend`]
+                : [`${laufende.length} laufend`, `${faellig} fällig`]),
+              ...(ohneZahl ? [`${ohneZahl} ohne Schicht`] : []),
+            ].join(' · ')
           : undefined
       }
       metaPlatzhalter="0 laufend · 0 fällig"
@@ -951,6 +973,7 @@ export default function AbloesungPage() {
           </Button>
         )
       }
+      aktionen={istAnsichtImKopf && ansichtWahl}
       isHauptImKopf={!darfSchreiben || einheitenGesperrt}
       neueZeile={
         darfSchreiben && einheitenFrei && wirksam !== 'plan' ? () => oeffneBeginnen() : undefined
@@ -970,20 +993,10 @@ export default function AbloesungPage() {
     >
       {/* Auf dem Handschirm trüge die Werkzeugzeile neben vier Segmenten kein Banner mehr (im
           Handschuh-Betrieb füllen vier allein die Zeile, LLH-1554). Dort wählt eine eigene Leiste
-          darüber zwischen den Schichten und dem Plan; die Werkzeugzeile bleibt wie bisher. */}
+          darüber zwischen den Schichten und dem Plan; die Werkzeugzeile bleibt wie bisher. Im neuen
+          Rahmen steht sie im Kopf, der dort nur eine Zeile ist: So beginnt die Liste höher. */}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Schicht" />
-      {istSchmal && (
-        <Segmentleiste
-          beschriftung="Ansicht"
-          wert={wirksam === 'plan' ? 'plan' : 'schichten'}
-          onWechsel={(w) => wechsleAnsicht(w === 'plan' ? 'plan' : 'laufend')}
-          optionen={[
-            { wert: 'schichten', label: 'Schichten' },
-            { wert: 'plan', label: 'Plan' },
-          ]}
-          style={{ marginBottom: token.margin }}
-        />
-      )}
+      {!istAnsichtImKopf && ansichtWahl}
       {/* Die Werkzeugzeile: immer gerendert (auf dem Handschirm außer im Plan), `nowrap`,
           Mindesthöhe = Steuerhöhe + 2 px Rahmen (Segmentleiste und Banner tragen beide einen
           1-px-Rand). Das Banner ändert ihre Höhe nicht, also verschiebt es keine Karte. */}

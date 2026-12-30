@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
-import { saeLage, SEITEN, seitenPfad, type Lage } from './handy-seiten-kern';
+import { saeLage, saeListen, SEITEN, seitenPfad, type Lage } from './handy-seiten-kern';
 import { anmeldenAls } from './rollen-kern';
 import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 
@@ -17,38 +17,7 @@ let lage: Lage;
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   lage = await saeLage(page);
-  const sende = async (pfad: string, data: unknown) => {
-    const antwort = await page.request.post(`/api/incidents/${lage.einsatzId}/${pfad}`, { data });
-    expect(antwort.ok(), `${pfad}: ${antwort.status()} ${await antwort.text()}`).toBe(true);
-    return ((await antwort.json()) as { id: number }).id;
-  };
-  await sende('material', { adhoc: { bezeichnung: 'Wolldecke' }, menge: 5, art: 'verbrauchsgut' });
-  // Eine Marke für den Überblick.
-  await sende('reminders', {
-    titel: 'Lagemeldung an die Leitstelle',
-    faellig_at: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
-  });
-  await sende('personnel', { adhoc: { name: 'Mustermann, Max' } });
-  await sende('care/positions', {
-    bezeichnung: 'Gesamtschule',
-    art: 'notunterkunft',
-    kapazitaet_personen: 80,
-  });
-  await sende('evacuation/districts', {
-    bezeichnung: 'Uferstraße 12–40',
-    plan_personen: 640,
-    plan_erhebung: 'geschaetzt',
-  });
-  const stunde = 3_600_000;
-  const fenster = await sende('catering/time-slots', {
-    bezeichnung: 'Mittag Deich',
-    von_at: new Date(Date.now() - stunde).toISOString(),
-    bis_at: new Date(Date.now() + stunde).toISOString(),
-    bedarf_kraefte: 30,
-    bedarf_betreute: 10,
-    sonderkost: {},
-  });
-  await sende(`catering/time-slots/${fenster}/distributions`, { menge: 20, sonderkost: {} });
+  await saeListen(page, lage);
   await page.close();
 });
 
