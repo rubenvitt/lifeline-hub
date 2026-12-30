@@ -132,6 +132,49 @@ for (const { width, height } of SCHIRME.slice(0, 2))
     expect(gemessen.length, gemessen.join(', ')).toBeGreaterThan(20);
   });
 
+test('am schmalsten Handy mit Handschuh liegt keine Taste über der nächsten, und kein Wort zerfällt', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const s of SEITEN)
+    await test.step(s.name, async () => {
+      await ladeInDichte(page, seitenPfad(s, lage), 'handschuh');
+      await seiteSteht(page, s, 'neu');
+      const befunde = await page.evaluate(() => {
+        const tasten = [
+          ...document.querySelectorAll<HTMLElement>(
+            '.ll-ort :is(button, a), .ll-rahmen-unten :is(button, a)',
+          ),
+        ].filter((e) => e.checkVisibility({ visibilityProperty: true }));
+        const name = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim();
+        const r = tasten.map((e) => e.getBoundingClientRect());
+        const gefunden: string[] = [];
+        tasten.forEach((a, i) => {
+          tasten.slice(i + 1).forEach((b, j) => {
+            const [x, y] = [r[i], r[i + 1 + j]];
+            const breit = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+            const hoch = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+            if (breit > 1 && hoch > 1)
+              gefunden.push(`${name(a)} über ${name(b)} (${Math.round(breit)} px)`);
+          });
+          // Ein Wort in zwei Zeilen: Der Bereich um das Wort hat dann zwei Höhen.
+          const texte = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+          for (let t = texte.nextNode(); t; t = texte.nextNode())
+            for (const wort of (t.textContent ?? '').matchAll(/[^\s/]+/g)) {
+              const um = document.createRange();
+              um.setStart(t, wort.index);
+              um.setEnd(t, wort.index + wort[0].length);
+              if (new Set([...um.getClientRects()].map((q) => Math.round(q.top))).size > 1)
+                gefunden.push(`zerfällt: ${wort[0]}`);
+            }
+        });
+        return gefunden;
+      });
+      expect.soft(befunde, s.name).toEqual([]);
+    });
+});
+
 test('mit Handschuh hochkant stehen Haupttaste, „Eintragen“ und „Bereiche“ in einer Reihe', async ({
   page,
 }) => {
