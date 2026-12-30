@@ -9,7 +9,12 @@
   background: var(--ll-blatt);
 }
 
-.ll-akte:focus-visible {
+/* Der Fokus steht beim Öffnen immer in ihr, der Rahmen nur, wo jemand mit der Tastatur arbeitet. */
+.ll-akte:focus {
+  outline: none;
+}
+
+[data-mit-tasten] .ll-akte:focus-visible {
   outline: 2px solid var(--ll-bedien);
   outline-offset: -2px;
 }
