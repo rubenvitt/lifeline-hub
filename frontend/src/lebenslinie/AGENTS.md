@@ -262,6 +262,26 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was jemand selbst bildet oder als eingetroffen meldet, steht sofort da und im Bild**
     (`useNeueEinheit`): auch wenn die Tafel gerade wartet, samt Klappe und Spalte. Der Fokus geht nur mit,
     wenn er sonst auf `body` läge.
+- **Die Akte einer Meldung** (`meldungen/`):
+  - **Unten der nächste Schritt** (`naechsterSchritt.ts`): am Handy und mit Handschuh höchstens zwei
+    Tasten, sonst drei; der Rest steht unter „Mehr“, nach der Häufigkeit. Bei jemand anderem in Arbeit
+    steht „Erledigt“ neben „Von S2 übernehmen“.
+  - **Folgen stehen offen im Inhalt und unter „Mehr“** (`MeldungTeile.tsx`): Über „Mehr“ allein kostete
+    jede einen Griff mehr. „Mehr“ klappt denselben Teil auf und stellt den Fokus hinein. „Auftrag
+    erteilen“ steht nicht im Inhalt, solange es unten steht.
+  - **Was daraus wurde**, nennt `Daraus.tsx` mit Verweis; zurücknehmen lässt sich nur das Verknüpfen und
+    das Lösen eines Auftrags. „Aus der Lage nehmen“ fragt und ist endgültig.
+  - **Der Server prüft beim Berichtigen und bei „In die Lage“ keinen gesehenen Stand:** Vor jedem
+    solchen Schreiben liest `useMeldungFolgen.ts` die Meldung frisch und hält an, wenn dieselbe Angabe
+    inzwischen anders ist (`AngabeKonflikt`, `LageKonflikt`). Neue Schreibwege gehen denselben Weg.
+  - **Nach „Auftrag erteilen“ geht der Status nur vorwärts:** auf `in_bearbeitung`, wenn die Antwort des
+    Servers weder `in_bearbeitung` noch `erledigt` nennt.
+  - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
+    `Rueckfrage`, die den Alarm nennt.
+  - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
+    Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Der Rahmen um die Akte steht nur bei Tastatur** (`data-mit-tasten` an `html`, `ausloeser.ts`): Den
+  Fokus bekommt sie immer, für das Vorleseprogramm.
 - **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten**, auch wo alle leer sind
   (`tafelPlan.ts`), und nennt am Rand, was noch kommt. Sie rollt von Halt zu Halt; wer zu einer Spalte
   oder einem Block darin führt, ruft `showSpalte`, nie nur `scrollIntoView`: Das endet zwischen zwei

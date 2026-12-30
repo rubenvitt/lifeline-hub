@@ -2,7 +2,7 @@
 titel: Meldungen
 gruppen: [alle, fuehrung]
 reihenfolge: 520
-quellen: [frontend/src/meldungen/AuftragVerknuepfenModal.tsx, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fachmodule/src/meldung/mod.rs, crates/lifeline-einsatz/src/meldung/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, src/routes/auftrag.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, crates/lifeline-einsatz/src/meldung/vorschlag.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/meldungen/AuftragVerknuepfenModal.tsx, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fachmodule/src/meldung/mod.rs, crates/lifeline-einsatz/src/meldung/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, src/routes/auftrag.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, crates/lifeline-einsatz/src/meldung/vorschlag.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/meldungen/InDieLage.tsx, frontend/src/lebenslinie/meldungen/Weitergeben.tsx, frontend/src/lebenslinie/meldungen/MeldungAngaben.tsx, frontend/src/lebenslinie/meldungen/MeldungTeile.tsx, frontend/src/lebenslinie/meldungen/MeldungAkte.tsx, frontend/src/lebenslinie/meldungen/Daraus.tsx, frontend/src/lebenslinie/meldungen/Erinnern.tsx, frontend/src/lebenslinie/meldungen/useMeldungFolgen.ts]
 ---
 
 ## Überblick
@@ -240,6 +240,34 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Die App meldet „Aus der Lage genommen“. Die Meldung fehlt danach in den Lagemeldungen und auf der
 Lagekarte; ihr Wortlaut bleibt. Eine Meldung der Art „Lagemeldung“ bietet den Punkt nicht an.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Für Einsatzverwaltung und
+Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldungen:
+
+1. Unter „Kommunikation“ „Meldungen“ öffnen. Oben steht, was zuerst zu tun ist. Eine Meldung wählen:
+   Sie öffnet sich neben der Liste, am Handy an deren Stelle, mit ganzem Wortlaut.
+2. Unten den nächsten Schritt wählen, etwa „Gelesen“, „Ich übernehme das“, „Empfang bestätigen“ oder
+   „Erledigt“. „Gelesen, nächste“ führt gleich zur nächsten ungelesenen.
+3. „In die Lage“ aufklappen, den Text kürzen, bei Bedarf einen „Ort“ eintragen, suchen oder auf der
+   Karte wählen, dann „In die Lage übernehmen“. Angefangenes bleibt stehen, auch wenn die Meldung
+   zwischendurch geschlossen wird; „Verwerfen“ leert es.
+4. Unter „Weitergeben an“ die Stelle wählen, die sich kümmern soll, etwa „S4 – Versorgung“. Das gilt
+   sofort.
+5. „Auftrag erteilen“, „Patient anlegen“ oder „Mit Auftrag verknüpfen“ wählen. Es öffnet sich
+   das Fenster der bisherigen Oberfläche, danach steht wieder die Meldung da. Nach
+   einem Auftrag steht sie unter „Gelesen, ohne Bearbeiter“, bis jemand sie übernimmt.
+6. „Erinnern“ aufklappen und „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
+7. „Berichtigen“ aufklappen und die falsche Angabe wählen. Eine Wahl gilt sofort, ein Text mit
+   „Übernehmen“. „Auf Sofort hochstufen“ fragt vorher nach, denn es löst den Sofortalarm aus.
+
+Dieselben Punkte stehen unter „Mehr“. Was aus der Meldung geworden ist, steht unter „Daraus wurde“ mit
+dem Weg dorthin. Dort stehen auch „Vom Auftrag lösen“ und „Aus der Lage nehmen“. Hat jemand anderes
+dieselbe Angabe inzwischen geändert oder die Meldung schon in die Lage gebracht, nennt die Seite den
+fremden Stand und überschreibt ihn erst mit einem zweiten Druck. Ohne Netz sind die Schritte gesperrt;
+getippter Text bleibt, und „Patient anlegen“ geht weiter.
 
 ### Eine unangemeldet eingetroffene Einheit übernehmen
 
