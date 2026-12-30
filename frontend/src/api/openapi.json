@@ -3518,9 +3518,12 @@
           "vollzug_status",
           "empfaenger_anzahl",
           "quittiert_anzahl",
+          "quittierfrist_ueberschritten",
+          "erledigungsfrist_ueberschritten",
           "ist_ueberfaellig",
           "bearbeitungsstatus",
-          "berichtigbar"
+          "berichtigbar",
+          "fristen_aenderbar"
         ],
         "properties": {
           "abgenommen_at": {
@@ -3587,6 +3590,17 @@
             "type": "integer",
             "format": "int64"
           },
+          "erledigungsfrist_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Erledigungsfrist (LLH-2743): bis wann der Auftrag vollzogen sein soll."
+          },
+          "erledigungsfrist_ueberschritten": {
+            "type": "boolean",
+            "description": "Abgeleitet (LLH-2743): Erledigungsfrist abgelaufen und weder vollzogen noch abgenommen."
+          },
           "erstellt_at": {
             "type": "string"
           },
@@ -3608,7 +3622,12 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Quittierfrist: bis wann alle Empfänger quittiert haben sollen."
+          },
+          "fristen_aenderbar": {
+            "type": "boolean",
+            "description": "Abgeleitet (LLH-2743): Quittier- und Erledigungsfrist lassen sich noch ändern, auch nach\nder ersten Quittung — solange der Auftrag offen oder in Bearbeitung ist. Dann nimmt\n`PATCH …/tasks/{aid}` einen Patch an, der nur Fristen nennt."
           },
           "id": {
             "type": "integer",
@@ -3621,7 +3640,8 @@
             ]
           },
           "ist_ueberfaellig": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Abgeleitet: eine der beiden Fristen ist überschritten (nie am aufgehobenen Auftrag)."
           },
           "lage": {
             "type": [
@@ -3697,6 +3717,10 @@
             ],
             "format": "int64",
             "description": "Quell-ETB-Eintrag, AUS DEM dieser Auftrag erteilt wurde (LFH-112). Klar getrennt\nvon `etb_anordnung_id` (= der vom Auftrag SELBST erzeugte Anordnungs-Eintrag)."
+          },
+          "quittierfrist_ueberschritten": {
+            "type": "boolean",
+            "description": "Abgeleitet: Quittierfrist abgelaufen und noch nicht alle Empfänger quittiert."
           },
           "quittiert_anzahl": {
             "type": "integer",

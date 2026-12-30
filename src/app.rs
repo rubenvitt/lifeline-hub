@@ -1050,6 +1050,19 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/tasks/{aid}/void",
             post(routes::auftrag::aufheben),
         )
+        // Rücknahmen (LLH-2743), Muster `…/distribution/{vid}/undo` der Befehle.
+        .route(
+            "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo",
+            post(routes::auftrag::quittung_zuruecknehmen),
+        )
+        .route(
+            "/api/incidents/{id}/tasks/{aid}/execution/undo",
+            post(routes::auftrag::vollzug_zuruecknehmen),
+        )
+        .route(
+            "/api/incidents/{id}/tasks/{aid}/accept/undo",
+            post(routes::auftrag::abnahme_zuruecknehmen),
+        )
         // Gewählte Lagekennzahlen (LLH-1371): Lageplatz B des Kennzahlenbands, Gate `OhneModul`.
         .route(
             "/api/incidents/{id}/situation-metric-selection",

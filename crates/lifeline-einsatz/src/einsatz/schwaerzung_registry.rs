@@ -2868,6 +2868,7 @@ pub const TABELLEN: &[TabellenRegel] = &[
             scrub("weg", Strategie::NullSetzen, Z_EINSATZ), // LLH-1091, wie die Fünf-Punkte-Felder
             retain("prioritaet", G_ENUM),
             retain("frist_at", G_ZEIT),
+            retain("erledigungsfrist_at", G_ZEIT), // LLH-2743
             retain("erteilt_at", G_ZEIT),
             retain("in_arbeit_at", G_ZEIT),
             scrub("vollzugsmeldung", Strategie::NullSetzen, Z_EINSATZ),

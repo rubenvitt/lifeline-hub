@@ -1821,8 +1821,8 @@ Spec `benachrichtigungen`, Herleitung `openspec/changes/archive/2026-10-15-kcjec
   schließt Spiegel ein. Nachweis `tests/instanz_hinweise.rs`.
 - **Automatische Fristen stehen am Bezug (LLH-1908,** Entwurf
   `docs/superpowers/specs/2026-11-22-ndd6jaby-faellige-erinnerung-einmal-design.md`): Eine
-  Erinnerung mit `quelle = 'auto_frist'` und Bezug `meldung`, `auftrag`, `abloesung` oder
-  `abloesung_vorwarnung` zählt und steht dort, wo man sie erledigt — an der Meldung („Bestätigung
+  Erinnerung mit `quelle = 'auto_frist'` und Bezug `meldung`, `auftrag`, `auftrag_erledigung`
+  (Erledigungsfrist, LLH-2743), `abloesung` oder `abloesung_vorwarnung` zählt und steht dort, wo man sie erledigt — an der Meldung („Bestätigung
   überfällig“), am Auftrag („überfällig“), an der Ablösung — sofern die Person das Modul des Bezugs
   sieht (sichtbar und Zugriff; ein Admin erreicht ein ausgeblendetes Modul, sieht es aber nicht) und
   der Bezug offen ist (Meldung nicht erledigt, Auftrag offen oder in Arbeit; Ablösungen schließen

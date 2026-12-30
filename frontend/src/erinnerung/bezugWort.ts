@@ -4,6 +4,7 @@
  */
 const BEZUG_WORT: Record<string, string> = {
   auftrag: 'Auftrag',
+  auftrag_erledigung: 'Auftrag',
   meldung: 'Meldung',
   etb: 'ETB-Eintrag',
   abloesung: 'Ablösung',

@@ -102,6 +102,9 @@ const auftrag = (id: number, over: Partial<Auftrag> = {}): Auftrag => ({
   ist_ueberfaellig: false,
   bearbeitungsstatus: 'offen',
   berichtigbar: true,
+  fristen_aenderbar: true,
+  quittierfrist_ueberschritten: false,
+  erledigungsfrist_ueberschritten: false,
   empfaenger: [],
   ...over,
 });

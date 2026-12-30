@@ -1342,16 +1342,28 @@ export interface components {
             einsatz_id: number;
             /** Format: int64 */
             empfaenger_anzahl: number;
+            /** @description Erledigungsfrist (LLH-2743): bis wann der Auftrag vollzogen sein soll. */
+            erledigungsfrist_at?: string | null;
+            /** @description Abgeleitet (LLH-2743): Erledigungsfrist abgelaufen und weder vollzogen noch abgenommen. */
+            erledigungsfrist_ueberschritten: boolean;
             erstellt_at: string;
             /** Format: int64 */
             erstellt_von_id: number;
             erteilt_at: string;
             /** Format: int64 */
             etb_anordnung_id?: number | null;
+            /** @description Quittierfrist: bis wann alle Empfänger quittiert haben sollen. */
             frist_at?: string | null;
+            /**
+             * @description Abgeleitet (LLH-2743): Quittier- und Erledigungsfrist lassen sich noch ändern, auch nach
+             *     der ersten Quittung — solange der Auftrag offen oder in Bearbeitung ist. Dann nimmt
+             *     `PATCH …/tasks/{aid}` einen Patch an, der nur Fristen nennt.
+             */
+            fristen_aenderbar: boolean;
             /** Format: int64 */
             id: number;
             in_arbeit_at?: string | null;
+            /** @description Abgeleitet: eine der beiden Fristen ist überschritten (nie am aufgehobenen Auftrag). */
             ist_ueberfaellig: boolean;
             lage?: string | null;
             /**
@@ -1392,6 +1404,8 @@ export interface components {
              *     von `etb_anordnung_id` (= der vom Auftrag SELBST erzeugte Anordnungs-Eintrag).
              */
             quell_etb_eintrag_id?: number | null;
+            /** @description Abgeleitet: Quittierfrist abgelaufen und noch nicht alle Empfänger quittiert. */
+            quittierfrist_ueberschritten: boolean;
             /** Format: int64 */
             quittiert_anzahl: number;
             /** @description Richtung intern/extern (LFH-87). */

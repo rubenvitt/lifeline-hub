@@ -1507,6 +1507,7 @@ impl Ablauf<'_> {
                         prioritaet: crate::auftrag::PRIO_NORMAL,
                         richtung: crate::auftrag::RICHTUNG_INTERN,
                         frist_at: None,
+                        erledigungsfrist_at: None,
                         erteilt_at: zeit,
                         empfaenger: vec![crate::auftrag::repo::EmpfaengerEingabe {
                             empfaenger_typ: crate::auftrag::EMPF_EINHEIT.to_string(),
