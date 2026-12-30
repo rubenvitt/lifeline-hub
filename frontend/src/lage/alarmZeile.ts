@@ -179,7 +179,14 @@ function minutenSeit(wire: string | null | undefined, jetzt: Dayjs): number | nu
 export function buildAlarmZeile(
   q: AlarmQuellen,
   jetzt: Dayjs,
-  { liveUnterbrochen = false }: { liveUnterbrochen?: boolean } = {},
+  {
+    liveUnterbrochen = false,
+    trenner = ' · ',
+  }: {
+    liveUnterbrochen?: boolean;
+    /** Zwischen zwei Angaben (`useTrenner`): Die Texte tragen Namen, die Zeile ändert sie nicht mehr. */
+    trenner?: string;
+  } = {},
 ): AlarmZeilenInhalt {
   const je = new Map<AlarmArt, { text: string; voll: string; bezug: number[] }>();
   const setze = (art: AlarmArt, text: string, voll = text, benannt: readonly Benannt[] = []) =>
@@ -194,7 +201,7 @@ export function buildAlarmZeile(
     if (m.sofort_offen > 0) {
       const seit = minutenSeit(m.sofort_aelteste_at, jetzt);
       const zahl = mehrzahl(m.sofort_offen, 'Sofortmeldung', 'Sofortmeldungen');
-      setze('sofort', seit != null ? `${zahl} · älteste ${wartezeit(seit)}` : zahl);
+      setze('sofort', seit != null ? `${zahl}${trenner}älteste ${wartezeit(seit)}` : zahl);
     }
     if (m.bestaetigung_ueberfaellig > 0) {
       setze(
@@ -221,7 +228,7 @@ export function buildAlarmZeile(
       (a, b) => b.seitMin - a.seitMin || a.name.localeCompare(b.name, 'de'),
     );
     const namen = folge.map((e) => e.name);
-    const laengste = ` · längste ${wartezeit(folge[0].seitMin)}`;
+    const laengste = `${trenner}längste ${wartezeit(folge[0].seitMin)}`;
     setze(
       'rueckmeldung',
       `Rückmeldung überfällig: ${namenKurz(namen)}${laengste}`,

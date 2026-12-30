@@ -24,7 +24,7 @@
  * ({@link Quellenzeile}), ohne die Namen der Datenprodukte.
  */
 import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
-import { Kette } from '../components/instrument/kette';
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
 import type { WetterAktuell, WetterAnzeige, WetterOrt, WetterWarnung } from '../api/types';
@@ -252,7 +252,12 @@ function WarnungEintrag({
           : isRuhig
             ? warnZeitraum(w.beginn, w.ende, jetzt, konv).replace(' · ', ' ')
             : warnZeitraum(w.beginn, w.ende, jetzt, konv)}
-        {andereZelle && <Kette>{` · für ${andereZelle}`}</Kette>}
+        {andereZelle && (
+          <Kette>
+            {' · für '}
+            <Wortlaut>{andereZelle}</Wortlaut>
+          </Kette>
+        )}
       </span>
       {hatText && (
         <span>

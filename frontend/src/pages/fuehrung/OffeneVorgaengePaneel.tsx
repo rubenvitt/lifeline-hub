@@ -1,4 +1,4 @@
-import { Kette } from '../../components/instrument/kette';
+import { useTrenner } from '../../components/instrument/kette';
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
 import dayjs from 'dayjs';
@@ -197,6 +197,7 @@ export default function OffeneVorgaengePaneel({
   const erwartet = <T,>(s: Zaehlstand<T>, wert: (z: T) => number) =>
     meine ? null : zahlVon(s, wert);
 
+  const trenner = useTrenner();
   const ton = (t: 'alarm' | 'achtung' | null) =>
     t === 'alarm' ? rollen.alarmText : t === 'achtung' ? rollen.achtungText : rollen.gedaempft;
   /** Alarmkante links, im neuen Rahmen die Alarmfläche; das Wort steht immer daneben. */
@@ -215,11 +216,7 @@ export default function OffeneVorgaengePaneel({
       <Textstufe stufe="textKlein" ton="text2" umbruch="ueberall">
         {haupt}
       </Textstufe>
-      {unter && (
-        <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
-          <Kette>{unter}</Kette>
-        </span>
-      )}
+      {unter && <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{unter}</span>}
     </Stapel>
   );
   const wort = (w: ReactNode, t: 'alarm' | 'achtung' | null) => (
@@ -341,7 +338,7 @@ export default function OffeneVorgaengePaneel({
                   m.inhalt,
                   [m.absender && `von ${m.absender}`, m.empfaenger && `an ${m.empfaenger}`]
                     .filter(Boolean)
-                    .join(' · '),
+                    .join(trenner),
                 )}
                 {/* Ein Wortplatz, Vorrang statt zweitem Etikett (LLH-1740): die Zeile bleibt so
                     breit wie bisher. SOFORT trägt die Alarmfarbe, aber keine Kante — eine frische
@@ -391,7 +388,7 @@ export default function OffeneVorgaengePaneel({
                 [
                   empfaengerText(a) ? `an ${empfaengerText(a)}` : 'ohne Empfänger',
                   a.frist_at ? `Frist ${kurz(a.frist_at)}` : 'ohne Frist',
-                ].join(' · '),
+                ].join(trenner),
               )}
               {a.ist_ueberfaellig
                 ? wort('überfällig', 'alarm')
@@ -436,7 +433,7 @@ export default function OffeneVorgaengePaneel({
                   nachforderungName(n),
                   [`an ${adressatText(n)}`, n.benoetigt_bis ? `bis ${kurz(n.benoetigt_bis)}` : null]
                     .filter(Boolean)
-                    .join(' · '),
+                    .join(trenner),
                 )}
                 {ueberfaellig
                   ? wort('überfällig', 'achtung')

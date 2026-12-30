@@ -1,4 +1,4 @@
-import { Kette } from '../components/instrument/kette';
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { Button } from 'antd';
 import { useQueries } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -214,9 +214,11 @@ function InArbeitPaneel({
                 </KennungsLink>
                 <div style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>
                   <Kette>
-                    {`${vorlageLabel(b.vorlage)} · v${b.version} · `}
+                    <Wortlaut>{vorlageLabel(b.vorlage)}</Wortlaut>
+                    {` · v${b.version} · `}
                     <ZeitAnzeige wert={b.zeitstand} />
-                    {` · ${b.ersteller_name}`}
+                    {' · '}
+                    <Wortlaut>{b.ersteller_name}</Wortlaut>
                   </Kette>
                 </div>
                 <div

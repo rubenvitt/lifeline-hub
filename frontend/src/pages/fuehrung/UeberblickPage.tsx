@@ -51,6 +51,7 @@ import {
   type DashboardZustand,
   type Gliederungszeile,
   type Verteilungszeile,
+  useTrenner,
 } from '../../components/instrument';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import KachelGrenze from '../../components/KachelGrenze';
@@ -238,6 +239,7 @@ export default function UeberblickPage() {
   const einsatzId = Number(id);
   const { waehle, linkFaenger } = useModulWahl();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const handy = useHandyRahmen();
   const { konventionen, serverText } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
@@ -1107,7 +1109,7 @@ export default function UeberblickPage() {
                                 // (LLH-1321): sonst gälte hier die überholte Fassung.
                                 meta={
                                   <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-                                    <Kette>{verfasserText(e)}</Kette>
+                                    {verfasserText(e, trenner)}
                                   </BerichtigtMarke>
                                 }
                                 aktionen={

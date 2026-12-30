@@ -27,7 +27,7 @@ export {
   type KennzahlTon,
   type KennzahlZustand,
 } from './Kennzahl';
-export { Kette, KopfKette, WortMitZahl, useOhneMittelpunkt, useTrenner } from './kette';
+export { Kette, KopfKette, Wortlaut, WortMitZahl, useOhneMittelpunkt, useTrenner } from './kette';
 export { Aufgliederung, Balken, type Segment } from './Aufgliederung';
 export { default as KlappBand, klappBandKopfStil, klappBandSchluessel } from './KlappBand';
 export { default as Kennung, type KennungProps } from './Kennung';

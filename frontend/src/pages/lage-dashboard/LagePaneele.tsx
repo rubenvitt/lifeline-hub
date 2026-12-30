@@ -27,6 +27,7 @@ import {
   Stapel,
   Textstufe,
   useRollen,
+  useTrenner,
 } from '../../components/instrument';
 import type { LiveVerbindungsStatus } from '../../live/liveVerbindung';
 import {
@@ -298,6 +299,7 @@ export function MeldungsstromPaneel({
   onErfassen: () => void;
 }) {
   const { rollen } = useRollen();
+  const trenner = useTrenner();
   // Ohne Netz oder Server ist der Strom tot, auch wenn die EventSource das noch nicht gemeldet hat:
   // eine offene Leitung erfährt den Netzverlust erst spät, der Browser früher (LLH-1752).
   const ohneVerbindung = useOhneVerbindung();
@@ -356,7 +358,7 @@ export function MeldungsstromPaneel({
           // liest man im Strom die falsche Fassung als gültig.
           meta={
             <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-              <Kette>{stromQuelle(e)}</Kette>
+              {stromQuelle(e, trenner)}
             </BerichtigtMarke>
           }
         >

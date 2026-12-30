@@ -49,7 +49,7 @@ import {
   zeitfensterKennung,
   zeitraumText,
 } from './verpflegungText';
-import { Kette, KopfKette } from '../components/instrument/kette';
+import { Kette, KopfKette, Wortlaut, useTrenner } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
 import { kartenkante } from '../theme/randkante';
@@ -195,6 +195,7 @@ export default function ZeitfensterKarte({
   empfaenger = LEERE_EMPFAENGER,
 }: ZeitfensterKarteProps) {
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const { istSchmal } = useViewport();
   const { konventionen } = useAnzeigeKonventionen();
   const pfade = useEinsatzPfade();
@@ -248,13 +249,17 @@ export default function ZeitfensterKarte({
   const jeStelle = zeilenJeStelle(zf, stellen);
   /** Stelle statt Ort: eine Ausgabe an einer Stelle nennt die Stelle, ohne den Ort. */
   const woText = (stelleId: number | null | undefined, ort: string | null | undefined) =>
-    stelleId != null ? ` · ${stellenName(stelleId, stellen)}` : ort ? ` · ${ort}` : '';
+    stelleId != null
+      ? `${trenner}${stellenName(stelleId, stellen)}`
+      : ort
+        ? `${trenner}${ort}`
+        : '';
   /** „ · an 2. Gruppe“; leer ohne Empfänger. */
   const anText = (
     a: Pick<VerpflegungAusgabe, 'einheit_id' | 'abschnitt_id' | 'betreuungsstelle_id'>,
   ) => {
     const t = empfaengerText(a, empfaenger);
-    return t ? ` · ${t}` : '';
+    return t ? `${trenner}${t}` : '';
   };
   const vorgemerkt = ausstehend.map((v) => v.aktion.daten);
   const stand = verpflegungsstand(zf, empfaenger, vorgemerkt);
@@ -499,13 +504,17 @@ export default function ZeitfensterKarte({
                             <span style={{ textDecoration: zurueck ? 'line-through' : undefined }}>
                               <Kette>
                                 <span style={monoStil('mono', 500)}>{a.menge} EP</span>
-                                {anText(a)}
-                                {woText(a.verpflegungsstelle_id, a.ort)}
+                                <Wortlaut>
+                                  {anText(a)}
+                                  {woText(a.verpflegungsstelle_id, a.ort)}
+                                </Wortlaut>
                                 {sk ? ` · ${sk}` : ''}
                                 {verweis != null && (
                                   <>
                                     {' · '}
-                                    <span data-lfh="ausgabe-nachforderung">{verweis}</span>
+                                    <span data-lfh="ausgabe-nachforderung">
+                                      <Wortlaut>{verweis}</Wortlaut>
+                                    </span>
                                   </>
                                 )}
                               </Kette>
@@ -533,8 +542,10 @@ export default function ZeitfensterKarte({
                             <span style={{ color: rollen.text2 }}>
                               <Kette>
                                 <span style={monoStil('mono', 500)}>{d.menge} EP</span>
-                                {anText(d)}
-                                {woText(d.verpflegungsstelle_id, d.ort)}
+                                <Wortlaut>
+                                  {anText(d)}
+                                  {woText(d.verpflegungsstelle_id, d.ort)}
+                                </Wortlaut>
                                 {sk ? ` · ${sk}` : ''}
                               </Kette>
                             </span>

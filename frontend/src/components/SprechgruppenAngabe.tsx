@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { Sprechgruppe } from '../api/types';
 import { InlineAngabe } from './InlineAngabe';
-import { useOhneMittelpunkt } from './instrument/kette';
+import { useTrenner } from './instrument/kette';
 import { monoStil } from './instrument';
 import { mitBetriebsart, teileSprechgruppen } from './kommunikationsmittel';
 import SprechgruppenPicker from './SprechgruppenPicker';
@@ -60,14 +60,17 @@ export async function schreibeSprechgruppen({
 }
 
 /** Sprechgruppen als eine Zeile: „TMO 311, 312 · DMO 505“, dieselbe Teilung wie der Funkplan. */
-export function sprechgruppenText(sprechgruppen: readonly Sprechgruppe[] | null | undefined) {
+export function sprechgruppenText(
+  sprechgruppen: readonly Sprechgruppe[] | null | undefined,
+  trenner = ' · ',
+) {
   const { tmo, dmo } = teileSprechgruppen(sprechgruppen);
   return [
     tmo.length > 0 ? mitBetriebsart('TMO', tmo.map((s) => s.bezeichnung).join(', ')) : null,
     dmo.length > 0 ? mitBetriebsart('DMO', dmo.map((s) => s.bezeichnung).join(', ')) : null,
   ]
     .filter((t): t is string => t != null)
-    .join(' · ');
+    .join(trenner);
 }
 
 const isSameIds = (a: readonly number[], b: readonly number[]) =>
@@ -92,7 +95,7 @@ export default function SprechgruppenAngabe({
   darfSchreiben: boolean;
   onSpeichern: SprechgruppenHandler;
 }) {
-  const ohnePunkte = useOhneMittelpunkt();
+  const trenner = useTrenner();
   const ids = (sprechgruppen ?? []).map((s) => s.id);
   // Vergleichsstand: der Serverstand beim Öffnen, fortgeschrieben um jeden angekommenen Schritt.
   // Nach einer Teilablehnung bleibt die Zeile offen; ein erneutes Speichern schickt dann nur, was
@@ -119,7 +122,7 @@ export default function SprechgruppenAngabe({
       anzeige={
         // Sprechgruppen sind Kennungen wie Funkrufnamen (ADR-0094, LLH-2084).
         <span data-schrift="kennung" style={monoStil('mono')}>
-          {ohnePunkte(sprechgruppenText(sprechgruppen))}
+          {sprechgruppenText(sprechgruppen, trenner)}
         </span>
       }
       leer={(w) => w.length === 0}

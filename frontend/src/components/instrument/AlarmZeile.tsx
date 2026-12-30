@@ -1,4 +1,3 @@
-import { useOhneMittelpunkt } from './kette';
 import { Popover } from 'antd';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { Link } from 'react-router';
@@ -129,7 +128,6 @@ const HINWEIS_KURZ = 'Stand unvollständig';
 
 export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZeileProps) {
   const { rollen, token } = useRollen();
-  const ohnePunkte = useOhneMittelpunkt();
   // Ohne Bedienung: Lagemonitor und Großbild zeigen nur.
   const gross = groesse !== 'normal';
   const fontSize = ALARMZEILE_SCHRIFT[groesse];
@@ -218,7 +216,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
           {...stattKante(e.rolle)}
           style={{ ...eintragStil(e), flex: '0 0 auto' }}
         >
-          {ohnePunkte(e.text)}
+          {e.text}
         </span>
       );
     }
@@ -230,7 +228,7 @@ export default function AlarmZeile({ daten, ziel, groesse = 'normal' }: AlarmZei
         title={e.voll}
         style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
       >
-        {ohnePunkte(e.text)}
+        {e.text}
       </span>
     );
     return pfad ? (

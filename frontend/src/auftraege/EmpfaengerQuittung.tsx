@@ -1,4 +1,4 @@
-import { Kette } from '../components/instrument/kette';
+import { Kette, useTrenner } from '../components/instrument/kette';
 import { Button, Flex, Popconfirm, Space, Typography, theme } from 'antd';
 import { useMemo } from 'react';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
@@ -99,8 +99,8 @@ export interface EmpfaengerQuittungProps {
 }
 
 /** Name samt Zusatz, wie Chip und Text ihn tragen. */
-function mitZusatz(e: QuittungsZeile): string {
-  return e.zusatz ? `${e.name} · ${e.zusatz}` : e.name;
+function mitZusatz(e: QuittungsZeile, trenner: string): string {
+  return e.zusatz ? `${e.name}${trenner}${e.zusatz}` : e.name;
 }
 
 /** Quittungsstand, quittierte Chips und die Zeile „Quittung offen:“ mit ihren Knöpfen. */
@@ -117,6 +117,7 @@ export default function EmpfaengerQuittung({
   stand,
 }: EmpfaengerQuittungProps) {
   const { token } = theme.useToken();
+  const trenner = useTrenner();
   const { uhrzeit } = useAnzeigeKonventionen();
   // Der Statuschip zeigt nur QUITTIERTE Empfänger; offene stehen in der Zeile „Quittung offen:".
   // Die Zeile hängt NICHT am Schreibrecht, nur ihr Knopf — sonst verlöre ein Beobachter den Namen
@@ -158,13 +159,13 @@ export default function EmpfaengerQuittung({
           {sichtbareQuittierte.map((e) => {
             const st = zeilenstand(e);
             const chip = !st ? (
-              <Status groesse="klein" key={e.id} ton="normal" wort={`${mitZusatz(e)} ✓`} />
+              <Status groesse="klein" key={e.id} ton="normal" wort={`${mitZusatz(e, trenner)} ✓`} />
             ) : (
               <Status
                 groesse="klein"
                 key={e.id}
                 ton={st.wort === 'abgelehnt' ? 'achtung' : 'normal'}
-                wort={`${mitZusatz(e)} · ${st.wort} ${uhrzeit(st.at)}${st.wort === 'erledigt' ? ' ✓' : ''}`}
+                wort={`${mitZusatz(e, trenner)}${trenner}${st.wort} ${uhrzeit(st.at)}${st.wort === 'erledigt' ? ' ✓' : ''}`}
               />
             );
             // Der ganze Chip führt auf den Empfänger, wie der Bezug am Schaden (`schadenHelfer`).

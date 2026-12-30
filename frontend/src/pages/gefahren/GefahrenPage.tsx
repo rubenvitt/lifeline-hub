@@ -33,7 +33,7 @@ import { SeitenAnfang } from '../../components/SeitenAnfang';
 import { IconWarndreieck } from '../../icons';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import EinsatzSeite, { type SeitenNebenwege } from '../../components/EinsatzSeite';
-import { Paneel, Stapel } from '../../components/instrument';
+import { Paneel, Stapel, useTrenner } from '../../components/instrument';
 import { InlineAngabe } from '../../components/InlineAngabe';
 import { useFeldKonflikt } from '../../components/useFeldKonflikt';
 import { GEFAHR_GEBIET_LABEL_MAX } from '../../api/eingabegrenzen';
@@ -84,6 +84,7 @@ export default function GefahrenPage() {
 
   const { token } = theme.useToken();
   const isRuhig = useRuhigeGestalt();
+  const trenner = useTrenner();
   const zeichenTheme = useZeichenTheme();
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const titelId = useId();
@@ -290,7 +291,7 @@ export default function GefahrenPage() {
 
   const aktuell = gebiete.find((g) => g.id === gewaehlt);
   // Zusatz je Gebietszeile, in der Reihenfolge von `gebiete` wie `gebietsMatrizen`.
-  const aussagen = gebiete.map((g, i) => gebietAussage(g, gebietsMatrizen[i]?.data));
+  const aussagen = gebiete.map((g, i) => gebietAussage(g, gebietsMatrizen[i]?.data, trenner));
   // Gedruckt wird nur ein Gebiet mit geladener Matrix: vorher stünde eine Matrix ohne Aussage auf
   // dem Blatt (LLH-1364). Lesen genügt, wie bei jedem Druck.
   const druckbar = aktuell != null && matrixQuery.data !== undefined;
@@ -339,7 +340,7 @@ export default function GefahrenPage() {
                 {/* Etikett über `Status`, nicht `color`-Prop: für einen Nicht-Preset rechnet
                     antd ein statisches Farbpaar, der Modus erreichte es nicht. */}
                 {/* Stufe und Vorläufigkeit in EINEM Etikett: „hoch · unbestätigt“ (LLH-1745). */}
-                <Status darstellung={gebietEtikett(g)} />
+                <Status darstellung={gebietEtikett(g, trenner)} />
                 {/* Zeichen der führenden Gefahr (LLH-2306); das Wort steht im Zusatz und in der Matrix. */}
                 {g.gefahrentypen?.[0] && (
                   <span

@@ -29,7 +29,7 @@ import { abloesungZeit, einstufungOf } from './einstufung';
 import { planungEntfallenText, planungWarnungText } from './planungWarnung';
 import { lautPlanText } from './lautPlan';
 import { planAbweichungText, schichtlaengeText, schichtlaengeZeile } from './taktgeber';
-import { Kette } from '../components/instrument/kette';
+import { Kette, Wortlaut, useTrenner } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { kartenkante } from '../theme/randkante';
 
@@ -153,6 +153,7 @@ export default function AbloesungKarte({
       ? `gilt auch für: ${s.erbende_einheiten.map((e) => e.einheit_name).join(', ')}`
       : null;
   const durch = abloeserText(s);
+  const trenner = useTrenner();
   const plan = laufend ? besatzungPlanText(s) : null;
   const nachWechsel = laufend ? nachBesatzungswechselText(s) : null;
   const stufe = laufend ? einstufungOf(s, jetzt) : null;
@@ -243,7 +244,7 @@ export default function AbloesungKarte({
         {stand.map((a, i) => (
           <span key={a.einheit_id}>
             {i > 0 && '; '}
-            {a.einheit_name}
+            <Wortlaut>{a.einheit_name}</Wortlaut>
             {a.alarmiert_at && (
               <>
                 {' · alarmiert '}
@@ -268,7 +269,7 @@ export default function AbloesungKarte({
                 </span>
               </>
             )}
-            {a.br_name && ` (${a.br_name})`}
+            {a.br_name && <Wortlaut>{` (${a.br_name})`}</Wortlaut>}
           </span>
         ))}
       </Kette>
@@ -291,7 +292,9 @@ export default function AbloesungKarte({
       title={`Besatzungswechsel geplant · neu: ${plan.voll}`}
       style={EINZEILIG}
     >
-      <Kette>Besatzungswechsel geplant · neu: {plan.kurz}</Kette>
+      <Kette>
+        Besatzungswechsel geplant · neu: <Wortlaut>{plan.kurz}</Wortlaut>
+      </Kette>
     </Text>
   ) : planZeile != null ? (
     <Text type="secondary" data-lfh="abloesung-takt" title={planZeile} style={EINZEILIG}>
@@ -412,7 +415,7 @@ export default function AbloesungKarte({
             <div style={{ flex: '1 1 18rem', minWidth: 0 }}>
               <Stapel abstand="xxs">
                 <Text type="secondary" style={EINZEILIG}>
-                  <Kette>{s.abschnitt_name ? `${s.abschnitt_name} · ` : ''}</Kette>
+                  {s.abschnitt_name ? `${s.abschnitt_name}${trenner}` : ''}
                   {/* Die Herkunft im Wort vor der Zeit (LLH-1312), keine eigene Zeile. */}
                   {beginnWort(s.beginn_quelle)}{' '}
                   {/* Zeiten in Mono mit festen Ziffern, in der Größe der Zeile (LFH-771): in der
@@ -465,7 +468,9 @@ export default function AbloesungKarte({
                     title={`nach Besatzungswechsel · Besatzung: ${nachWechsel}`}
                     style={EINZEILIG}
                   >
-                    <Kette>nach Besatzungswechsel · Besatzung: {nachWechsel}</Kette>
+                    <Kette>
+                      nach Besatzungswechsel · Besatzung: <Wortlaut>{nachWechsel}</Wortlaut>
+                    </Kette>
                   </Text>
                 )}
                 {/* Entfallene Planung (LLH-1309): nur an einer laufenden Schicht ohne Ablöser, das
@@ -476,7 +481,7 @@ export default function AbloesungKarte({
                     title={entfallen}
                     style={{ ...EINZEILIG, color: rollen.achtungText }}
                   >
-                    <Kette>{entfallen}</Kette>
+                    {planungEntfallenText(s.planung_entfallen!, trenner)}
                   </Text>
                 )}
                 {/* Plausibilität beim Planen (LLH-1131): dezent, Rolle Achtung, nie Rot; die
@@ -490,7 +495,7 @@ export default function AbloesungKarte({
                     {/* Wortlaut aus `planungWarnungText`; die Uhrzeit in Mono wie jede Zeit der Karte. */}
                     {s.planung_warnungen.map((w, i) => (
                       <span key={`${w.art}-${w.einheit_id}-${w.abloesung_id ?? ''}`}>
-                        {i > 0 && <Kette>{' · '}</Kette>}
+                        {i > 0 && trenner}
                         {w.art === 'im_einsatz' && w.seit_at ? (
                           <>
                             {w.einheit_name} steht selbst im Einsatz seit{' '}
@@ -499,7 +504,7 @@ export default function AbloesungKarte({
                             </span>
                           </>
                         ) : (
-                          <Kette>{planungWarnungText(w, konventionen)}</Kette>
+                          planungWarnungText(w, konventionen)
                         )}
                       </span>
                     ))}
@@ -524,7 +529,10 @@ export default function AbloesungKarte({
                     title={`Besatzungswechsel. Neue Besatzung: ${besatzungText(s, 'neu') ?? 'keine'}. Bisherige: ${besatzungText(s, 'alt') ?? 'keine'}`}
                     style={EINZEILIG}
                   >
-                    <Kette>Besatzungswechsel · neu: {besatzungText(s, 'neu') ?? 'keine'}</Kette>
+                    <Kette>
+                      Besatzungswechsel · neu:{' '}
+                      <Wortlaut>{besatzungText(s, 'neu') ?? 'keine'}</Wortlaut>
+                    </Kette>
                   </Text>
                 )}
                 {/* Ende ohne Ablösung (LLH-1128): kein „abgelöst“, der Grund als Wort. Die Uhrzeit

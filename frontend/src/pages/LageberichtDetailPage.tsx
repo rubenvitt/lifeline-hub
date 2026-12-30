@@ -497,7 +497,7 @@ function LageberichtDetail() {
         }
         meta={
           handy ? (
-            `${v?.label ?? bericht.vorlage} · v${bericht.version}`
+            [v?.label ?? bericht.vorlage, `v${bericht.version}`]
           ) : (
             <Space size={token.marginSM} wrap>
               {status}

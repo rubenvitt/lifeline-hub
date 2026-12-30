@@ -38,6 +38,16 @@ describe('buildAlarmZeile (Spec lage-alarmzeile)', () => {
     });
   });
 
+  it('setzt den Trenner der Oberfläche, die Namen bleiben, wie sie sind', () => {
+    const q: AlarmQuellen = {
+      ...ruhig(),
+      rueckmeldung: { zustand: 'daten', wert: [{ id: 1, name: 'Trupp · Nord', seitMin: 40 }] },
+    };
+    expect(buildAlarmZeile(q, JETZT, { trenner: ', ' }).eintraege[0]!.text).toBe(
+      'Rückmeldung überfällig: Trupp · Nord, längste 40 min',
+    );
+  });
+
   it('vermisste Person steht in der Alarmrolle', () => {
     const q = { ...ruhig(), vermisst: { zustand: 'daten', wert: 1 } } as const;
     const [e] = buildAlarmZeile(q, JETZT).eintraege;

@@ -35,7 +35,7 @@ import {
 } from '../../components/SeitenZustand';
 import { useRollen } from '../../components/instrument/rollenwerte';
 import { useViewport } from '../../components/useViewport';
-import { Segmentleiste, Stapel } from '../../components/instrument';
+import { Segmentleiste, Stapel, Wortlaut } from '../../components/instrument';
 import { uhsStatus, uhsTyp } from '../../theme/statusFarben';
 import UhsSwitcher from './UhsSwitcher';
 import { merkeLetzteUhs } from './uhsAuswahl';
@@ -311,7 +311,7 @@ function UhsDetailInhalt() {
         // Teile sind fest in ihrer Folge; die Stärke ist ein Knoten, kein Text.
         <Fragment key={i}>
           <span style={{ whiteSpace: 'nowrap' }}>
-            {teil}
+            <Wortlaut>{teil}</Wortlaut>
             {i < metaTeile.length - 1 || showMaterialzahl ? ' ·' : ''}
           </span>
           {i < metaTeile.length - 1 || showMaterialzahl ? ' ' : null}
@@ -354,7 +354,11 @@ function UhsDetailInhalt() {
       // Der Weg zum Material steht in der Bereichsleiste.
       meta={
         handy
-          ? `${uhsTyp[uhs.typ].label} · ${uhs.standort ?? 'ohne Standort'} · Stärke ${staerkeText(uhs.staerke)}`
+          ? [
+              uhsTyp[uhs.typ].label,
+              uhs.standort ?? 'ohne Standort',
+              `Stärke ${staerkeText(uhs.staerke)}`,
+            ]
           : meta
       }
       // Das Soll (LLH-1553) steht vor der Notiz; die Zeile darf umbrechen, die Meta nicht.

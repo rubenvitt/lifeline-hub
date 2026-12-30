@@ -1,4 +1,4 @@
-import { Kette } from '../components/instrument/kette';
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { wireAlsEpoche } from '../pages/lage-dashboard/lagebild';
 import { datenstandText } from '../components/Datenstand';
 import { useOhneVerbindung } from '../offline/verbindung';
@@ -165,7 +165,15 @@ export default function VorbereitungPaneel({
               Quelle: {z.quelle}
             </Textstufe>
             <Textstufe stufe="textKlein" ton="gedaempft">
-              <Kette>{z.notiz ?? ''}</Kette>
+              <Kette>
+                {z.notiz ?? ''}
+                {z.wortlaut && (
+                  <>
+                    {' · '}
+                    <Wortlaut>{z.wortlaut}</Wortlaut>
+                  </>
+                )}
+              </Kette>
             </Textstufe>
           </div>
         </PaneelZeile>

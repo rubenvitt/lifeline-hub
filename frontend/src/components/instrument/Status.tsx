@@ -1,4 +1,3 @@
-import { useOhneMittelpunkt } from './kette';
 import type { CSSProperties, ReactNode } from 'react';
 import type { StatusDarstellung } from '../../theme/statusFarben';
 import { useRuhigeGestalt } from '../../einsatz/neuerRahmen';
@@ -149,7 +148,7 @@ export function Status(props: StatusProps) {
   const ton: StatusTon = props.darstellung
     ? (tonVonRolle(props.darstellung.rolle) ?? 'neutral')
     : props.ton;
-  const ohnePunkte = useOhneMittelpunkt();
+  // Das Wort kann ein Mensch geschrieben haben (Name, Funkrufname): Es bleibt, wie es ist.
   const wort = props.darstellung ? props.darstellung.label : props.wort;
   const form =
     props.form === null ? undefined : (props.form ?? props.darstellung?.form ?? formVonTon(ton));
@@ -201,7 +200,7 @@ export function Status(props: StatusProps) {
       {/* Vorgelesen trennt der Abstand, der Punkt ist Optik. */}
       {code != null && trenner && !isRuhig && <span aria-hidden="true">·</span>}
       {/* Ohne Code steht das Wort direkt im Baustein: `getByText(wort)` trifft dann ihn selbst. */}
-      {code != null ? <span>{ohnePunkte(wort)}</span> : ohnePunkte(wort)}
+      {code != null ? <span>{wort}</span> : wort}
     </span>
   );
 }

@@ -48,6 +48,7 @@ import {
   monoStil,
   useRollen,
   type KennzahlZustand,
+  useTrenner,
 } from '../components/instrument';
 import { SeitenFehler } from '../components/SeitenZustand';
 import { RechteHinweis, SpeicherFehler } from '../components/SpeicherHinweis';
@@ -143,8 +144,8 @@ function statusOptionen(a: InfotelefonAnruf): InfotelefonStatus[] {
  * Meta des Anrufs: Name und Rückrufnummer, dahinter die Marke „bearbeitet“, sobald es eine frühere
  * Fassung gibt (LLH-2311); sie öffnet die früheren Fassungen.
  */
-function anrufMeta(einsatzId: number, a: InfotelefonAnruf): ReactNode {
-  const text = [a.anrufer_name, a.rueckruf].filter(Boolean).join(' · ');
+function anrufMeta(einsatzId: number, a: InfotelefonAnruf, trenner: string): ReactNode {
+  const text = [a.anrufer_name, a.rueckruf].filter(Boolean).join(trenner);
   if (a.fassung <= 1) return text || undefined;
   return (
     <>
@@ -166,6 +167,7 @@ export default function InfotelefonPage() {
   const qc = useQueryClient();
   const { message } = App.useApp();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const { konventionen } = useAnzeigeKonventionen();
   const { benutzer } = useAuth();
   // Auf diesem Gerät vorgemerkte Anrufe (LLH-2494) und Anträge am Spiegel: über dem Protokoll,
@@ -775,7 +777,7 @@ export default function InfotelefonPage() {
                   {...kontext.ausloeser(a)}
                   zeit={<ZeitAnzeige wert={a.eingang_at} />}
                   typwort={ANLIEGEN_LABEL[a.anliegen]}
-                  meta={anrufMeta(einsatzId, a)}
+                  meta={anrufMeta(einsatzId, a, trenner)}
                   menue={
                     darfSchreiben ? (
                       <ZeilenMenueAusloeser menue={zeilenMenue} zeile={a} />

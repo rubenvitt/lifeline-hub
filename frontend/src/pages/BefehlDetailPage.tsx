@@ -421,7 +421,7 @@ function BefehlDetail() {
         }
         meta={
           handy ? (
-            `${v?.label ?? befehl.vorlage} · v${befehl.version}`
+            [v?.label ?? befehl.vorlage, `v${befehl.version}`]
           ) : (
             <Stapel richtung="zeile" umbruch abstand="sm" ausrichten="mitte">
               {status}

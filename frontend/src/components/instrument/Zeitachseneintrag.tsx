@@ -1,4 +1,3 @@
-import { useOhneMittelpunkt } from './kette';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import type { EtbTyp } from '../../api/types';
 import { strichkante, versalStil } from '../../theme/randkante';
@@ -34,6 +33,10 @@ import { monoStil, schriftStil, useRollen } from './rollenwerte';
  * (Dekoration gegen Text). Der zweite Kanal ist das TYPWORT; es ist Pflicht und kommt vom
  * Aufrufer (`etbTyp[typ].label` o. ä.), hier steht keine zweite Beschriftungskarte. Für Ströme
  * außerhalb des ETB nimmt `farben` ein eigenes Kante/Wort-Paar, `typ` bleibt dann weg.
+ *
+ * WORTLAUT: Meta, Verfasser, Weg und Hinweis stehen da, wie sie kommen. Oft hat sie ein Mensch
+ * geschrieben, und die Zeile ist ein Beleg; den Trenner einer Kette setzt der Aufrufer
+ * (`useTrenner`, `kette.tsx`).
  *
  * ZEILENTÖNUNG `berichtigung` / `luecke` / `problem` — ganze Zeile auf der jeweiligen
  * Zeilenrolle. Sie ersetzt das Typwort nicht; sie markiert den Eintrag in der Menge.
@@ -142,7 +145,6 @@ export default function Zeitachseneintrag({
   const { token, rollen } = useRollen();
   const { istSchmal, istNiedrigerAls } = useViewport();
   const isRuhig = useRuhigeGestalt();
-  const ohnePunkte = useOhneMittelpunkt();
   const rinne = zeitachsenRinne(token, istSchmal);
   const farbe: EtbTypFarbe =
     farben ?? (typ ? etbTypFarbe(typ, token) : { kante: rollen.schwach, wort: rollen.gedaempft });
@@ -241,9 +243,7 @@ export default function Zeitachseneintrag({
             {typwort}
           </span>
           {meta != null && (
-            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
-              {ohnePunkte(meta)}
-            </span>
+            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{meta}</span>
           )}
           {metaImKopf && verfasser != null && (
             <>
@@ -262,16 +262,14 @@ export default function Zeitachseneintrag({
                   textOverflow: 'ellipsis',
                 }}
               >
-                {ohnePunkte(verfasser)}
+                {verfasser}
               </span>
             </>
           )}
           {metaImKopf && weg != null && (
             <>
               {trenner}
-              <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>
-                {ohnePunkte(weg)}
-              </span>
+              <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
             </>
           )}
           {menueImKopf && (
@@ -297,7 +295,7 @@ export default function Zeitachseneintrag({
         </div>
         {hinweis != null && (
           <div style={{ fontSize: 11, lineHeight: 1.5, color: hinweisFarbe(rollen, hinweisTon) }}>
-            {ohnePunkte(hinweis)}
+            {hinweis}
           </div>
         )}
       </div>
@@ -329,11 +327,11 @@ export default function Zeitachseneintrag({
                 overflowWrap: 'anywhere',
               }}
             >
-              {ohnePunkte(verfasser)}
+              {verfasser}
             </span>
           )}
           {!metaImKopf && weg != null && (
-            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{ohnePunkte(weg)}</span>
+            <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{weg}</span>
           )}
           {!aktionenUnten && aktionen}
           {!menueImKopf && !menueUnterZeit && !menueUnten && menue}

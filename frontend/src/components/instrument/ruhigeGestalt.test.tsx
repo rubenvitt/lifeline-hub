@@ -10,7 +10,6 @@ import { antdToken, farbenHell } from '../../theme/tokens';
 import Datenraster, { Datenfeld } from './Datenraster';
 import { Kennzahl, Kennzahlenband } from './Kennzahl';
 import { Kette, KopfKette, ohneMittelpunkt, WortMitZahl } from './kette';
-import { Status } from './Status';
 import MetaZeile from './MetaZeile';
 import Paneel from './Paneel';
 
@@ -185,9 +184,6 @@ describe('Ketten, die eine Seite selbst zusammensetzt', () => {
       <p>
         <WortMitZahl wort="Mit Ausgabe" zahl={3} />
       </p>
-      <p>
-        <Status ton="achtung" wort="mittel · unbestätigt" />
-      </p>
     </>
   );
   const texte = (c: HTMLElement) => [...c.querySelectorAll('p')].map((p) => p.textContent?.trim());
@@ -197,7 +193,6 @@ describe('Ketten, die eine Seite selbst zusammensetzt', () => {
       '20 EP, Feldküche',
       'Einheiten: 2 ohne Ausgabe, 1 mit Ausgabe',
       'Mit Ausgabe (3)',
-      'mittel, unbestätigt',
     ]);
   });
 
@@ -206,7 +201,6 @@ describe('Ketten, die eine Seite selbst zusammensetzt', () => {
       '20 EP · Feldküche',
       'Einheiten · 2 ohne Ausgabe · 1 mit Ausgabe',
       'Mit Ausgabe · 3',
-      'mittel · unbestätigt',
     ]);
   });
 });

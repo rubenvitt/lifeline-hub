@@ -27,7 +27,7 @@ import { MenueAusloeser } from './MenueAusloeser';
 import HauptPlatz from './HauptPlatz';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
-import { useOhneMittelpunkt } from './instrument/kette';
+import { useOhneMittelpunkt, useTrenner } from './instrument/kette';
 import { useRollen } from './instrument/rollenwerte';
 import {
   useArbeitsmodus,
@@ -133,6 +133,9 @@ export function seitentitelStil(farben: Pick<Farbrollen, 'text'>): CSSProperties
     color: farben.text,
   };
 }
+
+const isMetaTeile = (meta: ReactNode | readonly string[]): meta is readonly string[] =>
+  Array.isArray(meta) && meta.every((teil) => typeof teil === 'string');
 
 /** Meta neben dem Titel (`schriftskala.meta`: Textschrift, gleich breite Ziffern, LLH-2046). */
 export function seitenMetaStil(farben: Pick<Farbrollen, 'gedaempft'>): CSSProperties {
@@ -452,7 +455,11 @@ interface EinsatzSeiteProps {
    * Optionales Mono-Meta neben dem Titel, z. B. eine Nummer oder ein Zählerstand. Zahlen und
    * Zeiten laufen in Mono.
    */
-  meta?: ReactNode;
+  /**
+   * Zahlen und Angaben neben dem Titel. Stehen Worte eines Menschen darin (Name, Ort, Titel), kommt sie
+   * als Liste ihrer Teile: Der Kopf setzt den Trenner und lässt jeden Teil, wie er ist.
+   */
+  meta?: ReactNode | readonly string[];
   /**
    * Die Form der Meta, solange sie noch lädt (LLH-1463), z. B. `0 Tiere` für „12 Tiere“. Fehlt
    * `meta`, steht dieser Text unsichtbar und stumm an ihrer Stelle und hält ihre Breite wie der
@@ -736,6 +743,7 @@ export default function EinsatzSeite({
 
   const koerperStil: CSSProperties = { maxWidth: seitenBreiteMax(breite) };
   const ohnePunkte = useOhneMittelpunkt();
+  const trenner = useTrenner();
 
   // Am Handy im neuen Rahmen nennt die Ortszeile schon Bereich und Seite (nj8658vv): Auf der ersten
   // Ebene bleibt vom Kopf höchstens eine Zeile, auf einer Akte kommen Rückweg und Name dazu.
@@ -753,8 +761,8 @@ export default function EinsatzSeite({
           </span>,
         ]
       : []),
-    ...(typeof meta === 'string'
-      ? meta.split(' · ').map((teil, i) => (
+    ...(typeof meta === 'string' || isMetaTeile(meta)
+      ? (typeof meta === 'string' ? meta.split(' · ') : meta).map((teil, i) => (
           // Das Komma gehört zum folgenden Teil: Fällt der weg, hängt keines am Ende.
           <span key={i} className={i > 0 ? 'lfh-handykopf__folge' : undefined}>
             {i > 0 ? `, ${teil}` : teil}
@@ -895,7 +903,7 @@ export default function EinsatzSeite({
               {/* Platzhalter und Meta sind zwei Knoten (`key`), wie beim Datenstand unten. */}
               {meta ? (
                 <span key="meta" style={seitenMetaStil(farben)}>
-                  {ohnePunkte(meta)}
+                  {isMetaTeile(meta) ? meta.join(trenner) : ohnePunkte(meta)}
                 </span>
               ) : (
                 metaPlatzhalter && (

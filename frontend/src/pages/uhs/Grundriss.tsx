@@ -409,7 +409,8 @@ function Personenkarte({ person, kompakt, testId }: PersonenkartenProps) {
       >
         <span style={{ ...monoStil(token.fontSizeSM), whiteSpace: 'nowrap' }}>{nr}</span>
         {/* `||` wie in `personLabel`: ein leerer Name ist „unbekannt“, nicht „R-007 · “. */}
-        <Kette>{` · ${person.name || 'unbekannt'}`}</Kette>
+        <Kette>{' · '}</Kette>
+        {person.name || 'unbekannt'}
       </span>
     </span>
   );
@@ -2355,7 +2356,8 @@ function KandidatenWahl({
                   <span style={monoStil(token.fontSizeSM)}>
                     {registrierAnzeige(p.registrier_nr)}
                   </span>
-                  <Kette>{` · ${p.name || 'unbekannt'}`}</Kette>
+                  <Kette>{' · '}</Kette>
+                  {p.name || 'unbekannt'}
                 </span>
                 {(seit || p.zustand) && (
                   <span

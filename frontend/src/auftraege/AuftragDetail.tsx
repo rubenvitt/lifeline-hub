@@ -1,6 +1,13 @@
 import { Alert } from 'antd';
 import type { Auftrag, AuftragEmpfaenger as AuftragEmpfaengerTyp } from '../api/types';
-import { Augenbraue, Paneel, Textstufe, monoStil, useRollen } from '../components/instrument';
+import {
+  Augenbraue,
+  Paneel,
+  Textstufe,
+  monoStil,
+  useRollen,
+  useTrenner,
+} from '../components/instrument';
 import { DetailSprung } from '../components/ListeDetail';
 import { NebenwegeImKopf } from '../components/EinsatzSeite';
 import { druckansichtNebenweg } from '../components/druck/useDruckNebenwege';
@@ -56,14 +63,14 @@ interface VerlaufEintrag {
  * Format `YYYY-MM-DD HH:MM:SS` und sortieren deshalb als Text. Namen der Handelnden kennt der
  * Server nicht (nur Kennungen, design.md Non-Goals); die Empfänger stehen mit Namen.
  */
-export function auftragVerlauf(a: Auftrag): VerlaufEintrag[] {
+export function auftragVerlauf(a: Auftrag, trenner = ' · '): VerlaufEintrag[] {
   const eintraege: (VerlaufEintrag | null)[] = [
     { zeit: a.erteilt_at, wort: 'erteilt' },
     ...a.empfaenger.map((e) =>
       e.quittiert_at
         ? {
             zeit: e.quittiert_at,
-            wort: `quittiert · ${mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung)}`,
+            wort: `quittiert${trenner}${mitBesetzung(e.snap_anzeige, e.aktuelle_besetzung)}`,
             gespielt: e.played_by,
           }
         : null,
@@ -153,7 +160,7 @@ export default function AuftragDetail({
   const navigate = useNavigate();
   const kennung = auftragKennung(a);
   const hasSchema = gefuellteFelder(a, zeitpunkt).length > 0;
-  const verlauf = auftragVerlauf(a);
+  const verlauf = auftragVerlauf(a, useTrenner());
   // Ohne Punkt ändert sich nichts: der Text steht im Schema, ein „Nicht verortet“ sagte nichts dazu.
   const zielPunkt =
     a.ort_lat != null && a.ort_lon != null ? { lat: a.ort_lat, lon: a.ort_lon } : null;

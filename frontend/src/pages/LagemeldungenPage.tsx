@@ -38,6 +38,7 @@ import {
   Status,
   useRollen,
   Zeitachseneintrag,
+  useTrenner,
 } from '../components/instrument';
 import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
@@ -148,6 +149,7 @@ export default function LagemeldungenPage() {
   const einsatzId = Number(id);
   const { konventionen } = useAnzeigeKonventionen();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const queryClient = useQueryClient();
   const ohneVerbindung = useOhneVerbindung();
   const isHandy = useHandyRahmen() !== null;
@@ -505,13 +507,13 @@ export default function LagemeldungenPage() {
           <KennungsLink to={meldungenPfad(l.einsatz_id, { meldung: l.meldung_id })}>
             {`Meldung #${l.meldung_lfd_nr}`}
             {l.meldung_status !== 'neu' &&
-              ` · ${MELDUNG_STATUS[l.meldung_status]?.label ?? l.meldung_status}`}
+              `${trenner}${MELDUNG_STATUS[l.meldung_status]?.label ?? l.meldung_status}`}
           </KennungsLink>
-          {` · übernommen ${uebergabeZeit(l.ereigniszeit, l.erstellt_at, konventionen)}`}
+          {`${trenner}übernommen ${uebergabeZeit(l.ereigniszeit, l.erstellt_at, konventionen)}`}
           {!l.is_neu && l.gesehen_at && (
             <>
-              {` · gesehen ${zeitKurz(l.gesehen_at, konventionen, inZone(l.ereigniszeit, konventionen))}`}
-              {l.gesehen_von_name && ` · ${l.gesehen_von_name}`}
+              {`${trenner}gesehen ${zeitKurz(l.gesehen_at, konventionen, inZone(l.ereigniszeit, konventionen))}`}
+              {l.gesehen_von_name && `${trenner}${l.gesehen_von_name}`}
             </>
           )}
         </>
@@ -541,7 +543,7 @@ export default function LagemeldungenPage() {
         ) : undefined
       }
       hinweis={zeilenHinweis(l)}
-      verfasser={l.is_von_geraet ? `${l.meldung_absender} · Gerät` : l.meldung_absender}
+      verfasser={l.is_von_geraet ? `${l.meldung_absender}${trenner}Gerät` : l.meldung_absender}
     >
       {l.text}
     </Zeitachseneintrag>

@@ -37,6 +37,10 @@ describe('fassungUmfang', () => {
         }),
       ),
     ).toBe('EA 1 Sanitätsdienst · alle drei');
+    // Im neuen Rahmen gibt der Aufrufer das Komma vor; der Name bleibt, wie er geschrieben ist.
+    expect(
+      fassungUmfang(fassung(2, { ausschnitt: 'ab-4', ausschnitt_name: 'Deich · Nord' }), ', '),
+    ).toBe('Deich · Nord, Kommunikationsplan, Funkplan');
   });
 });
 

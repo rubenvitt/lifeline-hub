@@ -103,7 +103,7 @@ import {
 } from './verpflegungText';
 import { zaehltasteStil, zaehltastenAbstand } from './zaehltasteStil';
 import { flaeche as flaechenMass } from '../theme/tokens';
-import { Kette, KopfKette } from '../components/instrument/kette';
+import { Kette, KopfKette, Wortlaut } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
 import { ListenRueckweg } from '../components/ListenRueckweg';
 import { pflicht } from '../components/pflichtRegel';
@@ -143,11 +143,6 @@ const einzeilig = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 } as const;
-
-/** „ · an 2. Gruppe“; leer ohne Text. */
-function mitPunkt(text: string): string {
-  return text ? ` · ${text}` : '';
-}
 
 /** „ (davon 2 vegetarisch)“ zu einem Bündel, leer ohne Sonderkost. */
 function davon(b: Buendel): string {
@@ -1070,10 +1065,18 @@ export default function AusgabeAnsicht() {
                     <span style={{ color: rollen.text2 }}>
                       <Kette>
                         <span style={monoStil('mono', 500)}>{d.menge} EP</span>
-                        {d.verpflegungsstelle_id != null
-                          ? ` · ${stellenName(d.verpflegungsstelle_id, stellen)}`
-                          : ''}
-                        {mitPunkt(empfaengerText(d, empfaengerListe))}
+                        {d.verpflegungsstelle_id != null && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{stellenName(d.verpflegungsstelle_id, stellen)}</Wortlaut>
+                          </>
+                        )}
+                        {empfaengerText(d, empfaengerListe) && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{empfaengerText(d, empfaengerListe)}</Wortlaut>
+                          </>
+                        )}
                         {sk ? ` · ${sk}` : ''}
                       </Kette>
                     </span>
@@ -1109,10 +1112,18 @@ export default function AusgabeAnsicht() {
                     <span style={{ textDecoration: zurueck ? 'line-through' : undefined }}>
                       <Kette>
                         <span style={monoStil('mono', 500)}>{a.menge} EP</span>
-                        {a.verpflegungsstelle_id != null
-                          ? ` · ${stellenName(a.verpflegungsstelle_id, stellen)}`
-                          : ''}
-                        {mitPunkt(empfaengerText(a, empfaengerListe))}
+                        {a.verpflegungsstelle_id != null && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{stellenName(a.verpflegungsstelle_id, stellen)}</Wortlaut>
+                          </>
+                        )}
+                        {empfaengerText(a, empfaengerListe) && (
+                          <>
+                            {' · '}
+                            <Wortlaut>{empfaengerText(a, empfaengerListe)}</Wortlaut>
+                          </>
+                        )}
                         {sk ? ` · ${sk}` : ''}
                       </Kette>
                     </span>

@@ -912,10 +912,9 @@ function EinheitAnsicht({
       }
       // Typ und Lage im Mono-Meta des Seitenkopfs; die Stärke steht im Feld darunter.
       meta={
-        <>
-          {aktuell.typ_label && <>{aktuell.typ_label} · </>}
-          {lagewort(aktuell.status).wort}
-        </>
+        aktuell.typ_label
+          ? [aktuell.typ_label, lagewort(aktuell.status).wort]
+          : lagewort(aktuell.status).wort
       }
       /* Der älteste erfolgreiche Stand über alle dargestellten Bestände, nicht der jüngste:
          sonst behauptete der Datenstand Aktualität für ältere Zahlen. */
