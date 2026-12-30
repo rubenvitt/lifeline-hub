@@ -32,6 +32,7 @@ import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
 import { Akte, Feld, Taste, useQuittung, Wahl, Zustandszeile } from '../bausteine';
+import { useUmstaende } from '../rahmen/useUmstaende';
 import { EntwurfZeile } from './EntwurfZeile';
 import { rueckmeldungFolge, zitatText } from './folge';
 import {
@@ -118,6 +119,7 @@ function RueckmeldungFormular({
   const eigeneStelle = useStandardRufname().standard;
   const isOffline = useOhneVerbindung();
   const isFussKnapp = useIsFussKnapp();
+  const { hand } = useUmstaende();
   const jetzt = dayjs(useMinutenTakt());
   const einstellungen = useQuery({
     queryKey: einsatzKeys.einstellungen(einsatzId),
@@ -239,6 +241,8 @@ function RueckmeldungFormular({
       : `Zeit ${ungewoehnlich.grund}`;
   const meldung = ablehnung ? kurzText(ablehnung) : (fehlt?.grund ?? nachfrage);
   const zeitGrund = fehlt?.feld === 'zeit' ? fehlt.grund : nachfrage;
+  // Mit Handschuh steht sie immer unter den Feldern: Im Fuß nähme sie am Tablet zwei Zeilen Platz.
+  const isFolgeImFormular = (isFussKnapp && !!meldung) || hand === 'handschuh';
   const folge = rueckmeldungFolge({
     isSpiegel: istSpiegel(einsatz),
     isOffline,
@@ -251,7 +255,12 @@ function RueckmeldungFormular({
       titel={`Rückmeldung ${name}`}
       kopf={frist}
       fuss={
-        <FormularFuss flaeche={flaeche} meldung={meldung} folge={folge}>
+        <FormularFuss
+          flaeche={flaeche}
+          meldung={meldung}
+          folge={folge}
+          isFolgeImFormular={isFolgeImFormular}
+        >
           <Taste
             haupt
             // Den eigenen Weg über den Server sperrt schon `laeuft`.
@@ -308,7 +317,7 @@ function RueckmeldungFormular({
           grundImFuss={zeitGrund !== null && meldung === zeitGrund}
         />
         {letzte && <p className="ll-akte-satz">Zuletzt {zitatText(letzte)}</p>}
-        {isFussKnapp && meldung && <FormularFolgen titel="Was daraus wird" saetze={[folge]} />}
+        {isFolgeImFormular && <FormularFolgen titel="Was daraus wird" saetze={[folge]} />}
       </div>
     </Akte>
   );

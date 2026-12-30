@@ -309,12 +309,35 @@ describe('Kopf', () => {
     await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, 2 vor Ort, 1 ohne Angabe'));
   });
 
-  it('kennt ohne Zeitachse niemanden vor Ort', async () => {
+  it('kennt ohne Zeitachse niemanden vor Ort und sagt warum', async () => {
     vi.mocked(listePersonalPerioden).mockResolvedValue([]);
     renderSeite();
     await name('San-Zug');
-    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, — vor Ort'));
+    await waitFor(() =>
+      expect(kopf()).toHaveTextContent('3 im Einsatz, — vor Ort, 3 ohne Zeitachse'),
+    );
     expect(kopf()).not.toHaveTextContent('ohne Angabe');
+  });
+
+  it('sagt, dass „vor Ort“ noch lädt', async () => {
+    vi.mocked(listePersonalPerioden).mockImplementation(() => new Promise<never>(() => undefined));
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, vor Ort lädt'));
+  });
+
+  it('kam die Zeitachse nicht, sagt es das und lädt sie noch einmal', async () => {
+    vi.mocked(listePersonalPerioden).mockRejectedValue(new ApiError(500, 'weg'));
+    renderSeite();
+    await name('San-Zug');
+    await waitFor(() => expect(kopf()).toHaveTextContent('3 im Einsatz, vor Ort nicht geladen'));
+    expect(zustandszeilen()).toEqual(['Zeitachse: nicht geladen']);
+    vi.mocked(listePersonalPerioden).mockReset().mockResolvedValue([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Noch einmal laden' }));
+    await waitFor(() =>
+      expect(kopf()).toHaveTextContent('3 im Einsatz, — vor Ort, 3 ohne Zeitachse'),
+    );
+    expect(listePersonalPerioden).toHaveBeenCalled();
   });
 
   it('zeigt beim Laden nirgends eine 0, die Spalten stehen schon', async () => {
@@ -854,18 +877,36 @@ describe('Am Handy: Die Abschnitte sind Klappen', () => {
     await steht();
     await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'person');
     await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
-    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
     await waitFor(() => expect(isOffen('Betreuung')).toBe(true));
     expect(isOffen('Sanitätsdienst')).toBe(false);
   });
 
-  it('eine Frage klappt nichts auf, der Kopf nennt, wie viele passen', async () => {
+  it('eine Frage klappt auf, was passt, und zu, was nicht; „Alle zeigen“ stellt es wie vorher', async () => {
+    vi.mocked(listeOffeneAuftraege).mockResolvedValue(ueberfaelligerAuftrag(2));
     renderSeite();
     await steht();
-    await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 3' }));
-    expect(offeneKlappen()).toEqual(['Neu / ohne Abschnitt']);
+    // Dort ist etwas fällig.
+    const vorher = offeneKlappen();
+    expect(vorher).toContain('Betreuung');
+    await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 2' }));
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
     expect(spalte('Sanitätsdienst')).toHaveTextContent('1 passt');
-    expect(spalte('Sanitätsdienst')).not.toHaveTextContent('offen');
+    expect(spalte('Betreuung')).toHaveTextContent('0 passen');
+    expect(isOffen('Betreuung')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Alle zeigen' }));
+    await waitFor(() => expect(offeneKlappen()).toEqual(vorher));
+  });
+
+  it('nach einer Frage öffnet sie, was passt, auch wenn vorher alles zu war', async () => {
+    renderSeite();
+    await steht();
+    await userEvent.click(kopfVon('Neu / ohne Abschnitt'));
+    expect(offeneKlappen()).toEqual([]);
+    await userEvent.click(await screen.findByRole('button', { name: 'ohne Auftrag 3' }));
+    await waitFor(() => expect(isOffen('Sanitätsdienst')).toBe(true));
+    await userEvent.click(screen.getByRole('button', { name: 'Alle zeigen' }));
+    await waitFor(() => expect(offeneKlappen()).toEqual([]));
   });
 
   it('das Offene bleibt neben der Frage stehen, auch wo nichts passt', async () => {
@@ -1752,14 +1793,16 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(zeit).not.toHaveAttribute('data-grund-im-fuss');
   });
 
-  it('mit Handschuh steht die Folge im Formular, sobald der Fuß sie neben einer Meldung kürzt', async () => {
+  // Im Fuß nähme sie am Tablet zwei Zeilen, die dem Formular fehlen (LLH-2708).
+  it('mit Handschuh steht die Folge immer im Formular, der Fuß nennt nur ihr Ende', async () => {
     localStorage.setItem('lifeline-hub.dichte', 'handschuh');
     renderSeite(route);
     const form = await oeffne();
     const folge = /^wird Meldung und ETB-Eintrag, über Funk, \d\d:?\d\d\./;
-    expect((await form.findAllByText(folge)).map((e) => e.closest('.ll-akte-fuss'))).toEqual([
-      fussVon(form),
+    expect((await form.findAllByText(folge)).map((e) => !!e.closest('[data-folgen]'))).toEqual([
+      true,
     ]);
+    expect(fussVon(form)).toHaveTextContent(/^Lässt sich nicht zurücknehmen\./);
     await userEvent.clear(wortlaut(form));
     await userEvent.click(eintragen(form));
     expect(fussVon(form)).toHaveTextContent(/^Text fehltLässt sich nicht zurücknehmen\./);
@@ -1770,7 +1813,7 @@ describe('Rückmeldung im Seitenplatz', () => {
     expect(ganz).toHaveFocus();
     await schreibe(wortlaut(form), 'ok');
     expect(form.getAllByText(folge)).toHaveLength(1);
-    expect(fussVon(form)).toHaveTextContent(folge);
+    expect(fussVon(form)).not.toHaveTextContent(folge);
   });
 });
 
@@ -2124,12 +2167,35 @@ describe('Fragen und Suche', () => {
     expect(await zeilenVon('Betreuungsgruppe')).toHaveAttribute('data-gefunden', '');
     expect(await zeilenVon('Logistiktrupp')).not.toHaveAttribute('data-gefunden');
     expect(screen.getByText('1 von 2')).toBeInTheDocument();
-    await userEvent.type(suche(), '{Enter}');
+    await userEvent.type(suche(), '{ArrowDown}');
     expect(screen.getByText('2 von 2')).toBeInTheDocument();
     expect(await zeilenVon('Betreuungsgruppe')).toHaveAttribute('data-gefunden', 'aktuell');
-    await userEvent.type(suche(), '{Enter}');
+    await userEvent.type(suche(), '{ArrowDown}');
     expect(screen.getByText('1 von 2')).toBeInTheDocument();
+    await userEvent.type(suche(), '{ArrowUp}');
+    expect(screen.getByText('2 von 2')).toBeInTheDocument();
     expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht');
+  });
+
+  it('Enter in der Suche öffnet den gezeigten Treffer', async () => {
+    renderSeite();
+    await name('San-Zug');
+    await userEvent.type(suche(), 'person{ArrowDown}');
+    expect(screen.getByText('2 von 2')).toBeInTheDocument();
+    await userEvent.type(suche(), '{Enter}');
+    expect(await akte('Betreuungsgruppe')).toBeVisible();
+    expect(adresse()).toBe('/einsaetze/7/kraefteuebersicht?einheit=2');
+  });
+
+  it('Enter auf einem Erwarteten öffnet sein Eintreffen', async () => {
+    vi.mocked(listeNachforderungen).mockResolvedValue([nachforderung({ anzahl: 3 })]);
+    renderSeite();
+    await name('San-Zug');
+    await userEvent.type(suche(), 'Betreuungsgruppe');
+    // Das Erwartete steht vor den Abschnitten.
+    await waitFor(() => expect(screen.getByText('1 von 2')).toBeInTheDocument());
+    await userEvent.type(suche(), '{Enter}');
+    await waitFor(() => expect(adresse()).toMatch(/\?eintreffen=\d+$/));
   });
 
   it('sagt, wenn nichts passt', async () => {

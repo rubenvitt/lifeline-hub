@@ -501,11 +501,12 @@ test('Schließt die Tastatur, während der Fokus im Feld bleibt, steht der Kopf 
   await mockTastatur(page);
   await mockAlarm(page);
   await open(page, schirm(390, 844, 'handschuh'), `?rueckmeldung=${trupp}`);
-  await page.setViewportSize({ width: 375, height: 553 });
-  await expect.poll(() => page.evaluate(() => innerHeight)).toBe(553);
+  // Seit die Alarmzeile am Handy eine Zeile ist, braucht es dafür etwas weniger Höhe.
+  await page.setViewportSize({ width: 375, height: 540 });
+  await expect.poll(() => page.evaluate(() => innerHeight)).toBe(540);
   await showTastatur(page, 0);
   const rahmen = await kasten(page.locator('.ll-rahmen-oben'));
-  expect(553 - rahmen.unten, 'So wenig bleibt auch ohne Tastatur').toBeLessThan(380);
+  expect(540 - rahmen.unten, 'So wenig bleibt auch ohne Tastatur').toBeLessThan(380);
   const zurueck = akteVon(page).getByRole('button', { name: 'zurück' });
   const wortlaut = akteVon(page).getByRole('textbox', { name: 'Wortlaut' });
   await expect(zurueck).toBeVisible();

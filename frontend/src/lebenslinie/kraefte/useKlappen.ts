@@ -10,7 +10,14 @@ interface Stand {
   gewaehlt: string | null;
   /** Stand die Akte beim ersten Bild offen? `null`, solange es keins gab. */
   hasAkte: boolean | null;
+  /** Die Frage, nach der die Klappen zuletzt gestellt wurden. */
+  frage: string | null;
+  /** Wie die Klappen vor der Frage standen; „Alle zeigen“ stellt sie wieder so. */
+  vorFrage: ReadonlySet<string> | null;
 }
+
+/** Die gestellte Frage und wo etwas zu ihr passt; `'unbekannt'`, solange ihre Daten fehlen. */
+export type KlappenFrage = { key: string; passend: readonly string[] } | 'unbekannt' | null;
 
 const ANFANG: Stand = {
   offen: new Set(),
@@ -18,6 +25,8 @@ const ANFANG: Stand = {
   vorgabe: 'fehlt',
   gewaehlt: null,
   hasAkte: null,
+  frage: null,
+  vorFrage: null,
 };
 
 /** Ab hier hat jemand die Liste in der Hand: Die Vorgabe ändert nichts mehr. */
@@ -40,13 +49,17 @@ const withOffen = (s: Stand, key: string): Stand => ({
  *
  * Steht die Tafel schon, während eine Liste noch lädt, gilt die Vorgabe noch einmal, sobald alles da
  * ist. Rollt, tippt, klappt, sucht, fragt oder öffnet vorher jemand etwas, bleibt es, wie es ist.
+ *
+ * Eine Frage klappt einmal auf, was zu ihr passt, und zu, wo „0 passen“ steht; die gewählte Einheit
+ * bleibt im Bild. Danach ändert sie nichts mehr, auch wenn sich die Treffer ändern. Geht die Frage,
+ * stehen die Klappen wieder wie vor ihr.
  */
 export function useKlappen({
   vorgabe,
   isVollstaendig,
   gewaehlt,
   hasAkte,
-  hasFrage,
+  frage,
 }: {
   /** `null`, solange die Tafel noch lädt. */
   vorgabe: readonly string[] | null;
@@ -56,15 +69,15 @@ export function useKlappen({
   gewaehlt: string | null;
   /** Im Seitenplatz steht etwas. */
   hasAkte: boolean;
-  /** Eine Frage ist gewählt, etwa „ohne Auftrag“. */
-  hasFrage: boolean;
+  /** Die gewählte Frage, etwa „ohne Auftrag“. */
+  frage: KlappenFrage;
 }) {
   const [stand, setStand] = useState<Stand>(ANFANG);
 
   // Alles in einem Stand: Verwirft React ein Zeichnen, gilt die Vorgabe beim nächsten noch.
   let neu = stand;
   if (hasAkte !== neu.hasAkte) neu = { ...(neu.hasAkte === null ? neu : hold(neu)), hasAkte };
-  if (hasFrage) neu = hold(neu);
+  if (frage !== null) neu = hold(neu);
   if (vorgabe && neu.vorgabe === 'fehlt')
     neu = {
       ...neu,
@@ -77,6 +90,19 @@ export function useKlappen({
       vorgabe: 'fest',
       offen: new Set(gewaehlt === null ? vorgabe : [...vorgabe, gewaehlt]),
     };
+  // Erst, wenn die Tafel steht: Die Vorgabe klappte sonst danach noch auf, was nicht passt.
+  if (frage !== 'unbekannt' && (frage?.key ?? null) !== neu.frage && neu.vorgabe !== 'fehlt') {
+    neu =
+      frage === null
+        ? { ...neu, offen: neu.vorFrage ?? neu.offen, vonSuche: null, frage: null, vorFrage: null }
+        : {
+            ...neu,
+            offen: new Set(gewaehlt === null ? frage.passend : [...frage.passend, gewaehlt]),
+            vonSuche: null,
+            frage: frage.key,
+            vorFrage: neu.vorFrage ?? neu.offen,
+          };
+  }
   if (gewaehlt !== neu.gewaehlt)
     neu = { ...(gewaehlt === null ? neu : withOffen(neu, gewaehlt)), gewaehlt };
   if (neu !== stand) setStand(neu);

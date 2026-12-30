@@ -43,6 +43,14 @@ textarea.ll-feld-eingabe {
   resize: vertical;
 }
 
+/* Mit Handschuh beginnt es drei Zeilen hoch und wächst mit dem Text: Am Tablet nähme es der Akte sonst
+   den Platz für die Felder darunter. Nicht stärker als der Grund: Die Schreibzeile setzt ihre Höhe selbst. */
+:where(.ll[data-hand='handschuh']) textarea.ll-feld-eingabe {
+  min-height: calc(3lh + var(--ll-b) * 1.1 + 2px);
+  max-height: 40dvh;
+  field-sizing: content;
+}
+
 .ll-feld-eingabe:placeholder-shown {
   text-overflow: ellipsis;
 }

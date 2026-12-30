@@ -1136,22 +1136,22 @@ describe('Alarmzeile unter dem Kopf', () => {
     expect(quittiert).toEqual([1]);
   });
 
-  it('am Handy ohne Handschuh öffnet die ganze Zeile, mit Handschuh stehen beide Tasten da', async () => {
-    alarme = [alarm(1)];
-    const { unmount } = await renderRahmen(390);
-    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
-    expect(within(zeile()!).getAllByRole('button')).toHaveLength(1);
-    expect(within(zeile()!).queryByRole('button', { name: 'Gesehen' })).toBeNull();
-    await userEvent.click(within(zeile()!).getByRole('button'));
-    expect(screen.getByTestId('ort')).toHaveTextContent('/einsaetze/7/auftraege/10');
-    unmount();
-    localStorage.setItem('lifeline-hub.dichte', 'handschuh');
-    alarme = [alarm(1)];
-    await renderRahmen(390);
-    await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
-    expect(taste('Öffnen')).toBeInTheDocument();
-    expect(taste('Gesehen')).toBeInTheDocument();
-  });
+  it.each(['komfortabel', 'handschuh'])(
+    'am Handy (%s) ist sie ein Druck, er zeigt die Alarme im Platz mit „Öffnen“ und „Gesehen“',
+    async (dichte) => {
+      localStorage.setItem('lifeline-hub.dichte', dichte);
+      alarme = [alarm(1)];
+      await renderRahmen(390);
+      await waitFor(() => expect(zeile()).toHaveTextContent('#10'));
+      expect(within(zeile()!).getAllByRole('button')).toHaveLength(1);
+      expect(within(zeile()!).queryByRole('button', { name: 'Gesehen' })).toBeNull();
+      await userEvent.click(within(zeile()!).getByRole('button'));
+      await waitFor(() => expect(blatt()).toBeInTheDocument());
+      expect(screen.getByTestId('ort')).not.toHaveTextContent('/auftraege/10');
+      expect(quittiert).toEqual([]);
+      expect(within(blatt()!).getByRole('button', { name: 'Gesehen' })).toBeInTheDocument();
+    },
+  );
 
   it('nicht abrufbar steht hier, nie Ruhe', async () => {
     let isKaputt = true;

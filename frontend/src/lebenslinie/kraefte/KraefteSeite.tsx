@@ -61,6 +61,7 @@ import { KRAEFTE_SEITE, KraefteGerippe } from './KraefteGerippe';
 import {
   offenJeSpalte,
   OHNE_KEY,
+  passendeSpalten,
   spalteVonAbschnitt,
   spalteVonEinheit,
   vorgabeOffen,
@@ -410,7 +411,20 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
         : null,
     isVollstaendig: isVollstaendig && gehalten.wartend === 0,
     hasAkte: isFormular || gewaehlt !== null,
-    hasFrage: frage.size > 0,
+    frage:
+      frage.size === 0
+        ? null
+        : treffer
+          ? {
+              key: [...frage].sort().join(),
+              passend: passendeSpalten(
+                gezeigt,
+                treffer,
+                gezeigt.ohne.nichtEingeteilt !== null &&
+                  passtNichtEingeteilt(gezeigt.ohne.nichtEingeteilt, treffer),
+              ),
+            }
+          : 'unbekannt',
     gewaehlt: markiert === null ? null : spalteVonEinheit(gezeigt, markiert),
   });
   const { offen: offeneKlappen, isGesetzt: hatKlappen, open: openKlappe } = klappen;
@@ -468,10 +482,12 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   };
 
   const gesamt = useMemo(() => verdichte(roh.personal, roh.fahrzeuge, roh.material).staerke, [roh]);
+  const periodenZustand = zustandNachFreigabe(perioden, frei.personal, gescheitert);
   const personen = imEinsatzUndVorOrt(
     lage.personalBekannt ? roh.personal : undefined,
     perioden.data,
     jetztMs,
+    periodenZustand,
   );
   const standMs = gemeinsamerDatenstand(
     lage.einheitenQuery.dataUpdatedAt,
@@ -572,6 +588,7 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     // Nur, was frei ist: `refetch` fragt auch eine abgeschaltete Liste ab.
     if (frei.einheiten) void lage.einheitenQuery.refetch();
     if (frei.personal) void lage.personalQuery.refetch();
+    if (frei.personal) void perioden.refetch();
     if (frei.fahrzeuge) void lage.fahrzeugeQuery.refetch();
     if (frei.material) void lage.materialQuery.refetch();
     if (frei.abschnitte) void lage.abschnitteQuery.refetch();
@@ -589,6 +606,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
     ['Aufträge', lage.auftraegeZustand],
     ['Rückmeldungen', lage.rueckmeldungZustand],
     ['Nachforderungen', lage.erwartetZustand],
+    // Ohne Freigabe nennt „Personal“ den Grund schon.
+    ['Zeitachse', periodenZustand === 'gesperrt' ? 'daten' : periodenZustand],
   ] as const;
   const fehlend = listen.filter(
     ([text, z]) => z === 'fehler' || z === 'gesperrt' || (hatTafel && nachgeladen.includes(text)),

@@ -117,13 +117,13 @@ export const umfangText = (einheiten: number, erwartet: number): string =>
     .filter(Boolean)
     .join(', ');
 
-/** „2 passen“ zur gestellten Frage, auch „0 passen“; die Untereinheiten zählen mit. */
-export function passtText(
+/** Wie viele zur gestellten Frage passen, auch 0; die Untereinheiten zählen mit. */
+export function passendeZahl(
   tafel: Tafel,
   key: string,
   treffer: FrageTreffer,
   passtNichtEingeteilt: boolean,
-): string {
+): number {
   const count = (zeilen: readonly RasterZeile[]): number =>
     zeilen.reduce(
       (n, z) =>
@@ -133,13 +133,26 @@ export function passtText(
       0,
     );
   const { ohne, spalten } = tafel;
-  const zahl =
-    key === OHNE_KEY
-      ? count([...ohne.nichtUebernommen, ...ohne.karten]) +
+  return key === OHNE_KEY
+    ? count([...ohne.nichtUebernommen, ...ohne.karten]) +
         treffer.nachforderungIds.size +
         (passtNichtEingeteilt ? 1 : 0)
-      : count(spalten.find((s) => s.key === key)?.gruppen.flatMap((g) => g.karten) ?? []);
-  return passenText(zahl);
+    : count(spalten.find((s) => s.key === key)?.gruppen.flatMap((g) => g.karten) ?? []);
+}
+
+/** „2 passen“ zur gestellten Frage, auch „0 passen“. */
+export const passtText = (...args: Parameters<typeof passendeZahl>): string =>
+  passenText(passendeZahl(...args));
+
+/** Die Abschnitte, in denen etwas zur Frage passt: Am Handy klappen sie auf, die übrigen zu. */
+export function passendeSpalten(
+  tafel: Tafel,
+  treffer: FrageTreffer,
+  passtNichtEingeteilt: boolean,
+) {
+  return [OHNE_KEY, ...tafel.spalten.map((s) => s.key)].filter(
+    (key) => passendeZahl(tafel, key, treffer, key === OHNE_KEY && passtNichtEingeteilt) > 0,
+  );
 }
 
 const DRINGEND = ['handeln', 'beachten', 'ruhig'] as const;

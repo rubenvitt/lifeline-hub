@@ -1,14 +1,10 @@
 import type { ReactNode } from 'react';
 import { Taste, Zahl } from '../bausteine';
+import type { PersonenZahlen } from './kraefteText';
 import './KraefteSeite.css';
 
 interface KraefteKopfProps {
-  zahlen: {
-    imEinsatz: number | null;
-    vorOrt: number | null;
-    ohneAngabe?: number;
-    staerke: string;
-  };
+  zahlen: Omit<PersonenZahlen, 'ohneAngabe'> & { ohneAngabe?: number; staerke: string };
   /** Die gestellte Frage: was sie zeigt, und wie sie wieder geht. */
   frage?: { ergebnis: ReactNode; onAlle: () => void } | null;
   /** Fremde Änderungen, die warten, solange hier jemand zielt. */
@@ -46,18 +42,39 @@ export function KraefteKopf({ zahlen, frage, wartend }: KraefteKopfProps) {
         </div>
       )}
       <span className="ll-kraefte-zahlen">
-        <Zahl wert={zahlen.imEinsatz} einheit="im Einsatz" />,{' '}
-        <Zahl wert={zahlen.vorOrt} einheit="vor Ort" />
-        {zahlen.ohneAngabe ? (
-          <>
-            , <Zahl wert={zahlen.ohneAngabe} einheit="ohne Angabe" />
-          </>
-        ) : null}
+        <Personen {...zahlen} />
       </span>
       <span className="ll-kraefte-staerke">
         <span className="ll-kraefte-wort">Stärke </span>
         {zahlen.staerke}
       </span>
     </div>
+  );
+}
+
+/** „3 im Einsatz, 1 vor Ort“; fehlt „vor Ort“, steht der Grund an seiner Stelle. */
+function Personen({ imEinsatz, vorOrt, ohneAngabe, grund }: KraefteKopfProps['zahlen']) {
+  if (grund === 'keineFreigabe') return <>Personal: keine Freigabe</>;
+  const imEinsatzZahl = <Zahl wert={imEinsatz} einheit="im Einsatz" />;
+  if (grund === 'laedt' || grund === 'nichtGeladen') {
+    return (
+      <>
+        {imEinsatzZahl}, vor Ort {grund === 'laedt' ? 'lädt' : 'nicht geladen'}
+      </>
+    );
+  }
+  return (
+    <>
+      {imEinsatzZahl}, <Zahl wert={vorOrt} einheit="vor Ort" />
+      {ohneAngabe ? (
+        <>
+          ,{' '}
+          <Zahl
+            wert={ohneAngabe}
+            einheit={grund === 'ohneZeitachse' ? 'ohne Zeitachse' : 'ohne Angabe'}
+          />
+        </>
+      ) : null}
+    </>
   );
 }

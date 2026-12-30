@@ -598,7 +598,10 @@ for (const { mitAkte, ...u } of [
     await expect(
       page.locator('.ll-einheit-name').filter({ hasText: `Frage B ${marke}` }),
     ).toBeAttached();
-    await page.getByRole('button', { name: 'Alle zeigen' }).click();
+    // Am Handy stehen die Klappen danach wieder wie vor der Frage.
+    const alleZeigen = page.getByRole('button', { name: 'Alle zeigen' });
+    await alleZeigen.click();
+    await expect(alleZeigen).toHaveCount(0);
 
     const suche = page.getByRole('textbox', { name: 'Suche' });
     await suche.fill(`Suche ${marke}`);
@@ -808,8 +811,9 @@ for (const u of [
     await expect(suche).toBeInViewport();
     const aktuell = page.locator("[data-gefunden='aktuell']");
     const gezeigt: string[] = [];
+    // Die Pfeile ziehen weiter; Enter öffnet den gezeigten Treffer.
     for (let nr = 0; nr < 4; nr += 1) {
-      await suche.press('Enter');
+      await suche.press('ArrowDown');
       await expectGanzImBild(aktuell, 1);
       gezeigt.push((await aktuell.locator('.ll-einheit-name').textContent())!);
     }
@@ -819,10 +823,12 @@ for (const u of [
 
     // Auch in einer zugeklappten Untereinheit.
     await suche.fill('trupp 5a');
-    await suche.press('Enter');
+    await suche.press('ArrowDown');
     await expect(einheit(page, 'Trupp 5a')).toBeVisible();
     await expectGanzImBild(aktuell, 1);
     await expect(page).toHaveURL(/kraefteuebersicht$/);
+    await suche.press('Enter');
+    await expect(page.locator('[data-vorn] .ll-akte')).toContainText('Trupp 5a');
   });
 
 for (const u of [

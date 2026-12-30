@@ -77,6 +77,8 @@ interface FormularFussProps {
   folge: string | null;
   /** Mehr Folgen, als im Fuß Platz haben, stehen im Formular: „Ansehen“ führt hin. */
   hatMehrFolgen?: boolean;
+  /** Die Folge steht ganz im Formular (`FormularFolgen`), im Fuß nur ihr Ende `ENDGUELTIG`. */
+  isFolgeImFormular?: boolean;
   /** Die Haupttaste. */
   children: ReactNode;
 }
@@ -92,6 +94,7 @@ export function FormularFuss({
   meldung,
   folge,
   hatMehrFolgen = false,
+  isFolgeImFormular = false,
   children,
 }: FormularFussProps) {
   const isKnapp = useIsFussKnapp();
@@ -116,7 +119,7 @@ export function FormularFuss({
     ziel.focus({ preventScroll: true });
     ziel.scrollIntoView?.({ block: 'center' });
   };
-  const isGekuerzt = isKnapp && !!meldung;
+  const isGekuerzt = (isKnapp && !!meldung) || isFolgeImFormular;
   return (
     <>
       {(meldung || folge) && (
