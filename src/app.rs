@@ -1489,6 +1489,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incident-suggestions/{id}/discard",
             post(routes::einsatzvorschlag::verwerfen),
         )
+        // Rückmeldungen und Verfügbarkeit aus Divera, nur als Zahl (LLH-2739).
+        .route(
+            "/api/availability",
+            get(routes::einsatzvorschlag::verfuegbarkeit),
+        )
+        .route(
+            "/api/incidents/{id}/alarm-responses",
+            get(routes::einsatzvorschlag::alarm_rueckmeldungen),
+        )
         // Meldungsvorschläge von Fremdsystemen (LLH-2112): Liste, Übernahme, Verwerfen;
         // Sammelverwerfen je Zugang (LLH-2180).
         .route(

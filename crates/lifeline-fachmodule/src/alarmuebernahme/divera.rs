@@ -20,7 +20,8 @@
 //! | `scene_object`, `remark`, `additional_text_1–3`, `custom[]` | Zusatz |
 //! | `closed` | `abschluss` |
 //!
-//! Nicht übernommen und nicht abgelegt (G6): `patient`, Empfänger und Rückmeldungen. Ein Entwurf
+//! Nicht übernommen und nicht abgelegt (G6): `patient`, Empfänger und Rückmeldungen; die
+//! Rückmeldungen zählt auf Wunsch [`zaehlung`] (LLH-2739), ohne sie abzulegen. Ein Entwurf
 //! (`hidden`), ein gelöschter oder ein noch nicht veröffentlichter Alarm (`ts_publish` in der
 //! Zukunft) zählt nicht. Ein beendeter Alarm oder einer, dessen letzte Änderung älter als
 //! [`super::ABLAUF_STUNDEN`] ist, zählt nur, solange sein Vorschlag offen ist: Der erste Abruf
@@ -240,6 +241,8 @@ pub fn abbilden(item: &Value, jetzt: DateTime<Utc>) -> Option<AdapterAlarm> {
 fn unix_wert(v: &Value) -> bool {
     wert_zahl(v).is_some_and(|z| z > 0.0)
 }
+
+pub mod zaehlung;
 
 #[cfg(test)]
 mod tests;

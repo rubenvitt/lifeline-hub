@@ -75,7 +75,13 @@ import AdapterDiveraFahrzeuge from './AdapterDiveraFahrzeuge';
 import { FreigabeDialog } from './EinwurfAlarmDialoge';
 import { Select } from '../../components/Select';
 import PostfachBeispielmail, { PostfachAbgewiesen } from './PostfachBeispielmail';
-import { POSTFACH, auswahlText, auswahlVon, isFreitextFeld } from './postfachAnzeige';
+import {
+  POSTFACH,
+  auswahlText,
+  auswahlVon,
+  auswahlVorgabe,
+  isFreitextFeld,
+} from './postfachAnzeige';
 
 /** Art „Stammdaten-Abruf“ (LLH-1194): legt Schnappschüsse zum Prüfen an. */
 const STAMMDATEN_ABRUF = 'stammdaten_abruf';
@@ -360,7 +366,7 @@ export default function AdapterAnsicht() {
           )
           .map((f): BearbeitbaresFeld<Werte> => {
             const auswahl = auswahlVon(adapter.art, f.name);
-            const wert = einstellungen[f.name];
+            const wert = einstellungen[f.name] ?? auswahlVorgabe(adapter.art, f.name);
             return {
               name: feldName(f.name),
               label: f.bezeichnung,

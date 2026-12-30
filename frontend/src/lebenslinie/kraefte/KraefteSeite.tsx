@@ -94,6 +94,7 @@ import { buildZiele, type VerschiebeSchritt } from './verschiebeZiele';
 import { zuerstZeilen } from './zuerstZeilen';
 import { buildZielAngaben } from './zielAngaben';
 import './KraefteSeite.css';
+import { useAlarmRueckmeldungen } from '../../einsatzvorschlag/DiveraZahlen';
 
 /**
  * Die Kräftetafel: wer wo steht, mit welchem Auftrag, und was fällig ist. Sie steht auch an der
@@ -153,6 +154,8 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
   const { konventionen } = useAnzeigeKonventionen();
   const sprungGesperrt = useSprungSperre(einsatzId);
   const { freigaben, gescheitert, wiederholen } = useModulFreigabenStand(einsatzId);
+  // Divera-Alarme mit Rückmeldungen (LLH-2739) stehen im Block „Erwartet“ mit.
+  const alarme = useAlarmRueckmeldungen(einsatzId);
   const freiVon = (modul: ModulKey) => freigabeVon(modul, freigaben);
   const frei: KraefteFreigaben = {
     einheiten: freiVon('einheiten'),
@@ -713,8 +716,9 @@ function KraefteSeiteMitEinsatz({ einsatz }: { einsatz: EinsatzAnzeige }) {
             isLeer={
               isOhneEinheit &&
               tafel.spalten.length === 0 &&
-              !ohneBelegt(tafel.ohne, erwartetZeilen.length)
+              !ohneBelegt(tafel.ohne, erwartetZeilen.length + alarme.length)
             }
+            alarme={alarme}
             klappen={klappen}
             offenJe={offenJe}
             onEintreffen={openEintreffen}
