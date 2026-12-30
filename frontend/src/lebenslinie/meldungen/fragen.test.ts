@@ -100,6 +100,7 @@ describe('Eingrenzung aus einem Link', () => {
       '1 von —, nur unbestätigte Sofortmeldungen, nur von außen',
     );
     expect(eingrenzungText({ richtung: 'alle' }, 3, 13)).toBeNull();
+    expect(eingrenzungText({ nur: 'dringend', richtung: 'alle' }, null, 13)).toMatch(/^— von 13,/);
   });
 });
 
