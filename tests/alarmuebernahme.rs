@@ -446,3 +446,96 @@ async fn neuer_vorschlag_meldet_sich_bei_den_anlegeberechtigten() {
         "{empfaenger:?}"
     );
 }
+
+/// Rückmeldungen und Verfügbarkeit aus Divera (LLH-2739): Zahlen am Vorschlag, im Einsatz und als
+/// Verfügbarkeit, nur für Anlegeberechtigte bzw. Leser des Einsatzes.
+#[tokio::test]
+async fn divera_zaehlung_am_vorschlag_im_einsatz_und_als_verfuegbarkeit() {
+    let (app, pool, admin) = setup().await;
+    let org: i64 = sqlx::query_scalar("SELECT org_id FROM benutzer WHERE benutzername = 'admin'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let stand = json!({
+        "namen": {},
+        "verfuegbarkeit": {
+            "status": [{"name": "Verfügbar", "anzahl": 6}, {"name": "Nicht verfügbar", "anzahl": 2}],
+            "qualifikationen": [{"name": "Sanitäter", "anzahl": 3}],
+            "geaendert_at": "2026-12-30T15:00:00Z"
+        }
+    });
+    sqlx::query(
+        "INSERT INTO adapter (id, org_id, art, name, intervall_s, einstellungen, art_stand) \
+         VALUES ('d1', ?1, 'divera', 'Divera Musterstadt', 60, '{\"zaehlen\":\"an\"}', ?2), \
+                ('d2', ?1, 'divera', 'Divera ohne Zählung', 60, '{}', ?2)",
+    )
+    .bind(org)
+    .bind(stand.to_string())
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let cred = angebunden(
+        &app,
+        &admin,
+        json!(["alarmmeldungen:write"]),
+        &schluessel(39),
+        IP,
+    )
+    .await;
+    let (_, v) = liefern(&app, &cred, &alarm("E-9", "neu")).await;
+    let id = v["id"].as_i64().unwrap();
+    let rueck = json!({
+        "status": [{"name": "Komme", "anzahl": 8}, {"name": "Später", "anzahl": 3}],
+        "beantwortet": 12,
+        "alarmiert": 40,
+        "geaendert_at": "2026-12-30T15:01:00Z"
+    });
+    sqlx::query("UPDATE einsatzvorschlag SET rueckmeldungen = ? WHERE id = ?")
+        .bind(rueck.to_string())
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (s, liste) = anfrage_json(&app, "GET", VORSCHLAEGE, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{liste}");
+    let zeile = liste["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|z| z["id"] == id)
+        .unwrap();
+    assert_eq!(zeile["rueckmeldungen"]["beantwortet"], 12);
+
+    // Verfügbarkeit nur vom Adapter mit eingeschalteter Zählung.
+    let (s, verf) = anfrage_json(&app, "GET", "/api/availability", &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{verf}");
+    let items = verf["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{verf}");
+    assert_eq!(items[0]["name"], "Divera Musterstadt");
+    assert_eq!(items[0]["verfuegbarkeit"]["status"][0]["anzahl"], 6);
+
+    // Angenommen: die Zahlen stehen im Einsatz.
+    let body = json!({ "bezeichnung": "Starkregen", "einsatzvorschlag_id": id });
+    let (s, einsatz) = anfrage_json(&app, "POST", "/api/incidents", &admin, Some(&body)).await;
+    assert_eq!(s, StatusCode::CREATED, "{einsatz}");
+    let einsatz_id = einsatz["id"].as_i64().unwrap();
+    let pfad = format!("/api/incidents/{einsatz_id}/alarm-responses");
+    let (s, r) = anfrage_json(&app, "GET", &pfad, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r[0]["vorschlag_id"], id);
+    assert_eq!(r[0]["rueckmeldungen"]["status"][0]["name"], "Komme");
+    assert_eq!(r[0]["rueckmeldungen"]["alarmiert"], 40);
+
+    // Ohne Anlegerecht keine Verfügbarkeit, ohne Mitgliedschaft keine Rückmeldungen.
+    benutzer_anlegen(&app, &admin, "frieda", "keine").await;
+    let frieda = login_cookie(&app, "frieda", "friedapw1").await;
+    let (s, _) = anfrage_json(&app, "GET", "/api/availability", &frieda, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = anfrage_json(&app, "GET", &pfad, &frieda, None).await;
+    assert!(
+        s == StatusCode::FORBIDDEN || s == StatusCode::NOT_FOUND,
+        "{s}"
+    );
+}

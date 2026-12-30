@@ -169,6 +169,9 @@ pub struct Einsatzvorschlag {
     /// Nur bei `source.kind` `veranstaltung`: die Veranstaltung, aus der er stammt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub veranstaltung: Option<VorschlagVeranstaltung>,
+    /// Die Rückmeldungen am Alarm als Zahl (Divera mit eingeschalteter Zählung, LLH-2739).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rueckmeldungen: Option<super::divera::zaehlung::Rueckmeldungen>,
 }
 
 /// Woher ein Vorschlag kam. `access_id` ist bei einer Veranstaltung der Adapter.
@@ -216,7 +219,7 @@ const SPALTEN: &str = "v.id, v.org_id, v.quelle_art, v.zugang_id, v.quelle_name,
     v.einsatz_id, (SELECT b.anzeigename FROM benutzer b WHERE b.id = v.entschieden_von) \
     AS entschieden_von_name, v.entschieden_at, v.letzte_meldung_at, v.angelegt_at, \
     v.geschlossen_at, v.bezeichnung, v.veranstaltung_art, v.veranstalter, v.beginn_geplant_at, \
-    v.ende_geplant_at";
+    v.ende_geplant_at, v.rueckmeldungen";
 
 /// Der gemeldete Zustand: `abgelaufen` aus dem Prädikat.
 macro_rules! zustand_sql {
@@ -304,6 +307,9 @@ fn aus_zeile(r: &sqlx::sqlite::SqliteRow) -> Result<Einsatzvorschlag, AppError> 
         created_at: r.try_get("angelegt_at")?,
         closed_at: r.try_get("geschlossen_at")?,
         veranstaltung,
+        rueckmeldungen: r
+            .try_get::<Option<String>, _>("rueckmeldungen")?
+            .and_then(|j| serde_json::from_str(&j).ok()),
     })
 }
 
@@ -989,6 +995,98 @@ pub async fn purge(pool: &SqlitePool, jetzt: &str) -> Result<u64, sqlx::Error> {
     .execute(pool)
     .await?
     .rows_affected())
+}
+
+/// Was eine geänderte Zählung der Rückmeldungen betrifft: der Vorschlag und, falls angenommen oder
+/// verknüpft, sein Einsatz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RueckmeldungenGeaendert {
+    pub vorschlag_id: i64,
+    pub einsatz_id: Option<i64>,
+}
+
+/// Schreibt die Zählung der Rückmeldungen an den Vorschlag eines Adapter-Alarms (LLH-2739), in der
+/// Transaktion des Laufs. Nur wenn sich die Zahlen geändert haben; dann gilt `jetzt` als Zeitpunkt
+/// der Änderung. `None`, wenn es keinen Vorschlag gibt oder nichts sich geändert hat.
+pub async fn rueckmeldungen_setzen_tx(
+    conn: &mut SqliteConnection,
+    zugang_id: &str,
+    external_id: &str,
+    zaehlung: &super::divera::zaehlung::Rueckmeldungen,
+    jetzt: &str,
+) -> Result<Option<RueckmeldungenGeaendert>, AppError> {
+    let zeile: Option<(i64, Option<i64>, Option<String>)> = sqlx::query_as(
+        "SELECT id, einsatz_id, rueckmeldungen FROM einsatzvorschlag \
+         WHERE zugang_id = ? AND external_id = ?",
+    )
+    .bind(zugang_id)
+    .bind(external_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some((id, einsatz_id, bisher)) = zeile else {
+        return Ok(None);
+    };
+    let bisher: Option<super::divera::zaehlung::Rueckmeldungen> =
+        bisher.and_then(|j| serde_json::from_str(&j).ok());
+    if bisher.is_some_and(|b| b.gleiche_zahlen(zaehlung)) {
+        return Ok(None);
+    }
+    let mut neu = zaehlung.clone();
+    neu.geaendert_at = jetzt.to_string();
+    sqlx::query("UPDATE einsatzvorschlag SET rueckmeldungen = ? WHERE id = ?")
+        .bind(serde_json::to_string(&neu).map_err(|e| intern(e.to_string()))?)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(Some(RueckmeldungenGeaendert {
+        vorschlag_id: id,
+        einsatz_id,
+    }))
+}
+
+/// Die Rückmeldungen der Alarme eines Einsatzes (LLH-2739): Vorschläge mit Zählung, die in ihn
+/// übernommen oder mit ihm verknüpft sind, jüngste Alarmzeit zuerst.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[schema(as = EinsatzAlarmRueckmeldungen)]
+pub struct AlarmRueckmeldungen {
+    pub vorschlag_id: i64,
+    /// Name der Anbindung, etwa „Divera 24/7“.
+    pub quelle_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stichwort: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alarmiert_at: Option<String>,
+    pub rueckmeldungen: super::divera::zaehlung::Rueckmeldungen,
+}
+
+pub async fn rueckmeldungen_im_einsatz(
+    pool: &SqlitePool,
+    org_id: i64,
+    einsatz_id: i64,
+) -> Result<Vec<AlarmRueckmeldungen>, AppError> {
+    let zeilen: Vec<(i64, String, Option<String>, Option<String>, String)> = sqlx::query_as(
+        "SELECT id, quelle_name, stichwort, alarmiert_at, rueckmeldungen FROM einsatzvorschlag \
+         WHERE org_id = ? AND einsatz_id = ? AND rueckmeldungen IS NOT NULL \
+         ORDER BY COALESCE(alarmiert_at, angelegt_at) DESC, id DESC",
+    )
+    .bind(org_id)
+    .bind(einsatz_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(zeilen
+        .into_iter()
+        .filter_map(
+            |(vorschlag_id, quelle_name, stichwort, alarmiert_at, json)| {
+                Some(AlarmRueckmeldungen {
+                    vorschlag_id,
+                    quelle_name,
+                    stichwort,
+                    alarmiert_at,
+                    rueckmeldungen: serde_json::from_str(&json).ok()?,
+                })
+            },
+        )
+        .collect())
 }
 
 // `abgelaufen_sql!` nennt die Stunden als Literal.

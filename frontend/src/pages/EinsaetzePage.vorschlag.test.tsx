@@ -568,3 +568,62 @@ describe('Einsätze · Einsatzvorschläge am Hub (LLH-1679)', () => {
     expect(screen.queryByRole('link', { name: 'Am Hub öffnen' })).toBeNull();
   });
 });
+
+describe('Einsätze · Rückmeldungen und Verfügbarkeit aus Divera (LLH-2739)', () => {
+  it('nennt am Vorschlag die Rückmeldungen je Status', async () => {
+    setup({
+      vorschlaege: [
+        vorschlag({
+          source: { kind: 'adapter', access_id: 'd1', name: 'Divera Wache 1', profile: 'divera' },
+          rueckmeldungen: {
+            status: [
+              { name: 'Komme', anzahl: 8 },
+              { name: 'Später', anzahl: 3 },
+            ],
+            beantwortet: 12,
+            alarmiert: 40,
+            geaendert_at: '2026-12-24 08:03:00',
+          },
+        }),
+      ],
+    });
+    const zeile = await screen.findByLabelText('12 von 40 Rückmeldungen · Komme 8 · Später 3');
+    expect(zeile.closest('[data-lfh="einsatzvorschlag-zeile"]')).not.toBeNull();
+  });
+
+  it('zeigt die Verfügbarkeit je Status und den ersten nach Qualifikation', async () => {
+    setup({ vorschlaege: [] });
+    server.use(
+      http.get('/api/availability', () =>
+        HttpResponse.json({
+          items: [
+            {
+              adapter_id: 'd1',
+              name: 'Divera Wache 1',
+              verfuegbarkeit: {
+                status: [
+                  { name: 'Verfügbar', anzahl: 6 },
+                  { name: 'Nicht verfügbar', anzahl: 2 },
+                ],
+                qualifikationen: [{ name: 'Sanitäter', anzahl: 3 }],
+                geaendert_at: '2026-12-24 08:00:00',
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    const band = await screen.findByRole('group', { name: 'Verfügbarkeit' });
+    expect(band.textContent).toMatch(/Verfügbar\s*6/);
+    expect(band.textContent).toMatch(/Nicht verfügbar\s*2/);
+    expect(screen.getByLabelText('Verfügbar nach Qualifikation').textContent).toMatch(
+      /Sanitäter 3/,
+    );
+  });
+
+  it('ohne Zahlen kein Paneel', async () => {
+    setup({ vorschlaege: [], einsaetze: [laufend] });
+    await screen.findByText('Stadtfest');
+    expect(document.querySelector('[data-lfh="divera-verfuegbarkeit"]')).toBeNull();
+  });
+});

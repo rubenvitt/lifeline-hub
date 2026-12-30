@@ -48,7 +48,19 @@ export function auswahlVon(
   if (art === POSTFACH && feld === 'profil') {
     return POSTFACH_PROFILE.map((p) => ({ value: p, label: POSTFACH_PROFIL_TEXT[p] }));
   }
+  // Rückmeldungen und Verfügbarkeit aus Divera zählen (LLH-2739), Vorgabe aus.
+  if (art === 'divera' && feld === 'zaehlen') {
+    return [
+      { value: 'aus', label: 'Aus' },
+      { value: 'an', label: 'An' },
+    ];
+  }
   return undefined;
+}
+
+/** Was ein leeres Auswahlfeld bedeutet; `undefined`, wenn es keine Vorgabe gibt. */
+export function auswahlVorgabe(art: string, feld: string): string | undefined {
+  return art === 'divera' && feld === 'zaehlen' ? 'aus' : undefined;
 }
 
 /** Anzeigewert eines Auswahlfelds: das Wort der Auswahl, sonst der gespeicherte Wert. */

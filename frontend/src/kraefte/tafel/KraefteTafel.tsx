@@ -3,7 +3,11 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import type { Nachforderung } from '../../api/types';
+import type { EinsatzAlarmRueckmeldungen, Nachforderung } from '../../api/types';
+import {
+  AlarmRueckmeldungenKarte,
+  useAlarmRueckmeldungen,
+} from '../../einsatzvorschlag/DiveraZahlen';
 import { staerkeText } from '../../anzeige/staerke';
 import ZeitAnzeige from '../../anzeige/ZeitAnzeige';
 import { KennungsLink } from '../../components/kennungsLink';
@@ -806,6 +810,23 @@ function NichtEingeteilt({
   );
 }
 
+/** Ein Divera-Alarm des Einsatzes mit seinen Rückmeldungen, nur als Zahl (LLH-2739). */
+function AlarmKarte({ eintrag }: { eintrag: EinsatzAlarmRueckmeldungen }) {
+  const { token, rollen } = useRollen();
+  return (
+    <article
+      data-lfh="tafel-erwartet-alarm"
+      style={{
+        padding: token.paddingSM,
+        border: `1px dashed ${rollen.linieStark}`,
+        background: rollen.flaeche,
+      }}
+    >
+      <AlarmRueckmeldungenKarte eintrag={eintrag} />
+    </article>
+  );
+}
+
 function ErwartetKarte({
   zeile,
   einsatzId,
@@ -1057,6 +1078,9 @@ export default function KraefteTafel({
     ? bannerText({ neu: gehalten.neu, umgehaengt: gehalten.umgehaengt, umsortiert: 0 })
     : null;
   const erwartetZeilen = erwartet.zustand === 'daten' ? erwartet.zeilen : [];
+  // Divera-Alarme mit Rückmeldungen (LLH-2739) stehen im Block „Erwartet“ mit.
+  const alarme = useAlarmRueckmeldungen(ctx.einsatzId);
+  const erwartetZahl = erwartetZeilen.length + alarme.length;
   const o = tafel.ohne;
   const karte = (z: RasterZeile) => <Karte key={z.key} zeile={z} ctx={ctx} treffer={treffer} />;
   return (
@@ -1139,7 +1163,7 @@ export default function KraefteTafel({
             background: rollen.grund,
           }}
         >
-          {ohneBelegt(o, erwartetZeilen.length) && (
+          {ohneBelegt(o, erwartetZahl) && (
             <Spalte
               spaltenKey="sp-ohne"
               tablet={tablet}
@@ -1168,13 +1192,18 @@ export default function KraefteTafel({
                   <NichtEingeteilt zeile={o.nichtEingeteilt} ctx={ctx} treffer={treffer} />
                 </>
               )}
-              {erwartetZeilen.length > 0 && (
+              {erwartetZahl > 0 && (
                 <div
                   id="kraefte-erwartet"
                   data-lfh="kraefte-erwartet"
                   style={{ display: 'contents' }}
                 >
-                  <Zwischenkopf>Erwartet · {erwartetZeilen.length}</Zwischenkopf>
+                  <Zwischenkopf>
+                    {erwartetZeilen.length > 0 ? `Erwartet · ${erwartetZeilen.length}` : 'Erwartet'}
+                  </Zwischenkopf>
+                  {alarme.map((a) => (
+                    <AlarmKarte key={`alarm-${a.vorschlag_id}`} eintrag={a} />
+                  ))}
                   {erwartetZeilen.map((z) => (
                     <ErwartetKarte
                       key={z.schluessel}
@@ -1225,7 +1254,7 @@ export default function KraefteTafel({
           <Seitenmarke
             tafel={flaeche}
             schluessel={[
-              ohneBelegt(o, erwartetZeilen.length) ? 'sp-ohne' : '',
+              ohneBelegt(o, erwartetZahl) ? 'sp-ohne' : '',
               ...tafel.spalten.map((s) => s.key),
             ].join('|')}
           />

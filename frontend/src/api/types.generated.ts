@@ -3043,6 +3043,56 @@ export interface components {
             /** @description Fahrzeugtyp in Divera (Kurzform). */
             vehicle_type?: string | null;
         };
+        /** @description Die Rückmeldungen eines Divera-Alarms als Zahl (LLH-2739). */
+        DiveraRueckmeldungen: {
+            /**
+             * Format: int64
+             * @description Wie viele alarmiert wurden (`count_recipients`).
+             */
+            alarmiert?: number | null;
+            /**
+             * Format: int64
+             * @description Wie viele überhaupt geantwortet haben, auch ohne erkennbaren Status.
+             */
+            beantwortet: number;
+            /** @description Wann sich die Zahlen zuletzt geändert haben (UTC); setzt der Lauf. */
+            geaendert_at?: string;
+            /**
+             * @description Je Rückmeldestatus in der Reihenfolge der Einheit; die Status der Einsatzrückmeldung
+             *     stehen auch mit 0 da.
+             */
+            status: components["schemas"]["DiveraZahl"][];
+        };
+        /** @description Die Personalverfügbarkeit einer Divera-Einheit als Zahl (LLH-2739). */
+        DiveraVerfuegbarkeit: {
+            /** @description Wann sich die Zahlen zuletzt geändert haben (UTC); setzt der Lauf. */
+            geaendert_at?: string;
+            /**
+             * @description Aufschlüsselung des ersten Status nach Qualifikation, nur Einträge über 0. Für die übrigen
+             *     Status gibt es sie bewusst nicht: in kleinen Gruppen verriete „1 NotSan nicht verfügbar“
+             *     eine Person.
+             */
+            qualifikationen: components["schemas"]["DiveraZahl"][];
+            /** @description Je Verfügbarkeitsstatus in der Reihenfolge der Einheit. */
+            status: components["schemas"]["DiveraZahl"][];
+        };
+        /** @description Die Personalverfügbarkeit eines Divera-Adapters (LLH-2739): nur Zahlen. */
+        DiveraVerfuegbarkeitEintrag: {
+            adapter_id: string;
+            /** @description Name des Adapters, wie der Admin ihn vergab. */
+            name: string;
+            verfuegbarkeit: components["schemas"]["DiveraVerfuegbarkeit"];
+        };
+        /** @description Antwort von `GET /api/availability`. */
+        DiveraVerfuegbarkeitListe: {
+            items: components["schemas"]["DiveraVerfuegbarkeitEintrag"][];
+        };
+        /** @description Eine Zahl mit ihrem Namen, etwa „Komme · 8“. */
+        DiveraZahl: {
+            /** Format: int64 */
+            anzahl: number;
+            name: string;
+        };
         /** @description Die Zuordnung eines Adapters: Divera-Fahrzeuge und Stammfahrzeuge der Org. */
         DiveraZuordnung: {
             /** @description Die Fahrzeuge aus Divera, zuerst die der letzten Antwort. */
@@ -3625,6 +3675,19 @@ export interface components {
          */
         Einmalpasswort: {
             einmalpasswort: string;
+        };
+        /**
+         * @description Die Rückmeldungen der Alarme eines Einsatzes (LLH-2739): Vorschläge mit Zählung, die in ihn
+         *     übernommen oder mit ihm verknüpft sind, jüngste Alarmzeit zuerst.
+         */
+        EinsatzAlarmRueckmeldungen: {
+            alarmiert_at?: string | null;
+            /** @description Name der Anbindung, etwa „Divera 24/7“. */
+            quelle_name: string;
+            rueckmeldungen: components["schemas"]["DiveraRueckmeldungen"];
+            stichwort?: string | null;
+            /** Format: int64 */
+            vorschlag_id: number;
         };
         /**
          * @description Öffentliche Einsatz-Darstellung für API-Antworten,
@@ -4284,6 +4347,7 @@ export interface components {
             ort: components["schemas"]["AlarmOrt"];
             /** @description Der Ort als eine Zeile für das Feld „Einsatzort“. */
             ort_zeile?: string | null;
+            rueckmeldungen?: components["schemas"]["DiveraRueckmeldungen"] | null;
             /**
              * Format: int64
              * @description „Möglicherweise derselbe Alarm“: ein anderer offener Vorschlag.

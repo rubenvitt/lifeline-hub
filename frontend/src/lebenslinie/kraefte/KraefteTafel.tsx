@@ -1,6 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { staerkeText } from '../../anzeige/staerke';
 import type { AbrufZustand } from '../../api/abrufZustand';
+import type { EinsatzAlarmRueckmeldungen } from '../../api/types';
+import { AlarmRueckmeldungenKarte } from '../../einsatzvorschlag/DiveraZahlen';
 import type { RasterZeile } from '../../kraefte/meldebildRaster';
 import { useZiel } from '../../kraefte/tafel/TafelZiehen';
 import { ohneBelegt, type Tafel as TafelStand } from '../../kraefte/tafel/tafelKern';
@@ -55,6 +57,8 @@ interface KraefteTafelProps {
   suchtext: Parameters<typeof useTafelSuche>[0];
   /** Was über der Tafel steht, um den Kopf herum. Wer dort zielt, hält sie nicht an. */
   oben: (kopf: ReactNode, suche: TafelSuche) => ReactNode;
+  /** Divera-Alarme des Einsatzes mit ihren Rückmeldungen, nur als Zahl (LLH-2739). */
+  alarme?: readonly EinsatzAlarmRueckmeldungen[];
 }
 
 export type GezeigteTafel = Pick<GehalteneTafel, 'tafel' | 'erwartet'>;
@@ -101,6 +105,7 @@ export function KraefteTafel({
   zugZiele,
   suchtext,
   oben,
+  alarme = [],
 }: KraefteTafelProps) {
   const { tafel, erwartet, wartend, uebernehmen, wurzel, bereich } = gehalten;
   const { ohne, spalten } = tafel;
@@ -152,7 +157,7 @@ export function KraefteTafel({
     zeilen.map((z) => <EinheitBlock key={z.key} zeile={z} lage={lage} isVoll={isVoll} />);
 
   const ohneEinheiten = [...ohne.nichtUebernommen, ...ohne.karten];
-  const isOhneBelegt = ohneBelegt(ohne, erwartet.length);
+  const isOhneBelegt = ohneBelegt(ohne, erwartet.length + alarme.length);
   const renderOhne = () => (
     <>
       <Ablage abschnittId={null} ziele={zugZiele} />
@@ -164,8 +169,17 @@ export function KraefteTafel({
           )}
         </ul>
       )}
-      {erwartet.length > 0 && (
+      {erwartet.length + alarme.length > 0 && (
         <ul id={ERWARTET_ID} className="ll-einheiten ll-erwartete">
+          {alarme.map((a) => (
+            <li
+              key={`alarm-${a.vorschlag_id}`}
+              className="ll-erwartet"
+              data-lfh="ll-erwartet-alarm"
+            >
+              <AlarmRueckmeldungenKarte eintrag={a} />
+            </li>
+          ))}
           {erwartet.map((z) => (
             <ErwartetBlock
               key={z.schluessel}

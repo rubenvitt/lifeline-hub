@@ -71,6 +71,12 @@ export type Einsatzvorschlag = S['Einsatzvorschlag'];
 export type EinsatzvorschlagDetail = S['EinsatzvorschlagDetail'];
 export type EinsatzvorschlagListe = S['EinsatzvorschlagListe'];
 export type EinsatzvorschlagVerlaufEintrag = S['EinsatzvorschlagVerlaufEintrag'];
+// Rückmeldungen und Verfügbarkeit aus Divera, nur als Zahl (LLH-2739).
+export type DiveraZahl = S['DiveraZahl'];
+export type DiveraRueckmeldungen = S['DiveraRueckmeldungen'];
+export type DiveraVerfuegbarkeit = S['DiveraVerfuegbarkeit'];
+export type DiveraVerfuegbarkeitListe = S['DiveraVerfuegbarkeitListe'];
+export type EinsatzAlarmRueckmeldungen = S['EinsatzAlarmRueckmeldungen'];
 export type EinwurfTransport = S['EinwurfTransport'];
 export type ZugangZustand = S['ZugangZustand'];
 // Webhook einer Anbindung (LLH-1656).

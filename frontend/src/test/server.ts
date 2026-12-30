@@ -210,6 +210,12 @@ export const server = setupServer(
    */
   http.get('/api/incident-suggestions', () => HttpResponse.json({ items: [] })),
   /**
+   * Personalverfügbarkeit und Alarmrückmeldungen aus Divera (LLH-2739) — keine als Default, so
+   * wie ohne Adapter mit eingeschalteter Zählung.
+   */
+  http.get('/api/availability', () => HttpResponse.json({ items: [] })),
+  http.get('/api/incidents/:einsatzId/alarm-responses', () => HttpResponse.json([])),
+  /**
    * Stand der Lagebesprechung (LLH-1111) — noch keine abgehalten als Default, der echte Zustand
    * eines neuen Einsatzes. ETB und Lagemeldungen fragen ihn für „Seit letzter Lagebesprechung“
    * beim Mount ab; ohne Handler scheiterte der Abruf an der Leitung und die Seite stünde kurz auf

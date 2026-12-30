@@ -25,6 +25,7 @@ import { zielZeile, type ZielNamen } from '../nachforderungen/zielVorschlaege';
 import { nachforderungenPfad } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { erwarteteNachforderungen, erwarteteRufnamen, type ErwarteteZeile } from './erwartet';
+import { AlarmRueckmeldungenKarte, useAlarmRueckmeldungen } from '../einsatzvorschlag/DiveraZahlen';
 
 /** Wortlaut der Augenbraue — exportiert, damit Tests und Seiten ihn nicht nachschreiben. */
 export const ERWARTET_TITEL = 'Erwartet';
@@ -109,7 +110,10 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
     [raeumeFrei, raeumeQuery.data, abschnitteFrei, abschnitteQuery.data],
   );
 
-  const { token } = useRollen();
+  // Rückmeldungen der Divera-Alarme des Einsatzes (LLH-2739): stehen auch ohne Nachforderung.
+  const alarme = useAlarmRueckmeldungen(einsatzId);
+
+  const { token, rollen } = useRollen();
   // Die Id, nicht die Zeile: der Dialog sieht den aktuellen Stand aus der Liste (wie das Board).
   const [buchenId, setBuchenId] = useState<number | null>(null);
   const buchen = buchenId != null ? (liste?.find((n) => n.id === buchenId) ?? null) : null;
@@ -150,7 +154,7 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
     !frei ||
     zustand === 'laden' ||
     zustand === 'gesperrt' ||
-    (zustand === 'daten' && zeilen.length === 0)
+    (zustand === 'daten' && zeilen.length === 0 && alarme.length === 0)
   ) {
     return dialog;
   }
@@ -165,7 +169,7 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
       >
         <Paneel
           titel={ERWARTET_TITEL}
-          meta={zustand === 'daten' ? String(zeilen.length) : undefined}
+          meta={zustand === 'daten' && zeilen.length > 0 ? String(zeilen.length) : undefined}
           style={{ marginTop: token.margin }}
         >
           <PaneelZustand
@@ -175,6 +179,11 @@ export default function ErwartetBlock({ einsatzId, lesart }: ErwartetBlockProps)
             onNeuladen={() => void nfQuery.refetch()}
           >
             <ul aria-label={ERWARTET_TITEL} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {alarme.map((a) => (
+                <li key={`alarm-${a.vorschlag_id}`} style={paneelZeileStil(rollen, token)}>
+                  <AlarmRueckmeldungenKarte eintrag={a} />
+                </li>
+              ))}
               {zeilen.map((z) => (
                 <ErwartetZeile
                   key={z.schluessel}

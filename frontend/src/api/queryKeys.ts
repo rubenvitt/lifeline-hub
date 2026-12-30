@@ -63,6 +63,8 @@ export const EINSATZ_KEYS = {
   erinnerungen: 'einsatz-erinnerungen',
   auftraege: 'einsatz-auftraege',
   nachforderungen: 'einsatz-nachforderungen',
+  // Rückmeldungen der Divera-Alarme des Einsatzes, nur als Zahl (LLH-2739), im Block „Erwartet“.
+  alarmRueckmeldungen: 'einsatz-alarm-rueckmeldungen',
   // Übliche Arten der Organisation (LLH-1379): eigener Prefix, nicht live (zählt andere
   // Einsätze; ein Sub-Key unter `nachforderungen` holte sie bei jedem Ereignis neu) und nicht im
   // Lagebild offline (Wortlaut anderer Einsätze gehört nicht auf die Platte).
@@ -549,6 +551,8 @@ export const EINSATZ_STREAM_EVENTS = {
     EINSATZ_KEYS.bruchstelle,
     // Ein Abschluss lässt nur noch ungesehene Alarme offen.
     EINSATZ_KEYS.alarme,
+    // Neue Zahlen der Divera-Rückmeldungen (LLH-2739) melden sich über dasselbe Ereignis.
+    EINSATZ_KEYS.alarmRueckmeldungen,
   ],
   // Anrufe des Moduls Informationstelefon; der Server gatet das Ereignis nach `infotelefon`.
   infotelefon: [EINSATZ_KEYS.infotelefon],
@@ -1281,6 +1285,8 @@ export const einsatzKeys = {
   auftragEinzeln: (einsatzId: number, auftragId: number) =>
     [EINSATZ_KEYS.auftraege, einsatzId, 'einzeln', auftragId] as const,
   nachforderungen: (einsatzId: number) => [EINSATZ_KEYS.nachforderungen, einsatzId] as const,
+  alarmRueckmeldungen: (einsatzId: number) =>
+    [EINSATZ_KEYS.alarmRueckmeldungen, einsatzId] as const,
   nachforderungArten: (einsatzId: number) => [EINSATZ_KEYS.nachforderungArten, einsatzId] as const,
   ortungKandidaten: (einsatzId: number, efId: number) =>
     [EINSATZ_KEYS.ortungKandidaten, einsatzId, efId] as const,
@@ -1539,6 +1545,9 @@ export const globalKeys = {
   einwurfZugaenge: () => [GLOBAL_KEYS.einwurfZugaenge] as const,
   einsatzvorschlaege: () => [GLOBAL_KEYS.einsatzvorschlaege] as const,
   einsatzvorschlag: (id: number) => [GLOBAL_KEYS.einsatzvorschlaege, id] as const,
+  /** Personalverfügbarkeit aus Divera (LLH-2739): unter dem Präfix der Vorschläge, dasselbe
+   * Org-Ereignis meldet sie. */
+  verfuegbarkeit: () => [GLOBAL_KEYS.einsatzvorschlaege, 'verfuegbarkeit'] as const,
   helferGeraete: () => [GLOBAL_KEYS.helferGeraete] as const,
   helferGeraeteOrgQr: () => [GLOBAL_KEYS.helferGeraeteOrgQr] as const,
   helferGruppen: () => [GLOBAL_KEYS.helferGruppen] as const,
