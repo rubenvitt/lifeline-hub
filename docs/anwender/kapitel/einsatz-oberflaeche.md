@@ -270,6 +270,9 @@ Für System-Admins, je Person:
    geantwortet hat; dauert es länger, steht „Wird gespeichert“. Wird ein Eintrag abgelehnt, während
    schon der nächste dasteht, bleibt der neue Text, und daneben steht „Vorheriger Eintrag nicht
    eingetragen“ mit dem Grund; „Zeigen“ holt ihn, „Begonnener Eintrag wartet“ führt zurück.
+7. Seltenes steht unter „Dazu“: „Meldeweg“, „Veranlassung“ und bei Meldung und Lage das Häkchen
+   „Meldungseingang“, ob daraus auch eine Meldung wird. Was gesetzt ist, bleibt auch zugeklappt zu
+   sehen und lässt sich dort ändern. Nach dem Eintragen steht alles wieder auf der Vorgabe.
 
 ### Eine Zeit eintragen
 

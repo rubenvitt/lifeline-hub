@@ -7,7 +7,8 @@ import {
   type RefObject,
 } from 'react';
 import { ApiError, fehlerText } from '../../api/client';
-import type { EinsatzAnzeige, EtbTyp } from '../../api/types';
+import { ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../../api/eingabegrenzen';
+import type { EinsatzAnzeige, EtbTyp, MeldeWeg } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { relativ } from '../../anzeige/dauer';
 import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
@@ -16,7 +17,10 @@ import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
 import { useAuth } from '../../auth/AuthContext';
 import { aktuelleSpeicherKennung } from '../../auth/identitaet';
+import { modulSperre } from '../../components/nurAnsicht';
 import { useUngewoehnlich } from '../../components/ungewoehnlich';
+import { istZuLang } from '../../components/zeichenGrenze';
+import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { darfImEinsatzErfassen, istSpiegel, nurErfassen } from '../../einsatz/schreibrecht';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { istLeer, zuWerte, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
@@ -40,9 +44,14 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
 import type { Ablehnungen } from './useAblehnungen';
-import { describeDateien, describeWeitere, findSeiten, type Seite } from './schreibzeileKern';
+import { describeDateien, findSeiten, getGesetztes, type Seite } from './schreibzeileKern';
 
-export type SchreibFeld = 'zeit' | Seite | 'text';
+/** Felder, die verschwinden, sobald nichts mehr darin steht, aber nie unter dem Fokus. */
+type FluechtigesFeld = Seite | 'meldeweg' | 'veranlassung';
+
+export type SchreibFeld = 'zeit' | FluechtigesFeld | 'text';
+
+export type SchreibEingabe = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /**
  * Was in der Schreibzeile steht: nichts, ein Entwurf ohne Text, Text zum Eintragen, oder Text, den der
@@ -79,6 +88,16 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
 /** Ab hier gilt eine Antwort als langsam, und „Wird gespeichert“ steht da. */
 const LANGSAM_MS = 300;
 
+/** Rollt ein Blatt in sich, bis das Feld samt Namen zu sehen ist. Die Seite bleibt stehen. */
+function showInBlatt(feld: HTMLElement) {
+  const inhalt = feld.closest('.ll-akte-inhalt');
+  if (!inhalt) return;
+  const { top, bottom } = (feld.closest('.ll-schreibfeld') ?? feld).getBoundingClientRect();
+  const sicht = inhalt.getBoundingClientRect();
+  if (top < sicht.top) inhalt.scrollTop -= sicht.top - top;
+  else if (bottom > sicht.bottom) inhalt.scrollTop += bottom - sicht.bottom;
+}
+
 /**
  * Der Eintrag, der in der Schreibzeile entsteht: derselbe Entwurf wie auf der Seite des ETB, nach
  * denselben Regeln geprüft und auf demselben Weg gesendet (`etb/Schnellerfassung.tsx`).
@@ -97,7 +116,7 @@ export function useSchreibzeile({
   /** Das Getippte im Feld Zeit, vom Rahmen gehalten: Der Entwurf kennt nur, was sich lesen lässt. */
   zeitRest: RefObject<ZeitRoh | null>;
   /** Die Eingabefelder, für den Fokus. Ohne sie ist die Zeile zu. */
-  felder: RefObject<Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>>;
+  felder: RefObject<Partial<Record<SchreibFeld, SchreibEingabe | null>>>;
   /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
   isFokusFrei: () => boolean;
   /**
@@ -131,7 +150,7 @@ export function useSchreibzeile({
   useEffect(() => {
     zeitRest.current = zeitRoh;
   }, [zeitRoh, zeitRest]);
-  const [bearbeitet, setBearbeitet] = useState<Seite | null>(null);
+  const [bearbeitet, setBearbeitet] = useState<FluechtigesFeld | null>(null);
   /** Was beim Betreten in „Von“ oder „An“ stand: Nur ein neuer Wert gilt als verwendet. */
   const vorher = useRef<string | undefined>(undefined);
   /** Von der eigenen Prüfung vor dem Senden. Was der Server ablehnt, steht in `ablehnungen`. */
@@ -176,11 +195,27 @@ export function useSchreibzeile({
   const wirksam = wirksameMetadaten(metadaten, rufname.standard, typ);
   const nachtrag = nachtragMinuten(metadaten.ereigniszeit, serverJetzt());
 
+  const isEingang = isEingangMoeglich(typ, einsatz);
+  // Ohne Freigabe oder Recht lehnte der Server den ganzen Eintrag ab.
+  const eingangGesperrt = isModulGesperrt('meldungen')
+    ? modulSperre(['Meldungen'])!
+    : darfImEinsatzErfassen(einsatz, 'meldungen')
+      ? undefined
+      : KEINE_BERECHTIGUNG;
+  const isImEingang =
+    isEingang &&
+    !eingangGesperrt &&
+    auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
+
   // Hat der Entwurf seither eine Zeit, kam sie aus dem ETB: Unlesbares nähme sie sonst wieder weg.
   const isZeitOffen =
     zeitRoh !== null && zeitRoh.id === id && (!metadaten.ereigniszeit || deute(zeitRoh.text).ok);
 
-  const focus = (feld: SchreibFeld) => felder.current[feld]?.focus({ preventScroll: true });
+  const focus = (name: SchreibFeld) => {
+    const feld = felder.current[name];
+    feld?.focus({ preventScroll: true });
+    if (feld) showInBlatt(feld);
+  };
   const showPruefung = useEffectEvent(({ feld }: Fehler) => focus(feld));
   // Ein Feld kann erst mit diesem Fehler dazukommen.
   useEffect(() => {
@@ -244,7 +279,8 @@ export function useSchreibzeile({
 
   /** Ein übernommenes Von oder An steht danach unter „Zuletzt verwendet“, wie aus dem ETB. */
   const learnSeite = () => {
-    if (!bearbeitet || metadaten[bearbeitet] === vorher.current) return;
+    if (bearbeitet !== 'von' && bearbeitet !== 'an') return;
+    if (metadaten[bearbeitet] === vorher.current) return;
     vorher.current = metadaten[bearbeitet];
     merkeZuletzt(KONTEXT_FUNKRUFNAME, vorher.current);
   };
@@ -282,12 +318,22 @@ export function useSchreibzeile({
         if (stop.befehl.art === 'typ') return change({ typ: stop.befehl.typ, inhalt: '' });
         return halt(
           'text',
-          `„${inhalt.trim()}“ ist kein Eintrag. Zeit, Art, Von und An haben hier Felder.`,
+          `„${inhalt.trim()}“ ist kein Eintrag. ${
+            stop.befehl.art === 'feld' &&
+            (stop.befehl.feld === 'meldeweg' || stop.befehl.feld === 'veranlassung')
+              ? 'Meldeweg und Veranlassung stehen unter „Dazu“.'
+              : 'Zeit, Art, Von und An haben hier Felder.'
+          }`,
         );
       case 'pflicht':
         return halt(stop.seiten[0], `${NAME[stop.seiten[0]]} fehlt`);
       case 'zuLang':
-        return halt('text', stop.grund);
+        return halt(
+          !istZuLang(inhalt, ETB_INHALT_MAX) && istZuLang(metadaten.veranlassung, ETB_PARTEI_MAX)
+            ? 'veranlassung'
+            : 'text',
+          stop.grund,
+        );
       case 'zeitUnlesbar':
         return halt(
           stop.angabe ? 'text' : 'zeit',
@@ -298,11 +344,6 @@ export function useSchreibzeile({
     }
     if (!ungewoehnlich.vorAbsenden(wirksam.ereigniszeit)) return;
 
-    const inMeldungseingang =
-      isEingangMoeglich(typ, einsatz) &&
-      !isModulGesperrt('meldungen') &&
-      darfImEinsatzErfassen(einsatz, 'meldungen') &&
-      auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
     // Die Zeit gilt ab dem Druck, auch wenn der Eintrag hinter einem anderen wartet.
     const neu = {
       ...baueEintrag({
@@ -312,7 +353,7 @@ export function useSchreibzeile({
         jetztIso: serverJetzt().toISOString(),
       }),
       client_id: id,
-      in_meldungseingang: inMeldungseingang,
+      in_meldungseingang: isImEingang,
     };
     const gesendet = werte;
     // Strg+Enter sendet auch aus „Von“, ohne es zu verlassen.
@@ -441,13 +482,26 @@ export function useSchreibzeile({
       isEntschieden: rufname.entschieden ?? rufname.geladen,
       bearbeitet,
     }),
+    bearbeitet,
+    dazu: {
+      meldeweg: metadaten.meldeweg,
+      veranlassung: metadaten.veranlassung ?? '',
+      eingang: {
+        isMoeglich: isEingang,
+        /** Genau das geht hinaus. */
+        isAn: isImEingang,
+        isVorgabe: nurProtokollieren === undefined,
+        /** Warum er aus ist und sich nicht einschalten lässt. */
+        gesperrt: eingangGesperrt,
+      },
+      gesetzt: getGesetztes({ metadaten, nurProtokollieren, isEingangMoeglich: isEingang }),
+    },
     fehler,
     verweise,
     hinweise: [
       isUnterwegs && isLangsam && 'Wird gespeichert',
       nachtrag !== null && `Nachtrag, ${relativ(nachtrag, 'vor')}`,
       ungewoehnlich.grund && `Zeit ${ungewoehnlich.grund}`,
-      describeWeitere({ metadaten, nurProtokollieren }),
       describeDateien(zahlDateien),
     ].filter((h): h is string => Boolean(h)),
     tastenText: ungewoehnlich.bereit
@@ -461,6 +515,11 @@ export function useSchreibzeile({
     changeZeit,
     changeTyp: (neu: EtbTyp) => change({ typ: neu }),
     changeSeite: (seite: Seite, wert: string) => change({ metadaten: { [seite]: wert } }),
+    changeMeldeweg: (weg: MeldeWeg | undefined) => change({ metadaten: { meldeweg: weg } }),
+    changeVeranlassung: (veranlassung: string) =>
+      change({ metadaten: { veranlassung: veranlassung || undefined } }),
+    /** Eine Wahl von Hand; bis zum Senden gilt sie statt der Vorgabe, auch wenn die Art wechselt. */
+    changeEingang: (isAn: boolean) => change({ nurProtokollieren: !isAn }),
     leaveZeit: () => {
       // Was sich nicht lesen lässt, bleibt stehen.
       if (isZeitOffen && deute(zeitRoh.text).ok) setZeitRoh(null);
@@ -468,10 +527,10 @@ export function useSchreibzeile({
     enter: (feld: SchreibFeld | 'art') => {
       // Im Text steht der Fokus nach dem Eintragen von selbst; dort schiebt erst das Schreiben sie weg.
       if (feld !== 'text') dismissQuittung?.();
-      if (feld === 'von' || feld === 'an') {
-        setBearbeitet(feld);
-        vorher.current = metadaten[feld];
-      }
+      // Schließt das Blatt unter dem Fokus, meldet das Feld kein Verlassen: Das nächste holt es nach.
+      if (feld === 'zeit' || feld === 'art' || feld === 'text') return setBearbeitet(null);
+      setBearbeitet(feld);
+      vorher.current = metadaten[feld];
     },
     leave: () => {
       learnSeite();

@@ -33,6 +33,8 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • Bereiche mit `display: none` statt `visibility: hidden` → „flaches Fenster“ (der Rand rückt)
 //  • Namen mit Handschuh über den Feldern → „flaches Fenster, Handschuh“ (Zeit rollt weg)
 //  • die Reihe Zeit bis An bricht um → „flaches Fenster“ (Zeit rollt weg)
+//  • `.ll-schreibfeld-stapel` im Fluss → auch „„Dazu“ geht auf: Rechner“ (der Rand rückt)
+//  • `SchreibDazu.css` ohne den Teil für das flache Fenster → „„Dazu“ geht auf: Handy quer“ (eine Zeile Text)
 
 interface Fall {
   name: string;
@@ -192,6 +194,15 @@ const box = async (ziel: Locator) => {
   if (!b) throw new Error('ohne Kasten');
   return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
 };
+
+/** So viele Zeilen Text zeigt das Feld, ohne zu rollen. */
+const countZeilen = (page: Page) =>
+  text(page).evaluate((feld) => {
+    const stil = getComputedStyle(feld);
+    const innen =
+      feld.clientHeight - parseFloat(stil.paddingBlockStart) - parseFloat(stil.paddingBlockEnd);
+    return innen / parseFloat(stil.lineHeight);
+  });
 
 /** Was sich mit der Quittung nie bewegt: der Rand unten, die Seite und was auf den Rand klebt. */
 const readLage = (page: Page) =>
@@ -654,6 +665,90 @@ for (const { tastatur, ...fall } of [
     await expect(quittung(page)).toHaveText('');
   });
 
+for (const fall of [
+  RECHNER,
+  { ...RECHNER, name: 'Rechner, Hand', width: 1366, height: 768, dichte: 'komfortabel' },
+  { ...RECHNER, name: 'Rechner, Handschuh', width: 1366, height: 768, dichte: 'handschuh' },
+  TABLET,
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+  { ...HANDY, name: 'Handy quer', width: 844, height: 390 },
+  { ...HANDY, name: 'Handy quer, Handschuh', width: 844, height: 390, dichte: 'handschuh' },
+] satisfies Fall[])
+  test(`„Dazu“ geht auf, „Eintragen“ bleibt im Bild, nichts rückt: ${fall.name}`, async ({
+    page,
+  }) => {
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    const readRand = async () => {
+      const { unten, fuss } = await readLage(page);
+      return { unten, fuss };
+    };
+    const rand = await readRand();
+    const dazu = page.getByRole('button', { name: 'Dazu', exact: true });
+    const felder = page.getByRole('group', { name: 'Dazu', exact: true });
+    const meldeweg = page.getByRole('combobox', { name: 'Meldeweg' });
+    const eingang = page.getByRole('checkbox', { name: 'Meldungseingang' });
+    await dazu.click();
+    await expect(meldeweg).toBeFocused();
+    await expect(eingang).toBeVisible();
+    await expectGanzImBild(senden(page));
+    for (const ziel of [
+      dazu,
+      meldeweg,
+      felder.getByRole('textbox', { name: 'Veranlassung' }),
+      eingang,
+    ]) {
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+      // Rollt das Blatt, ist es zu erreichen; nichts liegt darüber.
+      await ziel.click({ trial: true });
+    }
+    await von(page).fill('EA Nord');
+    await text(page).fill('Eins\nZwei\nDrei');
+    await meldeweg.selectOption('funk');
+    // Der Text wächst nicht über die Felder.
+    await text(page).focus();
+    expect.soft(await countZeilen(page), 'Zeilen Text').toBeGreaterThanOrEqual(2);
+    expect
+      .soft(
+        await felder.evaluate(
+          (el, textfeld) => {
+            const t = textfeld!.getBoundingClientRect();
+            return [...el.querySelectorAll('.ll-schreibfeld, .ll-haekchen')].filter((f) => {
+              const { left, right, top, bottom } = f.getBoundingClientRect();
+              return left < t.right && right > t.left && top < t.bottom - 1 && bottom > t.top + 1;
+            }).length;
+          },
+          await text(page).elementHandle(),
+        ),
+        'liegt auf dem Text',
+      )
+      .toBe(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      'rollt quer',
+    ).toBeLessThanOrEqual(0);
+    expect(await readRand()).toEqual(rand);
+
+    // Zugeklappt steht nur das Gesetzte da, und es geht mit.
+    await dazu.click();
+    await expect(eingang).toHaveCount(0);
+    await expect(meldeweg).toHaveValue('funk');
+    await expectGanzImBild(senden(page));
+    const anfrage = page.waitForRequest(
+      (r) => r.method() === 'POST' && /\/incidents\/\d+\/etb$/.test(r.url()),
+    );
+    await senden(page).click();
+    expect((await anfrage).postDataJSON()).toMatchObject({
+      meldeweg: 'funk',
+      in_meldungseingang: true,
+    });
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+    await expect(meldeweg).toHaveCount(0);
+  });
+
 // Flach heißt unter 500 px (`istNiedrigerAls(500)`): 200 % Zoom auf 1280×720, Handy quer, 720×450.
 // Das Blatt reicht dort über die Bereiche, die Sendetaste steht neben „Schließen“, der Text füllt den
 // Rest. Jedes Feld steht mit seinem Namen da, ohne dass jemand rollt (LLH-2687).
@@ -712,13 +807,7 @@ for (const fall of [
       'An',
       'Text',
     ]);
-    const zeilen = await text(page).evaluate((feld) => {
-      const stil = getComputedStyle(feld);
-      const innen =
-        feld.clientHeight - parseFloat(stil.paddingBlockStart) - parseFloat(stil.paddingBlockEnd);
-      return innen / parseFloat(stil.lineHeight);
-    });
-    expect(zeilen, 'Zeilen Text').toBeGreaterThanOrEqual(2);
+    expect(await countZeilen(page), 'Zeilen Text').toBeGreaterThanOrEqual(2);
     await expectGanzImBild(senden(page));
     await expect(blatt.getByRole('button', { name: 'Schließen' })).toBeVisible();
     // Die Bereiche liegen unter dem Blatt, ihr Platz bleibt: Beim Schließen rückt nichts.

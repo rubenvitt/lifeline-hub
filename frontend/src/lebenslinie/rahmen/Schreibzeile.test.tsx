@@ -176,6 +176,10 @@ const blaue = () =>
     (e) => (e.querySelector('.ll-taste-text') ?? e).textContent,
   );
 const go = (modul: string) => userEvent.click(screen.getByRole('link', { name: `Nach ${modul}` }));
+const dazu = () => screen.getByRole('button', { name: 'Dazu' });
+const meldeweg = () => screen.queryByRole('combobox', { name: 'Meldeweg' });
+const veranlassung = () => screen.queryByRole('textbox', { name: 'Veranlassung' });
+const eingang = () => screen.queryByRole('checkbox', { name: 'Meldungseingang' });
 const steht = () => screen.getByRole('status', { name: 'Quittung' });
 
 describe('Schreibzeile am Rechner', () => {
@@ -642,7 +646,7 @@ describe('Schreibzeile am Rechner', () => {
     expect(gesendet).toEqual([]);
   });
 
-  it('nennt, was ein Entwurf aus dem ETB sonst ungesehen mitbrächte', async () => {
+  it('zeigt, was ein Entwurf aus dem ETB mitbringt, und lässt es dort ändern', async () => {
     await entwurfSpeichern({
       id: 'e-1',
       benutzer_id: 1,
@@ -655,7 +659,14 @@ describe('Schreibzeile am Rechner', () => {
     });
     await renderRahmen();
     await waitFor(async () => expect(await text()).toHaveValue('Zeile 1\nZeile 2'));
-    expect(screen.getByText('Dazu: Meldeweg Funk')).toBeInTheDocument();
+    expect(dazu()).toHaveAttribute('aria-expanded', 'false');
+    expect(meldeweg()).toHaveValue('funk');
+    await userEvent.selectOptions(meldeweg()!, 'Telefon');
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.click(taste());
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({ meldeweg: 'telefon' });
+    expect(meldeweg()).toBeNull();
   });
 
   it('Weiterschreiben schiebt die Quittung weg, die Taste auch', async () => {
@@ -929,5 +940,144 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     expect(unten).toHaveAttribute('data-tastatur');
     expect(unten.style.getPropertyValue('--ll-tastatur')).toBe('336px');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('„Dazu“', () => {
+  describe.each([
+    ['am Rechner in der Zeile', 1440, 900],
+    ['am Handy im Blatt', 390, 844],
+    ['im flachen Fenster', 844, 390],
+  ])('%s', (_name, breite, hoehe) => {
+    const open = async () => {
+      setzeViewportBreite(breite);
+      setzeViewportHoehe(hoehe);
+      await renderRahmen();
+      if (breite < 1366) await userEvent.click(await oeffner());
+      await von();
+    };
+
+    it('klappt auf und zu; Gesetztes steht auch zugeklappt da und lässt sich ändern', async () => {
+      await open();
+      expect(dazu()).toHaveAttribute('aria-expanded', 'false');
+      expect([meldeweg(), veranlassung(), eingang()]).toEqual([null, null, null]);
+      await userEvent.click(dazu());
+      expect(dazu()).toHaveAttribute('aria-expanded', 'true');
+      expect(meldeweg()).toHaveFocus();
+      expect(document.getElementById(dazu().getAttribute('aria-controls')!)).toContainElement(
+        meldeweg(),
+      );
+      expect(eingang()).toBeChecked();
+      // Die Sendetaste bleibt dabei stehen, genau einmal.
+      expect(taste()).toBeInTheDocument();
+      await userEvent.selectOptions(meldeweg()!, 'Funk');
+      await userEvent.type(veranlassung()!, 'Rückfrage');
+      await userEvent.click(eingang()!);
+      await userEvent.click(dazu());
+      expect(dazu()).toHaveAttribute('aria-expanded', 'false');
+      expect(meldeweg()).toHaveValue('funk');
+      expect(veranlassung()).toHaveValue('Rückfrage');
+      expect(eingang()).not.toBeChecked();
+      await userEvent.selectOptions(meldeweg()!, 'ohne Angabe');
+      expect(meldeweg()).toHaveFocus();
+      await userEvent.type(await von(), 'EA Nord');
+      expect(meldeweg()).toBeNull();
+      await userEvent.type(await text(), 'Pumpe läuft');
+      await userEvent.click(taste());
+      await waitFor(() => expect(gesendet).toHaveLength(1));
+      expect(gesendet[0]).toMatchObject({
+        veranlassung: 'Rückfrage',
+        in_meldungseingang: false,
+      });
+    });
+
+    it('wer die Veranlassung zugeklappt leert, behält das Feld, bis er es verlässt', async () => {
+      await open();
+      await userEvent.click(dazu());
+      await userEvent.type(veranlassung()!, 'ab');
+      await userEvent.click(dazu());
+      await userEvent.clear(veranlassung()!);
+      expect(veranlassung()).toHaveFocus();
+      await userEvent.type(veranlassung()!, 'neu');
+      expect(veranlassung()).toHaveValue('neu');
+      await userEvent.clear(veranlassung()!);
+      await userEvent.click(await text());
+      expect(veranlassung()).toBeNull();
+    });
+  });
+
+  it('mit dem Fokus darin geschlossen, steht das leere Feld beim nächsten Öffnen nicht da', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await userEvent.click(await oeffner());
+    await userEvent.click(dazu());
+    await userEvent.click(veranlassung()!);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await oeffner());
+    expect(await text()).toHaveFocus();
+    expect(dazu()).toHaveAttribute('aria-expanded', 'false');
+    expect(veranlassung()).toBeNull();
+  });
+
+  it('„Eingang“ fehlt unter „Dazu“, wo die Art keinen hat', async () => {
+    await renderRahmen();
+    await text();
+    await userEvent.click(dazu());
+    const art = screen.getByRole('combobox', { name: 'Art' });
+    await userEvent.selectOptions(art, 'Anordnung');
+    expect(eingang()).toBeNull();
+    expect(meldeweg()).toBeInTheDocument();
+    await userEvent.selectOptions(art, 'Lage');
+    expect(eingang()).not.toBeChecked();
+  });
+
+  it('Mitarbeit bekommt nur Meldung und Lage, den Eingang nur bei der Meldung', async () => {
+    einsatz = { ...einsatz, meine_rolle: 'mitarbeit', meine_rechte: rechteFuer('mitarbeit') };
+    await renderRahmen();
+    await text();
+    await userEvent.click(dazu());
+    const art = screen.getByRole('combobox', { name: 'Art' });
+    expect(within(art).getAllByRole('option')).toHaveLength(2);
+    expect(eingang()).toBeChecked();
+    await userEvent.selectOptions(art, 'Lage');
+    expect(eingang()).toBeNull();
+  });
+
+  it('mit gesperrtem Modul Meldungen steht der Eingang aus, der Grund daneben', async () => {
+    server.use(
+      http.get('/api/incidents/:id/module-access', () =>
+        HttpResponse.json(freigabenFixture({ meldungen: { zugriff: false } })),
+      ),
+    );
+    await renderRahmen();
+    await text();
+    await userEvent.click(dazu());
+    await waitFor(() => expect(eingang()).toHaveAttribute('aria-disabled', 'true'));
+    expect(eingang()).toHaveAccessibleDescription('Modul Meldungen gesperrt');
+    await userEvent.click(eingang()!);
+    expect(eingang()).not.toBeChecked();
+  });
+
+  it('Enter in der Veranlassung sendet am Rechner, mit dem Finger führt es in den Text', async () => {
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft');
+    await userEvent.click(dazu());
+    act(() => setzeZeigerGrob(true));
+    await userEvent.type(veranlassung()!, 'Rückfrage{Enter}');
+    expect(await text()).toHaveFocus();
+    expect(gesendet).toEqual([]);
+    act(() => setzeZeigerGrob(false));
+    await userEvent.type(veranlassung()!, '{Enter}');
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+  });
+
+  it('ein Befehl für Weg oder Veranlassung nennt „Dazu“', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), '/weg{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '„/weg“ ist kein Eintrag. Meldeweg und Veranlassung stehen unter „Dazu“.',
+    );
+    expect(gesendet).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { EtbTyp } from '../../api/types';
-import { MELDEWEG_OPTIONEN, type MetadatenWerte } from '../../etb/schnellerfassungModell';
+import type { EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
+import type { MetadatenWerte } from '../../etb/schnellerfassungModell';
 import { ausStandard, hatVorgabe, type StandardRufname } from '../../etb/standardRufname';
 import type { Hand } from './useUmstaende';
 import { minHoehe } from './zeitlinieKern';
@@ -78,7 +79,7 @@ export function findSeiten({
   /** Ob feststeht, dass es keinen eigenen Rufnamen gibt. Vorher tauchte ein Feld auf und verschwände. */
   isEntschieden: boolean;
   /** In diesem Feld wird gerade geschrieben. */
-  bearbeitet: Seite | null;
+  bearbeitet: Seite | DazuFeld | null;
 }): Seite[] {
   return (['von', 'an'] as const).filter((seite) => {
     if (seite === bearbeitet || metadaten[seite]) return true;
@@ -93,18 +94,27 @@ export const describeDateien = (zahl: number): string | null =>
     ? null
     : `${zahl === 1 ? '1 Datei geht' : `${zahl} Dateien gehen`} nur im Tagebuch mit`;
 
-/** Was der Entwurf mitbringt und hier kein Feld hat. */
-export function describeWeitere({
+/** Was unter „Dazu“ steht, in der Reihenfolge der Felder. */
+export type DazuFeld = 'meldeweg' | 'veranlassung' | 'eingang' | 'dateien';
+
+/**
+ * Was davon gesetzt ist und deshalb auch zugeklappt dasteht. Beim Meldungseingang zählt die Wahl von
+ * Hand, an wie aus; die Vorgabe nicht.
+ */
+export function getGesetztes({
   metadaten: { meldeweg, veranlassung },
   nurProtokollieren,
-}: {
-  metadaten: MetadatenWerte;
-  nurProtokollieren?: boolean;
-}): string | null {
-  const teile = [
-    meldeweg && `Meldeweg ${MELDEWEG_OPTIONEN.find((o) => o.value === meldeweg)!.label}`,
-    veranlassung && `Veranlassung „${veranlassung}“`,
-    nurProtokollieren && 'nicht im Meldungseingang',
-  ].filter(Boolean);
-  return teile.length ? `Dazu: ${teile.join(', ')}` : null;
+  isEingangMoeglich = true,
+  zahlDateien = 0,
+}: Pick<EntwurfWerte, 'metadaten' | 'nurProtokollieren'> & {
+  /** Ob ein Eintrag dieser Art den Meldungseingang hat (`etb/eintragPruefung.ts`). */
+  isEingangMoeglich?: boolean;
+  zahlDateien?: number;
+}): DazuFeld[] {
+  const felder: DazuFeld[] = [];
+  if (meldeweg) felder.push('meldeweg');
+  if (veranlassung) felder.push('veranlassung');
+  if (isEingangMoeglich && nurProtokollieren !== undefined) felder.push('eingang');
+  if (zahlDateien > 0) felder.push('dateien');
+  return felder;
 }

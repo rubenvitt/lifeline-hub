@@ -40,6 +40,7 @@
 
 .ll-schreibzeile-tasten {
   grid-area: 3 / 2;
+  gap: var(--ll-a);
   padding-inline-end: calc(var(--ll-b) * 0.6);
 }
 
@@ -182,6 +183,11 @@
 .ll-schreibblatt .ll-schreibzeile-hinweise {
   order: 1;
   padding-inline: 0;
+}
+
+/* Mit Handschuh genügen drei Zeilen Text; so bleiben „Von“, Text und „Dazu“ zugleich im Bild. */
+:where(.ll-blatt-fuss[data-hand='handschuh']) .ll-schreibblatt textarea.ll-feld-eingabe {
+  min-height: calc(var(--ll-ziel) * 1.5);
 }
 
 /* Handy quer und kleiner: Der Text passt ganz zwischen Titel und Taste. */

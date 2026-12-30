@@ -500,6 +500,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Dateien
     gehen nur im Tagebuch mit; die Zeile sagt es, und ihre Taste heißt dann „Ohne Dateien eintragen“.
     Nach einem Neuladen ist beides weg, wie im ETB.
+  - **Seltenes steht unter „Dazu“** (`SchreibDazu.tsx`, Regel S39): Meldeweg, Veranlassung,
+    Meldungseingang. Was gesetzt ist (`getGesetztes`), steht auch zugeklappt als Feld da, damit nichts
+    ungesehen mitgeht; ein geleertes Feld bleibt, bis der Fokus es verlässt. Ein neues Feld kommt in
+    `DazuFeld`, `getGesetztes` und `SchreibDazu`. Der Meldungseingang kennt an, aus und die Vorgabe;
+    eine Wahl von Hand überdauert den Wechsel der Art und endet mit dem Senden. Er fehlt, wo die Art
+    keinen hat, und steht ohne Recht oder Modul aus, mit dem Grund. In der Zeile liegen die Felder über
+    dem Text auf der Seite, im Blatt darunter, im flachen Fenster steht die Taste im Kopf: Die
+    Sendetaste bleibt immer im Bild, und der Rand rückt nicht.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).

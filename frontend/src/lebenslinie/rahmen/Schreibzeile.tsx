@@ -3,25 +3,29 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { EinsatzAnzeige } from '../../api/types';
 import { enterKeyHintFuer, isSendeTaste } from '../../components/enterVertrag';
 import { useViewport } from '../../components/useViewport';
 import { useFunkrufnamen } from '../../etb/funkrufnamen';
 import { IconStift, IconWarndreieck } from '../../icons';
 import { etbTyp } from '../../theme/statusFarben';
-import { Taste, TastenRuheContext, useDismissQuittung } from '../bausteine';
+import { Aufklapper, Taste, TastenRuheContext, useDismissQuittung } from '../bausteine';
 import { Blatt, blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
+import { SchreibDazu } from './SchreibDazu';
 import type { Seite } from './schreibzeileKern';
 import type { Ablehnungen } from './useAblehnungen';
 import { useBlattTasten } from './useBlattTasten';
 import {
   hasText,
   useSchreibzeile,
+  type SchreibEingabe,
   type SchreibFeld,
   type SchreibStand,
   type ZeitRoh,
@@ -161,17 +165,21 @@ export function Schreibzeile({
   }, [stand, onStand]);
   useLayoutEffect(() => () => onStand('leer'), [onStand]);
 
+  /** „Dazu“ bleibt offen, bis jemand es oder das Blatt schließt: Wer funkt, setzt den Weg jedes Mal. */
+  const [isDazuOffen, setIsDazuOffen] = useState(false);
+  if (!isOffen && isDazuOffen) setIsDazuOffen(false);
+
   if (!isOffen || !isGeladen) return null;
 
   const hasMeldung = fehler !== null || verweise.length > 0 || hinweise.length > 0;
   const enter = { mehrzeilig: true, inZeile: true, istBeruehrung };
   const feld = (name: SchreibFeld) => ({
-    ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+    ref: (el: SchreibEingabe | null) => {
       felder.current[name] = el;
     },
     className: 'll-feld-eingabe',
     autoComplete: 'off',
-    'aria-invalid': fehler?.feld === name ? true : undefined,
+    'aria-invalid': fehler?.feld === name ? (true as const) : undefined,
     'aria-describedby': hasMeldung ? `${id}-hinweis` : undefined,
     onFocus: () => zeile.enter(name),
     onBlur: () => zeile.leave(),
@@ -189,6 +197,10 @@ export function Schreibzeile({
       e.preventDefault();
       // Enter übernimmt dort einen Vorschlag; es führt weiter, statt schon zu senden.
       if (!isMitStrg) return zeile.focus('text');
+    } else if (ziel === felder.current.veranlassung && istBeruehrung && !isMitStrg) {
+      // Mit dem Finger sendet nur die Taste.
+      e.preventDefault();
+      return zeile.focus('text');
     } else if (ziel.tagName === 'BUTTON' || (ziel.tagName === 'SELECT' && !isMitStrg)) return;
     const isText = ziel === felder.current.text;
     if (!isSendeTaste(e.nativeEvent, isText ? enter : { ...enter, mehrzeilig: false })) return;
@@ -234,6 +246,32 @@ export function Schreibzeile({
       />
     </label>
   );
+  const isMitDazuImKopf = form === 'blatt' && isFlach;
+  const dazuTaste = (
+    <Aufklapper
+      offen={isDazuOffen}
+      flaeche={`${id}-dazu`}
+      onUmschalten={() => {
+        flushSync(() => setIsDazuOffen(!isDazuOffen));
+        if (isDazuOffen) return;
+        zeile.focus('meldeweg');
+        scrollAnsEnde(felder.current.meldeweg);
+      }}
+    >
+      Dazu
+    </Aufklapper>
+  );
+  const dazu = (
+    <SchreibDazu
+      id={`${id}-dazu`}
+      zeile={zeile}
+      form={form}
+      isOffen={isDazuOffen}
+      feld={feld}
+      istBeruehrung={istBeruehrung}
+      taste={form === 'blatt' && !isFlach ? dazuTaste : undefined}
+    />
+  );
   const eingaben = (
     <>
       {/* Im Blatt eine Reihe über dem Text, in der Zeile ohne eigenen Kasten. */}
@@ -278,6 +316,7 @@ export function Schreibzeile({
         <label htmlFor={`${id}-text`}>Text</label>
         <div className="ll-schreibfeld-platz">
           <div className="ll-schreibfeld-stapel">
+            {form === 'reihe' && dazu}
             {meldungen}
             <textarea
               {...feld('text')}
@@ -290,6 +329,7 @@ export function Schreibzeile({
           </div>
         </div>
       </div>
+      {form === 'blatt' && dazu}
       <datalist id={`${id}-namen`}>
         {funkrufnamen.map((name) => (
           <option key={name} value={name} />
@@ -313,10 +353,17 @@ export function Schreibzeile({
           knopf={knopf!}
           lage="fuss"
           titel="Eintragen"
-          kopf={isFlach ? taste : undefined}
+          kopf={
+            isMitDazuImKopf ? (
+              <>
+                {dazuTaste}
+                {taste}
+              </>
+            ) : undefined
+          }
           licht={licht}
           hand={hand}
-          fuss={isFlach ? null : taste}
+          fuss={isMitDazuImKopf ? null : taste}
           onSchliessen={onSchliessen}
         >
           <div className="ll-schreibblatt" onKeyDown={handleKeyDown}>
@@ -338,13 +385,22 @@ export function Schreibzeile({
     >
       {!isStaendig && <ReihenTasten reihe={reihe} knopf={knopf!} onSchliessen={closeMitFokus} />}
       <div className="ll-schreibzeile-felder">{eingaben}</div>
-      <div className="ll-schreibzeile-tasten">{taste}</div>
+      <div className="ll-schreibzeile-tasten">
+        {dazuTaste}
+        {taste}
+      </div>
       {!isStaendig && <FocusText felder={felder} />}
     </div>
   );
 }
 
-type Felder = Partial<Record<SchreibFeld, HTMLInputElement | HTMLTextAreaElement | null>>;
+type Felder = Partial<Record<SchreibFeld, SchreibEingabe | null>>;
+
+/** Ist das Blatt niedrig, rollt es in sich bis zu dem, was unten steht. Die Seite bleibt stehen. */
+function scrollAnsEnde(feld: HTMLElement | null | undefined) {
+  const inhalt = feld?.closest('.ll-akte-inhalt');
+  if (inhalt) inhalt.scrollTop = inhalt.scrollHeight;
+}
 
 /**
  * Auf Druck geöffnet, beginnt man im Text; von selbst nimmt die Zeile den Fokus nie. Es steht hinter
@@ -354,9 +410,7 @@ function FocusText({ felder }: { felder: RefObject<Felder> }): ReactNode {
   useEffect(() => {
     const text = felder.current.text;
     text?.focus({ preventScroll: true });
-    // Die Seite bleibt stehen. Ist das Blatt niedrig, rollt es selbst bis zum Text.
-    const inhalt = text?.closest('.ll-akte-inhalt');
-    if (inhalt) inhalt.scrollTop = inhalt.scrollHeight;
+    scrollAnsEnde(text);
   }, [felder]);
   return null;
 }
