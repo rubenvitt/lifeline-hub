@@ -282,18 +282,20 @@ Einrichtung: [environments.md](environments.md)).
 | `TAURI_SIGNING_PRIVATE_KEY` | privater Schlüssel (Inhalt der Datei) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | sein Passwort |
 
-**Ablage:** 1Password, Tresor „Dev“, Eintrag „Lifeline Hub – Tauri-Updater-Signaturschlüssel“
-(Passwort im Feld `password`, privater und öffentlicher Schlüssel als Dateien). Die Secrets sind
-gesetzt (29.09.2026). Neu setzen, ohne dass ein Wert im Terminal erscheint. `op` nimmt den
-Gedankenstrich im Eintragsnamen nicht an, die Befehle verweisen deshalb auf die IDs von Eintrag
-und Datei:
+**Ablage:** 1Password, Tresor „Dev“, Eintrag „Lifeline Hub – Updater-Signaturschlüssel SLH-DSA“
+(`5kzzth7x4zdhjcv3bftafkit6i`; Passwort im Feld `password`, die Schlüssel als Dateien
+`privater-schluessel` und `oeffentlicher-schluessel`). Die Secrets stehen seit dem 30.12.2026 auf
+diesem Schlüssel (LLH-2658). Der frühere Ed25519-Eintrag „Lifeline Hub –
+Tauri-Updater-Signaturschlüssel“ (`jz5254ilixliaoxnlqji5iet7y`) bleibt als Rückweg für Geräte vor
+dem Zwischen-Release. Neu setzen, ohne dass ein Wert im Terminal erscheint. `op` nimmt den
+Gedankenstrich im Eintragsnamen nicht an, die Befehle verweisen deshalb auf die ID des Eintrags:
 
 ```bash
-op read "op://Dev/jz5254ilixliaoxnlqji5iet7y/fme2d472smc4bmgqywiemt7fte" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env signatur
+op read "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/privater-schluessel" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env signatur
 ```
 
 ```bash
-op read --no-newline "op://Dev/jz5254ilixliaoxnlqji5iet7y/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
+op read --no-newline "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
 ```
 
 **Der 1Password-Eintrag ist die Sicherung.** Geht der private Schlüssel
@@ -336,8 +338,9 @@ ein **Zwischen-Release**, das noch mit dem alten Schlüssel signiert ist und sch
    ```bash
    op read --no-newline "op://Dev/5kzzth7x4zdhjcv3bftafkit6i/password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env signatur
    ```
-   Danach gilt der neue Eintrag als Ablage (Abschnitt oben nachziehen); den alten Ed25519-Eintrag
-   behalten, bis kein Gerät mehr vor dem Zwischen-Release steht.
+   **Erledigt:** Zwischen-Releases `1.0.0-alpha.276` und `1.0.0-beta.3` (30.12.2026, noch
+   Ed25519), Secrets getauscht am 30.12.2026. Den alten Ed25519-Eintrag behalten, bis kein Gerät
+   mehr vor dem Zwischen-Release steht.
 
 Eine App, die das Zwischen-Release überspringt (älter als es und erst nach dem Tausch geprüft),
 nimmt kein Update mehr an und braucht eine Neuinstallation von Hand. Passt das neue Secret nicht
