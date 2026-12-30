@@ -22,6 +22,17 @@ export function istAlarmiert(m: Meldung): boolean {
 }
 
 /**
+ * {@link istAlarmiert} nach der Uhr von jetzt: Läuft die Frist ab, während die Liste steht, gilt das
+ * sofort und nicht erst mit dem nächsten Abruf. Zahlen des Servers kennen nur `istAlarmiert`.
+ */
+export function isBestaetigungUeberfaellig(m: Meldung, jetzt: Date): boolean {
+  if (istAlarmiert(m)) return true;
+  const frist = m.bestaetigung_pflicht && !m.ist_bestaetigt ? m.bestaetigung_frist_at : null;
+  // Zeiten vom Server sind UTC ohne Zone, `2026-01-01 12:03:00`.
+  return !!frist && frist <= jetzt.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/**
  * Offene, unbestätigte Sofortmeldung: die Regel des Zählers `sofort_offen`
  * (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
  * Gegen die Zählregel des Servers geprüft in `lage/verdichtungFixture.test.ts`.

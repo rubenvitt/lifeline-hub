@@ -1,0 +1,110 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
+import { ApiError } from '../../api/client';
+import {
+  abschlussCursor,
+  ladeMeldung,
+  ladeMeldungKennzahlen,
+  listeAbgeschlosseneMeldungen,
+  listeErledigteBestaetigungUeberfaellig,
+  listeOffeneMeldungen,
+  MELDUNGEN_SEITE,
+  type AbschlussCursor,
+} from '../../api/meldungen';
+import { einsatzKeys } from '../../api/queryKeys';
+import type { Meldung } from '../../api/types';
+import type { Eingrenzung, FrageKey } from './fragen';
+
+const KEINE: readonly Meldung[] = [];
+
+const SEITEN = {
+  initialPageParam: undefined as AbschlussCursor | undefined,
+  getNextPageParam: (letzte: Meldung[]) =>
+    letzte.length < MELDUNGEN_SEITE ? undefined : abschlussCursor(letzte[letzte.length - 1]),
+};
+
+/** Zwischen zwei Seiten kann sich der Bestand verschieben: Dann steht eine Meldung in beiden. */
+const vereine = (seiten: Meldung[][] | undefined): Meldung[] => [
+  ...new Map((seiten ?? []).flat().map((m) => [m.id, m])).values(),
+];
+
+/**
+ * Die Meldungen der Seite. Die offenen kommen ganz, in jeder Richtung: Aus ihnen zählen die Fragen.
+ * Die erledigten kommen seitenweise und erst, wenn sie jemand sehen will, ihre Zahl kommt vom Server.
+ */
+export function useMeldungen(
+  einsatzId: number,
+  frage: FrageKey | null,
+  { nur, richtung }: Eingrenzung,
+) {
+  const richtungFilter = richtung === 'alle' ? undefined : richtung;
+  const offene = useQuery({
+    queryKey: einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle'),
+    queryFn: () => listeOffeneMeldungen(einsatzId),
+  });
+  const zahlen = useQuery({
+    queryKey: einsatzKeys.meldungKennzahlen(einsatzId, richtung),
+    queryFn: () => ladeMeldungKennzahlen(einsatzId, richtungFilter),
+  });
+  /** Wie viele es ohne den Filter der Richtung sind. */
+  const zahlenAlle = useQuery({
+    queryKey: einsatzKeys.meldungKennzahlen(einsatzId, 'alle'),
+    queryFn: () => ladeMeldungKennzahlen(einsatzId),
+    enabled: frage === 'erledigt',
+  });
+  const erledigte = useInfiniteQuery({
+    ...SEITEN,
+    queryKey: einsatzKeys.meldungenPhase(einsatzId, 'abgeschlossen', richtung),
+    queryFn: ({ pageParam }) => listeAbgeschlosseneMeldungen(einsatzId, richtungFilter, pageParam),
+    // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
+    enabled: frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt),
+  });
+  // Der Zähler „Bestätigung überfällig“ zählt auch erledigte, also zeigt sein Link sie.
+  const hasUeberfaellige = nur === 'bestaetigung';
+  const ueberfaellige = useInfiniteQuery({
+    ...SEITEN,
+    queryKey: einsatzKeys.meldungenBestaetigungUeberfaellig(einsatzId, richtung),
+    queryFn: ({ pageParam }) =>
+      listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter, pageParam),
+    enabled: hasUeberfaellige,
+  });
+
+  const erledigteListe = useMemo(() => vereine(erledigte.data?.pages), [erledigte.data]);
+  const ueberfaelligeListe = useMemo(
+    () => (hasUeberfaellige ? vereine(ueberfaellige.data?.pages) : []),
+    [hasUeberfaellige, ueberfaellige.data],
+  );
+  return {
+    offene: { query: offene, liste: geladeneDaten(offene) ?? KEINE },
+    erledigte: { query: erledigte, liste: erledigteListe },
+    ueberfaellige: { query: ueberfaellige, liste: ueberfaelligeListe },
+    zahlen,
+    /** Zahl der erledigten ohne Eingrenzung. */
+    erledigtGesamt: geladeneDaten(zahlenAlle)?.erledigt ?? null,
+  };
+}
+
+/** Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. */
+export function useOffeneMeldung(
+  einsatzId: number,
+  id: number | null,
+  listen: readonly (readonly Meldung[])[],
+  isListeLadend: boolean,
+) {
+  const geladen = id === null ? undefined : listen.flat().find((m) => m.id === id);
+  const einzeln = useQuery({
+    queryKey: einsatzKeys.meldungEinzeln(einsatzId, id ?? 0),
+    queryFn: () => ladeMeldung(einsatzId, id!),
+    enabled: id !== null && !geladen && !isListeLadend,
+  });
+  const isNichtGefunden =
+    !geladen && einzeln.error instanceof ApiError && einzeln.error.status === 404;
+  return {
+    meldung: geladen ?? (id === null ? undefined : geladeneDaten(einzeln)),
+    zustand: geladen ? ('daten' as const) : abrufZustand(einzeln),
+    fehler: einzeln.error,
+    erneut: () => void einzeln.refetch(),
+    isNichtGefunden,
+  };
+}

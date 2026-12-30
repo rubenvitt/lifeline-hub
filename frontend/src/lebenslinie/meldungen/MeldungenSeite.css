@@ -1,0 +1,32 @@
+.ll-meldungen {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-meldungen > * {
+  min-width: 0;
+}
+
+/* Am Handy steht über der ersten Zeile nur der Abstand der Hand, auch wo die Seite mehr Rand hat. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-meldungen {
+    margin-block-start: min(0px, var(--ll-a) - var(--lfh-seiten-polsterung, 0px));
+  }
+}
+
+/* Ein Satz über die Liste und was sich daran tun lässt. */
+.ll-meldungen-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ll-a) / 2) calc(var(--ll-b) * 0.8);
+}
+
+.ll-meldungen-zeile > p {
+  margin: 0;
+}
+
+.ll-meldungen-unten {
+  padding-block-start: var(--ll-a);
+}
