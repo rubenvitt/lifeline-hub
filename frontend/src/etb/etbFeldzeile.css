@@ -1,0 +1,9 @@
+/* Am queren Handy rollt die Feldzeile der Erfassung waagerecht (`EtbFeldzeile`, `einzeilig`). Ihre
+   Teile behalten dabei ihre Breite: Geschrumpft lagen Art, Zeit und Haken übereinander
+   (nj8658vv, `e2e/handy-ueberlauf.spec.ts`). In CSS, weil eine Hülle um die Felder sie beim
+   Wechsel der Fensterhöhe (Bildschirmtastatur) neu einhängte und der Fokus verloren ginge. */
+@media (max-height: 499.98px) {
+  [data-lfh='etb-feldzeile'][data-einzeilig] > * {
+    flex-shrink: 0;
+  }
+}

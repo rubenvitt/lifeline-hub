@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { PlatzLageContext } from '../bausteine/platzLage';
-import { FormularFuss } from './FormularFuss';
+import { FormularFuss, kurzText } from './FormularFuss';
 
 /** Was über der Haupttaste steht: Eine Meldung verdrängt nie, dass der Druck endgültig ist. */
 
@@ -92,5 +92,26 @@ describe('Der Fuß eines Formulars', () => {
     renderFuss({ dichte: 'handschuh' }, undefined, false, true);
     expect(screen.getByTestId('fuss')).toHaveTextContent(ENDGUELTIG);
     expect(screen.queryByText(FOLGE)).toBeNull();
+  });
+});
+
+describe('kurzText', () => {
+  it('kürzt auf den Anfang vor dem Grund', () => {
+    expect(kurzText('Nicht eingetragen: Zeit liegt in der Zukunft')).toBe('Nicht eingetragen');
+    expect(kurzText('Nicht eingetragen: kurz')).toBe('Nicht eingetragen: kurz');
+  });
+
+  it('ohne Antwort bleibt der Anfang vor dem Gedankenstrich (LLH-2740)', () => {
+    expect(kurzText('Keine Antwort — ob die Aktion angekommen ist, ist unklar')).toBe(
+      'Keine Antwort',
+    );
+    expect(
+      kurzText(
+        'Sanitätszug Musterstadt 2/20-1: Keine Antwort — erneut senden legt nichts doppelt an',
+      ),
+    ).toBe('Sanitätszug Musterstadt 2/20-1');
+    expect(kurzText('RK 1: Keine Antwort — erneut senden legt nichts doppelt an')).toBe(
+      'RK 1: Keine Antwort',
+    );
   });
 });

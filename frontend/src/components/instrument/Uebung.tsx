@@ -46,6 +46,8 @@ function markenMass(groesse: keyof typeof MARKE_SCHRIFT, px: number): number | s
 function wortStil(rollen: Pick<Farbrollen, 'uebungText'>, groesse: number | string): CSSProperties {
   return {
     ...schriftStil('augenbraue'),
+    // Kennzeichnung, kein Etikett: ÜBUNG steht auch im neuen Einsatzrahmen groß (dort ungesperrt).
+    textTransform: 'uppercase',
     fontSize: groesse,
     fontWeight: 700,
     lineHeight: 1.2,
@@ -113,6 +115,8 @@ const BAND_SCHRIFT = 13;
  * `regie` (LLH-2717): Pfad der Seite „Regie“; dann steht hinter der Uhr der Link „Regie“. Nur für
  * die, die die Übung leiten, und nie an einem Gerät (dort leitet niemand die Übung).
  *
+ * `ohneTrenner`: der Abstand trennt statt des Mittelpunkts (neuer Einsatzrahmen).
+ *
  * `unbekannt`: der Einsatzkopf ließ sich nicht laden (Gerätehülle, Server startet neu). Dann steht
  * statt nichts ein neutraler Hinweis „Einsatzart nicht geladen“, denn ohne ihn sähe eine Übung
  * still aus wie ein Realeinsatz (Review vor dem PR, LLH-1725). Liegt die Art vor, zählt nur sie.
@@ -121,12 +125,14 @@ export function UebungsBand({
   einsatz,
   klebend = true,
   flach,
+  ohneTrenner = false,
   unbekannt = false,
   regie,
 }: {
   einsatz: MitArt;
   klebend?: boolean;
   flach?: keyof typeof BAND_FLACH;
+  ohneTrenner?: boolean;
   unbekannt?: boolean;
   regie?: string;
 }) {
@@ -178,10 +184,10 @@ export function UebungsBand({
       }}
     >
       <span style={wortStil(rollen, BAND_SCHRIFT)}>{WORT}</span>
-      {einsatz?.exercise && <UebungsUhr uebung={einsatz.exercise} />}
+      {einsatz?.exercise && <UebungsUhr uebung={einsatz.exercise} ohneTrenner={ohneTrenner} />}
       {regie && (
         <>
-          <Trenner farbe={rollen.uebungText} />
+          {!ohneTrenner && <Trenner farbe={rollen.uebungText} />}
           <Link
             data-lfh="uebung-band-regie"
             to={regie}
@@ -210,26 +216,44 @@ function Trenner({ farbe }: { farbe: string }) {
  * dessen Größe und Farbe; `erbt` (Statusleiste des Lagemonitors) übernimmt Größe und Farbe der
  * Umgebung.
  */
-export function UebungsUhr({ uebung, erbt = false }: { uebung: UebungAnzeige; erbt?: boolean }) {
-  if (uebung.state === 'laeuft') return <LaufendeUebungsUhr uebung={uebung} erbt={erbt} />;
+export function UebungsUhr({
+  uebung,
+  erbt = false,
+  ohneTrenner = false,
+}: {
+  uebung: UebungAnzeige;
+  erbt?: boolean;
+  ohneTrenner?: boolean;
+}) {
+  const gestalt = { erbt, ohneTrenner };
+  if (uebung.state === 'laeuft') return <LaufendeUebungsUhr uebung={uebung} {...gestalt} />;
   if (uebung.state === 'pausiert')
-    return <UhrText ms={uebung.exercise_time_ms} erbt={erbt} angehalten />;
+    return <UhrText ms={uebung.exercise_time_ms} {...gestalt} angehalten />;
   return null;
 }
 
 /** Tickt sekündlich nach der Serveruhr; nur solange die Übung läuft. */
-function LaufendeUebungsUhr({ uebung, erbt }: { uebung: UebungAnzeige; erbt: boolean }) {
+function LaufendeUebungsUhr({
+  uebung,
+  ...gestalt
+}: {
+  uebung: UebungAnzeige;
+  erbt: boolean;
+  ohneTrenner: boolean;
+}) {
   const jetzt = useUhr(1000);
-  return <UhrText ms={uebungszeitJetzt(uebung, jetzt.valueOf())} erbt={erbt} />;
+  return <UhrText ms={uebungszeitJetzt(uebung, jetzt.valueOf())} {...gestalt} />;
 }
 
 function UhrText({
   ms,
   erbt,
+  ohneTrenner,
   angehalten = false,
 }: {
   ms: number;
   erbt: boolean;
+  ohneTrenner: boolean;
   angehalten?: boolean;
 }) {
   const { rollen } = useRollen();
@@ -240,13 +264,13 @@ function UhrText({
   const wort = erbt ? {} : schriftStil('text');
   return (
     <>
-      <Trenner farbe={farbe} />
+      {!ohneTrenner && <Trenner farbe={farbe} />}
       <span data-lfh="uebung-uhr" style={{ ...zahl, color: farbe }}>
         {uebungszeit(ms)}
       </span>
       {angehalten && (
         <>
-          <Trenner farbe={farbe} />
+          {!ohneTrenner && <Trenner farbe={farbe} />}
           <span style={{ ...wort, color: farbe }}>angehalten</span>
         </>
       )}

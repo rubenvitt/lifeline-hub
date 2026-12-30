@@ -28,7 +28,9 @@ herleitung:
   die Werte je Seite stehen dort in einem exhaustiven `…_NUR_ERLAUBT`.
 - MUST: Die Zielseite liest `nur` mit `useAdressWahl`, filtert ihren geladenen offenen Bestand
   mit derselben Regel wie der Zähler des Hinweises und zeigt das Band `Filterhinweis` ohne
-  Zahlen (`frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“).
+  Zahlen (`frontend/AGENTS.md`, „Ansicht und Filter gehören in die Adresse“). Am Handy im neuen
+  Rahmen steht die Eingrenzung statt des Bands als aufhebbare Wahl in der Filterzeile
+  (`frontend/src/lebenslinie/AGENTS.md`, „Am Handy“).
 - MUST: Was die Zielseite nicht geladen hat, grenzt der Server ein: erledigte Meldungen mit
   überfälliger Bestätigung über `bestaetigung_ueberfaellig=true`; die Bedingung steht einmal
   in `bestaetigung_ueberfaellig_sql!` und speist auch die Kennzahl.

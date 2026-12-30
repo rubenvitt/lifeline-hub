@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { renderMitProviders } from '../test/utils';
 import Sichtungszeile from './Sichtungszeile';
 
@@ -49,5 +50,29 @@ describe('Sichtungszeile', () => {
   it('lässt „unverletzt“ und „ohne Sichtung“ ohne Bestand weg, SK I–IV und tot nie', () => {
     renderMitProviders(<Sichtungszeile alle={[]} />);
     expect(eintraege()).toEqual(['0 gesamt', '0 SK I', '0 SK II', '0 SK III', '0 SK IV', '0 tot']);
+  });
+});
+
+describe('Sichtungszeile am Handy im neuen Rahmen (nj8658vv)', () => {
+  it('ist eine rollende Zeile: die Kategorien ab SK I vorn, die Summe zuletzt', () => {
+    renderMitProviders(
+      <HandyRahmen>
+        <Sichtungszeile alle={[p('sk1'), p('sk3'), p(null)]} ohneAbstand />
+      </HandyRahmen>,
+    );
+    const liste = screen.getByRole('list', { name: 'Sichtungszahlen' });
+    expect(liste).toHaveClass('lfh-zahlenzeile');
+    expect(liste.style.flexWrap).toBe('');
+    // Die Farbe steht nie allein: Jede Kategorie behält Feld und Wort.
+    expect(eintraege()).toEqual([
+      '1 SK I',
+      '0 SK II',
+      '1 SK III',
+      '0 SK IV',
+      '0 tot',
+      '1 ohne Sichtung',
+      '3 gesamt',
+    ]);
+    expect(liste.querySelectorAll('[data-sichtung-zahl] > [aria-hidden]')).toHaveLength(6);
   });
 });

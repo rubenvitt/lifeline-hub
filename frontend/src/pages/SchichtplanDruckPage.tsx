@@ -136,7 +136,7 @@ export default function SchichtplanDruckPage() {
         keineSchichten: 'Keine Schichten im Plan',
       }}
       einsatz={einsatz}
-      renderPage={({ actions, content }) => (
+      renderPage={({ actions, haupt, content }) => (
         <EinsatzSeite
           titel="Schichtplan – Druckansicht"
           breadcrumb={
@@ -150,6 +150,7 @@ export default function SchichtplanDruckPage() {
             />
           }
           aktionen={actions}
+          haupt={haupt}
         >
           {content}
         </EinsatzSeite>

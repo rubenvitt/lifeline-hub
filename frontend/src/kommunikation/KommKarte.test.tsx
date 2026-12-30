@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { farbenHell } from '../theme/tokens';
+import { stilBisher, stilNeu } from '../test/randkante';
 import KommKarte from './KommKarte';
 
 const karte = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-lfh="komm-karte"]')!;
@@ -45,7 +46,7 @@ describe('KommKarte — Kartenrand-Vertrag (LFH-343 · C8, H47)', () => {
  * Ein Wert so, wie jsdom ihn für diese Eigenschaft im `style` ablegt (Farben in Kurzschreibweisen
  * bleiben Hex, Einzelfarben werden `rgb(…)`). Ohne ThemeProvider gilt die Tagpalette.
  */
-function wieGesetzt(eigenschaft: 'boxShadow' | 'background' | 'borderInlineStart', wert: string) {
+function wieGesetzt(eigenschaft: 'boxShadow' | 'background', wert: string) {
   const probe = document.createElement('div');
   probe.style[eigenschaft] = wert;
   return probe.style[eigenschaft];
@@ -72,9 +73,9 @@ describe('KommKarte — Deeplink-Hervorhebung (LFH-896, Spec `deeplink-hervorheb
     const k = karte(container);
     expect(k).toHaveAttribute('data-alarm', 'true');
     expect(k.style.background).toBe(wieGesetzt('background', farbenHell.alarmFlaeche));
-    expect(k.style.borderInlineStart).toBe(
-      wieGesetzt('borderInlineStart', `3px solid ${farbenHell.alarm}`),
-    );
+    expect(stilBisher(k, 'borderInlineStart')).toBe(`3px solid ${farbenHell.alarm}`);
+    // Im neuen Rahmen trägt es die Fläche, der Rahmen läuft ohne Betonung herum.
+    expect(stilNeu(k, 'borderInlineStart')).toBe('1px solid var(--lfh-linie)');
     expect(k.style.boxShadow).toBe(wieGesetzt('boxShadow', LINIEN));
   });
 
@@ -105,9 +106,9 @@ describe('KommKarte — Deeplink-Hervorhebung (LFH-896, Spec `deeplink-hervorheb
     );
     const k = karte(container);
     expect(k.style.background).toBe(wieGesetzt('background', farbenHell.alarmFlaeche));
-    expect(k.style.borderInlineStart).toBe(
-      wieGesetzt('borderInlineStart', `3px solid ${farbenHell.alarm}`),
-    );
+    expect(stilBisher(k, 'borderInlineStart')).toBe(`3px solid ${farbenHell.alarm}`);
+    // Im neuen Rahmen trägt es die Fläche, der Rahmen läuft ohne Betonung herum.
+    expect(stilNeu(k, 'borderInlineStart')).toBe('1px solid var(--lfh-linie)');
   });
 
   it('ohne Markierung trägt die Karte keinen Schatten und steht auf dem Paneel', () => {

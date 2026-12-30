@@ -1,4 +1,5 @@
 import { IconKlemmbrettListe, IconPlus } from '../icons';
+import HauptPlatz from '../components/HauptPlatz';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { segmentLabel } from '../anzeige/anzahl';
@@ -38,7 +39,13 @@ import {
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { ersetzeAuftraege, findeAuftrag } from './auftragCache';
 import AuftragErteilenDialog from './AuftragErteilenDialog';
-import EmpfaengerFilter, { istEmpfaengerFilter, parseEmpfaengerFilter } from './EmpfaengerFilter';
+import EmpfaengerFilter, {
+  empfaengerFilterName,
+  istEmpfaengerFilter,
+  parseEmpfaengerFilter,
+} from './EmpfaengerFilter';
+import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import {
   AUFTRAEGE_NUR_ERLAUBT,
   AUFTRAEGE_SICHT_ERLAUBT,
@@ -98,6 +105,7 @@ function vergleicheOffen(a: Auftrag, b: Auftrag): number {
 export default function AuftraegeListe({
   einsatzId,
   darfSchreiben,
+  isSichtbar = true,
   rechteGrund = null,
   onSeitenFehler,
   erteilenAngefordert = false,
@@ -105,6 +113,8 @@ export default function AuftraegeListe({
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Der Reiter bleibt verborgen montiert: Unten am Handy steht nur die Taste des sichtbaren. */
+  isSichtbar?: boolean;
   /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
   rechteGrund?: string | null;
   /**
@@ -124,6 +134,7 @@ export default function AuftraegeListe({
   const qc = useQueryClient();
   const { benutzer } = useAuth();
   const { token } = useRollen();
+  const isHandy = useHandyRahmen() !== null;
 
   const abschnitteQuery = useQuery({
     queryKey: einsatzKeys.abschnitte(einsatzId),
@@ -645,10 +656,42 @@ export default function AuftraegeListe({
     onErteilenAngenommen?.();
   }, [erteilenAngefordert, darfSchreiben, onErteilenAngenommen]);
 
+  const ansichtWahl = (
+    <Segmentleiste
+      beschriftung="Ansicht"
+      wert={ansicht}
+      onWechsel={changeAnsicht}
+      optionen={[
+        { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
+        { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
+        { wert: 'verlauf', label: 'Verlauf' },
+      ]}
+    />
+  );
+  const gesetzt: GesetzteWahl[] = [];
+  if (!imOffenen)
+    gesetzt.push({
+      text: `Ansicht: ${imVerlauf ? 'Verlauf' : 'Abgeschlossen'}`,
+      onAufheben: () => changeAnsicht('offen'),
+      isEinschraenkung: !imVerlauf,
+    });
+  if (eingrenzung) gesetzt.push({ text: 'Nur überfällig', onAufheben: () => setNur(undefined) });
+  if (richtungFilter)
+    gesetzt.push({
+      text: `Richtung: ${richtungFilter === 'intern' ? 'Intern' : 'Extern'}`,
+      onAufheben: () => setRichtung('alle'),
+    });
+  if (empfFilter)
+    gesetzt.push({
+      text: `Empfänger: ${empfaengerFilterName(empfFilter, abschnitte, einheiten) ?? 'gewählt'}`,
+      onAufheben: () => setEmpfFilter(undefined),
+    });
+
   return (
     <>
       <Bereichskopf
         titel="Aufträge"
+        isEng={isHandy}
         meta={
           (offenZahl == null && abgeschlossenZahl == null) || leererBestand
             ? undefined
@@ -662,48 +705,48 @@ export default function AuftraegeListe({
         dataUpdatedAt={offeneQuery.dataUpdatedAt}
         aktion={
           darfSchreiben && (
-            <Button type="primary" icon={<IconPlus />} onClick={openErteilen}>
-              Auftrag erteilen
-            </Button>
+            <HauptPlatz isSichtbar={isSichtbar}>
+              <Button type="primary" icon={<IconPlus />} onClick={openErteilen}>
+                Auftrag erteilen
+              </Button>
+            </HauptPlatz>
           )
         }
       />
-      <div
+      <FilterBereich
+        name="Aufträge filtern"
+        gesetzt={gesetzt}
+        onSucheLeeren={suchEingabe.trim() === '' ? undefined : () => setSuchEingabe('')}
+        davor={!isHandy && ansichtWahl}
+        suche={
+          // Die Suche gibt nach, nicht die Zeile (LLH-2005): Kommen die Mengen in „Offen (n)“ und
+          // „Abgeschlossen (n)“ an, wird die Ansicht breiter. Mit 320 px als Basis brach die Zeile
+          // bei 1024 px dann um, und der Empfängerfilter samt Liste rückte eine Zeile tiefer (CLS
+          // 0,14 beim Erstaufruf). Basis „schmal“, wachsen bis „mittel“.
+          <div
+            className={FELD_KLASSE}
+            style={{ flex: '1 1 var(--lfh-feld-schmal)', maxWidth: 'var(--lfh-feld-mittel)' }}
+          >
+            <Input
+              allowClear
+              aria-label="Aufträge durchsuchen"
+              placeholder="Kennung, Text oder Empfänger"
+              value={suchEingabe}
+              onChange={(e) => setSuchEingabe(e.target.value)}
+            />
+          </div>
+        }
         data-lfh="auftraege-filter"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           gap: token.marginSM,
-          marginBottom: token.margin,
+          // Am Handy steht so der erste Auftrag unter 300 px (`lebenslinie/AGENTS.md`, „Am Handy“).
+          marginBottom: isHandy ? token.marginSM : token.margin,
           alignItems: 'center',
         }}
       >
-        <Segmentleiste
-          beschriftung="Ansicht"
-          wert={ansicht}
-          onWechsel={changeAnsicht}
-          optionen={[
-            { wert: 'offen', label: segmentLabel('Offen', offenZahl) },
-            { wert: 'abgeschlossen', label: segmentLabel('Abgeschlossen', abgeschlossenZahl) },
-            { wert: 'verlauf', label: 'Verlauf' },
-          ]}
-        />
-        {/* Die Suche gibt nach, nicht die Zeile (LLH-2005): Kommen die Mengen in „Offen (n)“ und
-            „Abgeschlossen (n)“ an, wird die Ansicht breiter. Mit 320 px als Basis brach die Zeile
-            bei 1024 px dann um, und der Empfängerfilter samt Liste rückte eine Zeile tiefer (CLS
-            0,14 beim Erstaufruf). Basis „schmal“, wachsen bis „mittel“. */}
-        <div
-          className={FELD_KLASSE}
-          style={{ flex: '1 1 var(--lfh-feld-schmal)', maxWidth: 'var(--lfh-feld-mittel)' }}
-        >
-          <Input
-            allowClear
-            aria-label="Aufträge durchsuchen"
-            placeholder="Kennung, Text oder Empfänger"
-            value={suchEingabe}
-            onChange={(e) => setSuchEingabe(e.target.value)}
-          />
-        </div>
+        {isHandy && ansichtWahl}
         {/* Eine Umschaltleiste je Ebene (Spec `bedien-umschalten`): „Ansicht“ schaltet die Liste,
             „Richtung“ und „Empfänger“ schränken sie ein und stehen als Filter nebeneinander. */}
         <div className={FELD_KLASSE} style={{ width: '100%', maxWidth: 'var(--lfh-feld-schmal)' }}>
@@ -724,9 +767,9 @@ export default function AuftraegeListe({
           value={empfFilter}
           onChange={setEmpfFilter}
         />
-      </div>
+      </FilterBereich>
 
-      {eingrenzung && (
+      {eingrenzung && !isHandy && (
         <div style={{ marginBottom: token.margin }}>
           <Filterhinweis
             merkmale={[
@@ -735,10 +778,7 @@ export default function AuftraegeListe({
               ...(empfFilter
                 ? [
                     `Empfänger ${
-                      (abschnittId != null
-                        ? abschnitte.find((a) => a.id === abschnittId)
-                        : einheiten.find((e) => e.id === einheitId)
-                      )?.name ?? 'gewählt'
+                      empfaengerFilterName(empfFilter, abschnitte, einheiten) ?? 'gewählt'
                     }`,
                   ]
                 : []),

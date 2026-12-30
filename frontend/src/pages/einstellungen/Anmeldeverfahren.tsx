@@ -10,6 +10,7 @@ import { globalKeys } from '../../api/queryKeys';
 import { Paneel, Stapel, Textstufe } from '../../components/instrument';
 import { NUR_BETREIBER } from '../../components/nurAnsicht';
 import { istBetreiber } from '../../einsatz/schreibrecht';
+import { randkante } from '../../theme/randkante';
 
 /**
  * Trefflächenboden für die Beschriftungszeile — rein und exportiert, damit die Zusicherung ohne
@@ -115,7 +116,7 @@ export default function Anmeldeverfahren() {
                     data-provider-zeile={p.id}
                     data-fehler={hatFehler ? 'true' : undefined}
                     style={{
-                      borderInlineStart: hatFehler ? `3px solid ${token.colorError}` : undefined,
+                      borderInlineStart: hatFehler ? randkante(token.colorError) : undefined,
                     }}
                   >
                     <Stapel richtung="zeile" abstand="md" ausrichten="mitte">

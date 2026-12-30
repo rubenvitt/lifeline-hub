@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { Button, Flex, Form, Input, Typography } from 'antd';
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -74,6 +75,7 @@ import {
 } from './verbleibErfassungKern';
 import RettungsmittelZeile, { hatRettungsmittel } from './RettungsmittelZeile';
 import { pflicht } from '../components/pflichtRegel';
+import { kanteneinzug, randkante, stattKante } from '../theme/randkante';
 
 export interface PatientenkopfProps {
   einsatzId: number;
@@ -871,8 +873,8 @@ function VorgemerktBlock({ eintraege }: { eintraege: readonly VorgemerkterPerson
   const { token, rollen } = useRollen();
   if (eintraege.length === 0) return null;
   const stil = {
-    borderInlineStart: `3px solid ${token.colorWarning}`,
-    paddingInlineStart: token.paddingSM,
+    borderInlineStart: randkante(token.colorWarning),
+    paddingInlineStart: kanteneinzug(token.paddingSM),
     color: rollen.text2,
   };
   // Anträge am Spiegel (LLH-1492) an derselben Stelle, eigens überschrieben.
@@ -882,13 +884,17 @@ function VorgemerktBlock({ eintraege }: { eintraege: readonly VorgemerkterPerson
     <>
       {offline.length > 0 && (
         <section aria-label="Offline vorgemerkt" data-lfh="vorgemerkt" style={stil}>
-          <Typography.Text strong>Offline vorgemerkt</Typography.Text>
+          <Typography.Text strong {...stattKante('achtung')}>
+            Offline vorgemerkt
+          </Typography.Text>
           <VorgemerktListe eintraege={offline} />
         </section>
       )}
       {beantragt.length > 0 && (
         <section aria-label="Beantragt" data-lfh="beantragt" style={stil}>
-          <Typography.Text strong>Beantragt</Typography.Text>
+          <Typography.Text strong {...stattKante('achtung')}>
+            Beantragt
+          </Typography.Text>
           <VorgemerktListe eintraege={beantragt} />
         </section>
       )}
@@ -1162,7 +1168,11 @@ function NotizZeile({
     >
       <Schnellerfassungszeile
         praefix="Notiz"
-        hinweiszeile={<span id={`notiz-folge-${personId}`}>nicht änderbar · nicht im ETB</span>}
+        hinweiszeile={
+          <span id={`notiz-folge-${personId}`}>
+            <Kette>nicht änderbar · nicht im ETB</Kette>
+          </span>
+        }
       >
         <Flex gap={token.marginXS} style={{ width: '100%' }}>
           <Feld

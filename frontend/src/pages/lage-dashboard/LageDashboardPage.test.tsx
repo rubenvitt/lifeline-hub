@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useNavigate } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { meHandler, server } from '../../test/server';
+import { stilBisher } from '../../test/randkante';
 import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
 import { einsatzKeys } from '../../api/queryKeys';
 import { warnstufeKennzahl } from '../../theme/statusFarben';
@@ -372,7 +373,7 @@ function paneel(titel: string): HTMLElement {
 function kante(el: HTMLElement): number {
   const zelle = el.closest<HTMLElement>('[data-lfh="kennzahl-zelle"]');
   const traeger = zelle ? zelle.querySelector<HTMLElement>('[data-lfh="kennzahl-kante"]') : el;
-  const m = (traeger?.style.boxShadow ?? '').match(/ (\d+)px 0px inset$/);
+  const m = traeger && /^inset (\d+)px 0 0 0 /.exec(stilBisher(traeger, 'boxShadow'));
   return m ? Number(m[1]) : 0;
 }
 

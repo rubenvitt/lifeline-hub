@@ -544,8 +544,11 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
       await expectFrei(ja);
       await ja.click();
       await expect(dialog).toHaveCount(0);
-      // Am Handy steht je Stufe ein Reiter.
-      if (u.breite === 390) await page.getByRole('tab', { name: 'Eingetroffen 1' }).click();
+      // Am Handy steht eine Stufe zur Zeit da, die Wahl hinter „Filter“.
+      if (u.breite === 390) {
+        await page.locator('main').getByRole('button', { name: 'Filter', exact: true }).click();
+        await page.getByRole('radio', { name: 'Eingetroffen 1' }).click();
+      }
       await expect(karte).toContainText('Als Einheit übernommen: 83-1 ›, 83-2 ›');
 
       await karte.getByRole('link', { name: '83-1' }).click();
@@ -570,7 +573,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
         await expect(stand).toHaveText(/^Stand \d{4}$/);
         const vorher = (await kopf.boundingBox())!;
         await context.setOffline(true);
-        await expect(stand).toHaveText(/ · offline$/);
+        await expect(stand).toHaveText(/, offline$/);
         await expectFrei(stand);
         expect((await kopf.boundingBox())!.height, pfad).toBe(vorher.height);
         await context.setOffline(false);

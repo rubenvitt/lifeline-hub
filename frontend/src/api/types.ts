@@ -504,6 +504,9 @@ export type EntlassungAntwort = S['EntlassungAntwort'];
 export type StatusRuecknahmeBeleg = S['StatusRuecknahmeBeleg'];
 /** Antwort des Status-PATCH: das Fahrzeug, dazu der Beleg bei einem echten Wechsel. */
 export type FahrzeugPatchAntwort = S['FahrzeugPatchAntwort'];
+export type SammelStatusAntwort = S['SammelStatusAntwort'];
+export type SammelRuecknahmeAntwort = S['SammelRuecknahmeAntwort'];
+export type NichtGeaendert = S['NichtGeaendert'];
 /** Beleg eines Personal- oder Einheitsstatuswechsels für „Rückgängig“ (LLH-1986). */
 export type HandStatusRuecknahmeBeleg = S['HandStatusRuecknahmeBeleg'];
 /** Beleg eines Materialstatuswechsels für „Rückgängig“ (LLH-1986). */

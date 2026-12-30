@@ -12,6 +12,8 @@ Betreuung. In den Stufen 48 und 72 nahm das Band die halbe Höhe vor der ersten 
   Stufe, Muster
   `KlappPaneel` der Lagekarte.
 
+- Am Handy im neuen Rahmen ist das Band selbst nur eine Zeile (`Kennzahl.tsx`): Ein Klappkopf
+  darüber wäre höher als das, was er spart. Er fehlt dort, die gemerkte Wahl bleibt liegen.
 - Im Druck steht das Band immer offen und der Kopf fehlt (`klappBand.css`).
 
 Nicht für die Sichtungszeile der Betroffenen: sie muss am Handschirm im ersten Bild stehen.

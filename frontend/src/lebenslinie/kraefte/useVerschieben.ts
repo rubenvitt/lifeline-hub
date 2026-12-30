@@ -1,10 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { fehlerText } from '../../api/client';
 import type { Einheit } from '../../api/types';
 import { STAND_BLEIBT } from '../../kraefte/datenWeg';
 import { istWirksam, quittungText, type Namen } from '../../kraefte/tafel/umgliedernKern';
 import { useUmgliederSchritt } from '../../kraefte/tafel/useUmgliedern';
-import { konfliktText, useAblehnungen } from '../bausteine';
+import { konfliktText, scheiterText, useAblehnungen } from '../bausteine';
 import { einheitWeg, type Rueckwege } from './useRueckwege';
 import type { VerschiebeSchritt } from './verschiebeZiele';
 
@@ -131,7 +130,7 @@ export function useVerschieben({
         });
       });
     } catch (e) {
-      ask({ einheitId: eid, name: schritt.name, text: `Nicht verschoben: ${fehlerText(e)}` });
+      ask({ einheitId: eid, name: schritt.name, text: scheiterText('Nicht verschoben', e) });
     }
   };
 

@@ -34,6 +34,7 @@ function fakeMap(bereit = () => true) {
   const specs = new Map<string, LayerSpec>();
   const hoerer: Record<string, Array<() => void>> = {};
   const map = {
+    getContainer: () => document.body,
     get style() {
       return { _loaded: bereit() };
     },

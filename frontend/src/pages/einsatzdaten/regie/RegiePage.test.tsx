@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../../test/server';
+import { HandyRahmen } from '../../../test/HandyRahmen';
 import { renderMitProviders } from '../../../test/utils';
 import { einsatzFixture } from '../../../test/fixtures';
 import { waehle } from '../../../test/auswahlListe';
@@ -20,6 +22,15 @@ const uebung = (overrides: Partial<EinsatzAnzeige> = {}): EinsatzAnzeige =>
   einsatzFixture({ id: 7, einsatzart: 'uebung', ...overrides });
 
 function setup(einsatz: EinsatzAnzeige, trainingsmodus = true, ...eigene: HttpHandler[]) {
+  return setupIn(({ children }) => children, einsatz, trainingsmodus, ...eigene);
+}
+
+function setupIn(
+  Rahmen: (props: { children: ReactNode }) => ReactNode,
+  einsatz: EinsatzAnzeige,
+  trainingsmodus = true,
+  ...eigene: HttpHandler[]
+) {
   const gesendet: string[] = [];
   server.use(
     http.get('/api/incidents/7', () => HttpResponse.json(einsatz)),
@@ -42,9 +53,11 @@ function setup(einsatz: EinsatzAnzeige, trainingsmodus = true, ...eigene: HttpHa
   // Später angemeldete Handler gehen vor: die des Tests nach den Vorgaben.
   server.use(...eigene);
   renderMitProviders(
-    <Routes>
-      <Route path="/einsaetze/:id/einsatzdaten/regie" element={<RegiePage />} />
-    </Routes>,
+    <Rahmen>
+      <Routes>
+        <Route path="/einsaetze/:id/einsatzdaten/regie" element={<RegiePage />} />
+      </Routes>
+    </Rahmen>,
     { route: '/einsaetze/7/einsatzdaten/regie' },
   );
   return gesendet;
@@ -97,6 +110,15 @@ describe('RegiePage: Übungsuhr (LLH-2715, LLH-2717)', () => {
     expect(await screen.findByText('Angehalten')).toBeInTheDocument();
     expect(screen.getByText('T+12:34')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fortsetzen' })).toBeInTheDocument();
+  });
+
+  it('am Handy im neuen Rahmen steht „Fortsetzen“ unten', async () => {
+    setupIn(
+      HandyRahmen,
+      uebung({ exercise: { id: 1, state: 'pausiert', exercise_time_ms: 754_000 } }),
+    );
+    const taste = await screen.findByRole('button', { name: 'Fortsetzen' });
+    expect(screen.getByTestId('haupt-platz')).toContainElement(taste);
   });
 
   it('ohne „Übung leiten“: Nur Ansicht, keine Knöpfe und keine Einlagen', async () => {

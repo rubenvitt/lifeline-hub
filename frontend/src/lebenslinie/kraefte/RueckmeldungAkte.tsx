@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import { ApiError, fehlerText } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { ladeEinstellungen } from '../../api/einsaetze';
 import { ETB_INHALT_MAX } from '../../api/eingabegrenzen';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -31,7 +31,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import { vorgemerktText } from '../../offline/vorgemerktText';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { kraefteuebersichtPfad } from '../../routing/deeplinks';
-import { Akte, Feld, Taste, useQuittung, Wahl, Zustandszeile } from '../bausteine';
+import { Akte, Feld, scheiterText, Taste, useQuittung, Wahl, Zustandszeile } from '../bausteine';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { EntwurfZeile } from './EntwurfZeile';
 import { rueckmeldungFolge, zitatText } from './folge';
@@ -178,10 +178,10 @@ function RueckmeldungFormular({
         void qc.invalidateQueries({ queryKey: einsatzKeys.meldungen(einsatzId) });
     },
     onError: (e) => {
-      entwurf.reject(`Nicht eingetragen: ${fehlerText(e)}`, {
+      entwurf.reject(scheiterText('Nicht eingetragen', e), {
         isNeueKennung: e instanceof ApiError && e.status === 409,
       });
-      meldeAblehnung(`Rückmeldung ${name} nicht eingetragen: ${fehlerText(e)}`);
+      meldeAblehnung(scheiterText(`Rückmeldung ${name} nicht eingetragen`, e));
     },
     onSettled: () => {
       unterwegs.current = false;

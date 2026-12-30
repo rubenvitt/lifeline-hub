@@ -58,6 +58,8 @@ import { useEditSitzung, type CasBasis } from '../components/useEditSitzung';
 import { SeitenHinweise, SpeicherFehler } from '../components/SpeicherHinweis';
 import { StornoBanner, entwurfNurLesen } from '../components/StornoBanner';
 import { ErfassungsModal } from '../components/Erfassung';
+import FormularEingehaengt from '../components/FormularEingehaengt';
+import { useFormularEingehaengt } from '../components/useFormularEingehaengt';
 import { registrierNummer } from '../anzeige/registrierNummer';
 import { useSpeicherLeiste } from '../components/speicherLeiste';
 import SpeicherKnopf from '../components/SpeicherKnopf';
@@ -296,6 +298,7 @@ export default function TiereDetailPage() {
   const { reset: statusReset } = statusMutation;
   const { reset: stornoReset } = stornoMutation;
   const { beende: beendeSitzung } = editSitzung;
+  const { jeDa: abschlussJeDa, melde: meldeAbschluss } = useFormularEingehaengt();
   useEffect(() => {
     editReset();
     statusReset();
@@ -305,8 +308,8 @@ export default function TiereDetailPage() {
     // speichern“ den Verbleib des vorigen (samt dessen Halter) an das neue.
     setStornoOffen(false);
     setAbschlussOffen(false);
-    abschlussForm.resetFields();
-  }, [tierId, editReset, statusReset, stornoReset, beendeSitzung, abschlussForm]);
+    if (abschlussJeDa.current) abschlussForm.resetFields();
+  }, [tierId, editReset, statusReset, stornoReset, beendeSitzung, abschlussForm, abschlussJeDa]);
 
   // Storno während der Bearbeitung (LLH-1832, Spec `storno-sperre`): eine unberührte Sitzung
   // schließt, ein Entwurf bleibt schreibgeschützt stehen, bis „Schließen“.
@@ -537,7 +540,18 @@ export default function TiereDetailPage() {
         </Stapel>
       }
       dataUpdatedAt={detailQuery.dataUpdatedAt}
-      aktionen={
+      haupt={
+        plan && (
+          <Button
+            type="primary"
+            loading={laeuftStatus(plan.primaer)}
+            onClick={() => fuehreAus(plan.primaer)}
+          >
+            {plan.primaer.label}
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
         /**
          * Genau eine Primäraktion je Zustand, „Bearbeiten“ sichtbar daneben (Vorbild der Bearbeitung
          * in der Ansicht, LLH-1101), alles Weitere im Menü (LLH-1105). Einen „Zurück zur
@@ -545,13 +559,7 @@ export default function TiereDetailPage() {
          */
         plan && (
           <>
-            <Button
-              type="primary"
-              loading={laeuftStatus(plan.primaer)}
-              onClick={() => fuehreAus(plan.primaer)}
-            >
-              {plan.primaer.label}
-            </Button>
+            {haupt}
             <Button onClick={starteBearbeiten}>Bearbeiten</Button>
             <MenueAusloeser
               eintraege={plan.weitere}
@@ -683,6 +691,7 @@ export default function TiereDetailPage() {
         onFertig={() => setAbschlussOffen(false)}
         onAbbrechen={() => setAbschlussOffen(false)}
       >
+        <FormularEingehaengt onWechsel={meldeAbschluss} />
         <Feld label="Verbleib" name="abschluss_grund" rules={[pflicht('Verbleib')]}>
           <Select
             options={(Object.keys(TIER_VERBLEIB) as AbschlussGrund[]).map((k) => ({

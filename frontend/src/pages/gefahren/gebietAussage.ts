@@ -17,6 +17,7 @@ import { UNBESTAETIGT, istBeurteilt } from './beurteilung';
 export function gebietAussage(
   gebiet: Pick<Gefahrengebiet, 'beurteilt_at'>,
   matrix: readonly GefahrBewertung[] | undefined,
+  trenner = ' · ',
 ): string | null {
   if (!istBeurteilt(gebiet)) return null;
   if (!matrix) return null;
@@ -27,7 +28,7 @@ export function gebietAussage(
     zeilen[0].stufe,
   );
   const anzahl = zeilen.length === 1 ? '1 Gefahr' : `${zeilen.length} Gefahren`;
-  return `${anzahl} · ${warnstufeKarte[hoechste].label}`;
+  return `${anzahl}${trenner}${warnstufeKarte[hoechste].label}`;
 }
 
 /**
@@ -38,7 +39,10 @@ export function gebietAussage(
  */
 export function gebietEtikett(
   gebiet: Pick<Gefahrengebiet, 'hoechste_warnstufe' | 'beurteilt_at'>,
+  trenner = ' · ',
 ): StatusDarstellung {
   const stufe = warnstufeKarte[gebiet.hoechste_warnstufe];
-  return istBeurteilt(gebiet) ? stufe : { ...stufe, label: `${stufe.label} · ${UNBESTAETIGT}` };
+  return istBeurteilt(gebiet)
+    ? stufe
+    : { ...stufe, label: `${stufe.label}${trenner}${UNBESTAETIGT}` };
 }

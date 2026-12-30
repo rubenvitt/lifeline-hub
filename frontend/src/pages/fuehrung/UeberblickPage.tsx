@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import { StaerkeSchreibweise } from '../../anzeige/KuerzelErklaerung';
 import { STAERKE_AUSGESCHRIEBEN, STAERKE_SCHREIBWEISE } from '../../anzeige/staerke';
 import { IconBericht, IconPlus } from '../../icons';
@@ -10,6 +11,8 @@ import { Breadcrumb, Button } from 'antd';
 import type { Dayjs } from 'dayjs';
 import BreiteHalten from '../../components/BreiteHalten';
 import EinsatzSeite from '../../components/EinsatzSeite';
+import { sprungGesperrtText } from '../../components/Sprung';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { RechteHinweis } from '../../components/SpeicherHinweis';
 import {
   istKeyFreigegeben,
@@ -48,6 +51,7 @@ import {
   type DashboardZustand,
   type Gliederungszeile,
   type Verteilungszeile,
+  useTrenner,
 } from '../../components/instrument';
 import { gemeinsamerDatenstand } from '../../components/Datenstand';
 import KachelGrenze from '../../components/KachelGrenze';
@@ -129,6 +133,7 @@ import {
   type VorgangsSicht,
 } from './offeneVorgaenge';
 import { leereUhrzeit, zeitKurz } from '../../anzeige/zeitDarstellung';
+import { etikettSperrung } from '../../theme/randkante';
 
 /**
  * Führung · Überblick — die Startseite eines Einsatzes. Die Bedeutung jeder Zahl steht in
@@ -234,6 +239,8 @@ export default function UeberblickPage() {
   const einsatzId = Number(id);
   const { waehle, linkFaenger } = useModulWahl();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
+  const handy = useHandyRahmen();
   const { konventionen, serverText } = useAnzeigeKonventionen();
   // Seitenuhr im 30-s-Takt nach der Serveruhr (LLH-2324): „in 60 min“, Fristfarben und
   // „überfällig“ schlagen ohne Live-Ereignis um.
@@ -695,41 +702,119 @@ export default function UeberblickPage() {
   // ist, sagt der Einsatz vorher; ohne Pegel bleibt keine Lücke.
   const pegelErwartet =
     pegelNotiz == null && pegelQ.isPending && einsatz?.lagekennzahlen.includes('pegel') === true;
-  const kopfLage =
-    warnTon || nichtBeurteilt || pegelNotiz || pegelErwartet ? (
-      <span
-        data-lfh="ueberblick-lage-kopf"
-        style={{
-          display: 'inline-flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: token.padding,
-        }}
-      >
-        {warnTon && <WarnstufenHinweis ton={warnTon}>Warnstufe {warnstufe.wort}</WarnstufenHinweis>}
-        {nichtBeurteilt && (
-          <span data-lfh="warnstufe-offen" style={{ color: rollen.achtungText }}>
-            {nichtBeurteilt}
+  const kopfWarnung = [
+    warnTon && (
+      <WarnstufenHinweis key="warnstufe" ton={warnTon}>
+        Warnstufe {warnstufe.wort}
+      </WarnstufenHinweis>
+    ),
+    nichtBeurteilt && (
+      <span key="offen" data-lfh="warnstufe-offen" style={{ color: rollen.achtungText }}>
+        {nichtBeurteilt}
+      </span>
+    ),
+  ].filter(Boolean);
+  const kopfLageTeile = [
+    // Am Handy im neuen Rahmen ein Teil, der umbrechen darf: Der erste bleibt am längsten stehen, auch vor
+    // dem Datenstand, und zuletzt fällt aus ihm „unbestätigt“ weg, nie die Warnstufe.
+    ...(handy && kopfWarnung.length > 1
+      ? [
+          <span
+            key="warnung"
+            style={{
+              display: 'inline-flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: token.marginXS,
+            }}
+          >
+            {kopfWarnung}
+          </span>,
+        ]
+      : kopfWarnung),
+    // Der Platz der Notiz ist so breit wie ihre breiteste Form, beim Laden und danach (LLH-2684): Je
+    // nach Wortlaut kam sie schmaler oder breiter an als ein Platzhalter, und an der Umbruchkante
+    // sprang der Kopf. Die Notiz ist ein eigener Knoten, der in der gehaltenen Zelle erscheint, statt
+    // zu rücken. Am Handy im neuen Rahmen bricht nichts um; dort nähme die Reserve ihr den Platz.
+    handy
+      ? pegelNotiz && (
+          <span key="pegel" data-lfh="kopf-pegel">
+            {pegelNotiz}
           </span>
-        )}
-        {/* Der Platz der Notiz ist so breit wie ihre breiteste Form, beim Laden und danach
-            (LLH-2684): Je nach Wortlaut kam sie schmaler oder breiter an als ein Platzhalter,
-            und an der Umbruchkante sprang der Kopf. Die Notiz ist ein eigener Knoten, der in
-            der gehaltenen Zelle erscheint, statt zu rücken. */}
-        {(pegelNotiz || pegelErwartet) && (
-          <BreiteHalten reserve={[PEGEL_NOTIZ_RESERVE]} ausrichtung="start">
+        )
+      : (pegelNotiz || pegelErwartet) && (
+          <BreiteHalten key="pegel" reserve={[PEGEL_NOTIZ_RESERVE]} ausrichtung="start">
             {pegelNotiz && (
               <span key="pegel" data-lfh="kopf-pegel">
                 {pegelNotiz}
               </span>
             )}
           </BreiteHalten>
-        )}
-      </span>
-    ) : undefined;
+        ),
+  ].filter(Boolean);
+  // Am Handy im neuen Rahmen als Liste: Dort fallen ganze Teile weg, wenn der Platz nicht reicht.
+  const kopfLage = handy ? (
+    kopfLageTeile
+  ) : kopfLageTeile.length > 0 ? (
+    <span
+      data-lfh="ueberblick-lage-kopf"
+      style={{
+        display: 'inline-flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: token.padding,
+      }}
+    >
+      {kopfLageTeile}
+    </span>
+  ) : undefined;
 
   const lagebildZiel = einsatzModulPfad(einsatzId, 'lage-dashboard');
   const lagebildGesperrt = istSprungGesperrt('lage-dashboard', freigaben);
+  const uebersichten = (
+    <>
+      {/* Die Übersichten verweisen aufeinander (LLH-1743, Spec `lage-verdichtung`). */}
+      <Button
+        disabled={lagebildGesperrt}
+        title={lagebildGesperrt ? KEINE_BERECHTIGUNG : undefined}
+        onClick={() => waehle(lagebildZiel)}
+      >
+        {modulName('lage-dashboard')}
+      </Button>
+      <Button
+        icon={
+          <Icon>
+            <IconBericht size={14} />
+          </Icon>
+        }
+        // Gesperrt statt versteckt, mit Grund (M16, LFH-888).
+        disabled={lageberichtGesperrt}
+        title={lageberichtGesperrt ? KEINE_BERECHTIGUNG : undefined}
+        onClick={() => waehle(lageberichtePfad(einsatzId))}
+      >
+        Lagebericht
+      </Button>
+    </>
+  );
+  // Gesperrt statt versteckt: der Hinweis im Kopf nennt den Grund.
+  const eintrag = (
+    <Button
+      type="primary"
+      disabled={!darfEtbErfassen || etbSprungGesperrt}
+      title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
+      // Am Handy ließe er der Warnstufe in der einen Zeile keinen Platz.
+      icon={
+        !handy && (
+          <Icon>
+            <IconPlus size={14} />
+          </Icon>
+        )
+      }
+      onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
+    >
+      Eintrag
+    </Button>
+  );
 
   return (
     // Jeder Link der Seite ist eine Modulwahl für „Zuletzt besucht" (LFH-436, `useModulWahl`).
@@ -754,44 +839,34 @@ export default function UeberblickPage() {
           einsatz != null &&
           !darfSchreiben && <RechteHinweis sichtbar text={ueberblickRechteText(einsatz)} />
         }
-        aktionen={
-          <>
-            {/* Die Übersichten verweisen aufeinander (LLH-1743, Spec `lage-verdichtung`). */}
-            <Button
-              disabled={lagebildGesperrt}
-              title={lagebildGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => waehle(lagebildZiel)}
-            >
-              {modulName('lage-dashboard')}
-            </Button>
-            <Button
-              icon={
-                <Icon>
-                  <IconBericht size={14} />
-                </Icon>
+        // Im neuen Rahmen steht am Handy „Eintragen“ unten daneben, das am Ort ins ETB einträgt. Der
+        // Knopf hier führt ins ETB selbst (Meldeweg, Dateien) und bleibt deshalb im Kopf; die
+        // Übersichten machen ihm Platz.
+        aktionen={!handy && uebersichten}
+        haupt={eintrag}
+        isHauptImKopf
+        weitere={
+          handy
+            ? {
+                name: 'Weitere Wege vom Überblick',
+                eintraege: [
+                  {
+                    key: 'lagebild',
+                    label: lagebildGesperrt
+                      ? sprungGesperrtText(modulName('lage-dashboard'))
+                      : modulName('lage-dashboard'),
+                    onWahl: () => waehle(lagebildZiel),
+                    ...(lagebildGesperrt ? { gesperrt: true as const } : {}),
+                  },
+                  {
+                    key: 'lagebericht',
+                    label: lageberichtGesperrt ? sprungGesperrtText('Lagebericht') : 'Lagebericht',
+                    onWahl: () => waehle(lageberichtePfad(einsatzId)),
+                    ...(lageberichtGesperrt ? { gesperrt: true as const } : {}),
+                  },
+                ],
               }
-              // Gesperrt statt versteckt, mit Grund (M16, LFH-888).
-              disabled={lageberichtGesperrt}
-              title={lageberichtGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              onClick={() => waehle(lageberichtePfad(einsatzId))}
-            >
-              Lagebericht
-            </Button>
-            {/* Gesperrt statt versteckt: der Hinweis darüber nennt den Grund. */}
-            <Button
-              type="primary"
-              disabled={!darfEtbErfassen || etbSprungGesperrt}
-              title={etbSprungGesperrt ? KEINE_BERECHTIGUNG : undefined}
-              icon={
-                <Icon>
-                  <IconPlus size={14} />
-                </Icon>
-              }
-              onClick={() => waehle(etbPfad(einsatzId, { neu: true }))}
-            >
-              Eintrag
-            </Button>
-          </>
+            : undefined
         }
       >
         {/* Der Körper wartet auf den Einsatz (LFH-629): ob über ihm der Rechtehinweis steht und ob
@@ -1053,7 +1128,7 @@ export default function UeberblickPage() {
                                 // (LLH-1321): sonst gälte hier die überholte Fassung.
                                 meta={
                                   <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-                                    {verfasserText(e)}
+                                    {verfasserText(e, trenner)}
                                   </BerichtigtMarke>
                                 }
                                 aktionen={
@@ -1062,7 +1137,7 @@ export default function UeberblickPage() {
                                       data-lfh="entscheidung-folge"
                                       style={{
                                         ...schriftStil('meta'),
-                                        letterSpacing: '0.06em',
+                                        letterSpacing: etikettSperrung('0.06em'),
                                         color: rollen.bedien,
                                       }}
                                     >
@@ -1189,8 +1264,11 @@ function abschnittGliederung(
           {anzahlWort(zeile.einheiten, 'Einheit', 'Einheiten')}
           {/* Ausgeschrieben statt „UA“ (LLH-1750, Spec `bedien-wortlaut`, „Kürzel sind eingeführt
               oder erklärt“). */}
-          {zeile.unterabschnitte > 0 &&
-            ` einschließlich Unterabschnitte · ${anzahlWort(zeile.unterabschnitte, 'Unterabschnitt', 'Unterabschnitte')}`}
+          {zeile.unterabschnitte > 0 && (
+            <Kette>
+              {` einschließlich Unterabschnitte · ${anzahlWort(zeile.unterabschnitte, 'Unterabschnitt', 'Unterabschnitte')}`}
+            </Kette>
+          )}
         </span>
         {(lage || zeile.unterLage || gruende.length > 0) && (
           <span data-lfh="abschnitt-zustand">

@@ -50,6 +50,7 @@ import {
   type TafelSpalte,
 } from './tafelKern';
 import './tafel.css';
+import { innenkante, nurBisherig, stattKante } from '../../theme/randkante';
 
 /**
  * Die Lagetafel der Seite „Kräfte“ (LLH-2540, Entwurf LLH-2294, Bild `a-lagetafel.png`): je
@@ -508,9 +509,12 @@ function Hinweise({
                 background: f.kante,
                 flex: '0 0 auto',
                 alignSelf: 'center',
+                display: nurBisherig('block'),
               }}
             />
-            <span style={{ color: f.text }}>{h.text}</span>
+            <span {...stattKante(h.rolle)} style={{ color: f.text }}>
+              {h.text}
+            </span>
             <Ausweg hinweis={h} zeile={zeile} ctx={ctx} />
           </li>
         );
@@ -558,7 +562,7 @@ function Karte({
       : null,
   );
   const schatten = [
-    rolle ? `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}` : null,
+    rolle ? innenkante(statusFlaeche(rollen, rolle).kante) : null,
     selbst ? `inset 0 0 0 2px ${rollen.bedien}` : null,
   ].filter(Boolean);
   // Eigene Bedienziele der Karte (Links, Knöpfe, Menü) bedienen den Klick allein.
@@ -719,7 +723,7 @@ function NichtEingeteilt({
             padding: token.paddingSM,
             border: `1px solid ${rollen.linie}`,
             background: rollen.flaeche,
-            boxShadow: `inset 3px 0 0 ${statusFlaeche(rollen, rolle).kante}`,
+            boxShadow: innenkante(statusFlaeche(rollen, rolle).kante),
           }}
         >
           <Hinweise zeile={z} ctx={ctx} treffer={treffer} />

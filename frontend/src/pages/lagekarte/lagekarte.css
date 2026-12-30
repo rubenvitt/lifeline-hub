@@ -39,7 +39,8 @@
 .lfh-kartenknopf[aria-pressed='true'],
 .lfh-kartenknopf[data-lfh='zeichenwerkzeuge-knopf'][aria-expanded='true'] {
   background: var(--lfh-flaeche-3);
-  box-shadow: inset 2px 0 0 var(--lfh-bedien);
+  /* Im neuen Einsatzrahmen ein Ring statt der Kante (`theme/randkante.ts`). */
+  box-shadow: var(--lfh-wahlkante, inset 2px 0 0 var(--lfh-bedien));
 }
 .lfh-kartenknopf[aria-disabled='true'] {
   cursor: not-allowed;

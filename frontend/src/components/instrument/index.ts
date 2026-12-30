@@ -21,11 +21,13 @@ export { default as Formularpaneel } from './Formularpaneel';
 export {
   Kennzahl,
   Kennzahlenband,
+  zahlenzeileAbstand,
   kennzahlenbandStil,
   zahlFarbe,
   type KennzahlTon,
   type KennzahlZustand,
 } from './Kennzahl';
+export { Kette, KopfKette, Wortlaut, WortMitZahl, useOhneMittelpunkt, useTrenner } from './kette';
 export { Aufgliederung, Balken, type Segment } from './Aufgliederung';
 export { default as KlappBand, klappBandKopfStil, klappBandSchluessel } from './KlappBand';
 export { default as Kennung, type KennungProps } from './Kennung';

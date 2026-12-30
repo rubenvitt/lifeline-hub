@@ -32,6 +32,7 @@ import {
   spiegelStand,
   spiegelTitel,
 } from './spiegelText';
+import { randkante } from '../../theme/randkante';
 
 // Die Liste kommt erst beim Aufklappen (LLH-1646). Im Haupt-Chunk schob sie diesen über die
 // Precache-Grenze (`maximumFileSizeToCacheInBytes`, vite.config.ts); der Vorrat hält sie trotzdem.
@@ -168,7 +169,7 @@ function BandInhalt({
       style={{
         background: rollen.bannerGrund,
         borderBlockEnd: `1px solid ${rollen.bannerLinie}`,
-        borderInlineStart: `3px solid ${rollen.bannerLinie}`,
+        borderInlineStart: randkante(rollen.bannerLinie),
         paddingBlock: token.paddingXXS,
         paddingInline: 'var(--lfh-seiten-polsterung)',
       }}
@@ -328,7 +329,7 @@ function OhneSpiegelBand({ einsatz }: { einsatz: EinsatzAnzeige }) {
       style={{
         background: rollen.bannerGrund,
         borderBlockEnd: `1px solid ${rollen.bannerLinie}`,
-        borderInlineStart: `3px solid ${rollen.bannerLinie}`,
+        borderInlineStart: randkante(rollen.bannerLinie),
         paddingBlock: token.paddingXXS,
         paddingInline: 'var(--lfh-seiten-polsterung)',
       }}

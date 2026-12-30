@@ -217,7 +217,7 @@ export function KraefteTafel({
         >
           <Ablage abschnittId={g.abschnittId} ziele={zugZiele} />
           {g.tiefe > 0 && (
-            <h4
+            <h3
               className="ll-unterabschnitt"
               data-ziel={ziel && !ziel.gesperrt && !ziel.laeuft ? '' : undefined}
             >
@@ -226,7 +226,7 @@ export function KraefteTafel({
                 <span className="ll-tafel-lage"> {abschnittLagezustand[g.lagezustand].label}</span>
               )}
               {ziel?.gesperrt && <span className="ll-tafel-lage"> {ziel.gesperrt}</span>}
-            </h4>
+            </h3>
           )}
           {g.karten.length > 0 && <ul className="ll-einheiten">{liste(g.karten, isVoll)}</ul>}
         </div>

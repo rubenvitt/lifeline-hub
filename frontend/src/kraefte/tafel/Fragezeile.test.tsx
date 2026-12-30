@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { stilBisher, stilNeu } from '../../test/randkante';
+import { BreiterRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import type { FrageSchluessel, FrageWert } from './fragen';
 import Fragezeile from './Fragezeile';
@@ -69,11 +71,13 @@ describe('Fragezeile (LLH-2540)', () => {
     expect(onWahl).toHaveBeenCalledWith('rueckmeldung');
   });
 
-  it('trägt Alarm in Wort und Kante, nicht nur in der Farbe (Prüfliste 6)', () => {
+  it('trägt Alarm in Wort und Zeichen, bisher in Wort und Kante, nicht nur in der Farbe (Prüfliste 6)', () => {
     renderMitProviders(<Fragezeile fragen={FRAGEN} aktiv={new Set()} onWahl={() => {}} />);
     const rm = screen.getByRole('button', { name: /Ohne Rückmeldung/ });
     expect(rm).toHaveAttribute('data-ton', 'alarm');
-    expect(rm.style.boxShadow).toMatch(/6px 0px inset/);
+    expect(stilBisher(rm, 'boxShadow')).toMatch(/inset 6px 0 0 0 /);
+    expect(stilNeu(rm, 'boxShadow')).not.toMatch(/6px/);
+    expect(rm.querySelector('[data-statt-kante="alarm"]')).not.toBeNull();
     expect(rm).toHaveAttribute('title', 'E2, 40 min');
   });
 });
@@ -97,8 +101,9 @@ describe('Fragezeile am Tablet (LLH-2544)', () => {
     const weitere = screen.getByRole('button', {
       name: 'Weitere Fragen: Da 14, Ablösung 0, Ausfall 2, Erwartet +1',
     });
-    // Alarm einer gesammelten Frage: Wort und Kante, nicht nur Farbe.
-    expect(weitere.style.boxShadow).toMatch(/6px 0px inset/);
+    // Alarm einer gesammelten Frage: Wort und Zeichen oder Kante, nicht nur Farbe.
+    expect(stilBisher(weitere, 'boxShadow')).toMatch(/inset 6px 0 0 0 /);
+    expect(weitere.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('Ausfall');
     expect(weitere).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -120,5 +125,78 @@ describe('Fragezeile am Tablet (LLH-2544)', () => {
       'Weitere Fragen: Ausfall 2 (gewählt), Da 14, Ablösung 0, Erwartet +1',
     );
     expect(weitere).toHaveAttribute('data-gewaehlt', 'true');
+  });
+});
+
+describe('Fragezeile als eine Zeile, Ansicht „Personen“ am Handy (nj8658vv)', () => {
+  const zeige = (onWahl = vi.fn(), aktiv: FrageSchluessel[] = []) => {
+    renderMitProviders(
+      <Fragezeile form="zeile" fragen={FRAGEN} aktiv={new Set(aktiv)} onWahl={onWahl} />,
+    );
+    return onWahl;
+  };
+
+  it('zeigt alle sechs Fragen als „Zahl Wort“ in einer rollenden Zeile, Alarm zuerst', () => {
+    zeige();
+    const zeile = screen.getByRole('group', { name: 'Fragen zur Lage der Kräfte' });
+    expect(zeile).toHaveClass('lfh-zahlenzeile');
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((b) => b.querySelector('[data-lfh="frage-kurz"]')!.textContent),
+    ).toEqual([
+      '1 ohne Rückmeldung',
+      '14 da',
+      '2 frei',
+      '···· Ablösung fällig',
+      '? Ausfall',
+      '— erwartet',
+    ]);
+  });
+
+  it('bleibt ein Schalter mit derselben Wirkung und behält den Zusatz', async () => {
+    const onWahl = zeige(undefined, ['frei']);
+    const frei = screen.getByRole('button', { name: /^2 frei/ });
+    expect(frei).toHaveAttribute('aria-pressed', 'true');
+    expect(frei).toHaveAttribute('title', 'Wer ist frei: 1 Einheit · 1 Person');
+    expect(frei.style.minHeight).not.toBe('');
+    await userEvent.click(screen.getByRole('button', { name: /^14 da/ }));
+    expect(onWahl).toHaveBeenCalledWith('da');
+  });
+
+  it('nennt den Grund einer Sperre sichtbar, Alarm trägt Zeichen und Wort', () => {
+    zeige();
+    const gesperrt = screen.getByRole('button', { name: /erwartet/ });
+    expect(gesperrt).toBeDisabled();
+    expect(screen.getByText('Nachforderungen nicht freigegeben')).not.toHaveStyle({
+      position: 'absolute',
+    });
+    const alarm = screen.getByRole('button', { name: /ohne Rückmeldung/ });
+    expect(stilNeu(alarm, 'boxShadow')).not.toMatch(/6px/);
+    expect(alarm.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /Ausfall/ })).toBeDisabled();
+  });
+});
+
+describe('Fragezeile am Rechner im neuen Rahmen („Ruhige Gestalt“)', () => {
+  it('liest sich als „Zahl Wort“, der Zusatz darunter ohne Mittelpunkt, ohne Etikett darüber', () => {
+    const onWahl = vi.fn();
+    renderMitProviders(
+      <BreiterRahmen>
+        <Fragezeile fragen={FRAGEN} aktiv={new Set(['frei'])} onWahl={onWahl} />
+      </BreiterRahmen>,
+    );
+    const knoepfe = screen.getAllByRole('button');
+    expect(knoepfe.map((k) => k.textContent)).toEqual([
+      '14 da Personen in 4 Einheiten',
+      '2 frei 1 Einheit, 1 Person',
+      '1 ohne Rückmeldung E2, 40 min',
+      '···· Ablösung fällig wird abgerufen',
+      '? Ausfall Stand unbekannt',
+      '— erwartet Nachforderungen nicht freigegeben',
+    ]);
+    expect(knoepfe[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(knoepfe[2]!.querySelector('[data-statt-kante="alarm"]')).toHaveTextContent('1');
+    expect(knoepfe[5]).toBeDisabled();
   });
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Person, UhsDetail } from '../../api/types';
 import { server } from '../../test/server';
 import { freigabenFixture } from '../../test/fixtures';
+import { HandyRahmen } from '../../test/HandyRahmen';
 import { renderMitProviders } from '../../test/utils';
 import UhsLagezeile from './UhsLagezeile';
 
@@ -78,6 +79,18 @@ describe('UhsLagezeile (LLH-1136)', () => {
       'title',
       'In der Stelle 2 1 SK I · 1 SK II · 1 von 3 Plätzen frei · 1 in Aufbereitung · Wartend 1 längste 34 min · Unterwegs 1',
     );
+  });
+
+  it('am queren Handy im neuen Rahmen rollt die Zeile, statt Zahlen abzuschneiden', () => {
+    renderMitProviders(
+      <HandyRahmen>
+        <UhsLagezeile einsatzId={1} uhs={uhs} />
+      </HandyRahmen>,
+    );
+    const zeile = screen.getByRole('group', { name: 'Lage der Stelle' });
+    expect(zeile).toHaveClass('lfh-zahlenzeile');
+    expect(zeile.style.overflow).toBe('');
+    expect(zeile.style.textOverflow).toBe('');
   });
 
   it('nennt In der Stelle, Plätze frei, Wartend mit längster Zeit und Unterwegs', async () => {

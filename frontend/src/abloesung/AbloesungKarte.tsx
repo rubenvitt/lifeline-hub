@@ -1,3 +1,4 @@
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { relativ } from '../anzeige/dauer';
 import { Button, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -28,7 +29,9 @@ import { abloesungZeit, einstufungOf } from './einstufung';
 import { planungEntfallenText, planungWarnungText } from './planungWarnung';
 import { lautPlanText } from './lautPlan';
 import { planAbweichungText, schichtlaengeText, schichtlaengeZeile } from './taktgeber';
+import { Kette, Wortlaut, useTrenner } from '../components/instrument/kette';
 import { Status } from '../components/instrument/Status';
+import { kartenkante } from '../theme/randkante';
 
 const { Text } = Typography;
 
@@ -140,6 +143,8 @@ export default function AbloesungKarte({
   einsatzWechselzeiten = false,
 }: AbloesungKarteProps) {
   const { token, rollen } = useRollen();
+  const isRuhig = useRuhigeGestalt();
+  const isZeile = useHandyRahmen() !== null && isRuhig;
   const { konventionen } = useAnzeigeKonventionen();
   const laufend = s.status === 'laufend';
   const spalte = zeitspalte(s);
@@ -148,6 +153,7 @@ export default function AbloesungKarte({
       ? `gilt auch für: ${s.erbende_einheiten.map((e) => e.einheit_name).join(', ')}`
       : null;
   const durch = abloeserText(s);
+  const trenner = useTrenner();
   const plan = laufend ? besatzungPlanText(s) : null;
   const nachWechsel = laufend ? nachBesatzungswechselText(s) : null;
   const stufe = laufend ? einstufungOf(s, jetzt) : null;
@@ -234,37 +240,39 @@ export default function AbloesungKarte({
       style={EINZEILIG}
     >
       Ablösung:{' '}
-      {stand.map((a, i) => (
-        <span key={a.einheit_id}>
-          {i > 0 && '; '}
-          {a.einheit_name}
-          {a.alarmiert_at && (
-            <>
-              {' · alarmiert '}
-              <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
-                <ZeitAnzeige wert={a.alarmiert_at} rolle="kurz" />
-              </span>
-            </>
-          )}
-          {a.eingetroffen_at && (
-            <>
-              {' · eingetroffen '}
-              <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
-                <ZeitAnzeige wert={a.eingetroffen_at} rolle="kurz" />
-              </span>
-            </>
-          )}
-          {a.abgerufen_at && (
-            <>
-              {' · abgerufen '}
-              <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
-                <ZeitAnzeige wert={a.abgerufen_at} rolle="kurz" />
-              </span>
-            </>
-          )}
-          {a.br_name && ` (${a.br_name})`}
-        </span>
-      ))}
+      <Kette>
+        {stand.map((a, i) => (
+          <span key={a.einheit_id}>
+            {i > 0 && '; '}
+            <Wortlaut>{a.einheit_name}</Wortlaut>
+            {a.alarmiert_at && (
+              <>
+                {' · alarmiert '}
+                <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
+                  <ZeitAnzeige wert={a.alarmiert_at} rolle="kurz" />
+                </span>
+              </>
+            )}
+            {a.eingetroffen_at && (
+              <>
+                {' · eingetroffen '}
+                <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
+                  <ZeitAnzeige wert={a.eingetroffen_at} rolle="kurz" />
+                </span>
+              </>
+            )}
+            {a.abgerufen_at && (
+              <>
+                {' · abgerufen '}
+                <span data-lfh="abloesung-abloeser-zeit" style={ZAHL}>
+                  <ZeitAnzeige wert={a.abgerufen_at} rolle="kurz" />
+                </span>
+              </>
+            )}
+            {a.br_name && <Wortlaut>{` (${a.br_name})`}</Wortlaut>}
+          </span>
+        ))}
+      </Kette>
     </Text>
   ) : durch && s.status !== 'beendet' ? (
     <Text
@@ -284,11 +292,15 @@ export default function AbloesungKarte({
       title={`Besatzungswechsel geplant · neu: ${plan.voll}`}
       style={EINZEILIG}
     >
-      Besatzungswechsel geplant · neu: {plan.kurz}
+      <Kette>
+        Besatzungswechsel geplant · neu: <Wortlaut>{plan.kurz}</Wortlaut>
+      </Kette>
     </Text>
   ) : planZeile != null ? (
     <Text type="secondary" data-lfh="abloesung-takt" title={planZeile} style={EINZEILIG}>
-      <span data-lfh="abloesung-laut-plan">{planZeile}</span>
+      <span data-lfh="abloesung-laut-plan">
+        <Kette>{planZeile}</Kette>
+      </span>
     </Text>
   ) : (
     // Einzeilig für jeden zulässigen Wert: beim längsten („167 h 59 min“, LLH-1750) und im
@@ -313,12 +325,13 @@ export default function AbloesungKarte({
       aria-label={`Schicht ${s.einheit_name}`}
       style={{
         display: 'flex',
+        ...(isZeile ? { flexDirection: 'column' } : {}),
         alignItems: 'stretch',
         minWidth: 0,
         marginBottom: token.marginXS,
         background: grund,
         border: `1px solid ${rollen.linie}`,
-        borderInlineStart: `3px solid ${kante}`,
+        borderInlineStart: kartenkante(kante),
         // Wie `kommunikation/KommKarte.tsx` (LFH-896): Linien innen, kein Ring, die Kante bleibt.
         boxShadow: hervorgehoben
           ? `inset 0 2px 0 ${rollen.bedien}, inset 0 -2px 0 ${rollen.bedien}`
@@ -338,18 +351,34 @@ export default function AbloesungKarte({
           minWidth: 64,
           paddingBlock: token.paddingSM,
           paddingInline: token.padding,
-          borderInlineEnd: `1px solid ${rollen.flaeche3}`,
           display: 'flex',
-          flexDirection: 'column',
-          gap: 2,
+          // Ruhig wie `KommKarte`: ohne Spaltenlinie, am Handy in der ersten Zeile.
+          ...(isZeile
+            ? { alignItems: 'baseline', gap: token.marginXS, paddingBlockEnd: 0 }
+            : { flexDirection: 'column', gap: 2 }),
+          ...(isRuhig ? {} : { borderInlineEnd: `1px solid ${rollen.flaeche3}` }),
         }}
       >
-        <span style={{ ...monoStil('mono', 500), minWidth: '6ch' }} data-lfh="abloesung-zeit">
+        <span
+          style={{ ...monoStil('mono', 500), ...(isZeile ? {} : { minWidth: '6ch' }) }}
+          data-lfh="abloesung-zeit"
+        >
           <ZeitAnzeige wert={spalte.zeit} rolle="kurz" />
         </span>
         <span style={{ ...schriftStil('meta'), color: rollen.schwach }}>{spalte.wort}</span>
       </div>
-      <div style={{ flex: 1, minWidth: 0, padding: token.paddingSM }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          padding: token.paddingSM,
+          ...(isZeile
+            ? { paddingInline: token.padding, paddingBlockStart: token.paddingXXS }
+            : isRuhig
+              ? { paddingInlineStart: 0 }
+              : {}),
+        }}
+      >
         <Stapel abstand="xs">
           <Stapel richtung="zeile" umbruch abstand="xs" ausrichten="mitte" verteilen="between">
             <Textstufe stufe="kartentitel">{s.einheit_name}</Textstufe>
@@ -386,7 +415,7 @@ export default function AbloesungKarte({
             <div style={{ flex: '1 1 18rem', minWidth: 0 }}>
               <Stapel abstand="xxs">
                 <Text type="secondary" style={EINZEILIG}>
-                  {s.abschnitt_name ? `${s.abschnitt_name} · ` : ''}
+                  {s.abschnitt_name ? `${s.abschnitt_name}${trenner}` : ''}
                   {/* Die Herkunft im Wort vor der Zeit (LLH-1312), keine eigene Zeile. */}
                   {beginnWort(s.beginn_quelle)}{' '}
                   {/* Zeiten in Mono mit festen Ziffern, in der Größe der Zeile (LFH-771): in der
@@ -439,7 +468,9 @@ export default function AbloesungKarte({
                     title={`nach Besatzungswechsel · Besatzung: ${nachWechsel}`}
                     style={EINZEILIG}
                   >
-                    nach Besatzungswechsel · Besatzung: {nachWechsel}
+                    <Kette>
+                      nach Besatzungswechsel · Besatzung: <Wortlaut>{nachWechsel}</Wortlaut>
+                    </Kette>
                   </Text>
                 )}
                 {/* Entfallene Planung (LLH-1309): nur an einer laufenden Schicht ohne Ablöser, das
@@ -450,7 +481,7 @@ export default function AbloesungKarte({
                     title={entfallen}
                     style={{ ...EINZEILIG, color: rollen.achtungText }}
                   >
-                    {entfallen}
+                    {planungEntfallenText(s.planung_entfallen!, trenner)}
                   </Text>
                 )}
                 {/* Plausibilität beim Planen (LLH-1131): dezent, Rolle Achtung, nie Rot; die
@@ -464,7 +495,7 @@ export default function AbloesungKarte({
                     {/* Wortlaut aus `planungWarnungText`; die Uhrzeit in Mono wie jede Zeit der Karte. */}
                     {s.planung_warnungen.map((w, i) => (
                       <span key={`${w.art}-${w.einheit_id}-${w.abloesung_id ?? ''}`}>
-                        {i > 0 && ' · '}
+                        {i > 0 && trenner}
                         {w.art === 'im_einsatz' && w.seit_at ? (
                           <>
                             {w.einheit_name} steht selbst im Einsatz seit{' '}
@@ -498,7 +529,10 @@ export default function AbloesungKarte({
                     title={`Besatzungswechsel. Neue Besatzung: ${besatzungText(s, 'neu') ?? 'keine'}. Bisherige: ${besatzungText(s, 'alt') ?? 'keine'}`}
                     style={EINZEILIG}
                   >
-                    Besatzungswechsel · neu: {besatzungText(s, 'neu') ?? 'keine'}
+                    <Kette>
+                      Besatzungswechsel · neu:{' '}
+                      <Wortlaut>{besatzungText(s, 'neu') ?? 'keine'}</Wortlaut>
+                    </Kette>
                   </Text>
                 )}
                 {/* Ende ohne Ablösung (LLH-1128): kein „abgelöst“, der Grund als Wort. Die Uhrzeit
@@ -507,7 +541,7 @@ export default function AbloesungKarte({
                 {s.status === 'beendet' && (
                   <Text type="secondary" data-lfh="abloesung-ende">
                     beendet
-                    {s.beendet_grund ? ` · ${GRUND_WORT[s.beendet_grund]}` : ''}
+                    <Kette>{s.beendet_grund ? ` · ${GRUND_WORT[s.beendet_grund]}` : ''}</Kette>
                     {s.beendet_grund === 'entlassung' && s.beendet_at && (
                       <>
                         {' '}

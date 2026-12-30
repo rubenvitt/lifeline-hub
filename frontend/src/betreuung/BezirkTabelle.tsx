@@ -11,8 +11,10 @@ import Datensicht, {
 import { useListenGedaechtnis, type GedaechtnisSpalte } from '../components/listenGedaechtnis';
 import { KennungsLink } from '../components/kennungsLink';
 import type { MenueEintrag } from '../components/MenueAusloeser';
-import { Balken, useRollen } from '../components/instrument';
+import { Balken, MetaZeile, useRollen } from '../components/instrument';
+import { useDruckModus } from '../components/druck/useDruckModus';
 import { useViewport } from '../components/useViewport';
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { aktionsSpalte } from '../components/aktionsSpalte';
 import { leseTextSchrift } from '../components/textBreite';
 import { useDichte } from '../theme/ThemeModeProvider';
@@ -21,6 +23,7 @@ import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { evakuierungsbezirkPfad } from '../routing/deeplinks';
 import { raeumungszustand } from '../theme/statusFarben';
 import { evakuiertText, personenZahl, RAEUMUNG_FOLGE } from './betreuungText';
+import type { FilterImKopf } from './useFilterImKopf';
 import MeldeVerlauf from './MeldeVerlauf';
 import { gebietZeichnenText } from './gebietZeichnen';
 import { Status } from '../components/instrument/Status';
@@ -33,6 +36,8 @@ import { Status } from '../components/instrument/Status';
  * ein Stand?"). Fixierte Kennung ist die Bezeichnung, nie die DB-`id`. Rangfolge nach der
  * Zielfrage: Räumung und Evakuiert direkt hinter der Kennung; Stand, Sammelstelle, Fläche und
  * Abschnitt weichen in schmalen Breiten (`abBreite`, zurückholbar über den Spaltenschalter).
+ * Ausnahme ist das Handy im neuen Rahmen (nj8658vv): Dort steht je Bezirk eine Karte, der Vergleich
+ * läuft über Sortieren und Filtern hinter „Filter“. Gedruckt wird auch vom Handy die Tabelle.
  *
  * „Evakuiert" führt mit der Zahl („N · von M geplant", „≈" bei geschätzt, „keine Meldung" statt
  * 0); der Balken darunter ist der zweite Kanal und trägt denselben Wortlaut als Namen.
@@ -131,11 +136,15 @@ type GedaechtnisKey =
   | 'sammelstelle'
   | 'flaeche'
   | 'abschnitt'
-  | 'aktionen';
+  | 'aktionen'
+  | 'angaben';
 const GEDAECHTNIS_AUS_DATEN: readonly GedaechtnisKey[] = ['abschnitt'];
 
 /** Breite, in der ein langer Bezirksname unter `md` umbricht (wie bei den Stellen). */
 const KENNUNG_MAX_PX = 150;
+
+const flaechenText = (zahl: number) =>
+  zahl === 0 ? 'keine Fläche' : zahl === 1 ? '1 Fläche' : `${personenZahl(zahl)} Flächen`;
 
 const leer = <Typography.Text type="secondary">—</Typography.Text>;
 
@@ -171,12 +180,17 @@ const bezirkSpalten = (
   /** Unter `md`: die Kennung bleibt schmal, Aktionen ziehen in sie (`Datensicht`, LLH-1789). */
   schmal: boolean,
   kennungAbstand: number,
-  /** Die Aktionsspalte aus `aktionsSpalte()` (LLH-1789). */
-  aktionen: ReturnType<typeof aktionsSpalte<Evakuierungsbezirk>>,
+  /** Die Aktionsspalte aus `aktionsSpalte()` (LLH-1789); die Karte hat keine. */
+  aktionen: ReturnType<typeof aktionsSpalte<Evakuierungsbezirk>> | null,
   balkenFarbe: string,
   /** Die Abschnitte der Bezirke, für den Filter; leer heißt kein Filter. */
   abschnittWerte: readonly { text: string; value: string }[],
+  /** Karte statt Tabelle: Alle Spalten bleiben, damit jede sortiert und filtert. */
+  isKarte: boolean,
+  isRuhig: boolean,
 ) => {
+  /** An der Karte weicht keine Spalte; die Werte der hinteren stehen im Feld „Angaben“. */
+  const weichtUnter = (breite: 'md' | 'lg' | 'xl') => (isKarte ? undefined : breite);
   return spaltenFuer<Evakuierungsbezirk>()([
     {
       key: 'bezeichnung',
@@ -187,7 +201,7 @@ const bezirkSpalten = (
       render: (_, b) => (
         <KennungsLink
           to={evakuierungsbezirkPfad(einsatzId, b.id)}
-          style={{ fontWeight: 600, ...(schmal ? { maxWidth: KENNUNG_MAX_PX } : {}) }}
+          style={{ fontWeight: 600, ...(schmal && !isKarte ? { maxWidth: KENNUNG_MAX_PX } : {}) }}
         >
           {b.bezeichnung}
         </KennungsLink>
@@ -203,13 +217,14 @@ const bezirkSpalten = (
     {
       key: 'evakuiert',
       title: 'Evakuiert',
-      zahl: true,
+      // An der Karte ein Satz: Textschrift mit festen Ziffern statt Mono (ADR-0094).
+      zahl: !isKarte,
       sortWert: (b) => b.stand?.evakuiert,
       render: (_, b) => {
-        const text = evakuiertText(b);
+        const text = evakuiertText(b, isRuhig);
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: kennungAbstand / 2 }}>
-            <span>{text}</span>
+            <span style={isKarte ? { fontVariantNumeric: 'tabular-nums' } : undefined}>{text}</span>
             {b.stand && (
               <Balken
                 wert={b.stand.evakuiert}
@@ -227,7 +242,7 @@ const bezirkSpalten = (
       key: 'stand',
       title: 'Stand',
       zahl: true,
-      abBreite: 'md',
+      abBreite: weichtUnter('md'),
       sortWert: (b) => b.stand?.zeitpunkt_at,
       filter: { werte: STAND_WERTE, trifft: (b, w) => (b.stand ? 'gemeldet' : 'keine') === w },
       // `ZeitAnzeige` liest den Wire-String als UTC — nie `dayjs(s)`.
@@ -236,7 +251,7 @@ const bezirkSpalten = (
     {
       key: 'sammelstelle',
       title: 'Sammelstelle',
-      abBreite: 'lg',
+      abBreite: weichtUnter('lg'),
       // Weder Sortierung noch Filter (LLH-1096): Freitext, kein Vergleichswert.
       suchText: (b) => b.sammelstelle,
       render: (_, b) => b.sammelstelle ?? leer,
@@ -244,14 +259,14 @@ const bezirkSpalten = (
     {
       key: 'flaeche',
       title: 'Fläche',
-      abBreite: 'lg',
+      abBreite: weichtUnter('lg'),
       sortWert: (b) => b.flaechen,
       // Zeichen und Wort: ohne Fläche „—“ mit „keine“, damit Farbe oder Zeichen nie allein tragen.
       render: (_, b) =>
         b.flaechen > 0 ? (
           <span>
             <span aria-hidden="true">▰ </span>
-            {b.flaechen === 1 ? '1 Fläche' : `${personenZahl(b.flaechen)} Flächen`}
+            {flaechenText(b.flaechen)}
           </span>
         ) : (
           <Typography.Text type="secondary">
@@ -262,7 +277,7 @@ const bezirkSpalten = (
     {
       key: 'abschnitt',
       title: 'Abschnitt',
-      abBreite: 'xl',
+      abBreite: weichtUnter('xl'),
       sortWert: (b) => b.abschnitt_name,
       filter:
         abschnittWerte.length > 0
@@ -271,7 +286,24 @@ const bezirkSpalten = (
       suchText: (b) => b.abschnitt_name,
       render: (_, b) => b.abschnitt_name ?? leer,
     },
-    aktionen,
+    ...(aktionen ? [aktionen] : []),
+    ...(isKarte
+      ? [
+          {
+            key: 'angaben' as const,
+            title: 'Angaben',
+            render: (_: unknown, b: Evakuierungsbezirk) => (
+              <MetaZeile>
+                <MetaZeile.Teil>
+                  {b.sammelstelle && `Sammelstelle ${b.sammelstelle}`}
+                </MetaZeile.Teil>
+                <MetaZeile.Teil>{flaechenText(b.flaechen)}</MetaZeile.Teil>
+                <MetaZeile.Teil>{b.abschnitt_name}</MetaZeile.Teil>
+              </MetaZeile>
+            ),
+          },
+        ]
+      : []),
   ]);
 };
 
@@ -286,6 +318,7 @@ export default function BezirkTabelle({
   onStandMelden,
   onAktion,
   anfang,
+  filter,
 }: {
   einsatzId: number;
   bezirke: readonly Evakuierungsbezirk[];
@@ -297,10 +330,15 @@ export default function BezirkTabelle({
   onAktion: (aktion: BezirkAktion, b: Evakuierungsbezirk) => void;
   /** Startfläche der leeren Gesamtmenge (`Datensicht`, Prop `anfang`, LLH-2640). */
   anfang?: ReactNode;
+  /** Die Taste „Filter“ im Seitenkopf am Handy (`useFilterImKopf`). */
+  filter?: FilterImKopf;
 }) {
   const { token } = theme.useToken();
   const { rollen } = useRollen();
   const { istSchmal } = useViewport();
+  const druckt = useDruckModus();
+  const isKarte = useHandyRahmen() !== null && !druckt;
+  const isRuhig = useRuhigeGestalt();
   const { dichte } = useDichte();
   const schrift = useMemo(leseTextSchrift, []);
   const karteGesperrt = useSprungSperre(einsatzId)('lagekarte');
@@ -325,8 +363,7 @@ export default function BezirkTabelle({
     [darfSchreiben, karteGesperrt, onAktion],
   );
   /*
-   * Der Kartenplan ist Pflicht am Primitiv und greift bei `form="tabelle"` für die Darstellung nie.
-   * Primäraktion und ⋮ stehen trotzdem darin: aus ihnen baut die `Datensicht` das Kontextmenü der
+   * Der Kartenplan zeichnet nur am Handy im neuen Rahmen, bei `form="tabelle"` nie. Primäraktion und ⋮ stehen trotzdem darin: aus ihnen baut die `Datensicht` das Kontextmenü der
    * Zeile (LLH-1598), und die Spalte „Aktionen“ liest dieselben Daten.
    */
   const karte = useMemo<Kartenplan<Evakuierungsbezirk, BezirkSpalte>>(
@@ -334,11 +371,13 @@ export default function BezirkTabelle({
       art: 'plan',
       titel: { spalte: 'bezeichnung' },
       status: (b) => raeumungszustand[b.raeumung],
-      sekundaer: ['evakuiert', 'stand', 'abschnitt'],
+      sekundaer: ['evakuiert', 'stand', isKarte ? 'angaben' : 'abschnitt'],
+      gestapelt: true,
+      ...(isKarte ? { niedrig: { ohneEtikett: ['angaben' as const] } } : {}),
       aktion,
       weitere,
     }),
-    [aktion, weitere],
+    [aktion, weitere, isKarte],
   );
   const spalten = useMemo(
     () =>
@@ -346,9 +385,11 @@ export default function BezirkTabelle({
         einsatzId,
         istSchmal,
         token.marginXS,
-        aktionsSpalte<Evakuierungsbezirk>({ aktion, weitere, dichte, schrift }),
+        isKarte ? null : aktionsSpalte<Evakuierungsbezirk>({ aktion, weitere, dichte, schrift }),
         rollen.gedaempft,
         abschnittWerte,
+        isKarte,
+        isRuhig,
       ),
     [
       einsatzId,
@@ -360,6 +401,8 @@ export default function BezirkTabelle({
       schrift,
       rollen.gedaempft,
       abschnittWerte,
+      isKarte,
+      isRuhig,
     ],
   );
   const aufklappen = useMemo(
@@ -378,10 +421,10 @@ export default function BezirkTabelle({
     [einsatzId, darfSchreiben],
   );
 
-  return (
+  const sicht = (
     <Datensicht
       bezeichnung="Evakuierungsbezirke"
-      form="tabelle"
+      form={isKarte ? 'karte' : 'tabelle'}
       spalten={spalten}
       daten={bezirke}
       zeilenSchluessel={(b) => `bezirk-${b.id}`}
@@ -393,6 +436,8 @@ export default function BezirkTabelle({
       gedaechtnis={gedaechtnis}
       karte={karte}
       aufklappen={aufklappen}
+      {...filter?.sicht}
     />
   );
+  return filter ? <div id={filter.flaecheId}>{sicht}</div> : sicht;
 }

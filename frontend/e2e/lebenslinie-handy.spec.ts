@@ -275,7 +275,7 @@ for (const s of FORMULARE)
     });
     const wege = await akte.locator('.ll-akte-inhalt').evaluate((f) => {
       const zeile = f.querySelector('[data-teil] .ll-klappe, .ll-akte-teil .ll-klappe');
-      const titel = [...f.querySelectorAll('h4')].find((h) => h.textContent === 'Kommt mit')!;
+      const titel = [...f.querySelectorAll('h3')].find((h) => h.textContent === 'Kommt mit')!;
       const ziel = zeile?.querySelector('summary') ?? titel;
       return (
         (ziel.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom) / f.clientHeight

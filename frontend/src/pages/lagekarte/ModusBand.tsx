@@ -6,6 +6,7 @@ import KoordinatenEingabe from '../../anzeige/KoordinatenEingabe';
 import type { LatLon } from '../../anzeige/koordinaten';
 import { istLatLon, type KoordinatenWert } from '../../anzeige/koordinatenWert';
 import { ModusBedienung, type PlatzierModus } from './PlatzierSteuerung';
+import { randkante } from '../../theme/randkante';
 
 /** Zusatzangaben beim Platzieren: der Weg über die Koordinate. */
 export interface PlatzierZusatz {
@@ -134,7 +135,7 @@ export default function ModusBand({
       style={{
         padding: token.padding,
         borderBlockEnd: `1px solid ${rollen.linie}`,
-        borderInlineStart: `2px solid ${rollen.bedien}`,
+        borderInlineStart: randkante(rollen.bedien, 2),
         background: rollen.flaeche2,
       }}
     >

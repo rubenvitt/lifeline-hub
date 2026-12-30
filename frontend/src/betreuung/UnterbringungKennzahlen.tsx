@@ -1,7 +1,8 @@
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { theme } from 'antd';
 import { useMemo } from 'react';
 import type { Betreuungsstelle, StelleNamentlich } from '../api/types';
-import { Kennzahl, Kennzahlenband } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, zahlenzeileAbstand } from '../components/instrument';
 import { personenZahl } from './betreuungText';
 import { unterbringungKennzahl } from './unterbringungKennzahl';
 
@@ -13,6 +14,14 @@ const TITEL = [
   'Stellen in Betrieb',
   'Voll/überbelegt',
 ] as const;
+
+/** In der Zeile am Handy steht das Wort hinter der Zahl. */
+const WORT: Partial<Record<string, string>> = {
+  'In Betreuung': 'in Betreuung',
+  Frei: 'frei',
+  'Voll/überbelegt': 'voll/überbelegt',
+  'Davon namentlich': 'davon namentlich',
+};
 
 /** Was ein Sprung aus dem Band zeigt (LLH-2464): die vollen und überbelegten Stellen. */
 const ZIEL_VOLL = 'volle und überbelegte Stellen zeigen';
@@ -58,14 +67,23 @@ export default function UnterbringungKennzahlen({
 }) {
   const { token } = theme.useToken();
   const k = useMemo(() => unterbringungKennzahl(stellen, namentlich), [stellen, namentlich]);
-  const abstand = { marginBottom: token.marginLG };
+  const abstand = {
+    marginBottom: useHandyRahmen() ? zahlenzeileAbstand(token, true) : token.marginLG,
+  };
 
   if (ladend) {
     return (
       <div data-lfh="unterbringung-kennzahlen" style={abstand}>
-        <Kennzahlenband beschriftung="Unterbringung in Zahlen" notizZeilen={1}>
+        <Kennzahlenband beschriftung="Unterbringung in Zahlen" notizZeilen={1} hasZiele>
           {TITEL.map((titel) => (
-            <Kennzahl key={titel} titel={titel} wert={null} zustand="laden" groesse="klein" />
+            <Kennzahl
+              key={titel}
+              titel={titel}
+              wort={WORT[titel]}
+              wert={null}
+              zustand="laden"
+              groesse="klein"
+            />
           ))}
         </Kennzahlenband>
       </div>
@@ -80,10 +98,12 @@ export default function UnterbringungKennzahlen({
   const vollZiel = k.voll > 0 ? zielVoll : undefined;
   return (
     <div data-lfh="unterbringung-kennzahlen" style={abstand}>
-      <Kennzahlenband beschriftung="Unterbringung in Zahlen" notizZeilen={1}>
+      <Kennzahlenband beschriftung="Unterbringung in Zahlen" notizZeilen={1} hasZiele>
         <Kennzahl
           titel="In Betreuung"
+          wort={WORT['In Betreuung']}
           wert={zahl(k.inBetreuung)}
+          isNotizInZeile
           groesse="klein"
           notiz={
             k.inBetreuung == null
@@ -96,6 +116,7 @@ export default function UnterbringungKennzahlen({
         <Kennzahl
           titel="Kapazität"
           wert={zahl(k.kapazitaet)}
+          isNotizInZeile
           groesse="klein"
           notiz={
             k.kapazitaet == null
@@ -107,10 +128,12 @@ export default function UnterbringungKennzahlen({
         />
         <Kennzahl
           titel="Frei"
+          wort={WORT.Frei}
           wert={zahl(k.frei)}
           groesse="klein"
           ton={k.frei == null ? 'neutral' : k.frei === 0 ? 'achtung' : 'normal'}
           notiz={freiNotiz}
+          isNotizInZeile
           ziel={freiZiel}
           zielBeschriftung={freiZiel && zielName('Frei', zahl(k.frei), freiNotiz)}
         />
@@ -122,6 +145,7 @@ export default function UnterbringungKennzahlen({
         />
         <Kennzahl
           titel="Voll/überbelegt"
+          wort={WORT['Voll/überbelegt']}
           wert={personenZahl(k.voll)}
           groesse="klein"
           ton={k.voll > 0 ? 'alarm' : 'neutral'}
@@ -131,7 +155,12 @@ export default function UnterbringungKennzahlen({
           }
         />
         {k.namentlich !== undefined && (
-          <Kennzahl titel="Davon namentlich" wert={personenZahl(k.namentlich)} groesse="klein" />
+          <Kennzahl
+            titel="Davon namentlich"
+            wort={WORT['Davon namentlich']}
+            wert={personenZahl(k.namentlich)}
+            groesse="klein"
+          />
         )}
       </Kennzahlenband>
     </div>

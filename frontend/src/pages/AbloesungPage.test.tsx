@@ -13,6 +13,7 @@ import { listeEinheiten } from '../api/einheiten';
 import { AuthProvider } from '../auth/AuthContext';
 import type { Abloesung, ModulFreigaben } from '../api/types';
 import { freigabenFixture } from '../test/fixtures';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite } from '../test/viewport';
 import { setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
@@ -169,9 +170,20 @@ function Adresse() {
   return null;
 }
 
-function renderPage(route = '/einsaetze/1/abloesung', vorbelegen?: (c: QueryClient) => void) {
+function renderPage(
+  route = '/einsaetze/1/abloesung',
+  vorbelegen?: (c: QueryClient) => void,
+  { isHandyRahmen = false } = {},
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vorbelegen?.(client);
+  const seite = isHandyRahmen ? (
+    <HandyRahmen>
+      <AbloesungPage />
+    </HandyRahmen>
+  ) : (
+    <AbloesungPage />
+  );
   const ergebnis = render(
     <QueryClientProvider client={client}>
       <AntApp>
@@ -180,7 +192,7 @@ function renderPage(route = '/einsaetze/1/abloesung', vorbelegen?: (c: QueryClie
             <Springer />
             <Adresse />
             <Routes>
-              <Route path="/einsaetze/:id/abloesung" element={<AbloesungPage />} />
+              <Route path="/einsaetze/:id/abloesung" element={seite} />
             </Routes>
           </MemoryRouter>
         </AuthProvider>
@@ -1572,6 +1584,23 @@ describe('AbloesungPage — Ohne Schicht und beendet (LLH-1128)', () => {
       'Einheiten',
       'Personen',
     ]);
+  });
+
+  it('im neuen Rahmen am Handy steht „Schichten | Plan“ im Kopf, die Liste beginnt höher (nj8658vv)', async () => {
+    setzeViewportBreite(390);
+    laufendLiefert([
+      schicht({ id: 1, faellig_at: inMinuten(-12) }),
+      schicht({ id: 2, faellig_at: inMinuten(240) }),
+    ]);
+    renderPage(undefined, undefined, { isHandyRahmen: true });
+    await screen.findAllByRole('article');
+    const kopf = document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]')!;
+    expect(within(kopf).getAllByRole('radio')).toHaveLength(2);
+    // Neben der Ansicht passt oft nur der erste Teil: Was drängt, steht vorn.
+    expect(kopf).toHaveTextContent(/1 fällig, 2 laufend/);
+    await userEvent.click(within(kopf).getByRole('radio', { name: 'Plan' }));
+    await waitFor(() => expect(adresse.suche).toBe('?ansicht=plan'));
+    expect(within(kopf).getByRole('radio', { name: 'Schichten' })).toBeInTheDocument();
   });
 
   it('Vergangen → Beendet lädt den Status „beendet“ und zeigt den Grund', async () => {

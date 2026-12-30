@@ -5,6 +5,7 @@
  * (`zustandNachFreigabe`, Spec `modul-freigabe`). Das Urteil über Fristen fällt gegen die Uhr
  * der Seite (`jetzt`), damit eine Rückmeldung auch ohne neue Daten überfällig wird.
  */
+import { useTrenner } from '../components/instrument/kette';
 import { useQuery } from '@tanstack/react-query';
 import type { Dayjs } from 'dayjs';
 import { useMemo } from 'react';
@@ -76,6 +77,7 @@ export interface AlarmZeilenDaten extends AlarmZeilenInhalt {
 }
 
 export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten {
+  const trenner = useTrenner();
   const liveUnterbrochen = useLiveUnterbrochen();
   const freigabenQ = useQuery({
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
@@ -272,5 +274,5 @@ export function useAlarmZeile(einsatzId: number, jetzt: Dayjs): AlarmZeilenDaten
         ),
     ),
   };
-  return { ...buildAlarmZeile(quellen, jetzt, { liveUnterbrochen }), freigaben };
+  return { ...buildAlarmZeile(quellen, jetzt, { liveUnterbrochen, trenner }), freigaben };
 }

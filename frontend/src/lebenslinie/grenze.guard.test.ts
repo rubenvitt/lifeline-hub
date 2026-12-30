@@ -74,8 +74,15 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/useViewport',
-    namen: ['useViewport'],
-    grund: 'Eine Quelle für Fensterbreite und Zeiger, ohne Oberfläche. Bleibt.',
+    namen: ['isAmHandy', 'useViewport'],
+    grund:
+      'Eine Quelle für Fensterbreite, Zeiger und die Grenze „am Handy“, die auch alte Seiten ' +
+      'brauchen; ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'alarm/useEingangshinweis',
+    namen: ['istEingabefeld'],
+    grund: 'Eine Antwort, ob gerade jemand tippt, ohne Oberfläche. Bleibt.',
   },
   {
     pfad: 'components/useMinutenTakt',
@@ -122,6 +129,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'components/Datenstand',
     namen: ['gemeinsamerDatenstand'],
     grund: 'Der älteste Teil gilt als Stand der ganzen Seite; nur die Regel. Bleibt.',
+  },
+  {
+    pfad: 'components/druck/useDruckModus',
+    namen: ['useDruckModus'],
+    grund: 'Auf Papier steht eine alte Seite wie bisher (`BisherigContext`). Bleibt.',
   },
   {
     pfad: 'components/druck/useDrucken',

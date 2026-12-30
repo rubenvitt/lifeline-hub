@@ -1,3 +1,4 @@
+import { useTrenner } from '../components/instrument/kette';
 import { Button, Flex, Space, Typography, theme } from 'antd';
 import { memo, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -509,7 +510,7 @@ function NachforderungKarte({
   // Im Board nennt die Stufe der Spaltenkopf bzw. das gewählte Segment; eine gehaltene Karte, die
   // inzwischen weiter ist, trägt ihre neue Stufe selbst. Ohne Spalte steht sie immer.
   const statusZeigen = spaltenStufe !== n.status;
-  const zeiten = kartenZeiten(n, zeitpunkt, jetzt);
+  const zeiten = kartenZeiten(n, zeitpunkt, jetzt, useTrenner());
   const ziel = zielZeile(n, zielNamen);
   // Das Ziel ist das andere Ende der Verknüpfung (LLH-2275, „Eine Verknüpfung steht an beiden
   // Enden“): Raum und Abschnitt führen auf ihre Ansicht. Nur mit bekanntem Namen — ohne ist das

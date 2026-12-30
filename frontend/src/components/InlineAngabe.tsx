@@ -28,6 +28,7 @@ import { vermerkKurz } from './feldVermerk';
 import { PraesenzZeile } from './FeldVermerkAnzeige';
 import { praesenzSatz, usePraesenzAnderer, type PraesenzSchluessel } from '../live/praesenz';
 import { usePraesenzMelden } from '../live/usePraesenzMelden';
+import { kanteneinzug, randkante, stattKante } from '../theme/randkante';
 
 /**
  * Inline bearbeitbare Angabe mit BELIEBIGER Eingabe (LFH-472) — Text, Textfeld, Zahl, Auswahl,
@@ -802,8 +803,8 @@ export function InlineAngabe<T>({
         // Ungespeichert sichtbar (LLH-1829): Achtungskante, solange ein Entwurf offen ist.
         ...(ungespeichert
           ? {
-              borderInlineStart: `2px solid ${rollen.achtung}`,
-              paddingInlineStart: 'var(--lfh-luft-1)',
+              borderInlineStart: randkante(rollen.achtung, 2),
+              paddingInlineStart: kanteneinzug('var(--lfh-luft-1)'),
             }
           : {}),
       }}
@@ -880,7 +881,7 @@ export function InlineAngabe<T>({
         // beim Drücken auf „Speichern“. Erschiene der Hinweis darüber, rutschte der Knopf unter dem
         // Zeiger weg und der Klick ginge ins Leere (alpha rot, LLH-1829).
         // `aria-live` statt `role="status"`: der Hinweis „Inzwischen geändert“ trägt die Rolle schon.
-        <div aria-live="polite" style={{ color: rollen.achtungText }}>
+        <div aria-live="polite" {...stattKante('achtung')} style={{ color: rollen.achtungText }}>
           Nicht gespeichert
         </div>
       ) : null}

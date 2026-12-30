@@ -31,6 +31,7 @@ import {
   useRollen,
   zielEinzug,
   Kennung,
+  Wortlaut,
 } from '../components/instrument';
 import type { PaneelUeberschrift } from '../components/instrument/Paneel';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
@@ -319,7 +320,7 @@ function EinheitAusVorlage({
     <EinsatzSeite
       breadcrumb={breadcrumb}
       titel={titel}
-      meta={wurzelName}
+      meta={wurzelName ? [wurzelName] : undefined}
       breite="schmal"
       hinweis={
         darfSchreiben ? undefined : (
@@ -505,7 +506,7 @@ function Baum({
             ueberschrift={UEBERSCHRIFTEN[Math.min(t, UEBERSCHRIFTEN.length - 1)]}
             meta={
               <span>
-                {k.typ_label}
+                <Wortlaut>{k.typ_label}</Wortlaut>
                 {k.funkrufname && (
                   <>
                     {' · '}

@@ -1,0 +1,23 @@
+/* Zeile der Gefahrenliste am Handy (`GefahrenListe.tsx`): Die ganze Zeile ist das Ziel, der Fokusring liegt
+   wie in der Matrix nach innen, sonst verschwände er unter der Nachbarzeile. */
+.gefahren-zeile {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.gefahren-zeile {
+  cursor: pointer;
+}
+
+button.gefahren-zeile:disabled {
+  cursor: default;
+}
+
+button.gefahren-zeile:focus-visible {
+  outline: 2px solid var(--lfh-bedien);
+  outline-offset: -2px;
+}

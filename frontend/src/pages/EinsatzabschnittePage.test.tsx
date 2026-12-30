@@ -1,5 +1,7 @@
 import { aktionsKnoepfe, ganzerText } from '../test/kuerzel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Fragment } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1684,14 +1686,15 @@ describe('EinsatzabschnittePage · ?nur=kritisch grenzt die Gliederung ein (LLH-
   function SuchAnzeige() {
     return <span data-testid="suche">{useLocation().search}</span>;
   }
-  function rendereMit(route: string) {
+  function rendereMit(route: string, isHandyRahmen = false) {
+    const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
     return renderMitProviders(
-      <>
+      <Rahmen>
         <Routes>
           <Route path="/einsaetze/:id/einsatzabschnitte" element={<EinsatzabschnittePage />} />
         </Routes>
         <SuchAnzeige />
-      </>,
+      </Rahmen>,
       { route },
     );
   }
@@ -1736,6 +1739,16 @@ describe('EinsatzabschnittePage · ?nur=kritisch grenzt die Gliederung ein (LLH-
     expect(imBaum('West-A')).toBeNull();
     expect(band()).toHaveTextContent('kritisch');
     expect(suche()).toBe('?nur=kritisch');
+  });
+
+  it('am Handy nennt es der Text des Filterbausteins, einzeln aufhebbar', async () => {
+    server.use(...mit(GLIEDERUNG));
+    rendereMit('/einsaetze/1/einsatzabschnitte?nur=kritisch', true);
+    await findInTree('Nord-A');
+    expect(band()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Nur kritisch aufheben' }));
+    expect(suche()).toBe('');
+    expect(await findInTree('Süd')).toBeInTheDocument();
   });
 
   it('wählt den ersten kritischen Abschnitt in Gliederungsfolge vor', async () => {

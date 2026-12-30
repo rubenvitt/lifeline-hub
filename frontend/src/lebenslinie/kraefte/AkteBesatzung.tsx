@@ -16,12 +16,13 @@ import { AkteKann } from './AkteKann';
 import { AktePerson, type PersonZiele } from './AktePerson';
 import { AkteTeil } from './AkteTeil';
 import { AkteZuordnen } from './AkteZuordnen';
-import { EinheitStatus, FahrzeugStatus } from './FahrzeugStatus';
+import { AlleSetzen } from './AlleSetzen';
+import { EinheitStatus, FahrzeugStatus, useStatusKatalog } from './FahrzeugStatus';
 import { unbekanntText } from './kraefteText';
 import { SchrittMeldung } from './SchrittMeldung';
 import { useBesatzung } from './useBesatzung';
 import { useKeepFocus } from './useKeepFocus';
-import { besatzungWeg } from './useRueckwege';
+import { besatzungWeg, fahrzeugWeg } from './useRueckwege';
 import type { StammRechte } from './useStamm';
 import { ENDGUELTIG, isFahrzeugEndgueltig, isPersonEndgueltig } from './zuordnen';
 
@@ -110,6 +111,8 @@ export function AkteBesatzung({
   const schritte = useBesatzung({ einsatzId, einheitId, namen, wege, onSenden });
   const teil = useRef<HTMLDivElement>(null);
   const [isSuchend, setIsSuchend] = useState(false);
+  const [isAlle, setIsAlle] = useState(false);
+  const { katalog, grund: katalogGrund } = useStatusKatalog();
   // Jede Liste entscheidet für sich: Wer eine nicht lesen darf, ordnet aus der anderen zu. Nur eine, die
   // noch kommt oder scheiterte, hält beide auf; ohne sie fehlte in der Suche jemand, ohne dass es dasteht.
   const isZuordenbar = isAenderbar && (personal !== 'gesperrt' || fahrzeuge !== 'gesperrt');
@@ -121,6 +124,16 @@ export function AkteBesatzung({
   ).flatMap(([was, z]) => (z === 'laden' || z === 'fehler' ? [unbekanntText(was, z)] : []));
   const grund = gesperrt ?? fehlend[0];
   const isOffen = isSuchend && isZuordenbar && !grund;
+  // Ab zwei Fahrzeugen lohnt ein Schritt für alle; der Stand gehört dem Fahrzeug (LLH-2693).
+  const isAlleSetzbar = isStatusOffen && fahrzeuge === 'daten' && mittel.fahrzeuge.length >= 2;
+  const alleGrund = gesperrt ?? katalogGrund;
+  const isAlleOffen = isAlle && isAlleSetzbar && !alleGrund && !isOffen;
+  // Geht die Wahl zu, steht der Fokus wieder auf „Alle setzen“.
+  useKeepFocus(isAlleOffen, () =>
+    teil.current
+      ?.querySelector<HTMLElement>('.ll-akte-teil-kopf .ll-taste-platz:first-of-type > button')
+      ?.focus({ preventScroll: true }),
+  );
 
   /** Wer oder was sich gerade bewegt: Dort steht danach auch der Fokus. */
   const bewegt = useRef<number | null>(null);
@@ -130,7 +143,10 @@ export function AkteBesatzung({
         teil.current?.querySelector<HTMLElement>(
           `[data-person="${bewegt.current}"] .ll-angabe-wert`,
         )) ||
-      teil.current?.querySelector<HTMLElement>('.ll-akte-teil-kopf button')
+      // Die letzte Taste im Kopf: „Zuordnen“, wo es sie gibt.
+      teil.current?.querySelector<HTMLElement>(
+        '.ll-akte-teil-kopf .ll-taste-platz:last-of-type > button',
+      )
     )?.focus({ preventScroll: true });
   useKeepFocus(schritte.laeuft, focusTeil);
   const fahrzeugZiele = mittel.fahrzeuge.map((f) => f.fahrzeug);
@@ -181,10 +197,23 @@ export function AkteBesatzung({
       <AkteTeil
         titel="Fahrzeuge und Besatzung"
         taste={
-          isZuordenbar && (
-            <Taste gesperrt={grund} onClick={() => setIsSuchend(!isOffen)}>
-              {isOffen ? 'Fertig' : 'Zuordnen'}
-            </Taste>
+          isAlleOffen ? (
+            <Taste onClick={() => setIsAlle(false)}>Behalten</Taste>
+          ) : (
+            (isAlleSetzbar || isZuordenbar) && (
+              <span className="ll-akte-teil-tasten">
+                {isAlleSetzbar && !isOffen && (
+                  <Taste gesperrt={alleGrund} onClick={() => setIsAlle(true)}>
+                    Alle setzen
+                  </Taste>
+                )}
+                {isZuordenbar && (
+                  <Taste gesperrt={grund} onClick={() => setIsSuchend(!isOffen)}>
+                    {isOffen ? 'Fertig' : 'Zuordnen'}
+                  </Taste>
+                )}
+              </span>
+            )
           )
         }
       >
@@ -196,6 +225,23 @@ export function AkteBesatzung({
           onUeberholt={onUeberholt}
           onVerlust={focusTeil}
         />
+        {isAlleSetzbar && (
+          <AlleSetzen
+            einsatzId={einsatzId}
+            einheitId={einheitId}
+            einheit={status.einheit}
+            fahrzeuge={mittel.fahrzeuge.map((f) => f.fahrzeug)}
+            katalog={katalog}
+            isOffen={isAlleOffen}
+            onZu={() => setIsAlle(false)}
+            gesperrt={gesperrt}
+            laeuft={mittel.fahrzeuge.some((f) => wege.isBelegt(fahrzeugWeg(f.fahrzeug.id)))}
+            wege={wege}
+            onSenden={onSenden}
+            onUeberholt={onUeberholt}
+            onVerlust={focusTeil}
+          />
+        )}
         {isOffen && (
           <AkteZuordnen
             einsatzId={einsatzId}

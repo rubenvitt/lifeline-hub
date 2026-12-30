@@ -56,7 +56,8 @@ const toKonflikt = (
     um: vermerk && zeit(vermerk.at),
   });
 
-function useKatalog() {
+/** Der Statuskatalog und, solange er fehlt, warum sich nichts wählen lässt. */
+export function useStatusKatalog() {
   const { data, isError } = useQuery({
     queryKey: globalKeys.fahrzeugStatus(),
     queryFn: () => listeFahrzeugStatus(),
@@ -121,7 +122,7 @@ export function FahrzeugStatus({
   onUeberholt,
 }: StatusProps & { fahrzeug: EinsatzFahrzeug }) {
   const queryClient = useQueryClient();
-  const { katalog, grund } = useKatalog();
+  const { katalog, grund } = useStatusKatalog();
   /** Warum der letzte Versuch je Fahrzeug scheiterte; `setzeStatus` selbst lehnt nie ab. */
   const gruende = useRef(new Map<number, unknown>());
   const { setzeStatus } = useFahrzeugStatusWechsel(
@@ -210,7 +211,7 @@ export function EinheitStatus({
   onUeberholt,
 }: StatusProps & { stelle: Einheit }) {
   const queryClient = useQueryClient();
-  const { katalog, grund } = useKatalog();
+  const { katalog, grund } = useStatusKatalog();
   const stand = einheit.status?.status;
   const optionen = handStatusOptionen(katalog ?? []);
 

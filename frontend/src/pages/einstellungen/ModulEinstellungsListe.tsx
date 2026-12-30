@@ -13,6 +13,8 @@ import {
 import { ROLLEN_OPTIONEN } from './optionen';
 import { ROLLEN_LISTE_SCHMAL, rollenOptionRender } from '../../einsatz/rollenOption';
 import { Stapel, Textstufe } from '../../components/instrument';
+import KantenWort from '../../components/KantenWort';
+import { randkante } from '../../theme/randkante';
 
 /**
  * Trefflächenboden der Beschriftungszeile — rein und exportiert, damit die Zusicherung ohne Render
@@ -218,6 +220,7 @@ export default function ModulEinstellungsListe({
     const beschriftung = (
       <>
         <span>{m.label}</span>
+        {hatFehler && <KantenWort>nicht gespeichert</KantenWort>}
         {sperrWort && (
           <Textstufe stufe="textKlein" ton="gedaempft">
             {sperrWort}
@@ -239,7 +242,7 @@ export default function ModulEinstellungsListe({
         data-fehler={hatFehler ? 'true' : undefined}
         style={{
           ...raster,
-          borderInlineStart: hatFehler ? `3px solid ${token.colorError}` : undefined,
+          borderInlineStart: hatFehler ? randkante(token.colorError) : undefined,
         }}
       >
         {zusatz ? (

@@ -99,7 +99,8 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   Abschnittskopf, Rail) · `Feldetikett` (benennt ein Feld: gemischt, `textKlein`, `gedaempft`, ohne
   Sperrung, `als="dt"` im Datenraster, `als="label"` an einer Eingabe; kein `style`, LLH-2045;
   die Augenbraue benennt kein Feld) · `Paneel`/`PaneelZeile` · `Formularpaneel` (Hülle im selben `<Form>`) ·
-  `PaneelZustand` · `Kennzahl`/`Kennzahlenband` („Zahl führt") · `Aufgliederung`/`Balken` (nie
+  `PaneelZustand` · `Kennzahl`/`Kennzahlenband` („Zahl führt"; im neuen Rahmen
+  als Satz, `src/lebenslinie/AGENTS.md`, „Ruhige Gestalt“) · `Aufgliederung`/`Balken` (nie
   Ersatz der Zahl) · `Zeitachseneintrag` · `StatusZelle`/`Status` (`wort` Pflicht, Übersetzung
   nur in `statusFlaeche.ts`; `Status` randlos, getönt, Formzeichen, Größen `klein`/`normal`) ·
   `Marke` (Kennzeichnung ohne Zustand, neutral, randlos; `onEntfernen` macht sie bedienbar) ·
@@ -148,8 +149,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   mitwachsend über `min(vw, vh)`). Jeder hat eine Karte im Design System, außer der Hülle
   `GrossbildFlaeche` (Portal und Vollbild).
 - **Seitenkopf** `components/EinsatzSeite.tsx` (`SEITENKOPF_HOEHE` 44 px, wächst mit der
-  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern, `aktionen` rechts (Primär blau
-  gefüllt, sekundär umrandet); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
+  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern (stehen
+  Worte eines Menschen darin, als Liste ihrer Teile), rechts `aktionen` (sekundär, umrandet) und dahinter `haupt`, die eine
+  Primäraktion (blau gefüllt; am Handy im neuen Rahmen steht sie unten, `lebenslinie/AGENTS.md`, „Am Handy“); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
   seine Breite. Kommt die Meta erst mit den Daten, hält `metaPlatzhalter` (ihre Form, Zahlen als
   `0`) ihre Breite, sonst brechen die Aktionen nachträglich um (LLH-1463). Wächst die Meta aus
   mehreren Abrufen zusammen, hält die Seite den Platz ihrer späten Teile selbst, sobald sie weiß,
@@ -587,6 +589,8 @@ die Karten deckungsgleich (Spec `design-system-artifact`, LLH-1807).
   LLH-2544, Freigabe Ruben 09.12.2026): in der Tablet-Form (`kraefte/useTabletForm.ts`) stehen
   Gliederung (links) und Personen (rechts) als Blätter neben der Einheit, statt als Spalten. Sie
   ordnen zu oder wechseln die Einheit, legen nichts an; in kompakt sind es wieder Spalten.
+- **Vierte Ausnahme: das Blatt der Gefahrenbewertung am Handy** (`pages/gefahren/GefahrenListe.tsx`,
+  nj8658vv): von unten, setzt je Schutzgut die Stufe mit einem Druck und bleibt offen; es legt nichts an.
 - **Liste + Detailpaneel** (`components/ListeDetail.tsx`, Spec `liste-detail`, Herleitung
   `openspec/changes/archive/2026-10-12-oxgob5gk-auftraege-befehle-angleichen/design.md`): wenn
   Objekte je Stück gelesen und kurz behandelt werden (quittieren, freigeben) und man oft zwischen ihnen wechselt.
@@ -669,7 +673,8 @@ LLH-1921); die Lagemeldung erfasst im Dialog.
 (`components/KatalogTabelle.tsx`, `components/Datensicht.tsx` `form="tabelle"`); „was ist mit diesem?" →
 Liste/Karte (`components/Liste.tsx`, `Datensicht` `form="karte"`); Kachel nur für Überblick.
 Karten-Fallback unter `md` (`form="auto"`) ist begründungspflichtig (Dateikopf `Datensicht.tsx`,
-AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten.
+AK3b im Drawer-Spec); keine Katalogtabelle wird zu Karten. Ausnahme: Betreuungsstellen und Evakuierungsbezirke, nur am Handy
+im neuen Rahmen und nicht im Druck (`TABELLE_AUSSER_HANDY` in `datensicht.guard.test.ts`, nj8658vv).
 
 - **Kein Nutzerschalter Tabelle ↔ Karte** (LFH-507, `openspec/changes/archive/2026-09-30-lfh-507-palette-status-setzen/`):
   die Form bleibt die begründete Entscheidung je Seite, auch in der Palette („Ansicht wechseln“
@@ -1267,7 +1272,7 @@ anwendbar), „nicht geprüft" ist keins.
   dnd-kits `PointerSensor` schluckt nach einem Zug jeden Klick, bis ein 50-ms-Timer läuft; unter
   Last verhungert der Timer, und der erste echte Klick geht verloren. Guard und Gegenprobe in
   `zugPointerSensor.test.tsx`, Nachweis `e2e/uhs-grundriss-menue-belegung.spec.ts`.
-- **„Genau eine Primäraktion"** prüft der Kopf (`data-lfh="seitenkopf-aktionen"`), nicht global.
+- **„Genau eine Primäraktion"** steht in `haupt` der `EinsatzSeite`; das prüft der Kopf (`data-lfh="seitenkopf-aktionen"`), nicht global.
   **Höchstens zwei Handlungen als Knopf im Kopf einer Detailseite** (LLH-1722, Spec
   `bedien-muster`): die Primäraktion und eine zweite, ein Statusschritt vor „Bearbeiten“; alles
   Weitere (Stornieren, Bearbeiten an zweiter Stelle, Rückwege) steht im ⋮ des Kopfs. So steht der
@@ -1281,8 +1286,8 @@ anwendbar), „nicht geprüft" ist keins.
   Knöpfe, unter `md` und in den Stufen 48 / 72 in jeder Breite hinter EINEM Auslöser „Weitere“
   (`MenueAusloeser`, Name nennt die Seite; Weiche `nebenwegeImMenue`, Seiten mit eigenem Kopf
   `useNebenwegeImMenue`). Eine Seite, deren Kopf mit Knöpfen je Nebenweg umbräche, setzt
-  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` bleibt nur, was am Handy sichtbar sein
-  muss: Segmentleiste und genau eine Erfassung, auf der Tiere-Liste dazu „Vermisst melden“ (auf
+  `weitere.gebuendelt` (immer hinter „Weitere“; Betroffene, LLH-2420). e2e wählt einen Nebenweg über `e2e/nebenweg-kern.ts`. In `aktionen` und `haupt` bleibt nur, was am Handy sichtbar sein
+  muss: Segmentleiste (`aktionen`) und genau eine Erfassung (`haupt`), auf der Tiere-Liste dazu „Vermisst melden“ (auf
   der Betroffenen-Liste ab `md`, darunter hinter „Weitere“, LLH-2420). Nachgezogen sind Betroffene, Tiere, Schäden und die Detailseiten Lagebericht und
   Befehl (LFH-1079: Sprung und Drucken über `etb/useZumEtbEintrag.ts` und
   `components/druck/useDruckNebenwege.ts`; ein gesperrter Weg nennt den Grund im `label`).
@@ -1623,7 +1628,7 @@ anwendbar), „nicht geprüft" ist keins.
   (Primärknopf, Nebenaktionen, Zusammenfassung); „Abbrechen“ steht dort als Text im Schließknopf des
   Kopfs, Einstellungszeile und „Speichern und nächste“ am Formularende (LLH-1763). Primär steht im Kopf, im Paneel und in
   der Zeile vorn, im Fuß hinten; die Reihe ordnet nicht um. In Tabellenzellen und Zeilen, die ihre
-  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` der `EinsatzSeite` wird zum
+  Höhe halten, `umbruch={false}`. Ein `<Space>` in `aktionen` oder `haupt` der `EinsatzSeite` wird zum
   Fragment, denn die Kopfhülle ist selbst eine Knopfreihe; nur eine Reihe mit Druckklasse oder
   Hülle bleibt eine eigene `Knopfreihe` (Kräfte, Lagebericht). Bestand in
   `components/knopfreihe.schuld.ts` (Ratsche, `knopfreihe.guard.test.ts`). antds eigene Füße
@@ -1719,7 +1724,8 @@ und `pages/personen/`.
     Ereignisse nennt eine Zeit in der Zukunft selbst in Achtung (`ZeitHinweis.ungewoehnlich`,
     Punkt „Knapp voraus bleibt heute“); das ersetzt die Rückfrage des Formulars nicht.
   - **Folgenreich, umkehrbar**: keine Rückfrage, dafür Rückgängig (Punkt davor).
-- **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (`alarm` vor dem Eingang in `linieStark`,
+- **Linker Kartenrand: EINE Farbe, Gefahr gewinnt** (im neuen Einsatzrahmen keiner:
+  `src/lebenslinie/AGENTS.md`, „Kein Balken, keine Großbuchstaben“; `alarm` vor dem Eingang in `linieStark`,
   sonst `linie`; prüfbar über `data-alarm`/`data-unbearbeitet`; der Eingang ist neutral, Spec
   `statusrollen`). „unbearbeitet" sitzt am `StatusDeskriptor`, keine
   fünfte `KommPhase`. **Eine fällige Erinnerung ist ein Wecker, keine Frist** (LLH-1911): sie

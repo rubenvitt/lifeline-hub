@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { useViewport } from '../../components/useViewport';
+import { isAmHandy, useViewport } from '../../components/useViewport';
 import { IconChevronRunter, IconSchloss } from '../../icons';
 import { handleLinkKlick } from '../../routing/linkModifier';
 import { Menue, Taste } from '../bausteine';
@@ -10,7 +10,7 @@ import { useIsPlatzStatt } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
-import { isAmHandy, useWeichen } from './useWeichen';
+import { useWeichen } from './useWeichen';
 import './Ortszeile.css';
 
 interface OrtszeileProps {
@@ -100,7 +100,7 @@ export function Ortszeile({
       data-klebt={isHandy ? '' : undefined}
     >
       {hasModule ? (
-        seite && <h2 className="ll-ort-titel">{seite.titel}</h2>
+        seite && <h1 className="ll-ort-titel">{seite.titel}</h1>
       ) : (
         <Titel isUeberschrift={seite !== null}>
           <BlattKnopf
@@ -185,7 +185,7 @@ function Titel({
   children: React.ReactNode;
 }) {
   return isUeberschrift ? (
-    <h2 className="ll-ort-titel ll-ort-titel-allein">{children}</h2>
+    <h1 className="ll-ort-titel ll-ort-titel-allein">{children}</h1>
   ) : (
     <div className="ll-ort-titel ll-ort-titel-allein">{children}</div>
   );

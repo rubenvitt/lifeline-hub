@@ -12,6 +12,7 @@ import {
   type RueckmeldungErfassen,
 } from './Ausweg';
 import { HERVORGEHOBEN } from '../../components/Datensicht';
+import { alarmGrund, innenkante, stattKante } from '../../theme/randkante';
 
 export function istDienstHinweis(h: Hinweis): boolean {
   return h.art === 'dienst_zu_lang' || h.art === 'ruhe_zu_kurz';
@@ -116,12 +117,17 @@ export default function EinheitHinweise({
                 justifyContent: 'space-between',
                 gap: token.marginXS,
                 color: flaeche.text,
-                boxShadow: `inset 3px 0 0 ${flaeche.kante}`,
+                boxShadow: innenkante(flaeche.kante),
+                // Die Hervorhebung bringt ihre eigene Fläche mit.
+                background:
+                  h.rolle === 'alarm' && !(h.mittelKey != null && h.mittelKey === markiert)
+                    ? alarmGrund()
+                    : undefined,
                 paddingInlineStart: token.paddingSM,
                 paddingBlock: token.paddingXXS,
               }}
             >
-              {h.text}
+              <span {...stattKante(h.rolle)}>{h.text}</span>
               {ausweg}
               {grund && (
                 <span style={{ flexBasis: '100%' }}>

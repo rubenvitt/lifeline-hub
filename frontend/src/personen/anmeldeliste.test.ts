@@ -149,7 +149,23 @@ describe('zielEingabe', () => {
       pzc_liste: 'PZC 2026',
       pzc_dringlichkeit_aus_sk: true,
       zielklinik: 'Klinikum Nord',
+      erwartet: {
+        prioritaet: 'dringlich',
+        art: 'liegend',
+        fachrichtung: 'unfallchirurgie',
+        pzc_indikation: '332',
+        pzc_liste: 'PZC 2026',
+        pzc_dringlichkeit: 1,
+        pzc_dringlichkeit_aus_sk: true,
+        zielklinik: null,
+      },
     });
+  });
+
+  it('trägt den Stand beim Öffnen samt alter Zielklinik als `erwartet` (LLH-2744)', () => {
+    expect(
+      zielEingabe({ ...basis, transport_zielklinik: 'Klinikum Süd' }, 'Klinikum Nord').erwartet,
+    ).toMatchObject({ prioritaet: 'dringlich', zielklinik: 'Klinikum Süd' });
   });
 
   it('leere Zielklinik hebt die Zuweisung auf', () => {
@@ -168,6 +184,7 @@ describe('zielEingabe', () => {
       art: 'liegend',
       fachrichtung: 'unfallchirurgie',
       zielklinik: 'K',
+      erwartet: expect.objectContaining({ pzc_indikation: null, pzc_dringlichkeit: null }),
     });
     expect(zielEingabe({ ...basis, transport_pzc_indikation: null }, 'K')).toMatchObject({
       pzc_indikation: null,

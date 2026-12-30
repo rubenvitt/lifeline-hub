@@ -41,6 +41,8 @@ export interface VorbereitungsZeile {
   /** Der Wert; „—", wenn die Quelle fehlt (nie 0). */
   wert: string;
   notiz: string | null;
+  /** Von Hand Geschriebenes hinter der Notiz, etwa der Titel des Berichts. */
+  wortlaut?: string;
   /** Modulname der Quelle, wie ihn Navigation und Palette zeigen. */
   quelle: string;
   zustand: AbrufZustand;
@@ -208,7 +210,8 @@ export function vorbereitungsZeilen(
       l.fuehrung.bericht
         ? {
             wert: zeitKurz(l.fuehrung.bericht.stand, konv),
-            notiz: `${l.fuehrung.bericht.statusLabel} · ${l.fuehrung.bericht.titel}`,
+            notiz: l.fuehrung.bericht.statusLabel,
+            wortlaut: l.fuehrung.bericht.titel,
           }
         : { wert: 'keiner', notiz: keinerGiltNotiz(l.fuehrung.lagevortragInArbeit) },
     ),

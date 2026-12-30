@@ -1,3 +1,4 @@
+import { Kette } from '../components/instrument/kette';
 import { IconUhr } from '../icons';
 import { Button, Flex, Modal, Popconfirm, Space, Typography } from 'antd';
 import { MenueAusloeser } from '../components/MenueAusloeser';
@@ -512,7 +513,9 @@ function MeldungKarte({
 
       <Flex align="center" gap={token.marginSM} wrap style={{ marginTop: token.marginSM }}>
         <Text type="secondary" style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>
-          {WEG_LABEL[m.meldeweg]} · {MELDUNGSART_LABEL[m.meldungsart]} · Ereignis:{' '}
+          <Kette>
+            {WEG_LABEL[m.meldeweg]} · {MELDUNGSART_LABEL[m.meldungsart]} · Ereignis:{' '}
+          </Kette>
           {zeitpunkt(m.ereigniszeit)}
         </Text>
         {ansicht === 'abgeschlossen' && m.erledigt_at && (

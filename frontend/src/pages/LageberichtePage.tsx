@@ -242,13 +242,14 @@ export default function LageberichtePage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         <NeuerLagevortragKnopf
           onAnlegen={lege}
           laeuft={anlegenMutation.isPending}
           gesperrt={!darfSchreiben || fortschreibenMutation.isPending}
         />
       }
+      isHauptImKopf={!darfSchreiben}
       hinweis={
         <SeitenHinweise
           fehler={anlegenFehler ?? fortschreibenFehler}

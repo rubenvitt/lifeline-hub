@@ -21,6 +21,8 @@ import { SeitenFehler, SeitenSkeleton } from '../../components/SeitenZustand';
 import { SeitenHinweise } from '../../components/SpeicherHinweis';
 import { useViewport } from '../../components/useViewport';
 import { useEinstellungenDaten } from '../EinsatzEinstellungenPage';
+import KantenWort from '../../components/KantenWort';
+import { randkante } from '../../theme/randkante';
 
 /** Eine Änderung: die Art und ihre Funktionen „still“ danach und davor (für den Rücksprung). */
 type Aenderung = { art: BenachrichtigungArt; still: VorgabeFunktion[]; vorher: VorgabeFunktion[] };
@@ -138,12 +140,18 @@ export default function EinsatzBenachrichtigungen() {
                 data-fehler={hatFehler ? 'true' : undefined}
                 style={{
                   ...raster,
-                  borderInlineStart: hatFehler ? `3px solid ${token.colorError}` : undefined,
+                  borderInlineStart: hatFehler ? randkante(token.colorError) : undefined,
                   paddingInlineStart: token.paddingXS,
                 }}
               >
                 <label htmlFor={feldId} style={{ minWidth: 0 }}>
                   {name}
+                  {hatFehler && (
+                    <>
+                      {' '}
+                      <KantenWort>nicht gespeichert</KantenWort>
+                    </>
+                  )}
                   {!darf && (
                     <span style={{ marginInlineStart: token.marginXS }}>
                       <Textstufe stufe="textKlein" ton="gedaempft">

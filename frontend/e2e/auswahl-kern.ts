@@ -92,14 +92,18 @@ export async function waehlePerTastatur(
   await feld.focus();
   await feld.press('ArrowDown');
   const aktiv = (await listeZu(feld)).locator('.ant-select-item-option-active');
-  const gesehen: string[] = [];
+  // Nach der Stelle in der Liste, nicht nach dem Titel: Zwei Personen dürfen gleich heißen, und
+  // nebeneinander sähen sie sonst aus wie das Ende der Liste.
+  const readStelle = async () => (await feld.getAttribute('aria-activedescendant')) ?? '';
+  const gesehen = new Map<string, string>();
   let aktuell = await aktiv.getAttribute('title');
   while (!passt(aktuell)) {
+    const stelle = await readStelle();
     expect(
-      gesehen,
-      `Option „${titel}“ nicht in der Liste (gesehen: ${gesehen.join(', ')})`,
-    ).not.toContain(aktuell);
-    gesehen.push(aktuell ?? '');
+      gesehen.has(stelle),
+      `Option „${titel}“ nicht in der Liste (gesehen: ${[...gesehen.values()].join(', ')})`,
+    ).toBe(false);
+    gesehen.set(stelle, aktuell ?? '');
     await feld.press('ArrowDown');
     aktuell = await aktiv.getAttribute('title');
   }

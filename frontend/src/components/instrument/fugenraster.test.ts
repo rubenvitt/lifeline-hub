@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { loeseStilAuf } from '../../test/randkante';
 import { farbenDunkel, farbenHell } from '../../theme/tokens';
 import { fugenrasterGrund } from './fugenraster';
 
@@ -18,7 +19,7 @@ describe('fugenrasterGrund', () => {
     ['hell', farbenHell],
     ['dunkel', farbenDunkel],
   ])('%s: Grund flaeche, Rahmen linie, Lücke 1 px', (_, rollen) => {
-    const stil = fugenrasterGrund(rollen);
+    const stil = loeseStilAuf(fugenrasterGrund(rollen));
     expect(stil).toMatchObject({
       gap: 1,
       background: rollen.flaeche,
@@ -34,6 +35,6 @@ describe('fugenrasterGrund', () => {
   it('die Zelle trägt die Fuge: 1-px-Umriss in linie an jedem direkten Kind', () => {
     const regel = /\[data-fugenraster\]\s*>\s*\*\s*\{([^}]*)\}/.exec(sprache);
     expect(regel, 'Regel `[data-fugenraster] > *` fehlt in sprache.css').not.toBeNull();
-    expect(regel![1]).toMatch(/outline:\s*1px solid var\(--lfh-linie\);/);
+    expect(regel![1]).toMatch(/outline:\s*var\(--lfh-fuge, 1px solid var\(--lfh-linie\)\);/);
   });
 });

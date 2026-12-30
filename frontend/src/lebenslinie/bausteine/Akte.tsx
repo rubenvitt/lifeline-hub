@@ -100,10 +100,12 @@ export function Akte({
       ?.focus();
   };
 
+  // Am Handy steht der Kopf der Akte statt der Ortszeile, also ist er dort die Überschrift der Seite.
+  const Ueberschrift = lage.isHandy ? 'h1' : 'h2';
   const titelZeile = (
-    <h3 id={id} className="ll-akte-titel">
+    <Ueberschrift id={id} className="ll-akte-titel">
       <Nummern>{titel}</Nummern>
-    </h3>
+    </Ueberschrift>
   );
   const taste = close && (
     <Taste onClick={close}>

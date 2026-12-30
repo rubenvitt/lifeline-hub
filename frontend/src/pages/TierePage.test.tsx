@@ -2,6 +2,8 @@ import { delay, http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Fragment } from 'react';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { setzeViewportBreite } from '../test/viewport';
@@ -124,14 +126,20 @@ function SuchAnzeige() {
   return <span data-testid="suche">{useLocation().search}</span>;
 }
 
-function render(einsatzObj: typeof einsatzAktiv, tiere: Tier[], route = '/einsaetze/1/tiere') {
+function render(
+  einsatzObj: typeof einsatzAktiv,
+  tiere: Tier[],
+  route = '/einsaetze/1/tiere',
+  isHandyRahmen = false,
+) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   server.use(
     meHandler(nutzer),
     http.get('/api/incidents/1', () => HttpResponse.json(einsatzObj)),
     http.get('/api/incidents/1/animals', () => HttpResponse.json(tiere)),
   );
   return renderMitProviders(
-    <>
+    <Rahmen>
       <Routes>
         <Route path="/einsaetze/:id/tiere" element={<TierePage />} />
         <Route path="/einsaetze/:id/tiere/druck" element={<div>DRUCK-SEITE</div>} />
@@ -139,7 +147,7 @@ function render(einsatzObj: typeof einsatzAktiv, tiere: Tier[], route = '/einsae
         <Route path="/einsaetze/:id/personen" element={<div>Personen-Modul</div>} />
       </Routes>
       <SuchAnzeige />
-    </>,
+    </Rahmen>,
     { route },
   );
 }
@@ -1579,5 +1587,73 @@ describe('TierePage · Startfläche der leeren Liste (LLH-2640)', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Vermisst' }));
     expect(await screen.findByText('Keine Tiere in dieser Sicht')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Noch kein Tier erfasst' })).toBeNull();
+  });
+});
+
+describe('TierePage am Handy im neuen Rahmen', () => {
+  const FILTER = /^Filter( \(\d+\))?$/;
+  const filter = () => screen.getByRole('button', { name: FILTER });
+  const status = () => screen.queryByRole('radiogroup', { name: 'Tiere nach Status filtern' });
+  beforeEach(() => setzeViewportBreite(390));
+
+  it('stellt den Status hinter die Taste „Filter“ der Liste, die Suche bleibt', async () => {
+    render(einsatzAktiv, [tierBasis, tierVermisst], undefined, true);
+    expect(await screen.findByText('T-001')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Filter/ })).toHaveLength(1);
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(status()).toBeNull();
+    // Die Vorgabe verbirgt das vermisste Tier: Das steht da, zählt aber nicht und lässt sich nicht aufheben.
+    const gesetzt = screen.getByRole('group', { name: 'Gesetzte Filter' });
+    expect(gesetzt).toHaveTextContent(/^Status: Offen \(1 von 2\)$/);
+    expect(within(gesetzt).queryByRole('button')).toBeNull();
+    expect(filter()).toHaveAccessibleName('Filter');
+  });
+
+  it('nennt die Vorgabe auch über der leeren Liste, und nicht, wenn sie nichts verbirgt', async () => {
+    const { unmount } = render(einsatzAktiv, [tierVermisst], undefined, true);
+    expect(await screen.findByText('Status: Offen (0 von 1)')).toBeInTheDocument();
+    unmount();
+    render(einsatzAktiv, [tierBasis], undefined, true);
+    expect(await screen.findByText('T-001')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Gesetzte Filter' })).toBeNull();
+  });
+
+  it('bleibt beim Wechsel offen, behält den Fokus und nennt den Status als Text', async () => {
+    render(einsatzAktiv, [tierBasis, tierVermisst], undefined, true);
+    await screen.findByText('T-001');
+    await userEvent.click(filter());
+    await userEvent.click(screen.getByRole('radio', { name: 'Vermisst' }));
+    expect(await screen.findByText('Status: Vermisst')).toBeInTheDocument();
+    expect(filter()).toHaveAttribute('aria-expanded', 'true');
+    expect(filter()).toHaveAccessibleName('Filter (1)');
+    expect(screen.getByRole('radio', { name: 'Vermisst' })).toHaveFocus();
+    // „Alle“ verbirgt nichts: Text ja, Zahl nein.
+    await userEvent.click(screen.getByRole('radio', { name: 'Alle' }));
+    expect(await screen.findByText('Status: Alle')).toBeInTheDocument();
+    expect(filter()).toHaveAccessibleName('Filter');
+    await userEvent.click(screen.getByRole('button', { name: 'Status: Alle aufheben' }));
+    expect(screen.queryByText('Status: Alle')).toBeNull();
+    expect(filter()).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Offen' })).toBeChecked();
+  });
+
+  it('hebt mit „Alle aufheben“ Status, Spaltenfilter und Suche in einem Zug auf', async () => {
+    render(
+      einsatzAktiv,
+      [tierBasis, tierVermisst],
+      '/einsaetze/1/tiere?sicht=vermisst&q=T-0&f.spezies=katze',
+      true,
+    );
+    const gesetzt = await screen.findByRole('group', { name: 'Gesetzte Filter' });
+    expect(filter()).toHaveAccessibleName('Filter (2)');
+    await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'Gesetzte Filter' })).toHaveTextContent(
+        /^Status: Offen \(1 von 2\)$/,
+      ),
+    );
+    expect(filter()).toHaveAccessibleName('Filter');
+    expect(filter()).toHaveFocus();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
   });
 });

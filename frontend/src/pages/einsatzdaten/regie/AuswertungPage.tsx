@@ -1,5 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Breadcrumb, Button, Input, Popover } from 'antd';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
+import { Breadcrumb, Button, Input, Popover, type GlobalToken } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dauerSekunden, restMinSek, uebungszeit } from '../../../anzeige/dauer';
@@ -33,14 +33,17 @@ import {
   Segmentleiste,
   Stapel,
   Textstufe,
+  Wortlaut,
   schriftStil,
   useRollen,
+  useTrenner,
 } from '../../../components/instrument';
 import { Select } from '../../../components/Select';
 import { SeitenFehler, SeitenSkeleton } from '../../../components/SeitenZustand';
 import { RechteHinweis, SpeicherFehler } from '../../../components/SpeicherHinweis';
 import { useViewport } from '../../../components/useViewport';
 import { modulName } from '../../../einsatz/modulRegistry';
+import { useHandyRahmen } from '../../../einsatz/neuerRahmen';
 import { ohneRecht } from '../../../einsatz/rollenVokabular';
 import { hatRecht } from '../../../einsatz/schreibrecht';
 import {
@@ -50,6 +53,7 @@ import {
   regiePfad,
 } from '../../../routing/deeplinks';
 import { REAKTION, WEG } from '../../../stammdaten/drehbuch/drehbuchText';
+import type { Farbrollen } from '../../../theme/tokens';
 import { ZUSTAND } from '../UebungPaneel';
 import {
   eingangWort,
@@ -88,6 +92,7 @@ export default function AuswertungPage() {
     enabled: darf,
   });
   const uebungId = gewaehlt ?? uebungen.data?.[0]?.id;
+  const uebungTitel = uebungen.data?.find((u) => u.id === uebungId)?.title;
 
   if (einsatzQuery.isLoading) return <SeitenSkeleton />;
   if (!einsatz) {
@@ -104,7 +109,7 @@ export default function AuswertungPage() {
     <EinsatzSeite
       breite="voll"
       titel="Auswertung"
-      meta={uebungen.data?.find((u) => u.id === uebungId)?.title}
+      meta={uebungTitel ? [uebungTitel] : undefined}
       breadcrumb={
         <Breadcrumb
           items={[
@@ -237,6 +242,7 @@ function AuswertungInhalt({
 }
 
 function UebungLabel({ uebung }: { uebung: UebungEintrag }) {
+  const trenner = useTrenner();
   const { konventionen } = useAnzeigeKonventionen();
   const von = uebung.started_at ? zeitKurz(uebung.started_at, konventionen) : '';
   const bis = uebung.ended_at ? zeitKurz(uebung.ended_at, konventionen) : '';
@@ -244,7 +250,7 @@ function UebungLabel({ uebung }: { uebung: UebungEintrag }) {
   return (
     <span>
       <span style={monoStil('mono')}>{zeit}</span>
-      {uebung.title ? ` · ${uebung.title}` : ''}
+      {uebung.title ? `${trenner}${uebung.title}` : ''}
     </span>
   );
 }
@@ -252,11 +258,13 @@ function UebungLabel({ uebung }: { uebung: UebungEintrag }) {
 /** Stand der Uhr während der Übung, und ob die Zeiten Näherungen sind. */
 function StandZeile({ auswertung }: { auswertung: UebungAuswertung }) {
   const { exercise } = auswertung;
+  const trenner = useTrenner();
   const teile: ReactNode[] = [];
   if (exercise.state !== 'beendet') {
     teile.push(
       <span key="stand">
-        Stand <span style={monoStil('mono')}>{uebungszeit(exercise.exercise_time_ms)}</span> ·{' '}
+        Stand <span style={monoStil('mono')}>{uebungszeit(exercise.exercise_time_ms)}</span>
+        {trenner}
         {ZUSTAND[exercise.state]}
       </span>,
     );
@@ -282,23 +290,31 @@ function median(k: AuswertungKennzahl): { wert: string; einheit?: string } {
   return { wert: restMinSek(k.median_ms / 1000), einheit: 'min' };
 }
 
-function kennzahlNotiz(k: AuswertungKennzahl): string {
+function kennzahlNotiz(k: AuswertungKennzahl, trenner: string): string {
   if (k.median_ms == null) return '–';
-  return `längste ${laengsteText(k.longest.slice(0, 3))}`;
+  return `längste ${laengsteText(k.longest.slice(0, 3), trenner)}`;
 }
 
 function Zusammenfassung({ auswertung }: { auswertung: UebungAuswertung }) {
+  const { token } = useRollen();
+  const amHandy = useHandyRahmen() !== null;
   const s = auswertung.summary;
+  const trenner = useTrenner();
   const einlagenNotiz = [
     `digital ${s.digital}`,
     `vorgelesen ${s.read_out}`,
     `übersprungen ${s.skipped}`,
     `nicht gelaufen ${s.not_run}`,
-  ].join(' · ');
+  ].join(trenner);
   return (
     <Paneel titel="Zusammenfassung">
       <div data-lfh="auswertung-zusammenfassung">
-        <Kennzahlenband beschriftung="Zusammenfassung der Übung" notizZeilen={3}>
+        <Kennzahlenband
+          beschriftung="Zusammenfassung der Übung"
+          notizZeilen={3}
+          // Die Zeile am Handy hat keinen eigenen Rand und klebte sonst an der Kante des Paneels.
+          style={amHandy ? { marginInline: token.padding } : undefined}
+        >
           <Kennzahl titel="Einlagen" wert={s.injects} notiz={einlagenNotiz} />
           <Kennzahl titel="Ereignisse" wert={s.events} notiz="gespielter Stellen" />
           <Kennzahl
@@ -312,14 +328,16 @@ function Zusammenfassung({ auswertung }: { auswertung: UebungAuswertung }) {
             ton={s.open_items > 0 ? 'bedien' : undefined}
           />
           <Kennzahl
-            titel="Bis gesichtet · Median"
+            titel={`Bis gesichtet${trenner}Median`}
+            wort="Median bis gesichtet"
             {...median(s.to_seen)}
-            notiz={kennzahlNotiz(s.to_seen)}
+            notiz={<Wortlaut>{kennzahlNotiz(s.to_seen, trenner)}</Wortlaut>}
           />
           <Kennzahl
-            titel="Bis erledigt · Median"
+            titel={`Bis erledigt${trenner}Median`}
+            wort="Median bis erledigt"
             {...median(s.to_done)}
-            notiz={kennzahlNotiz(s.to_done)}
+            notiz={<Wortlaut>{kennzahlNotiz(s.to_done, trenner)}</Wortlaut>}
           />
         </Kennzahlenband>
       </div>
@@ -354,7 +372,9 @@ function EinlagenPaneel({
   aktionen: Aktionen;
 }) {
   const { abBreite } = useViewport();
-  const tabelle = abBreite('md');
+  // Quer hat ein Handy die Breite, aber neun Spalten stehen darin nur mit Rollen zur Seite.
+  const amHandy = useHandyRahmen() !== null;
+  const tabelle = abBreite('md') && !amHandy;
   return (
     <Paneel titel="Einlagen" meta={einlagen.length}>
       <div data-lfh="auswertung-einlagen">
@@ -495,6 +515,7 @@ function EinlageZeilen({
 
 /** Erwartete Reaktionen und Dauern unter der Zeile. */
 function Unterzeile({ einlage: e, aktionen }: { einlage: AuswertungEinlage; aktionen: Aktionen }) {
+  const trenner = useTrenner();
   const gelaufen = e.state === 'eingespielt';
   return (
     <Stapel richtung="zeile" abstand="md" umbruch ausrichten="mitte">
@@ -514,7 +535,8 @@ function Unterzeile({ einlage: e, aktionen }: { einlage: AuswertungEinlage; akti
       )}
       {gelaufen && (
         <Textstufe stufe="textKlein" ton="gedaempft">
-          bis gesichtet {schrittDauer(e.seen)} · bis erledigt {schrittDauer(e.done)}
+          bis gesichtet {schrittDauer(e.seen)}
+          {trenner}bis erledigt {schrittDauer(e.done)}
         </Textstufe>
       )}
     </Stapel>
@@ -540,7 +562,7 @@ function ReaktionMarke({
         ? rollen.text
         : rollen.gedaempft;
   const zeichen = r.state === 'erfuellt' ? <span aria-hidden="true">✓ </span> : null;
-  const text = reaktionText(r, REAKTION[r.kind]);
+  const text = reaktionText(r, REAKTION[r.kind], useTrenner());
   const marke = (
     <span
       data-lfh="auswertung-reaktion"
@@ -579,6 +601,9 @@ function ReaktionSetzen({
   aktionen: Aktionen;
   marke: ReactNode;
 }) {
+  const { token } = useRollen();
+  const amHandy = useHandyRahmen() !== null;
+  const trenner = useTrenner();
   const [offen, setOffen] = useState(false);
   const vorher = r.source === 'regie' ? (r.state === 'erfuellt' ? 'erfuellt' : 'offen') : 'regel';
   const [wahl, setWahl] = useState<'regel' | 'erfuellt' | 'offen'>(vorher);
@@ -594,7 +619,7 @@ function ReaktionSetzen({
         }
       }}
       trigger="click"
-      title={`${REAKTION[r.kind]} · Einlage ${einlageNr(nr)}`}
+      title={`${REAKTION[r.kind]}${trenner}Einlage ${einlageNr(nr)}`}
       content={
         <Stapel abstand="sm">
           <Segmentleiste
@@ -632,7 +657,13 @@ function ReaktionSetzen({
       <button
         type="button"
         aria-label={`${REAKTION[r.kind]} von Hand setzen`}
-        style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+        style={{
+          background: 'none',
+          border: 0,
+          padding: 0,
+          cursor: 'pointer',
+          ...(amHandy ? { minHeight: token.controlHeight, minWidth: token.controlHeight } : {}),
+        }}
       >
         {marke}
       </button>
@@ -652,6 +683,7 @@ function ErfasstZelle({
   aktionen: Aktionen;
 }) {
   const { rollen } = useRollen();
+  const trenner = useTrenner();
   const c = e.captured;
   const text = erfasstText(e);
   if (!aktionen.steuert || !c || c.source === 'digital') {
@@ -671,14 +703,14 @@ function ErfasstZelle({
   const optionen = [
     {
       value: VORSCHLAG,
-      label: `${c.source === 'regel' && c.record ? nachweisText(c.record) : 'keiner'} · Vorschlag`,
+      label: `${c.source === 'regel' && c.record ? nachweisText(c.record) : 'keiner'}${trenner}Vorschlag`,
     },
     { value: KEINE, label: 'nicht erfasst' },
     ...aktionen.kandidaten
       .filter((k) => k.inject_nr == null || k.inject_nr === e.nr)
       .map((k) => ({
         value: `${k.record.kind}:${k.record.id}`,
-        label: `${nachweisText(k.record)} · ${schrittZeit(k.step)} · ${k.from}`,
+        label: [nachweisText(k.record), schrittZeit(k.step), k.from].join(trenner),
       })),
   ];
   return (
@@ -707,7 +739,40 @@ function ErfasstZelle({
   );
 }
 
-/** Unter `md`: je Einlage eine Karte. */
+function kartenStil(rollen: Farbrollen, token: GlobalToken): CSSProperties {
+  return {
+    borderTop: `1px solid ${rollen.linie}`,
+    padding: `${token.paddingSM}px ${token.padding}px`,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: token.marginXS,
+  };
+}
+
+/** Beschriftete Zeiten einer Karte, je Zeile eine. */
+function Felder({ felder }: { felder: readonly (readonly [string, ReactNode])[] }) {
+  const { rollen, token } = useRollen();
+  return (
+    <dl
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'max-content 1fr',
+        columnGap: token.marginMD,
+        rowGap: token.marginXXS,
+        margin: 0,
+      }}
+    >
+      {felder.map(([titel, inhalt]) => (
+        <Fragment key={titel}>
+          <dt style={augenbraueStil(rollen)}>{titel}</dt>
+          <dd style={{ ...schriftStil('text'), margin: 0 }}>{inhalt}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** Unter `md` und am Handy: je Einlage eine Karte. */
 function EinlageKarte({
   einlage: e,
   aktionen,
@@ -718,23 +783,11 @@ function EinlageKarte({
   const { rollen, token } = useRollen();
   const gelaufen = e.state === 'eingespielt';
   const offen = istOffen(e);
-  const feld = (titel: string, inhalt: ReactNode) => (
-    <>
-      <dt style={augenbraueStil(rollen)}>{titel}</dt>
-      <dd style={{ ...schriftStil('text'), margin: 0 }}>{inhalt}</dd>
-    </>
-  );
   return (
     <article
       data-lfh="auswertung-einlage-karte"
       aria-label={`Einlage ${einlageNr(e.nr)}`}
-      style={{
-        borderTop: `1px solid ${rollen.linie}`,
-        padding: `${token.paddingSM}px ${token.padding}px`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: token.marginXS,
-      }}
+      style={kartenStil(rollen, token)}
     >
       <Stapel richtung="zeile" abstand="sm" umbruch ausrichten="mitte">
         <span style={monoStil('monoGross')}>{einlageNr(e.nr)}</span>
@@ -747,21 +800,15 @@ function EinlageKarte({
         </Textstufe>
       </Stapel>
       {gelaufen ? (
-        <dl
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'max-content 1fr',
-            columnGap: token.marginMD,
-            rowGap: token.marginXXS,
-            margin: 0,
-          }}
-        >
-          {feld(eingangWort(e), <Zeit schritt={e.received} />)}
-          {feld('Erfasst', <ErfasstZelle einlage={e} aktionen={aktionen} />)}
-          {feld('Gesichtet', <Zeit schritt={e.seen} offen={offen && !e.seen} />)}
-          {feld('Bearb.', <Zeit schritt={e.in_progress} />)}
-          {feld('Erledigt', <Zeit schritt={e.done} offen={offen} />)}
-        </dl>
+        <Felder
+          felder={[
+            [eingangWort(e), <Zeit schritt={e.received} />],
+            ['Erfasst', <ErfasstZelle einlage={e} aktionen={aktionen} />],
+            ['Gesichtet', <Zeit schritt={e.seen} offen={offen && !e.seen} />],
+            ['Bearb.', <Zeit schritt={e.in_progress} />],
+            ['Erledigt', <Zeit schritt={e.done} offen={offen} />],
+          ]}
+        />
       ) : (
         <Textstufe ton="gedaempft">
           {e.state === 'uebersprungen' ? 'übersprungen' : 'nicht gelaufen'}
@@ -774,14 +821,44 @@ function EinlageKarte({
 
 const EREIGNIS_SPALTEN = ['T+', 'Stelle', 'Meldung', 'Gesichtet', 'Bearb.', 'Erledigt', 'Dauer'];
 
+/** Am Handy: je Ereignis eine Karte. */
+function EreignisKarte({ ereignis: v }: { ereignis: AuswertungEreignis }) {
+  const { rollen, token } = useRollen();
+  return (
+    <article
+      data-lfh="auswertung-ereignis-karte"
+      aria-label={nachweisText(v.report)}
+      style={kartenStil(rollen, token)}
+    >
+      <Stapel richtung="zeile" abstand="sm" umbruch ausrichten="mitte">
+        <Zeit schritt={v.received} />
+        <Textstufe>{v.station}</Textstufe>
+        <span style={monoStil('mono')}>{nachweisText(v.report)}</span>
+      </Stapel>
+      <Textstufe>{v.text}</Textstufe>
+      <Felder
+        felder={[
+          ['Gesichtet', <Zeit schritt={v.seen} offen={!v.done && !v.seen} />],
+          ['Bearb.', <Zeit schritt={v.in_progress} />],
+          ['Erledigt', <Zeit schritt={v.done} offen={!v.done} />],
+          ['Dauer', `${schrittDauer(v.seen)} / ${schrittDauer(v.done)}`],
+        ]}
+      />
+    </article>
+  );
+}
+
 function EreignissePaneel({ ereignisse }: { ereignisse: readonly AuswertungEreignis[] }) {
   const zelle = useZelle();
   const { rollen } = useRollen();
+  const amHandy = useHandyRahmen() !== null;
   return (
     <Paneel titel="Ereignisse gespielter Stellen" meta={ereignisse.length}>
       <div data-lfh="auswertung-ereignisse">
         {ereignisse.length === 0 ? (
           <Leer>Keine Meldungen gespielter Stellen</Leer>
+        ) : amHandy ? (
+          ereignisse.map((v) => <EreignisKarte key={v.report.id} ereignis={v} />)
         ) : (
           <Tabelle kopf={EREIGNIS_SPALTEN}>
             {ereignisse.map((v) => (

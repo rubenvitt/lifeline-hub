@@ -1,13 +1,18 @@
 import { IconChevronRechts, IconPfeileAuswaerts } from '../icons';
 import { Button, ConfigProvider, Space, Typography, theme } from 'antd';
 import {
+  Children,
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   type CSSProperties,
+  type ReactElement,
   type ReactNode,
 } from 'react';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useTastaturEbene } from '../command-palette/CommandPaletteProvider';
 import { dichten, flaeche, schrift, schriftskala, type Farbrollen } from '../theme/tokens';
 // Seiten unter diesem Primitiv benutzen die `.lfh-*`-Klassen aus `sprache.css`. Alle Selektoren
@@ -19,8 +24,10 @@ import FensterRahmen from './FensterRahmen';
 import { StandVeraltetBalken } from './SeitenZustand';
 import { EigenerHinweisProvider, useKopfStandHinweis } from './standHinweis';
 import { MenueAusloeser } from './MenueAusloeser';
+import HauptPlatz from './HauptPlatz';
 import { useViewport } from './useViewport';
 import { SEITENKOPF_KLEBT, useSeitenkopfKleben } from './seitenkopfKleben';
+import { useOhneMittelpunkt, useTrenner } from './instrument/kette';
 import { useRollen } from './instrument/rollenwerte';
 import {
   useArbeitsmodus,
@@ -29,7 +36,7 @@ import {
 } from '../einsatz/EinsatzRahmenKontext';
 import { einsatzStatus } from '../theme/statusFarben';
 import type { EinsatzAnzeige } from '../api/types';
-import { Status } from './instrument/Status';
+import { NUR_VORLESER, Status } from './instrument/Status';
 import Knopfreihe from './instrument/Knopfreihe';
 
 /** Höhe der Seitenkopfleiste (Neuentwurf: 44 px). Layoutmaß und Boden — in
@@ -126,6 +133,9 @@ export function seitentitelStil(farben: Pick<Farbrollen, 'text'>): CSSProperties
     color: farben.text,
   };
 }
+
+const isMetaTeile = (meta: ReactNode | readonly string[]): meta is readonly string[] =>
+  Array.isArray(meta) && meta.every((teil) => typeof teil === 'string');
 
 /** Meta neben dem Titel (`schriftskala.meta`: Textschrift, gleich breite Ziffern, LLH-2046). */
 export function seitenMetaStil(farben: Pick<Farbrollen, 'gedaempft'>): CSSProperties {
@@ -445,7 +455,11 @@ interface EinsatzSeiteProps {
    * Optionales Mono-Meta neben dem Titel, z. B. eine Nummer oder ein Zählerstand. Zahlen und
    * Zeiten laufen in Mono.
    */
-  meta?: ReactNode;
+  /**
+   * Zahlen und Angaben neben dem Titel. Stehen Worte eines Menschen darin (Name, Ort, Titel), kommt sie
+   * als Liste ihrer Teile: Der Kopf setzt den Trenner und lässt jeden Teil, wie er ist.
+   */
+  meta?: ReactNode | readonly string[];
   /**
    * Die Form der Meta, solange sie noch lädt (LLH-1463), z. B. `0 Tiere` für „12 Tiere“. Fehlt
    * `meta`, steht dieser Text unsichtbar und stumm an ihrer Stelle und hält ihre Breite wie der
@@ -461,25 +475,39 @@ interface EinsatzSeiteProps {
    */
   metaZusatz?: ReactNode;
   /**
-   * Rechter Header-Slot — **genau eine Primäraktion**, der Rest sekundär.
+   * Die eine Primäraktion der Seite, mit allem, was zu ihr gehört (Grund einer Sperre, Winkel mit
+   * Varianten). Sie steht hinter `aktionen`; steht sie davor, dazwischen oder in einer Hülle, setzt
+   * `aktionen` sie als Funktion selbst.
    *
-   * Der Slot wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
+   * Sie wird AUSSERHALB jedes `<Form>` gerendert. Ein Speichern-Button hier darf KEIN
    * `htmlType="submit"` tragen, er submittete nichts. Verdrahtung: Seite hält `Form.useForm()`,
    * gibt `<Button type="primary" onClick={() => form.submit()}>` hier hinein und legt
    * `<Form form={form}>` in `children`.
    */
-  aktionen?: ReactNode;
+  haupt?: ReactNode;
+  /**
+   * Am Handy im neuen Rahmen bleibt `haupt` im Kopf, unten steht „Als Nächstes“. Für eine Taste, die
+   * mangels Recht oder Modul auf Dauer gesperrt ist: Sie steht dann beim Grund. Lädt etwas oder sperrt
+   * ein Zustand sie vorübergehend, gehört das nicht hierher, sie spränge.
+   */
+  isHauptImKopf?: boolean;
+  /**
+   * Rechter Header-Slot ohne die Primäraktion. Als Funktion bekommt er sie als `haupt` und stellt
+   * sie an ihren Platz; `haupt` ist leer, wo sie nicht im Kopf steht (am Handy im neuen Rahmen,
+   * `HauptPlatz.tsx`).
+   */
+  aktionen?: ReactNode | ((haupt: ReactNode) => ReactNode);
   /**
    * Nebenwege des Kopfes (Drucken, CSV, Listenzugriffe): ab `md` als sekundäre Knöpfe hinter
    * `aktionen`, unter `md` gebündelt hinter „Weitere“ (LFH-963, `frontend/AGENTS.md`, Aktionen).
-   * In `aktionen` bleibt, was unter `md` sichtbar stehen muss: Segmentleiste und genau eine
-   * Erfassung.
+   * In `aktionen` und `haupt` bleibt, was unter `md` sichtbar stehen muss: Segmentleiste und genau
+   * eine Erfassung.
    */
   weitere?: SeitenNebenwege;
   /**
    * Anlegen-Aktion der Seite für die Kommandopalette („Neue Zeile", LFH-391 · B5).
    *
-   * Ein CALLBACK, weil sich aus dem `ReactNode` in `aktionen` kein Aufruf ziehen lässt. Die Seite
+   * Ein CALLBACK, weil sich aus dem `ReactNode` in `haupt` kein Aufruf ziehen lässt. Die Seite
    * gibt **denselben** Callback hinein wie ihrem Anlegen-Knopf, **samt Rechte-Riegel**
    * (`darfSchreiben ? cb : undefined`): die Palette ist ein zweiter Bedienweg und darf keinen
    * anderen Riegel haben.
@@ -591,6 +619,8 @@ export default function EinsatzSeite({
   metaPlatzhalter,
   metaZusatz,
   aktionen,
+  haupt,
+  isHauptImKopf = false,
   weitere,
   neueZeile,
   hinweis,
@@ -653,25 +683,168 @@ export default function EinsatzSeite({
     aktiv: neueZeile != null,
   });
 
-  // „Genau eine Primäraktion, rechts" — als Dev-Warnung, nicht als Typsignatur: TypeScript sieht
+  // Im Platz am unteren Rand läge der Fokus außerhalb der Seitenwurzel, und ihr Kürzel ginge nicht.
+  const handy = useHandyRahmen();
+  const hauptPlatz = handy?.hauptPlatz ?? null;
+  const platzWurzel = useMemo(() => ({ current: hauptPlatz }), [hauptPlatz]);
+  useTastaturEbene({
+    name: 'Haupttaste',
+    wurzel: platzWurzel,
+    aktionen: { 'neue-zeile': neueZeile },
+    aktiv: neueZeile != null && hauptPlatz != null,
+    nurMitFokus: true,
+  });
+
+  const isHauptUnten = handy !== null && !isHauptImKopf;
+  const hauptImKopf = isHauptUnten ? null : haupt;
+  const aktionenImKopf =
+    typeof aktionen === 'function' ? (
+      aktionen(hauptImKopf)
+    ) : aktionen || hauptImKopf ? (
+      <>
+        {aktionen}
+        {hauptImKopf}
+      </>
+    ) : null;
+
+  // „Genau eine Primäraktion, rechts, in `haupt`" — als Dev-Warnung, nicht als Typsignatur: TypeScript sieht
   // durch einen `ReactNode` nicht hindurch (Tooltip-Hülle, Fragment mit zwei Knöpfen, bedingte
   // zweite Primäraktion). Geprüft wird, was im DOM steht. Kein Dep-Array: die Prüfung ist eine
   // reine Abfrage.
   useEffect(() => {
     if (!import.meta.env.DEV || !aktionenRef.current) return;
     const anzahl = primaeraktionen(aktionenRef.current);
-    if (anzahl > 1) {
+    if (anzahl > (hauptImKopf ? 1 : 0)) {
       console.warn(
         `EinsatzSeite („${typeof titel === 'string' ? titel : 'ohne Titel'}"): ${anzahl} Primäraktionen ` +
-          'im Kopf. Erlaubt ist genau eine — die weiteren als sekundäre Buttons ' +
-          'führen (LFH-328/A2).',
+          'im Kopf. Erlaubt ist genau eine, übergeben als `haupt` — die weiteren als sekundäre ' +
+          'Buttons führen (LFH-328/A2).',
       );
     }
   });
 
-  const koerperStil: CSSProperties = { maxWidth: seitenBreiteMax(breite) };
+  const tasten = (aktionenImKopf || (weitere && weitere.eintraege.length > 0) || einstieg) && (
+    // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
+    // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
+    // Seiten reichen ihre Knöpfe deshalb als Fragment.
+    <Knopfreihe ref={aktionenRef} data-lfh="seitenkopf-aktionen" umbruch={!handy}>
+      {/* Unter `md` steht der Auslöser „Weitere“ VORN (LFH-963): hinten bräche er bei 390 px in
+          eine eigene Zeile und kostete die erste Personenzeile ihren Platz; vorn teilt er die
+          Zeile mit der Segmentleiste. Ab `md` folgen Knöpfe bzw. Auslöser (Stufen 48 / 72)
+          den Aktionen. Umgestellt wird im Baum, nicht per CSS-`order`: Lese- und Tabfolge
+          bleiben die sichtbare Folge. Am Handy im neuen Rahmen bricht nichts, dort steht er
+          hinten am Rand. */}
+      {weitere && istSchmal && !handy && <NebenwegeImKopf {...weitere} />}
+      {aktionenImKopf}
+      {weitere && (!istSchmal || handy) && <NebenwegeImKopf {...weitere} />}
+      {einstieg && <ArbeitsmodusEinstieg />}
+    </Knopfreihe>
+  );
 
-  const kopf = (
+  const koerperStil: CSSProperties = { maxWidth: seitenBreiteMax(breite) };
+  const ohnePunkte = useOhneMittelpunkt();
+  const trenner = useTrenner();
+
+  // Am Handy im neuen Rahmen nennt die Ortszeile schon Bereich und Seite (nj8658vv): Auf der ersten
+  // Ebene bleibt vom Kopf höchstens eine Zeile, auf einer Akte kommen Rückweg und Name dazu.
+  const isErsteEbene = handy !== null && titel === handy.titel;
+  const isNichtAktiv = rahmenEinsatz !== undefined && rahmenEinsatz.status !== 'aktiv';
+  const hasStand = dataUpdatedAt !== undefined;
+  const hasMeta = Boolean(meta || metaPlatzhalter || metaZusatz) || hasStand || isNichtAktiv;
+  // Teile der Meta: ein Text an seinen Mittelpunkten geteilt, eine Liste je Eintrag. Den festen Platz des
+  // ersten nimmt nie der Zusatz ein: Er käme oft vor der Meta und müsste dann weichen.
+  const metaTeile = [
+    ...(isNichtAktiv
+      ? [
+          <span key="einsatzstatus">
+            <EinsatzstatusMarke einsatz={rahmenEinsatz} />
+          </span>,
+        ]
+      : []),
+    ...(typeof meta === 'string' || isMetaTeile(meta)
+      ? (typeof meta === 'string' ? meta.split(' · ') : meta).map((teil, i) => (
+          // Das Komma gehört zum folgenden Teil: Fällt der weg, hängt keines am Ende.
+          <span key={i} className={i > 0 ? 'lfh-handykopf__folge' : undefined}>
+            {i > 0 ? `, ${teil}` : teil}
+          </span>
+        ))
+      : Children.toArray(ohnePunkte(meta)).map((teil, i) => <span key={i}>{teil}</span>)),
+  ];
+  const isFolge = (teil: ReactElement<{ className?: string }>) =>
+    teil.props.className !== undefined;
+  const [metaErster] = metaTeile;
+  const metaRest = [
+    ...metaTeile.slice(1),
+    ...(metaZusatz ? [<Fragment key="zusatz">{metaZusatz}</Fragment>] : []),
+  ];
+  const handyZeile = (hasMeta || tasten) && (
+    <div className="lfh-handykopf__zeile">
+      {/* Meta und Stand haben ihren festen Platz, auch leer: Trifft die Meta spät ein, rückt keine
+          Taste. Was nicht in die Zeile passt, fällt als ganzer Teil weg (`EinsatzSeite.css`), damit
+          keine Zahl halb dasteht: erst die hinteren Teile, dann der Stand, dann der erste. */}
+      <span className="lfh-seitenkopf__meta" style={seitenMetaStil(farben)}>
+        <span className="lfh-handykopf__teil">{metaErster}</span>
+        {metaRest.length > 0 && !isFolge(metaRest[0]) && ' '}
+        {/* Ein neuer Knoten erscheint, statt neben dem ersten Teil zu rücken. */}
+        <span key={metaErster ? 'teile' : 'leer'} className="lfh-handykopf__rest">
+          {metaRest.flatMap((teil, i) => (i > 0 && !isFolge(teil) ? [' ', teil] : [teil]))}
+        </span>
+      </span>
+      {hasStand && (
+        <span
+          className="lfh-handykopf__teil lfh-handykopf__stand"
+          style={{ color: farben.gedaempft }}
+        >
+          <span key={dataUpdatedAt ? 'stand' : 'platzhalter'}>
+            <Datenstand dataUpdatedAt={dataUpdatedAt} platzHalten alter={datenstandAlter} />
+          </span>
+        </span>
+      )}
+      {tasten}
+    </div>
+  );
+  const handyKopf = handy && (
+    <>
+      {isErsteEbene && <h1 style={NUR_VORLESER}>{titel}</h1>}
+      {(!isErsteEbene || handyZeile) && (
+        <div
+          ref={kopfLeiste}
+          data-lfh="seitenkopf"
+          className="lfh-handykopf"
+          style={
+            {
+              ...seitenkopfStil(token, farben, true),
+              '--lfh-handykopf-luecke': `${token.marginSM}px`,
+              columnGap: 0,
+              rowGap: 0,
+              minHeight: 0,
+              marginBottom: token.marginSM,
+              ...(kleben.klebt ? { ...SEITENKOPF_KLEBT, background: farben.grund } : {}),
+            } as CSSProperties
+          }
+        >
+          {!isErsteEbene && (
+            <>
+              {breadcrumb && (
+                <Ortspfad farben={farben} className="lfh-ortspfad--rueckweg">
+                  {breadcrumb}
+                </Ortspfad>
+              )}
+              <Typography.Title level={1} style={seitentitelStil(farben)}>
+                {titel}
+              </Typography.Title>
+            </>
+          )}
+          {handyZeile}
+        </div>
+      )}
+    </>
+  );
+
+  // Wie der Kopf: Eine leere Hülle fällt mit seinem Rand zusammen und darf ihn nicht vergrößern.
+  const hinweisAbstand = handy ? token.marginSM : token.marginLG;
+
+  const breiterKopf = (
     <>
       {/**
        * DIE SEITENKOPFLEISTE: 44 px, Haarlinie unten, bis an die Ränder des Inhaltsbereichs. Links
@@ -730,7 +903,7 @@ export default function EinsatzSeite({
               {/* Platzhalter und Meta sind zwei Knoten (`key`), wie beim Datenstand unten. */}
               {meta ? (
                 <span key="meta" style={seitenMetaStil(farben)}>
-                  {meta}
+                  {isMetaTeile(meta) ? meta.join(trenner) : ohnePunkte(meta)}
                 </span>
               ) : (
                 metaPlatzhalter && (
@@ -765,23 +938,14 @@ export default function EinsatzSeite({
         {/* Die Marke macht „genau eine Primäraktion IM KOPF" von außen prüfbar (LFH-340 · C5);
             global gezählt fiele eine Seite mit Formular im Inhalt zu Unrecht durch. Die
             Dev-Warnung oben zählt denselben Teilbaum. */}
-        {(aktionen || (weitere && weitere.eintraege.length > 0) || einstieg) && (
-          // Eine Knopfreihe (LLH-1973): Abstand `md` je Dichte; ab `md` stehen Nebenwege hier als
-          // Geschwister der Aktionen. Ein `<Space>` in `aktionen` wäre ein zweiter Abstand, die
-          // Seiten reichen ihre Knöpfe deshalb als Fragment.
-          <Knopfreihe ref={aktionenRef} data-lfh="seitenkopf-aktionen">
-            {/* Unter `md` steht der Auslöser „Weitere“ VORN (LFH-963): hinten bräche er bei 390 px in
-                eine eigene Zeile und kostete die erste Personenzeile ihren Platz; vorn teilt er die
-                Zeile mit der Segmentleiste. Ab `md` folgen Knöpfe bzw. Auslöser (Stufen 48 / 72)
-                den Aktionen. Umgestellt wird im Baum, nicht per CSS-`order`: Lese- und Tabfolge
-                bleiben die sichtbare Folge. */}
-            {weitere && istSchmal && <NebenwegeImKopf {...weitere} />}
-            {aktionen}
-            {weitere && !istSchmal && <NebenwegeImKopf {...weitere} />}
-            {einstieg && <ArbeitsmodusEinstieg />}
-          </Knopfreihe>
-        )}
+        {tasten}
       </div>
+    </>
+  );
+
+  const kopf = (
+    <>
+      {handyKopf ?? breiterKopf}
       {(beschreibung || hinweis || standHinweis.grund) && (
         // Haken für den Druck: `druck/druck.css` blendet Beschreibung und Hinweis samt Hülle in jeder
         // Druckwurzel aus — schon eine leere Hülle vor einem benannten Blatt erzwingt eine eigene
@@ -792,9 +956,9 @@ export default function EinsatzSeite({
               <Typography.Text type="secondary">{beschreibung}</Typography.Text>
             </div>
           )}
-          {hinweis && <div style={{ marginBottom: token.marginLG }}>{hinweis}</div>}
+          {hinweis && <div style={{ marginBottom: hinweisAbstand }}>{hinweis}</div>}
           {standHinweis.grund && (
-            <div style={{ marginBottom: token.marginLG }}>
+            <div style={{ marginBottom: hinweisAbstand }}>
               <StandVeraltetBalken
                 onWiederholen={standHinweis.nachladen}
                 serverStand={standHinweis.grund === 'server' ? standHinweis.stand : undefined}
@@ -833,6 +997,7 @@ export default function EinsatzSeite({
         )}
         {fuss}
       </div>
+      {isHauptUnten && <HauptPlatz>{haupt}</HauptPlatz>}
     </EigenerHinweisProvider>
   );
 }

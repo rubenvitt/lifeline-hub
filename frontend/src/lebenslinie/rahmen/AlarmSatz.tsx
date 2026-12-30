@@ -10,7 +10,8 @@ function MitInhalt({ hinweis }: { hinweis: BenachrichtigungAnzeige }) {
 
 /** Was los ist: „Sofortmeldung: Material kritisch“. */
 export function AlarmText({ alarm }: { alarm: Alarm }) {
-  return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text;
+  // Ohne Hinweis ist es ein Unwetter, sein Zeitraum heißt sonst „seit 1300 · bis 1600“.
+  return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text.replace(' · ', ' ');
 }
 
 /** „S3 übernommen 2104“: Daneben steht „seit“ für den Alarm selbst. */

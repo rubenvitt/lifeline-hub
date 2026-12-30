@@ -271,7 +271,7 @@ const sichtbareKoepfe = (page: Page) =>
       const r = s.getBoundingClientRect();
       if (r.right <= platz.left + 1 || r.left >= platz.right - 1) return [];
       const isGanz = r.left >= platz.left - 1 && r.right <= platz.right + 1;
-      return [s.querySelector('h3')!.textContent + (isGanz ? '' : '…')];
+      return [s.querySelector('h2')!.textContent + (isGanz ? '' : '…')];
     });
   });
 /** Nimmt die Taste oben und unten den Druck an, oder liegt etwas auf ihr? */
@@ -1127,6 +1127,39 @@ for (const { height, ...u } of [
     await expectTreffbar(quittung);
   });
 
+test('Das Einsatzmenü bleibt offen, wenn die Weiche erst danach zum Modul springt (LLH-2712)', async ({
+  page,
+}) => {
+  const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
+  const name = kopf.getByRole('button', { name: /^Einsatz / });
+  const menue = page.getByRole('navigation', { name: 'Einsatz wechseln' });
+  await ladeInUmstaenden(page, kraefte(live), { breite: 1440, hand: 'maus', licht: 'tag' });
+  // Langsames Laden: Die Einstellungen des Ziels kommen erst, wenn das Menü schon offen ist.
+  let antworte = () => {};
+  const antwort = new Promise<void>((r) => (antworte = r));
+  await page.route(`**/api/incidents/${entwurf}/settings`, async (route) => {
+    await antwort;
+    await route.fallback();
+  });
+  await name.click();
+  await menue.locator(`a[href^="/einsaetze/${entwurf}?"]`).click();
+  // Der Wechsel selbst ist gedrückt und schließt es.
+  await expect(menue).toBeHidden();
+  await expect(name).toHaveAccessibleName(/^Einsatz Übung Kräftetafel Entwurf/);
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}\\?`));
+  await name.click();
+  await expect(menue).toBeVisible();
+  antworte();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/kraefteuebersicht`));
+  await waitForTafel(page);
+  await expect(menue).toBeVisible();
+  // Ein bewusster Seitenwechsel schließt es weiterhin.
+  await menue.locator(`a[href^="/einsaetze/${live}?"]`).click();
+  await expect(menue).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${live}/kraefteuebersicht`));
+  await expect(menue).toBeHidden();
+});
+
 test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
   const TEXT = 'Brauchen Wasser und zwei Tragen';
   const formular = (page: Page) => page.locator('[data-vorn] .ll-akte');
@@ -1194,10 +1227,9 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
         .getByRole('navigation', { name: 'Einsatz wechseln' })
         .locator(`a[href^="/einsaetze/${id}?"]`)
         .click();
-      // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, schlösse sie.
-      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/kraefteuebersicht`));
+      // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, bleibt offen
+      // (LLH-2712). Auf die Tafel wartet erst `oeffne`.
       await expect(kopf.getByRole('button', { name: `Einsatz ${name}` })).toBeVisible();
-      await waitForTafel(page);
     };
     const oeffne = async () => {
       await waitForTafel(page);

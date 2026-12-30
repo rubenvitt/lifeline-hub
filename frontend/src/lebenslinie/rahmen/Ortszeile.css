@@ -211,6 +211,16 @@
   padding-inline: calc(var(--ll-b) * 0.67) var(--ll-a);
 }
 
+/* Wird es eng (360 px mit Handschuh), bricht die Haupttaste zwischen ihren Wörtern, nicht der Titel oder
+   „Mehr“ mittendrin. */
+.ll-ort[data-klebt] > .ll-ort-titel-allein {
+  min-width: min-content;
+}
+
+.ll-ort[data-klebt] .ll-menue {
+  flex: none;
+}
+
 .ll-ort[data-klebt] .ll-ort-knopf {
   min-height: 100%;
 }

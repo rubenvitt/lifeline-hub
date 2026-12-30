@@ -81,9 +81,9 @@ const MELDEWEG_LABEL = Object.fromEntries(
  * Quelle eines Eintrags: „von · Meldeweg". Fehlt `von`, steht der Erfasser samt Funktions-Snapshot
  * da („Vitt · S2"). Ein fehlender Meldeweg fällt weg. Rein.
  */
-export function stromQuelle(e: EtbEintragAnzeige): string {
-  const von = e.von?.trim() || verfasserText(e);
-  return [von, e.meldeweg ? MELDEWEG_LABEL[e.meldeweg] : null].filter(Boolean).join(' · ');
+export function stromQuelle(e: EtbEintragAnzeige, trenner = ' · '): string {
+  const von = e.von?.trim() || verfasserText(e, trenner);
+  return [von, e.meldeweg ? MELDEWEG_LABEL[e.meldeweg] : null].filter(Boolean).join(trenner);
 }
 
 /**
