@@ -74,6 +74,25 @@
   }
 }
 
+/* Am queren Handy kürzt auch der verlinkte Einsatzname (Detailseiten: „Einsätze › Einsatz ›
+   Unfallhilfsstellen › Name“). Ungekürzt lief der Pfad unter den Titel (nj8658vv,
+   `e2e/handy-ueberlauf.spec.ts`). Gekürzt wird im Link, nicht am Eintrag: So bleibt seine
+   Trefffläche ganz. Der Einsatz ist das dritte Kind, antd zählt die Trenner mit. */
+@media (min-width: 768px) and (max-height: 499.98px) {
+  .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child):has(a) {
+    flex-shrink: 1;
+    min-width: min(max-content, 6em);
+  }
+  :root .lfh-seitenkopf__pfad .ant-breadcrumb ol > li:nth-child(3):not(:last-child) a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    word-break: break-all;
+  }
+}
+
 /* Meta und Datenstand auf schmalem Schirm auf eigener Zeile (LFH-373, gemessen bei 390 px).
    In der Titelzeile schob die spät eintreffende Meta („8 Einträge") den Stand in eine neue
    Zeile, und alles darunter rückte 22 px. Die eigene Zeile hält der unsichtbare Platzhalter
@@ -210,4 +229,170 @@
     align-items: center;
     min-height: var(--lfh-titelzeile, auto);
   }
+}
+
+/* ── Am Handy im neuen Rahmen (`EinsatzSeite.tsx`, `handyKopf`; nj8658vv) ────────────────────────
+   Name und Bereich stehen in der Ortszeile. Hier steht eine Zeile, die nie umbricht; auf einer Akte
+   darüber Rückweg und Name. */
+.lfh-handykopf > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.lfh-handykopf__zeile {
+  display: flex;
+  align-items: center;
+}
+
+/* Eine Textzeile hoch. Was nicht passt, bricht in eine zweite und ist dort verborgen: So fällt immer ein
+   ganzer Teil weg. Es weichen erst die hinteren Teile (`rest`), dann der Stand, dann der erste Teil,
+   zuletzt rollt die Segmentleiste. Die Faktoren liegen so weit auseinander, weil jeder Teil auch um
+   einen Bruchteil schrumpft und dann schon wegfiele. */
+.lfh-handykopf .lfh-seitenkopf__meta {
+  display: flex;
+  flex: 1 100000 auto;
+  min-width: 0;
+}
+
+.lfh-handykopf__teil,
+.lfh-handykopf__rest {
+  min-width: 0;
+  height: 22px;
+  overflow: hidden;
+  line-height: 22px;
+  white-space: normal;
+}
+
+.lfh-handykopf__teil {
+  flex: 0 1 auto;
+}
+
+.lfh-handykopf__rest {
+  flex: 1 1 0;
+  width: 0;
+}
+
+.lfh-handykopf__stand {
+  flex-shrink: 10000000000;
+}
+
+/* Die leere Stelle davor lässt auch einen einzelnen Teil ganz umbrechen, statt ihn anzuschneiden. */
+.lfh-handykopf__teil::before,
+.lfh-handykopf__rest::before {
+  display: inline-block;
+  content: '';
+}
+
+.lfh-handykopf__teil > *,
+.lfh-handykopf__rest > * {
+  display: inline-block;
+  max-width: 60vw;
+  overflow: hidden;
+  vertical-align: top;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die Lücke gehört zum Teil und fällt mit ihm weg: Zwischen leeren Plätzen nähme sie den Tasten Breite. */
+.lfh-handykopf__teil:not(:last-child) > *,
+.lfh-handykopf__rest > :last-child {
+  margin-inline-end: var(--lfh-handykopf-luecke);
+}
+
+.lfh-handykopf__teil:has(+ .lfh-handykopf__rest:not(:empty)) > * {
+  margin-inline-end: var(--lfh-luft-1);
+}
+
+/* Ein Teil, der mit seinem Komma beginnt, schließt an den davor an. */
+.lfh-handykopf__teil:has(+ .lfh-handykopf__rest > .lfh-handykopf__folge:first-child) > * {
+  margin-inline-end: 0;
+}
+
+/* Tasten weichen nie, auch nicht um einen Bruchteil. Manche Seite reicht ihre eigene Reihe herein, die
+   sonst umbräche. */
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'],
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'] > * {
+  flex: none;
+}
+
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'] > * {
+  flex-wrap: nowrap !important;
+}
+
+/* Eine Segmentleiste rollt dagegen, wenn der Platz nicht reicht. */
+.lfh-handykopf [data-lfh='seitenkopf-aktionen']:has([data-lfh='segmentleiste']),
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'] > :has(> [data-lfh='segmentleiste']) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'] [data-lfh='segmentleiste'] {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.lfh-handykopf [data-lfh='seitenkopf-aktionen'] button {
+  flex: none;
+}
+
+/* Der Name einer Akte in einer Zeile: Der Text kürzt, Marken und Status dahinter bleiben ganz. */
+.lfh-handykopf > h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lfh-handykopf > h1 > * {
+  flex-wrap: nowrap !important;
+}
+
+.lfh-handykopf > h1 > * > * {
+  flex: none;
+}
+
+.lfh-handykopf > h1 > * > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quer ist Breite da: Rückweg, Name und Zeile stehen nebeneinander. */
+@media (min-width: 576px) {
+  .lfh-handykopf {
+    flex-wrap: nowrap !important;
+  }
+  .lfh-handykopf > * {
+    flex: 0 1 auto;
+    margin-inline-end: var(--lfh-handykopf-luecke) !important;
+  }
+  .lfh-handykopf > .lfh-seitenkopf__pfad {
+    flex: none;
+    max-width: none;
+  }
+  /* So weicht der Name erst nach Meta und Stand, und die Tasten behalten ihren Platz. */
+  .lfh-handykopf > .lfh-handykopf__zeile {
+    display: contents;
+  }
+}
+
+/* Der Rückweg allein, wie `lfh-ortspfad--einsatz` unter `md`, aber auch quer. Eine Regel für beide geht
+   nicht: Eine Medienabfrage lässt sich nicht mit einer Klasse verknüpfen. */
+.lfh-ortspfad--rueckweg:not(:has(.ant-breadcrumb ol > li:nth-child(n + 5):not(:last-child) a)) {
+  display: none;
+}
+
+.lfh-ortspfad--rueckweg
+  .ant-breadcrumb
+  ol
+  > li:not(:nth-child(n + 5):not(:last-child):has(a):not(:has(~ li:not(:last-child) a))) {
+  display: none;
+}
+
+.lfh-ortspfad--rueckweg .ant-breadcrumb ol > li a::before {
+  content: '‹';
+  content: '‹' / '';
+  margin-inline-end: var(--lfh-luft-1);
 }

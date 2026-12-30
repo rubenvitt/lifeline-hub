@@ -17,6 +17,7 @@
  * Spalte und die Marken eines Blocks stehen in einer eigenen Zeile darunter. Unter `md` (Handy)
  * dazu sechs schmale Spalten mit kurzen Köpfen.
  */
+import { useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { useId, useRef, type CSSProperties } from 'react';
 import type { AnzeigeKonventionen } from '../anzeige/format';
 import { datum, stunde } from '../anzeige/zeitDarstellung';
@@ -128,6 +129,7 @@ function windText(block: VorhersageBlock): string {
 }
 
 export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal }: Props) {
+  const isRuhig = useRuhigeGestalt();
   const { token, rollen } = useRollen();
   /** Vorsatz der Zeilenkopf-Kennungen: zwei Tabellen auf einer Seite teilen keine. */
   const kennung = useId();
@@ -315,7 +317,10 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
                 {kopf('Temperatur', '°C', { width: 104 })}
                 {kopf('Regen', 'mm in 3 h', { textAlign: 'left' })}
                 {kopf('Wahrsch.', '%', { width: 88 }, WAHRSCHEINLICHKEIT)}
-                {kopf('Wind', 'aus · km/h', { textAlign: 'left', width: 104 })}
+                {kopf('Wind', isRuhig ? 'aus, km/h' : 'aus · km/h', {
+                  textAlign: 'left',
+                  width: 104,
+                })}
                 {kopf('Böen', 'km/h, stärkste', { textAlign: 'left' })}
                 {!markenDarunter &&
                   kopf('Warnkriterium', null, { textAlign: 'left', width: MARKEN_SPALTE })}
@@ -382,7 +387,7 @@ export default function VorhersageTabelle({ bloecke, summe, jetzt, konv, schmal 
                     >
                       {zahlText(boe.kmh, 0)}
                     </span>
-                    {' · '}
+                    {isRuhig ? ' um ' : ' · '}
                     {blockZeit(boe.block, konv)}
                   </>
                 ) : (

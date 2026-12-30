@@ -1,5 +1,6 @@
 import type { Person } from '../api/types';
 import { monoStil, schriftStil, useRollen } from '../components/instrument';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { sichtung } from '../theme/statusFarben';
 import { sichtungsfarben } from '../theme/tokens';
 import {
@@ -19,7 +20,9 @@ import {
  * 0 — eine fehlende Kategorie läse sich als „nicht erhoben“; „unverletzt“ und „ohne Sichtung“ nur,
  * wenn es sie gibt. Die Summe heißt „gesamt“, nicht „erfasst“: „erfasst“ ist ein Personenstatus.
  *
- * Bricht um, statt waagerecht zu rollen: eine verdeckte Zahl wäre eine fehlende Lagezahl.
+ * Bricht um, statt waagerecht zu rollen: eine verdeckte Zahl wäre eine fehlende Lagezahl. Am Handy
+ * im neuen Rahmen rollt sie (nj8658vv), sichtbar angeschnitten: Dort zählt die erste Person im Bild
+ * mehr, und SK I steht vorn; die Summe, die auch der Seitenkopf nennt, steht zuletzt.
  */
 
 const IMMER: readonly SichtungsbildSchluessel[] = ['sk1', 'sk2', 'sk3', 'sk4', 'tot'];
@@ -37,31 +40,40 @@ export default function Sichtungszeile({
   ohneAbstand?: boolean;
 }) {
   const { token, rollen } = useRollen();
+  const isZeile = useHandyRahmen() !== null;
   // Abgeschlossene zählen nicht (LLH-1332): die Zeile ist die Lage der Versorgung.
   const bild = sichtungsbild(ohneAbgeschlossene(alle));
   const kategorien = SICHTUNGSBILD_REIHE.filter((k) => IMMER.includes(k) || bild.je[k] > 0);
+  const summe = (
+    <li key="summe" data-sichtung-summe="">
+      <span style={{ ...monoStil('monoGross', 500), color: rollen.text }}>{bild.gesamt}</span>{' '}
+      gesamt
+    </li>
+  );
   return (
     <ul
       aria-label="Sichtungszahlen"
       data-lfh="sichtungszeile"
+      className={isZeile ? 'lfh-zahlenzeile' : undefined}
       style={{
         listStyle: 'none',
         margin: 0,
         marginBottom: ohneAbstand ? 0 : token.marginSM,
         padding: 0,
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: token.margin,
-        rowGap: token.marginXXS,
+        ...(isZeile
+          ? { columnGap: token.marginSM }
+          : {
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: token.margin,
+              rowGap: token.marginXXS,
+            }),
         ...schriftStil('textKlein'),
         color: rollen.text2,
       }}
     >
-      <li data-sichtung-summe="">
-        <span style={{ ...monoStil('monoGross', 500), color: rollen.text }}>{bild.gesamt}</span>{' '}
-        gesamt
-      </li>
+      {!isZeile && summe}
       {kategorien.map((k) => {
         const farbe = k === 'ohne' ? null : sichtung[k].farbe;
         return (
@@ -87,6 +99,7 @@ export default function Sichtungszeile({
           </li>
         );
       })}
+      {isZeile && summe}
     </ul>
   );
 }

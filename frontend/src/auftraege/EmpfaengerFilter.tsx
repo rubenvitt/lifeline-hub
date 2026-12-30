@@ -63,6 +63,20 @@ export function parseEmpfaengerFilter(filter: string | undefined): {
   return {};
 }
 
+/** Der Name des gefilterten Empfängers; `undefined`, solange er unbekannt ist. */
+export function empfaengerFilterName(
+  filter: string | undefined,
+  abschnitte: readonly FilterZiel[],
+  einheiten: readonly FilterZiel[],
+): string | undefined {
+  const { abschnittId, einheitId } = parseEmpfaengerFilter(filter);
+  return (
+    abschnittId != null
+      ? abschnitte.find((a) => a.id === abschnittId)
+      : einheiten.find((e) => e.id === einheitId)
+  )?.name;
+}
+
 /**
  * Ob ein Empfänger der Liste das Filterziel nennt, genau wie der Server bei den Aufträgen: der
  * Abschnitt selbst, ohne Unterabschnitte. Ohne Filter trifft alles, auch eine leere Liste.

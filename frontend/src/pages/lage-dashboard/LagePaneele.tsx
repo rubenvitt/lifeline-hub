@@ -1,3 +1,4 @@
+import { Kette } from '../../components/instrument/kette';
 import { Button } from 'antd';
 /**
  * Die drei Paneele des Lage-Dashboards: Gefahrenmatrix · Sichtung · Jüngste ETB-Einträge (im Code
@@ -26,6 +27,7 @@ import {
   Stapel,
   Textstufe,
   useRollen,
+  useTrenner,
 } from '../../components/instrument';
 import type { LiveVerbindungsStatus } from '../../live/liveVerbindung';
 import {
@@ -114,7 +116,7 @@ export function GefahrenmatrixPaneel({
             data-lfh="gefahren-beurteilung"
             style={{ ...schriftStil('textKlein'), color: rollen.achtungText }}
           >
-            {beurteilung}
+            <Kette>{beurteilung}</Kette>
           </span>
         ) : undefined
       }
@@ -297,6 +299,7 @@ export function MeldungsstromPaneel({
   onErfassen: () => void;
 }) {
   const { rollen } = useRollen();
+  const trenner = useTrenner();
   // Ohne Netz oder Server ist der Strom tot, auch wenn die EventSource das noch nicht gemeldet hat:
   // eine offene Leitung erfährt den Netzverlust erst spät, der Browser früher (LLH-1752).
   const ohneVerbindung = useOhneVerbindung();
@@ -355,7 +358,7 @@ export function MeldungsstromPaneel({
           // liest man im Strom die falsche Fassung als gültig.
           meta={
             <BerichtigtMarke einsatzId={einsatzId} eintrag={e}>
-              {stromQuelle(e)}
+              {stromQuelle(e, trenner)}
             </BerichtigtMarke>
           }
         >

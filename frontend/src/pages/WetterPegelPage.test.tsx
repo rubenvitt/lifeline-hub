@@ -6,6 +6,7 @@ import { App as AntApp } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { server } from '../test/server';
+import { stilBisher, stilNeu } from '../test/randkante';
 import { setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import { AuthProvider } from '../auth/AuthContext';
@@ -388,7 +389,10 @@ describe('WetterPegelPage (LFH-633)', () => {
       expect(within(zeile).getByText(/veraltet/)).toBeInTheDocument();
       expect(within(zeile).getByText('6,84')).toBeInTheDocument();
       // Die Kante ist der zweite Kanal neben dem Wort — der Ton allein belegt sie nicht.
-      expect(zeile.style.boxShadow).toMatch(/^rgba?\([^)]*\) 3px 0px inset$/);
+      expect(stilBisher(zeile, 'boxShadow')).toMatch(/^inset 3px 0 0 0 /);
+      // Im neuen Einsatzrahmen steht statt der Kante das Zeichen am Wort.
+      expect(stilNeu(zeile, 'boxShadow')).toBe('0 0 0 0 transparent');
+      expect(zeile.querySelector('[data-statt-kante="achtung"]')).not.toBeNull();
     });
 
     it('eine frische Messung trägt keine Kante (Gegenstück)', async () => {

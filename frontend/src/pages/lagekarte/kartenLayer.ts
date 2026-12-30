@@ -198,6 +198,16 @@ export function sorgeFuerAbschnittLayer(map: MapLibreMap, daten: FlaechenFeature
   }
 }
 
+/**
+ * Satz der Zonenbeschriftung: Großbuchstaben, im neuen Einsatzrahmen gemischt. MapLibre liest kein
+ * CSS, also wird der Schalter aus `theme/randkante.ts` hier gelesen.
+ */
+function zonenSatz(map: MapLibreMap) {
+  const isGemischt =
+    getComputedStyle(map.getContainer()).getPropertyValue('--lfh-versal').trim() === 'none';
+  return isGemischt ? {} : { 'text-transform': 'uppercase' as const, 'text-letter-spacing': 0.06 };
+}
+
 /** Idempotent: Source + fill/line/label-Layer für Zonen (datengetriebenes Paint; Style-Wechsel entfernt sie). */
 export function sorgeFuerZonenLayer(map: MapLibreMap, daten: ZonenFeatureCollection) {
   if (!map.getSource('zonen')) {
@@ -251,8 +261,7 @@ export function sorgeFuerZonenLayer(map: MapLibreMap, daten: ZonenFeatureCollect
       layout: {
         'text-field': ['get', 'label'],
         'text-size': 10,
-        'text-transform': 'uppercase',
-        'text-letter-spacing': 0.06,
+        ...zonenSatz(map),
         ...(schrift ? { 'text-font': schrift } : {}),
         'symbol-placement': 'point',
         'icon-image': ['get', 'plakette'],

@@ -1,3 +1,4 @@
+import { useTrenner } from '../components/instrument/kette';
 import { Alert, App, Breadcrumb, Button, Form, Modal, Space, Typography, theme } from 'antd';
 import { Select } from '../components/Select';
 import { BemerkungZelle } from '../components/BemerkungZelle';
@@ -101,6 +102,7 @@ import { besatzungsUrteil } from '../theme/statusFarben';
 import { menueSpaltenBreite } from '../components/menueSpalte';
 import { useDichte } from '../theme/ThemeModeProvider';
 import { useViewport } from '../components/useViewport';
+import { GesetzteWahlen } from '../components/FilterBereich';
 import FilterKnopf from '../components/FilterKnopf';
 import DemoMarke from '../components/DemoMarke';
 import FahrzeugeDisponierenModal from '../kraefte/FahrzeugeDisponierenModal';
@@ -113,7 +115,8 @@ import {
   useWechselNachRueckfrage,
 } from '../components/offeneBearbeitung';
 import { useFahrzeugStatusWechsel } from '../kraefte/useFahrzeugStatusWechsel';
-import { modulName } from '../einsatz/modulRegistry';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
+import { istSprungGesperrt, modulName } from '../einsatz/modulRegistry';
 import {
   abschnittDerEinheit,
   besatzungsStaerke,
@@ -140,6 +143,8 @@ import { useNewGesture } from './einsatzabschnitte/useNewGesture';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { Status } from '../components/instrument/Status';
 import { Marke } from '../components/instrument/Marke';
+import { staerkeText } from '../anzeige/staerke';
+import { verdichte } from '../kraefte/kraeftebild';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 
 /**
@@ -163,6 +168,7 @@ function BesatzungsStaerkeBadge({
   erfassen?: { name: string; onOeffnen: () => void };
 }) {
   const { token } = theme.useToken();
+  const trenner = useTrenner();
   const ist = besatzungsStaerke(crew);
   const urteil = besatzungsUrteilVon(crew.length, ist, soll);
   const etikett = <Status darstellung={besatzungsUrteil[urteil]} />;
@@ -197,7 +203,7 @@ function BesatzungsStaerkeBadge({
             </span>
           </>
         )}
-        {urteil !== 'nicht_erfasst' && soll && ' · '}
+        {urteil !== 'nicht_erfasst' && soll && trenner}
         {soll && (
           <>
             Soll{' '}
@@ -615,9 +621,13 @@ function FahrzeugeInhalt() {
   } | null>(null);
   const [form] = Form.useForm<AdhocEingabe>();
   const { istSchmal } = useViewport();
+  const handy = useHandyRahmen();
   // Am Handschirm hinter „Filter (n)“ (LLH-1786); der Zustand offen/zu ist flüchtig.
   const [filterOffen, setFilterOffen] = useState(false);
   const [listenFilterZahl, setListenFilterZahl] = useState(0);
+  /** Im neuen Rahmen auch quer: Drehen behält die offenen Wahlen, und es bleibt bei einer Taste. */
+  const hasFilterKnopf = istSchmal || handy !== null;
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
   /** Ein Wechsel hängt die Liste samt offener Angabe aus: mit Änderung erst die Rückfrage. */
   const nachRueckfrage = useWechselNachRueckfrage();
   // Die Ansicht ist Zustand der Adresse (LLH-1826): sie überlebt Weg und Zurück, ein anderer Einsatz
@@ -1469,7 +1479,7 @@ function FahrzeugeInhalt() {
         <Verdichtungszeile
           einsatzId={einsatzId}
           pfad={kraefteuebersichtPfad(einsatzId)}
-          form="meta"
+          form={handy ? 'kurz' : 'meta'}
           fahrzeugzahl={false}
           // Am Handschirm nennen die Gruppenköpfe der Karten die Aufteilung (LLH-1786).
           aufteilung={!istSchmal}
@@ -1488,38 +1498,57 @@ function FahrzeugeInhalt() {
       // Der Kopf ÖFFNET nur (LFH-983): disponiert wird im Dialog, nie schon beim Auswählen.
       weitere={{
         name: 'Weitere Aktionen zu den Fahrzeugen',
-        eintraege:
-          darfSchreiben && istSchmal
+        eintraege: [
+          ...(darfSchreiben && istSchmal
             ? [{ key: 'adhoc', label: 'Ad-hoc-Fahrzeug', onWahl: () => setAdhocOffen(true) }]
-            : [],
+            : []),
+          // Der Weg aus der Verdichtung, samt Stärke: Neben Zahl, Stand und Filter hat sie bei 360 px
+          // keinen Platz.
+          ...(handy && !istSprungGesperrt('kraefteuebersicht', freigabenQuery.data)
+            ? [
+                {
+                  key: 'kraefte',
+                  label: personalQuery.data
+                    ? `${modulName('kraefteuebersicht')} · Stärke ${staerkeText(verdichte(personalQuery.data, [], []).staerke)}`
+                    : modulName('kraefteuebersicht'),
+                  onWahl: () => void navigate(kraefteuebersichtPfad(einsatzId)),
+                },
+              ]
+            : []),
+        ],
       }}
-      aktionen={
+      haupt={
+        darfSchreiben && (
+          <Button type="primary" onClick={() => setDisponierenOffen(true)}>
+            Fahrzeuge disponieren
+          </Button>
+        )
+      }
+      aktionen={(haupt) => (
         <>
           {/* Der Umschalter steht auch ohne Schreibrecht: lesen kann jeder beide Ansichten. Am
               Handschirm hinter „Filter (n)“ (LLH-1786, Change `z137bgm5-seitenkopf-einzeilig`
               D5), samt Sortierung und Status der Liste. */}
-          {istSchmal ? (
+          {hasFilterKnopf ? (
             <FilterKnopf
+              ref={filterKnopfRef}
               offen={filterOffen}
               onWechsel={setFilterOffen}
-              zahl={Number(ansicht !== 'liste') + (ansicht === 'liste' ? listenFilterZahl : 0)}
+              // Im neuen Rahmen zählt nur, was Fahrzeuge verbirgt; das Tableau zeigt alle.
+              zahl={ansicht === 'liste' ? listenFilterZahl : Number(handy === null)}
               steuert={FILTERFLAECHE_ID}
             />
           ) : (
             ansichtWahl
           )}
-          {darfSchreiben && (
-            <>
-              <Button type="primary" onClick={() => setDisponierenOffen(true)}>
-                Fahrzeuge disponieren
-              </Button>
-              {/* Am Handschirm steht genau eine Erfassung sichtbar (`frontend/AGENTS.md`,
-                  „Nebenwege im Kopf“); die zweite geht hinter „Weitere“ (LLH-1786). */}
-              {!istSchmal && <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Fahrzeug</Button>}
-            </>
+          {haupt}
+          {/* Am Handschirm steht genau eine Erfassung sichtbar (`frontend/AGENTS.md`,
+              „Nebenwege im Kopf“); die zweite geht hinter „Weitere“ (LLH-1786). */}
+          {darfSchreiben && !istSchmal && (
+            <Button onClick={() => setAdhocOffen(true)}>Ad-hoc-Fahrzeug</Button>
           )}
         </>
-      }
+      )}
       hinweis={
         nurAnsicht ||
         rueckgaengigFehler != null ||
@@ -1590,10 +1619,22 @@ function FahrzeugeInhalt() {
             />
           )}
           <DeeplinkHinweis lage={deeplinkHinweis} sache="Fahrzeug" />
-          {istSchmal && filterOffen && (
+          {hasFilterKnopf && filterOffen && (
             <div id={FILTERFLAECHE_ID} style={{ marginBlockEnd: token.marginSM }}>
               {ansichtWahl}
             </div>
+          )}
+          {handy !== null && ansicht === 'tableau' && (
+            <GesetzteWahlen
+              gesetzt={[
+                {
+                  text: `Ansicht: ${ANSICHT_OPTIONEN.find((o) => o.wert === ansicht)!.label}`,
+                  onAufheben: () => setzeAnsicht('liste'),
+                  isEinschraenkung: false,
+                },
+              ]}
+              knopfRef={filterKnopfRef}
+            />
           )}
           {leerGeladen && ansicht === 'tableau' ? (
             // Das leere Tableau zeigt dieselbe Startfläche wie die Liste (LLH-2640).
@@ -1626,7 +1667,8 @@ function FahrzeugeInhalt() {
             />
           ) : (
             <Datensicht
-              wahlenVerborgen={istSchmal && !filterOffen}
+              wahlenVerborgen={hasFilterKnopf && !filterOffen}
+              filterKnopfRef={filterKnopfRef}
               onFilterZahl={setListenFilterZahl}
               bezeichnung="Fahrzeuge im Einsatz"
               spalten={spalten}

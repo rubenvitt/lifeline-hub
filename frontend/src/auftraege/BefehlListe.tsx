@@ -1,4 +1,5 @@
 import { IconDokument, IconPlus } from '../icons';
+import HauptPlatz from '../components/HauptPlatz';
 import { SeitenAnfang } from '../components/SeitenAnfang';
 import { Button, Form, Input } from 'antd';
 import { Select } from '../components/Select';
@@ -25,7 +26,13 @@ import { FELD_KLASSE, Feld, Segmentleiste, useRollen } from '../components/instr
 import BefehlListenKarte from './BefehlListenKarte';
 import BefehlDetail from './BefehlDetail';
 import { befehlSchemaLabel } from './befehlTexte';
-import EmpfaengerFilter, { istEmpfaengerFilter, matchesEmpfaenger } from './EmpfaengerFilter';
+import EmpfaengerFilter, {
+  empfaengerFilterName,
+  istEmpfaengerFilter,
+  matchesEmpfaenger,
+} from './EmpfaengerFilter';
+import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { pflicht } from '../components/pflichtRegel';
 
 /**
@@ -65,10 +72,13 @@ const befehlSchluessel = (b: BefehlKopf) => b.id;
 export default function BefehlListe({
   einsatzId,
   darfSchreiben,
+  isSichtbar = true,
   rechteGrund = null,
 }: {
   einsatzId: number;
   darfSchreiben: boolean;
+  /** Der Reiter bleibt verborgen montiert: Unten am Handy steht nur die Taste des sichtbaren. */
+  isSichtbar?: boolean;
   /** Warum nicht geschrieben werden darf; steht an der gesperrten Startfläche (LLH-2640). */
   rechteGrund?: string | null;
 }) {
@@ -192,11 +202,52 @@ export default function BefehlListe({
     select(null);
   };
   const { token } = useRollen();
+  const isHandy = useHandyRahmen() !== null;
+  const abschnitte = (abschnitteQuery.data ?? []).map((a) => ({ id: a.id, name: a.name }));
+  const einheiten = (einheitenQuery.data ?? []).map((e) => ({ id: e.id, name: e.name }));
+
+  const statusWahl = (
+    <Segmentleiste
+      beschriftung="Status"
+      wert={aktivesSegment}
+      onWechsel={changeSegment}
+      optionen={[
+        {
+          wert: 'entwurf',
+          label: segmentLabel(
+            'Entwürfe',
+            befehleQuery.isSuccess ? gefunden.filter((b) => b.status === 'entwurf').length : null,
+          ),
+        },
+        {
+          wert: 'freigegeben',
+          label: segmentLabel(
+            'Freigegeben',
+            befehleQuery.isSuccess
+              ? gefunden.filter((b) => b.status === 'freigegeben').length
+              : null,
+          ),
+        },
+      ]}
+    />
+  );
+  const gesetzt: GesetzteWahl[] = [];
+  if (abgeleitet !== null && aktivesSegment !== abgeleitet)
+    gesetzt.push({
+      text: `Status: ${aktivesSegment === 'entwurf' ? 'Entwürfe' : 'Freigegeben'}`,
+      onAufheben: () => changeSegment(abgeleitet),
+    });
+  if (empfFilter)
+    gesetzt.push({
+      text: `Empfänger: ${empfaengerFilterName(empfFilter, abschnitte, einheiten) ?? 'gewählt'}`,
+      onAufheben: () => setEmpfFilter(undefined),
+    });
 
   return (
     <div>
       <Bereichskopf
         titel="Befehle"
+        isEng={isHandy}
         meta={
           // Vor der ersten Lieferung keine Menge (wie bei den Aufträgen).
           // Leer keine Nullen: die Startfläche sagt, dass es keinen Befehl gibt (LLH-2640).
@@ -210,18 +261,38 @@ export default function BefehlListe({
             // `aria-label` ist PFLICHT: antds Icon schiebt `aria-label="plus"` in den berechneten Namen,
             // sonst hieße der Knopf „plus Befehl entwerfen". „Entwerfen", nicht „erteilen": der
             // Knopf legt einen Entwurf an, erteilt ist der Befehl erst mit der Freigabe (LFH-972).
-            <Button
-              type="primary"
-              icon={<IconPlus />}
-              aria-label="Befehl entwerfen"
-              onClick={() => setAnlegenOffen(true)}
-            >
-              Befehl entwerfen
-            </Button>
+            <HauptPlatz isSichtbar={isSichtbar}>
+              <Button
+                type="primary"
+                icon={<IconPlus />}
+                aria-label="Befehl entwerfen"
+                onClick={() => setAnlegenOffen(true)}
+              >
+                Befehl entwerfen
+              </Button>
+            </HauptPlatz>
           )
         }
       />
-      <div
+      <FilterBereich
+        name="Befehle filtern"
+        gesetzt={gesetzt}
+        onSucheLeeren={suche.trim() === '' ? undefined : () => setSuche('')}
+        davor={!isHandy && statusWahl}
+        suche={
+          <div
+            className={FELD_KLASSE}
+            style={{ width: '100%', maxWidth: 'var(--lfh-feld-mittel)' }}
+          >
+            <Input
+              allowClear
+              aria-label="Befehle durchsuchen"
+              placeholder="Titel oder Schema"
+              value={suche}
+              onChange={(e) => setSuche(e.target.value)}
+            />
+          </div>
+        }
         data-lfh="befehle-filter"
         style={{
           display: 'flex',
@@ -231,47 +302,14 @@ export default function BefehlListe({
           alignItems: 'center',
         }}
       >
-        <Segmentleiste
-          beschriftung="Status"
-          wert={aktivesSegment}
-          onWechsel={changeSegment}
-          optionen={[
-            {
-              wert: 'entwurf',
-              label: segmentLabel(
-                'Entwürfe',
-                befehleQuery.isSuccess
-                  ? gefunden.filter((b) => b.status === 'entwurf').length
-                  : null,
-              ),
-            },
-            {
-              wert: 'freigegeben',
-              label: segmentLabel(
-                'Freigegeben',
-                befehleQuery.isSuccess
-                  ? gefunden.filter((b) => b.status === 'freigegeben').length
-                  : null,
-              ),
-            },
-          ]}
-        />
-        <div className={FELD_KLASSE} style={{ width: '100%', maxWidth: 'var(--lfh-feld-mittel)' }}>
-          <Input
-            allowClear
-            aria-label="Befehle durchsuchen"
-            placeholder="Titel oder Schema"
-            value={suche}
-            onChange={(e) => setSuche(e.target.value)}
-          />
-        </div>
+        {isHandy && statusWahl}
         <EmpfaengerFilter
-          abschnitte={(abschnitteQuery.data ?? []).map((a) => ({ id: a.id, name: a.name }))}
-          einheiten={(einheitenQuery.data ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          abschnitte={abschnitte}
+          einheiten={einheiten}
           value={empfFilter}
           onChange={setEmpfFilter}
         />
-      </div>
+      </FilterBereich>
 
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Befehl" />
       <ListeDetail<BefehlKopf>

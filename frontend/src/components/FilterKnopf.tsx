@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import type { Ref } from 'react';
 
 /**
  * Wortlaut des Filterknopfs: „Filter“ ohne Wahl, sonst „Filter (n)“ — wie im ETB (LFH-955). Rein.
@@ -20,16 +21,19 @@ export default function FilterKnopf({
   onWechsel,
   zahl,
   steuert,
+  ref,
 }: {
   offen: boolean;
   onWechsel: (offen: boolean) => void;
   zahl: number;
   /** `id` der Wahlfläche, die der Knopf auf- und zuklappt (`aria-controls`). */
   steuert: string;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     // `aria-controls` nur offen: zu steht die Wahlfläche nicht im Baum.
     <Button
+      ref={ref}
       aria-expanded={offen}
       aria-controls={offen ? steuert : undefined}
       onClick={() => onWechsel(!offen)}

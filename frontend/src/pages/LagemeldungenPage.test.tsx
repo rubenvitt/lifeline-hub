@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Fragment } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { Link, MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import LagemeldungenPage from './LagemeldungenPage';
 import type { LageMeldung } from '../api/types';
 import { alsOrtszeit } from '../anzeige/zeitEingabe';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import { freigabenFixture } from '../test/fixtures';
@@ -90,7 +92,9 @@ function Adresse() {
 function renderPage(
   pfad = '/einsaetze/1/lagemeldungen',
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  isHandyRahmen = false,
 ) {
+  const Rahmen = isHandyRahmen ? HandyRahmen : Fragment;
   return render(
     <QueryClientProvider client={client}>
       <AntApp>
@@ -100,7 +104,9 @@ function renderPage(
               path="/einsaetze/:id/lagemeldungen"
               element={
                 <>
-                  <LagemeldungenPage />
+                  <Rahmen>
+                    <LagemeldungenPage />
+                  </Rahmen>
                   <Adresse />
                 </>
               }
@@ -1105,5 +1111,51 @@ describe('Sprung auf eine Lagemeldung (LLH-2429)', () => {
     expect(await screen.findByText('Lagemeldung #99 gibt es nicht (mehr)')).toBeInTheDocument();
     expect(zeileVon('Brücke gesperrt')).not.toHaveClass('zeile-hervorgehoben');
     await vi.waitFor(() => expect(adresse()).toBe(''));
+  });
+
+  describe('am Handy im neuen Rahmen', () => {
+    const amHandy = (pfad?: string) => renderPage(pfad, undefined, true);
+    const filter = () => screen.getByRole('button', { name: /^Filter( \(\d+\))?$/ });
+
+    it('zeigt die Suche und eine Taste „Filter“, die Wahlen erst nach dem Druck', async () => {
+      amHandy();
+      expect(await screen.findByRole('searchbox')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Filter( \(\d+\))?$/ })).toHaveLength(1);
+      expect(filter()).toHaveAccessibleName('Filter');
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Zeitraum/ })).toBeNull();
+      await userEvent.click(filter());
+      expect(screen.getByRole('combobox', { name: 'Ort' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Herkunft' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Zeitraum/ })).toBeInTheDocument();
+      expect(screen.getByRole('search', { name: 'Lagemeldungen filtern' })).toBeInTheDocument();
+    });
+
+    it('nennt Ort, Herkunft und Zeitraum als Text und hebt sie einzeln und zusammen auf', async () => {
+      amHandy(
+        '/einsaetze/1/lagemeldungen?ort=mit&herkunft=geraet&von=2026-05-01%2008:00:00&q=Deich',
+      );
+      await screen.findByRole('searchbox');
+      expect(filter()).toHaveAccessibleName('Filter (3)');
+      const gesetzt = screen.getByRole('group', { name: 'Gesetzte Filter' });
+      expect(gesetzt).toHaveTextContent('Ort: Mit Koordinaten');
+      expect(gesetzt).toHaveTextContent('Herkunft: Gerät');
+      await userEvent.click(
+        within(gesetzt).getByRole('button', { name: /^Zeitraum: .* aufheben$/ }),
+      );
+      expect(screen.getByTestId('adresse')).not.toHaveTextContent('von=');
+      expect(screen.getByTestId('adresse')).toHaveTextContent('ort=mit');
+      await userEvent.click(within(gesetzt).getByRole('button', { name: 'Alle aufheben' }));
+      expect(screen.getByTestId('adresse')).toHaveTextContent(/^$/);
+      expect(screen.getByRole('searchbox')).toHaveValue('');
+    });
+
+    it('trägt „Alle als gesehen markieren“ im Kopf statt in einer eigenen Zeile', async () => {
+      ladeEinsatz.mockResolvedValue(einsatz('fuehrungspersonal'));
+      listeLageMeldungen.mockResolvedValue([lage({ is_neu: true })]);
+      amHandy();
+      const taste = await screen.findByRole('button', { name: 'Alle als gesehen markieren' });
+      expect(taste.closest('[data-lfh="seitenkopf-aktionen"]')).not.toBeNull();
+    });
   });
 });

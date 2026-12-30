@@ -12,6 +12,7 @@ import {
 import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
 import { listeDokumente } from '../api/dokumente';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import {
   darfErfassungBeantragen,
@@ -81,8 +82,14 @@ import {
 } from '../etb/buchstandDerListe';
 import { istUngelesen, lesemarkeImFenster } from '../etb/lesemarkeModell';
 import { Select } from '../components/Select';
-import EtbFilterleiste, { type LeistenFilter } from '../etb/EtbFilterleiste';
+import EtbFilterleiste, { EtbVolltext, type LeistenFilter } from '../etb/EtbFilterleiste';
+import FilterBereich, {
+  GesetzteWahlen,
+  countEinschraenkungen,
+  type GesetzteWahl,
+} from '../components/FilterBereich';
 import ZeitraumWahl from '../anzeige/ZeitraumWahl';
+import { zeitraumBeschriftung } from '../anzeige/zeitfenster';
 import { filterMerkmale } from '../etb/filterMerkmale';
 import { serverJetzt } from '../offline/serveruhr';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
@@ -265,10 +272,13 @@ export default function EtbPage() {
    */
   function filterAendern(teil: Partial<EtbFilterWerte>) {
     const vorher = etbFilterPfad(einsatzId, filterRef.current);
-    const neu = etbFilterPfad(einsatzId, filterZusammenfuehren(filterRef.current, teil));
+    const naechster = filterZusammenfuehren(filterRef.current, teil);
+    const neu = etbFilterPfad(einsatzId, naechster);
     // Keine Navigation ohne Änderung: die Marke bliebe sonst stehen und schluckte die nächste
     // fremde Änderung.
     if (neu === vorher) return;
+    // Sofort, nicht erst mit der Navigation: „Alle aufheben“ ändert mehrere Merkmale nacheinander.
+    filterRef.current = naechster;
     eigeneFilteraenderung.current = true;
     // `replace`, damit eine Suche nicht dreißig Verlaufseinträge hinterlässt.
     navigate(neu, { replace: true });
@@ -280,6 +290,12 @@ export default function EtbPage() {
 
   function typGewaehlt(segment: TypSegment) {
     filterAendern({ typ: segment === 'alle' ? undefined : segment });
+  }
+
+  /** Räumt auch das Suchfeld: als fremde Änderung, damit es neu aufgesetzt wird. */
+  function leereSuche() {
+    filterAendern({ q: undefined });
+    eigeneFilteraenderung.current = false;
   }
 
   function filterZuruecksetzen() {
@@ -542,7 +558,8 @@ export default function EtbPage() {
    * (kwc2yszv D8, `etb/etbKopfKleben.ts`). Die Messung braucht die Elemente als Callback-Refs; die
    * bestehenden Ref-Objekte (Tastatur-Ebene, Bildlauf) bleiben daneben bedient.
    */
-  const kleben = useEtbKopfKleben(!istSchmal);
+  const isHandy = useHandyRahmen() !== null;
+  const kleben = useEtbKopfKleben(!istSchmal && !isHandy);
   const { filterleisteRef, zeitachseRef } = kleben;
   const filterWurzelRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -564,17 +581,19 @@ export default function EtbPage() {
    * Erfassungsleiste klappt ohne Fokus ein.
    */
   const filterZahl = leistenFilterZahl(filter);
+  const filterKnopfRef = useRef<HTMLButtonElement>(null);
   /**
    * Die Filterleiste unter `md`: offen, wenn gewählt. Ein Filter, der von außen kommt (Deeplink,
    * „ETB ›“, Zurück), klappt sie auf, damit ein Treffer nicht ohne sichtbaren Grund dasteht;
    * zuklappen darf man sie trotzdem, die Zahl am Knopf nennt den Grund. Das Leeren eines Filters
-   * klappt nichts zu: die Leiste verschwände sonst unter dem Finger.
+   * klappt nichts zu: die Leiste verschwände sonst unter dem Finger. Am Handy im neuen Rahmen nennt
+   * der Text über der Erfassung den Grund (`FilterBereich`), dort bleibt sie zu.
    */
-  const [filterOffen, setFilterOffen] = useState(filterZahl > 0);
+  const [filterOffen, setFilterOffen] = useState(!isHandy && filterZahl > 0);
   const [vorigeFilterZahl, setVorigeFilterZahl] = useState(filterZahl);
   if (vorigeFilterZahl !== filterZahl) {
     setVorigeFilterZahl(filterZahl);
-    if (vorigeFilterZahl === 0) setFilterOffen(true);
+    if (vorigeFilterZahl === 0 && !isHandy) setFilterOffen(true);
   }
   const { fokusInLeiste, setFokusInLeiste, leistenFokus } = useFokusInLeiste();
   // `?neu=1` (Schnellaktion) gilt als Fokus in der Leiste: kommt sie erst nach dem Laden der
@@ -1151,7 +1170,7 @@ export default function EtbPage() {
     einheitOptionen.push({ value: filter.einheit_id, label: `Einheit ${filter.einheit_id}` });
   }
 
-  const filterleisteSichtbar = !istSchmal || filterOffen;
+  const filterleisteSichtbar = !istSchmal || isHandy || filterOffen;
   const puffer = pufferZustand(ausstehend, abgelehnt);
   // Die Zahl je Typ steht am Segment (kwc2yszv D7, statt einer Bilanz-Leiste); ohne Zählung keine.
   const segmentJeTyp = segmentQuery.data?.je_typ;
@@ -1186,84 +1205,127 @@ export default function EtbPage() {
    * Filtermerkmal direkt über der Erfassung, auf jeder Breite — in der Funkprotokoll-Ordnung ist
    * dort der Blick, und es klebt mit der Leiste. Zahlen nur aus den Serverzählungen.
    */
+  const bezug = {
+    jetzt: serverJetzt(),
+    zone: konventionen.zeitzone,
+    letzteLb,
+    darstellung: konventionen.zeitdarstellung,
+  };
+  const einheitName = (id: number) => einheiten?.find((x) => x.id === id)?.name;
   const merkmale = filterMerkmale(filter, {
-    bezug: {
-      jetzt: serverJetzt(),
-      zone: konventionen.zeitzone,
-      letzteLb,
-      darstellung: konventionen.zeitdarstellung,
-    },
+    bezug,
     typWort: (t) => etbTyp[t].label,
-    einheitName: (id) => einheiten?.find((x) => x.id === id)?.name,
+    einheitName,
   });
+  // Am Handy im neuen Rahmen steht im Band der Text der übrigen Listen, je Merkmal aufhebbar.
+  const gesetzt: GesetzteWahl[] = [];
+  if (filter.typ)
+    gesetzt.push({
+      text: `Typ: ${etbTyp[filter.typ].label}`,
+      onAufheben: () => filterAendern({ typ: undefined }),
+    });
+  if (filter.von || filter.bis)
+    gesetzt.push({
+      text: `Zeitraum: ${zeitraumBeschriftung({ von: filter.von, bis: filter.bis }, bezug)}`,
+      onAufheben: () => filterAendern({ von: undefined, bis: undefined }),
+    });
+  if (filter.einheit_id != null)
+    gesetzt.push({
+      text: `Einheit: ${einheitName(filter.einheit_id) ?? 'gewählt'}`,
+      onAufheben: () => filterAendern({ einheit_id: undefined }),
+    });
+  if (!filter.ohne_system && filter.typ !== 'system')
+    gesetzt.push({
+      text: 'Mit Systemeinträgen',
+      onAufheben: () => filterAendern({ ohne_system: true }),
+      isEinschraenkung: false,
+    });
+  // Das Suchfeld steht oben, dieser Text unten: Ohne den Begriff fehlte hier ein Grund. Zuletzt, weil
+  // erst danach das Feld neu aufgesetzt wird (`leereSuche`).
+  if (filter.q) gesetzt.push({ text: `Suche: „${filter.q}“`, onAufheben: leereSuche });
   // Einmalig (Spec „Eigener Eintrag außerhalb des Filters“): ein anderer Filter räumt den Hinweis,
   // er kehrt mit dem alten nicht zurück.
   if (ausserhalb != null && ausserhalb.fuer !== filterText) setAusserhalb(null);
   const ausserhalbHier = ausserhalb != null && ausserhalb.fuer === filterText ? ausserhalb : null;
   const nachtragsGrenze = alsZeitpunkt(lbZeit);
-  const band =
-    merkmale.length > 0 ? (
+  const bandZusaetze = [
+    ausserhalbHier && (
+      <span key="ausserhalb">
+        Nr. <span style={monoStil('monoKlein')}>{ausserhalbHier.lfd_nr}</span> erfasst – außerhalb
+        des Filters ·{' '}
+        <Button
+          type="link"
+          style={{ paddingInline: 0 }}
+          onClick={() => {
+            setAusserhalb(null);
+            navigate(etbPfad(einsatzId, { eintrag: ausserhalbHier.id }));
+          }}
+        >
+          anzeigen
+        </Button>
+      </span>
+    ),
+    nachtraege.length > 0 && nachtragsGrenze && (
+      <span key="nachtraege">
+        +
+        <span style={monoStil('monoKlein')}>
+          {nachtraege.length > 99 ? '99+' : nachtraege.length}
+        </span>{' '}
+        {nachtraege.length === 1 ? 'Nachtrag' : 'Nachträge'} vor{' '}
+        <span style={monoStil('monoKlein')}>{zeitKurz(lbZeit!, konventionen, serverJetzt())}</span>{' '}
+        erfasst ·{' '}
+        <Button
+          type="link"
+          style={{ paddingInline: 0 }}
+          onClick={() =>
+            filterAendern({
+              // Auf die volle Minute wie jede Grenze der Zeitraumwahl: „seit 0810“ zeigt
+              // dann auch, was um 08:10:20 geschah, wenn der früheste Nachtrag um
+              // 08:10:35 lag.
+              von: alsBackendZeit(
+                alsZeitpunkt(
+                  nachtraege.reduce(
+                    (frueh, e) => (e.ereigniszeit < frueh ? e.ereigniszeit : frueh),
+                    nachtraege[0].ereigniszeit,
+                  ),
+                )!.startOf('minute'),
+              ),
+            })
+          }
+        >
+          anzeigen
+        </Button>
+      </span>
+    ),
+  ].filter(Boolean);
+  const [treffer, gesamt] = [zaehlerQuery.data?.gesamt, gesamtQuery.data?.gesamt];
+  const band = isHandy ? (
+    gesetzt.length > 0 && (
       <div style={{ marginBottom: token.marginXS }}>
-        <Filterhinweis
-          treffer={zaehlerQuery.data?.gesamt}
-          gesamt={gesamtQuery.data?.gesamt}
-          merkmale={merkmale}
-          onZuruecksetzen={filterZuruecksetzen}
-          zusaetze={[
-            ausserhalbHier && (
-              <span key="ausserhalb">
-                Nr. <span style={monoStil('monoKlein')}>{ausserhalbHier.lfd_nr}</span> erfasst –
-                außerhalb des Filters ·{' '}
-                <Button
-                  type="link"
-                  style={{ paddingInline: 0 }}
-                  onClick={() => {
-                    setAusserhalb(null);
-                    navigate(etbPfad(einsatzId, { eintrag: ausserhalbHier.id }));
-                  }}
-                >
-                  anzeigen
-                </Button>
-              </span>
-            ),
-            nachtraege.length > 0 && nachtragsGrenze && (
-              <span key="nachtraege">
-                +
-                <span style={monoStil('monoKlein')}>
-                  {nachtraege.length > 99 ? '99+' : nachtraege.length}
-                </span>{' '}
-                {nachtraege.length === 1 ? 'Nachtrag' : 'Nachträge'} vor{' '}
-                <span style={monoStil('monoKlein')}>
-                  {zeitKurz(lbZeit!, konventionen, serverJetzt())}
-                </span>{' '}
-                erfasst ·{' '}
-                <Button
-                  type="link"
-                  style={{ paddingInline: 0 }}
-                  onClick={() =>
-                    filterAendern({
-                      // Auf die volle Minute wie jede Grenze der Zeitraumwahl: „seit 0810“ zeigt
-                      // dann auch, was um 08:10:20 geschah, wenn der früheste Nachtrag um
-                      // 08:10:35 lag.
-                      von: alsBackendZeit(
-                        alsZeitpunkt(
-                          nachtraege.reduce(
-                            (frueh, e) => (e.ereigniszeit < frueh ? e.ereigniszeit : frueh),
-                            nachtraege[0].ereigniszeit,
-                          ),
-                        )!.startOf('minute'),
-                      ),
-                    })
-                  }
-                >
-                  anzeigen
-                </Button>
-              </span>
-            ),
-          ].filter(Boolean)}
+        <GesetzteWahlen
+          gesetzt={gesetzt}
+          stand={
+            merkmale.length > 0 && treffer != null && gesamt != null
+              ? `${treffer} von ${gesamt}`
+              : undefined
+          }
+          knopfRef={filterKnopfRef}
+          isEinzeilig
         />
+        {merkmale.length > 0 && bandZusaetze.map((zusatz, i) => <div key={i}>{zusatz}</div>)}
       </div>
-    ) : null;
+    )
+  ) : merkmale.length > 0 ? (
+    <div style={{ marginBottom: token.marginXS }}>
+      <Filterhinweis
+        treffer={zaehlerQuery.data?.gesamt}
+        gesamt={gesamtQuery.data?.gesamt}
+        merkmale={merkmale}
+        onZuruecksetzen={filterZuruecksetzen}
+        zusaetze={bandZusaetze}
+      />
+    </div>
+  ) : null;
 
   // Die Erfassung hängt auf jeder Breite als `fuss` an der Seitenwurzel: in der Zeitachsenspalte
   // stiege sie nie über deren Oberkante, und an zwei Orten je nach Breite hängte ein Wechsel der
@@ -1344,20 +1406,24 @@ export default function EtbPage() {
   // ÖFFNET, nicht was filtert. Unter `md` rollt er einzeilig im Kopf (LFH-955 D3).
   const kopfAktionen = istSchmal ? (
     <>
-      {typleiste}
+      {!isHandy && typleiste}
       {/* Sendestatus in der Aktionszeile, nicht in der Meta-Zeile: dort bräche er mit der spät
           kommenden Zahl um und schöbe die Zeitachse; hier nimmt er der rollenden Typleiste Breite,
-          keine Höhe (kwc2yszv D7). */}
-      <span style={{ display: 'inline-flex', alignItems: 'center', flex: '0 0 auto' }}>
-        {sendestatus}
-      </span>
-      <Button
-        aria-expanded={filterleisteSichtbar}
-        aria-controls="etb-filterleiste"
-        onClick={() => setFilterOffen((o) => !o)}
-      >
-        {filterZahl > 0 ? `Filter (${filterZahl})` : 'Filter'}
-      </Button>
+          keine Höhe (kwc2yszv D7). Im neuen Rahmen steht er nur, wenn etwas aussteht. */}
+      {!(isHandy && puffer.art === 'uebertragen') && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', flex: '0 0 auto' }}>
+          {sendestatus}
+        </span>
+      )}
+      {!isHandy && (
+        <Button
+          aria-expanded={filterleisteSichtbar}
+          aria-controls="etb-filterleiste"
+          onClick={() => setFilterOffen((o) => !o)}
+        >
+          {filterZahl > 0 ? `Filter (${filterZahl})` : 'Filter'}
+        </Button>
+      )}
       {/* Druck im Menü: auf dem Handschirm kostete er eine Kopfzeile über der Zeitachse. */}
       <MenueAusloeser
         eintraege={weitereEintraege}
@@ -1418,6 +1484,38 @@ export default function EtbPage() {
           {systemAnzahl}
         </span>
       )}
+    </>
+  );
+
+  const zeitraumUndEinheit = (
+    <>
+      {/* Ein Bedienziel statt zweier Felder (LLH-1080): schreibt absolute Grenzen
+          einmal, kein Entprellen — ein Sprungwert wie Typ und Einheit. */}
+      <ZeitraumWahl
+        von={filter.von}
+        bis={filter.bis}
+        letzteLb={letzteLb}
+        onWahl={(g) => filterAendern(g)}
+        kennung="etb-zeitraum"
+      />
+      {/* Kontrolliert aus der URL wie die Typleiste — Ziel des Knopfs „ETB ›" an
+          der Einheit auf der Lagekarte. Kein Entprellen: ein Sprungwert. */}
+      {/* Feld ohne Formular (`frontend/AGENTS.md`, Bausteine, `Feld`): Feldstufe
+          `kurz`, das Raster streckt die Auswahl auf genau diese Breite; ein langer
+          Name endet mit „…“, die offene Liste zeigt ihn ganz. Mit `schmal` (200 px)
+          brach die Filterleiste bei 1180 px schon mit zweistelligen Zählern um, und
+          die Köpfe klebten bei 600 px Höhe nicht mehr (LLH-2037,
+          `e2e/rahmen-stehen-bleiben.spec.ts`). */}
+      <div style={{ display: 'grid', width: 'var(--lfh-feld-kurz)' }}>
+        <Select<number>
+          aria-label="Nach Einheit filtern"
+          placeholder="Einheit"
+          allowClear
+          value={filter.einheit_id}
+          options={einheitOptionen}
+          onChange={(id) => filterAendern({ einheit_id: id ?? undefined })}
+        />
+      </div>
     </>
   );
 
@@ -1515,52 +1613,45 @@ export default function EtbPage() {
                 : {}),
             }}
           >
-            {filterleisteSichtbar && (
-              <EtbFilterleiste
-                key={filterMarke}
-                startWerte={filter}
-                onChange={leisteGeaendert}
-                vorn={
-                  istSchmal ? undefined : (
+            {isHandy ? (
+              <FilterBereich
+                name="Einsatztagebuch filtern"
+                suche={
+                  <EtbVolltext key={filterMarke} startWerte={filter} onChange={leisteGeaendert} />
+                }
+                gesetzt={[]}
+                zahl={countEinschraenkungen(gesetzt) - (filter.q ? 1 : 0)}
+                isOffen={filterOffen}
+                onOffenWechsel={setFilterOffen}
+                knopfRef={filterKnopfRef}
+                style={{ gap: token.marginXS, marginBottom: token.marginXS }}
+              >
+                {typleiste}
+                {zeitraumUndEinheit}
+                {systemKnopf}
+              </FilterBereich>
+            ) : (
+              filterleisteSichtbar && (
+                <EtbFilterleiste
+                  key={filterMarke}
+                  startWerte={filter}
+                  onChange={leisteGeaendert}
+                  vorn={
+                    !istSchmal ? (
+                      <>
+                        {typleiste}
+                        {systemKnopf}
+                      </>
+                    ) : undefined
+                  }
+                  mitte={
                     <>
-                      {typleiste}
-                      {systemKnopf}
+                      {zeitraumUndEinheit}
+                      {istSchmal && systemKnopf}
                     </>
-                  )
-                }
-                mitte={
-                  <>
-                    {/* Ein Bedienziel statt zweier Felder (LLH-1080): schreibt absolute Grenzen
-                        einmal, kein Entprellen — ein Sprungwert wie Typ und Einheit. */}
-                    <ZeitraumWahl
-                      von={filter.von}
-                      bis={filter.bis}
-                      letzteLb={letzteLb}
-                      onWahl={(g) => filterAendern(g)}
-                      kennung="etb-zeitraum"
-                    />
-                    {/* Kontrolliert aus der URL wie die Typleiste — Ziel des Knopfs „ETB ›" an
-                        der Einheit auf der Lagekarte. Kein Entprellen: ein Sprungwert. */}
-                    {/* Feld ohne Formular (`frontend/AGENTS.md`, Bausteine, `Feld`): Feldstufe
-                        `kurz`, das Raster streckt die Auswahl auf genau diese Breite; ein langer
-                        Name endet mit „…“, die offene Liste zeigt ihn ganz. Mit `schmal` (200 px)
-                        brach die Filterleiste bei 1180 px schon mit zweistelligen Zählern um, und
-                        die Köpfe klebten bei 600 px Höhe nicht mehr (LLH-2037,
-                        `e2e/rahmen-stehen-bleiben.spec.ts`). */}
-                    <div style={{ display: 'grid', width: 'var(--lfh-feld-kurz)' }}>
-                      <Select<number>
-                        aria-label="Nach Einheit filtern"
-                        placeholder="Einheit"
-                        allowClear
-                        value={filter.einheit_id}
-                        options={einheitOptionen}
-                        onChange={(id) => filterAendern({ einheit_id: id ?? undefined })}
-                      />
-                    </div>
-                    {istSchmal && systemKnopf}
-                  </>
-                }
-              />
+                  }
+                />
+              )
             )}
           </div>
 

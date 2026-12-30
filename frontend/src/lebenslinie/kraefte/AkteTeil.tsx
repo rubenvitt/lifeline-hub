@@ -15,9 +15,9 @@ export function AkteTeil({
   return (
     <section className="ll-akte-teil" aria-labelledby={id}>
       <div className="ll-akte-teil-kopf">
-        <h4 id={id} className="ll-akte-teil-titel">
+        <h3 id={id} className="ll-akte-teil-titel">
           {titel}
-        </h4>
+        </h3>
         {taste}
       </div>
       {children}

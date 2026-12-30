@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Breadcrumb, Button, Form, Input, theme } from 'antd';
+import { Link } from 'react-router';
+import { Breadcrumb, Button, ConfigProvider, Form, Input, theme } from 'antd';
 import type { EinsatzAnzeige } from '../api/types';
 import {
   ArbeitsmodusProvider,
@@ -13,6 +14,7 @@ import {
   ImEinsatzRahmenProvider,
   type Arbeitsmodus,
 } from '../einsatz/EinsatzRahmenKontext';
+import { HandyRahmen } from '../test/HandyRahmen';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import {
   CommandPaletteProvider,
@@ -488,17 +490,60 @@ describe('EinsatzSeite', () => {
     expect(warn.mock.calls[0][0]).toMatch(/Primäraktion/);
   });
 
+  it('warnt auch bei einer einzigen Primäraktion in `aktionen`: Sie gehört nach `haupt`', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderMitProviders(
+      <EinsatzSeite titel="Personen" aktionen={<Button type="primary">Anlegen</Button>}>
+        <div>x</div>
+      </EinsatzSeite>,
+    );
+    expect(warn.mock.calls[0]?.[0]).toMatch(/`haupt`/);
+  });
+
+  it('stellt `haupt` hinter `aktionen`, als Funktion dorthin, wo die Seite sie setzt', () => {
+    const haupt = <Button type="primary">Anlegen</Button>;
+    const reihe = () =>
+      [...document.querySelectorAll('[data-lfh="seitenkopf-aktionen"] button')].map(
+        (e) => e.textContent,
+      );
+    const { rerender } = renderMitProviders(
+      <EinsatzSeite titel="Personen" aktionen={<Button>Filter</Button>} haupt={haupt}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Filter', 'Anlegen']);
+    rerender(
+      <EinsatzSeite
+        titel="Personen"
+        aktionen={(h) => (
+          <>
+            {h}
+            <Button>Filter</Button>
+          </>
+        )}
+        haupt={haupt}
+      >
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Anlegen', 'Filter']);
+    rerender(
+      <EinsatzSeite titel="Personen" haupt={haupt}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(reihe()).toEqual(['Anlegen']);
+    rerender(<EinsatzSeite titel="Personen">x</EinsatzSeite>);
+    expect(document.querySelector('[data-lfh="seitenkopf-aktionen"]')).toBeNull();
+  });
+
   it('schweigt bei genau einer Primäraktion neben Nebenaktionen', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     renderMitProviders(
       <EinsatzSeite
         titel="Personen"
-        aktionen={
-          <>
-            <Button>Exportieren</Button>
-            <Button type="primary">Anlegen</Button>
-          </>
-        }
+        aktionen={<Button>Exportieren</Button>}
+        haupt={<Button type="primary">Anlegen</Button>}
       >
         {/* Ein Primär-Button IM Inhalt ist erlaubt — die Regel gilt nur für den Kopf. */}
         <Button type="primary">Speichern</Button>
@@ -876,5 +921,280 @@ describe('EinsatzSeite · Arbeitsmodus (LLH-2305)', () => {
     expect(screen.queryByText('Einsätze / ETB')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Arbeitsmodus' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'ETB' })).toBeInTheDocument();
+  });
+});
+
+describe('`haupt` am Handy im neuen Einsatzrahmen', () => {
+  const platz = () => screen.getByTestId('haupt-platz');
+  const kopfTasten = () =>
+    [...document.querySelectorAll('[data-lfh="seitenkopf"] button')].map((e) => e.textContent);
+
+  it('steht im Platz und nicht im Kopf, auch wenn `aktionen` sie selbst setzt', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const haupt = <Button type="primary">Anlegen</Button>;
+    const { rerender } = renderMitProviders(
+      <HandyRahmen>
+        <EinsatzSeite titel="Personen" aktionen={<Button>Filter</Button>} haupt={haupt}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toHaveTextContent(/^Anlegen$/);
+    expect(kopfTasten()).toEqual(['Filter']);
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Personen"
+          aktionen={(h) => (
+            <>
+              {h}
+              <Button>Filter</Button>
+            </>
+          )}
+          haupt={haupt}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toHaveTextContent(/^Anlegen$/);
+    expect(kopfTasten()).toEqual(['Filter']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('trägt dort dieselbe Sperre mit Grund, denselben Ladezustand und dieselbe Handlung', async () => {
+    const onClick = vi.fn();
+    const seite = (zustand: { disabled?: boolean; loading?: boolean }) => (
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Personen"
+          haupt={
+            <>
+              <Button type="primary" title="Keine Berechtigung" onClick={onClick} {...zustand}>
+                Anlegen
+              </Button>
+              {zustand.disabled && <span>Stelle geschlossen</span>}
+            </>
+          }
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite({}));
+    const taste = () => within(platz()).getByRole('button', { name: /Anlegen/ });
+    await userEvent.click(taste());
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(seite({ disabled: true }));
+    expect(taste()).toBeDisabled();
+    expect(taste()).toHaveAttribute('title', 'Keine Berechtigung');
+    expect(platz()).toHaveTextContent('Stelle geschlossen');
+    rerender(seite({ loading: true }));
+    expect(taste()).toHaveClass('ant-btn-loading');
+  });
+
+  it('dauerhaft gesperrt bleibt sie im Kopf beim Grund, unten bleibt „Als Nächstes“', () => {
+    const seite = (isHauptImKopf: boolean) => (
+      <HandyRahmen>
+        <EinsatzSeite
+          titel="Dokumente"
+          haupt={
+            <Button type="primary" disabled>
+              Ablegen
+            </Button>
+          }
+          isHauptImKopf={isHauptImKopf}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite(true));
+    expect(platz()).toBeEmptyDOMElement();
+    expect(kopfTasten()).toEqual(['Ablegen']);
+    // Lädt noch etwas, ist sie nur vorübergehend gesperrt.
+    rerender(seite(false));
+    expect(platz()).toHaveTextContent(/^Ablegen$/);
+    expect(kopfTasten()).toEqual([]);
+  });
+
+  it('ohne Haupttaste oder ohne Schreibrecht bleibt der Platz leer', () => {
+    const { rerender } = renderMitProviders(
+      <HandyRahmen>
+        <EinsatzSeite titel="Schäden" haupt={<Button type="primary">Schaden erfassen</Button>}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).not.toBeEmptyDOMElement();
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite titel="Schäden" haupt={false}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toBeEmptyDOMElement();
+    rerender(
+      <HandyRahmen>
+        <EinsatzSeite titel="Gefahren">x</EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(platz()).toBeEmptyDOMElement();
+  });
+
+  it('auch mit dem Fokus auf der Taste unten geht das Kürzel der Seite', async () => {
+    const u = userEvent.setup();
+    const neueZeile = vi.fn();
+    renderMitProviders(
+      <CommandPaletteProvider>
+        <HandyRahmen>
+          <EinsatzSeite
+            titel="Schäden"
+            haupt={<Button type="primary">Schaden erfassen</Button>}
+            neueZeile={neueZeile}
+          >
+            x
+          </EinsatzSeite>
+        </HandyRahmen>
+      </CommandPaletteProvider>,
+    );
+    await u.click(within(platz()).getByRole('button', { name: 'Schaden erfassen' }));
+    await u.keyboard('{Control>}k{/Control}');
+    await u.click(
+      await waitFor(() => {
+        const o = document.getElementById('cmd-tastatur:neue-zeile');
+        expect(o).not.toBeNull();
+        return o!;
+      }),
+    );
+    expect(neueZeile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EinsatzSeite: ein Kopf statt zwei am Handy im neuen Rahmen (nj8658vv)', () => {
+  const pfad = (
+    <Breadcrumb
+      items={[
+        { title: <Link to="/einsaetze">Einsätze</Link> },
+        { title: <Link to="/einsaetze/7">Starkregen</Link> },
+        { title: <Link to="/einsaetze/7/schaeden">Schäden</Link> },
+        { title: 'S-002' },
+      ]}
+    />
+  );
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  const kopf = () => document.querySelector<HTMLElement>('[data-lfh="seitenkopf"]');
+  const zeile = () => document.querySelector<HTMLElement>('.lfh-handykopf__zeile');
+
+  it('auf der ersten Ebene steht der Name nur für Vorlesegeräte da, ohne Ortspfad', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Schäden">
+        <EinsatzSeite titel="Schäden" breadcrumb={pfad} meta="2 Schäden · 1 offen">
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(h1()).toHaveTextContent('Schäden');
+    expect(h1()).toHaveStyle({ position: 'absolute', width: '1px' });
+    expect(kopf()).not.toContainElement(h1());
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(kopf()).toHaveTextContent(/^2 Schäden, 1 offen$/);
+  });
+
+  it('hat die Seite nichts für die Zeile, bleibt keine', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Aufträge/Befehle">
+        <EinsatzSeite
+          titel="Aufträge/Befehle"
+          breadcrumb={pfad}
+          haupt={<Button type="primary">Auftrag erteilen</Button>}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(h1()).toBeInTheDocument();
+    expect(kopf()).toBeNull();
+  });
+
+  it('auf einer Akte stehen Rückweg und Name sichtbar', () => {
+    renderMitProviders(
+      <HandyRahmen titel="Schäden">
+        <EinsatzSeite titel="S-002" breadcrumb={pfad}>
+          x
+        </EinsatzSeite>
+      </HandyRahmen>,
+    );
+    expect(kopf()).toContainElement(h1());
+    expect(h1()).not.toHaveStyle({ position: 'absolute' });
+    expect(kopf()!.querySelector('.lfh-ortspfad--rueckweg')).toHaveTextContent('Schäden');
+    expect(zeile()).toBeNull();
+  });
+
+  it('wechselt die Dichte, bleibt der Kopf ohne eigene Lücken', () => {
+    const seite = (margin: number) => (
+      <ConfigProvider theme={{ token: { margin, paddingXS: margin / 2 } }}>
+        <HandyRahmen titel="Schäden">
+          <EinsatzSeite titel="S-002" breadcrumb={pfad}>
+            x
+          </EinsatzSeite>
+        </HandyRahmen>
+      </ConfigProvider>
+    );
+    const { rerender } = renderMitProviders(seite(16));
+    rerender(seite(24));
+    expect(kopf()!.style.columnGap).toBe('0px');
+    expect(kopf()!.style.rowGap).toBe('0px');
+  });
+
+  it('Meta, Stand, „Weitere“ und Aktionen teilen sich eine Zeile, die schon vor der Meta dasteht', () => {
+    setzeViewportBreite(390);
+    const seite = (meta?: string) => (
+      <HandyRahmen titel="Tiere">
+        <EinsatzSeite
+          titel="Tiere"
+          meta={meta}
+          metaPlatzhalter="0 Tiere"
+          dataUpdatedAt={meta ? 1_760_000_000_000 : 0}
+          aktionen={<Button>Vermisst melden</Button>}
+          weitere={{
+            name: 'Weitere Aktionen zu den Tieren',
+            eintraege: [{ key: 'druck', label: 'Druckansicht', onWahl: () => {} }],
+          }}
+        >
+          x
+        </EinsatzSeite>
+      </HandyRahmen>
+    );
+    const { rerender } = renderMitProviders(seite());
+    const vorher = zeile()!;
+    expect([...vorher.children].map((k) => k.className || k.getAttribute('data-lfh'))).toEqual([
+      'lfh-seitenkopf__meta',
+      'lfh-handykopf__teil lfh-handykopf__stand',
+      'seitenkopf-aktionen',
+    ]);
+    expect(vorher.querySelector('[data-lfh="meta-platzhalter"]')).toBeNull();
+    rerender(seite('2 Tiere'));
+    expect(zeile()).toBe(vorher);
+    expect(vorher.children).toHaveLength(3);
+    expect(vorher).toHaveTextContent(/^2 TiereStand/);
+    expect(
+      within(vorher)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Vermisst melden', '']);
+  });
+
+  it('ohne den neuen Rahmen bleibt der Kopf, wie er war', () => {
+    setzeViewportBreite(390);
+    renderMitProviders(
+      <EinsatzSeite titel="Schäden" breadcrumb={pfad}>
+        x
+      </EinsatzSeite>,
+    );
+    expect(kopf()).toContainElement(h1());
+    expect(zeile()).toBeNull();
+    expect(document.querySelector('.lfh-ortspfad--rueckweg')).toBeNull();
   });
 });

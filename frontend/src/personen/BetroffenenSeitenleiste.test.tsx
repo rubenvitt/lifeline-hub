@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../api/types';
+import { BreiterRahmen } from '../test/HandyRahmen';
 import { renderMitProviders } from '../test/utils';
 import BetroffenenSeitenleiste from './BetroffenenSeitenleiste';
 import { einsatzKeys } from '../api/queryKeys';
@@ -130,5 +131,26 @@ describe('BetroffenenSeitenleiste — Versorgt von (LLH-1567)', () => {
   it('steht nicht da, solange keine Person eine Einheit hat', () => {
     zeige([p({})]);
     expect(screen.queryByRole('list', { name: 'Versorgt von' })).toBeNull();
+  });
+});
+
+describe('Summe im Sichtungsbild', () => {
+  const summe = () => document.querySelector<HTMLElement>('[data-lfh="summe"]')!;
+
+  it('steht im neuen Rahmen in Lesegröße, im bisherigen als große Zahl', () => {
+    const leiste = (
+      <BetroffenenSeitenleiste
+        alle={[p({}), p({})]}
+        uhsName={() => undefined}
+        nurLuecken={false}
+        onNurLuecken={() => {}}
+      />
+    );
+    const { unmount } = renderMitProviders(<BreiterRahmen>{leiste}</BreiterRahmen>);
+    expect(summe().parentElement).toHaveTextContent(/^2\s*gesamt$/);
+    expect(summe()).toHaveStyle({ fontSize: '16px' });
+    unmount();
+    renderMitProviders(leiste);
+    expect(summe()).toHaveStyle({ fontSize: '40px' });
   });
 });

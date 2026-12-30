@@ -599,6 +599,67 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   (`useBestaetigungsRiegel`).
 - **Eine umgestellte Seite steht in `NEUE_MODULE`** (`rahmen/navigation.ts`), sonst beginnt sie beim
   ersten Laden nachts in Dämmerung. Wächter: `neueModule.guard.test.ts`.
+- **Kein Balken, keine Großbuchstaben** (Regel 10 der Spec): Im neuen Rahmen trägt nichts eine farbige
+  Kante an nur einer senkrechten Seite und kein Etikett Großbuchstaben oder Sperrung, auch nicht auf
+  alten Seiten, in Dialogen und in Blättern. Groß bleibt nur das Kennzeichen ÜBUNG. Erlaubt sind eine
+  neutrale Trennlinie von 1 px, ein Ring ringsum, die Linien von Organigramm und Zeitlinie und
+  Diagrammbalken.
+  - **Eine Quelle:** `theme/randkante.ts`. Jeder Helfer schreibt den bisherigen Wert als Rückfall einer
+    CSS-Variablen; `Rahmen.tsx` setzt `data-lfh-rahmen="neu"` an `<html>`, erst damit gelten die Werte
+    in `theme/sprache.css`. Der alte Rahmen, Druck und Gerätehülle bleiben, wie sie sind; Großbild und
+    Druckansicht nehmen die Werte mit `BISHERIG` zurück. Regeln in `frontend/AGENTS.md` und
+    `etb/AGENTS.md`, die eine Kante verlangen, gelten für den alten Rahmen.
+  - **Was die Kante sagte, steht als Zeichen und Wort da:** `Status` oder `stattKante` vor dem Wort,
+    Alarm ▲, Achtung ◆ (im alten Rahmen ▮). Alarm steht dazu auf seiner getönten Fläche (`alarmGrund`),
+    Achtung nur, wo sie schon eine hat. Gewähltes trägt Auswahlfläche oder Ring. Scheitert das
+    Schreiben an einer Zeile, nennt `components/KantenWort.tsx` es dort.
+  - **Wächter:** `theme/randkante.guard.test.ts` (Quelltext, Ausnahmen mit Grund) und
+    `e2e/lebenslinie-ohne-balken.spec.ts` (berechnete Stile auf jeder Seite, Handy und Rechner).
+- **Ruhige Gestalt** (Regel 10 der Spec): Auf jeder Seite im neuen Rahmen, auch einer alten, gilt:
+  - **Zahl und Wort lesen sich als Satz:** `Kennzahl` zeigt die Zahl höchstens eine Stufe über der
+    Lesegröße. Ein Band sind Mengen und liest sich „13 unbearbeitet“, am Handy als eine Zeile;
+    `alsInhalt` sind Angaben zu einer Sache und lesen sich „Kapazität 80“, am Handy untereinander.
+    `titel` beginnt groß, `wort` ist seine Form im Satz („offene Rückrufe“). Ein Ziel ist
+    unterstrichen, Alarm behält Zeichen, Wort und Fläche. Auch außerhalb von `Kennzahl` steht keine
+    Zahl allein über 18 px (`e2e/gestalt-kern.ts`, `riesenzahl`).
+  - **Kein Kasten im Kasten:** In einem Paneel hat nichts einen zweiten Rahmen oder Grund
+    (`innenRahmen`, `innenGrund` in `theme/randkante.ts`), Rasterzellen haben keine Fugen. Abstand oder
+    eine Linie von 1 px trennt. Bedienelemente, Tabellenzellen, `Status` und `Marke` sind kein Kasten,
+    ebenso Zeichnung und Karte (Grundriss, Organigramm, Kartenausschnitt).
+  - **Keine Mittelpunkte zwischen Angaben:** Komma, Abstand oder eigene Zeile, vorgelesen getrennt. Wer
+    eine Kette baut, nimmt `Kette`, `useTrenner`, `KopfKette` („Einheiten: 2 ohne Ausgabe“) oder
+    `WortMitZahl` („Mit Ausgabe (3)“) aus `components/instrument/kette.tsx`. Kopf, Paneel
+    und Kennzahl setzen eine fertige Kette selbst um. Ein Mittelpunkt in `title` bleibt.
+  - **Was ein Mensch geschrieben hat, bleibt Zeichen für Zeichen stehen** (Meldungstext, Tagebuch, Name,
+    Ort, Funkrufname), auch ein Mittelpunkt darin: Das Tagebuch hat Beweiswert. `Zeitachseneintrag`,
+    `Status` und `AlarmZeile` ändern deshalb nichts; der Aufrufer setzt nur seinen Trenner
+    (`useTrenner`). In einer `Kette`, einer Notiz oder am Paneelkopf steht solcher Text in `Wortlaut`,
+    in der `meta` der `EinsatzSeite` als Liste der Teile. Wächter: `components/instrument/wortlaut.test.tsx`.
+  - **Eine Quelle:** `useRuhigeGestalt()` (`einsatz/neuerRahmen.ts`) schaltet das DOM, der Schalter an
+    `<html>` die Fläche. Im alten Rahmen, im Druck, an der Gerätehülle und im Großbild
+    (`BisherigContext`) steht beides wie bisher.
+  - **Wächter:** `e2e/lebenslinie-ohne-balken.spec.ts` (`findeGestaltbefunde`) auf jeder Seite; was noch
+    umzubauen ist, steht dort in `OFFEN` und geht mit dem Umbau.
+- **Am Handy** (`isAmHandy`: unter 768 px Breite oder 500 px Höhe) erfahren alte Seiten vom neuen Rahmen nur
+  über `useHandyRahmen` (`einsatz/neuerRahmen.ts`):
+  - **Der erste Eintrag einer Liste steht höchstens 300 px unter dem oberen Rand** (390 × 844 und
+    360 × 800, Hand „hand“, ohne Alarm). Zwei benannte Ausnahmen: Kräfte als Personen 345, Überblick mit
+    „Einsatz starten“ 315. Eine Grenze wird nicht gehoben, die Seite wird kürzer. Wächter:
+    `e2e/lebenslinie-handy-seiten.spec.ts`; eine neue Listenseite kommt dort dazu.
+  - **Die eine Primäraktion steht unten beim Daumen:** `haupt` der `EinsatzSeite`, oder `HauptPlatz`, wo
+    die Taste nicht im Kopf steht. `isHauptImKopf` nur, wenn sie mangels Recht oder Modul auf Dauer
+    gesperrt ist: Dann steht sie beim Grund, und unten bleibt „Als Nächstes“.
+  - **Filter, Sortierung und Ansicht** gehen in `components/FilterBereich.tsx`: Die Suche bleibt
+    stehen, alles andere liegt hinter einer Taste (`FilterKnopf`), jede gesetzte Wahl steht als Text mit
+    „aufheben“ da. „Filter (n)“ zählt nur, was Einträge verbirgt (`isEinschraenkung`). Verbirgt
+    schon die Vorgabe etwas, steht sie als Text ohne „aufheben“ da und zählt nicht („Status: Offen
+    (1 von 2)“, `buildVorgabeWahl`), außer der Kopf zählt es auf („1 Entwurf, 1 freigegeben“). Nie zwei
+    „Filter“ auf einer Seite: Trägt der Kopf die Taste, bekommt der Bereich `isOffen`.
+  - **Zahlen über einer Liste** sind eine Zeile (`.lfh-zahlenzeile`), die in sich rollt. `hasZiele`
+    hält ihre Höhe, wo eine Zahl erst mit den Daten zum Ziel wird. Ein `KlappBand` gibt es hier nicht:
+    Die Zeile kostet weniger als seine Klappe.
+  - **Eine Tabelle ist eine Liste:** `Datensicht` nimmt den Kartenzweig auch bei `form="tabelle"`. Ein
+    Blatt von unten bekommt `styles.section.maxHeight: '100dvh'`, sonst steht „Schließen“ über dem Rand.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.

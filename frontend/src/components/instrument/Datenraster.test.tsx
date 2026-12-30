@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { loeseStilAuf } from '../../test/randkante';
 import { renderMitProviders } from '../../test/utils';
 import { farbenHell } from '../../theme/tokens';
 import Datenraster, { Datenfeld } from './Datenraster';
@@ -79,7 +80,7 @@ describe('Datenraster', () => {
   });
 
   it('Fugenraster auf flaeche, Spalten gedeckelt und mit Mindestbreite', () => {
-    const stil = datenrasterStil(farbenHell, 4);
+    const stil = loeseStilAuf(datenrasterStil(farbenHell, 4));
     // LFH-961: eine leere Spur zeigt den Grund — `flaeche`, keine graue Kachel in `linie`.
     expect(stil).toMatchObject({
       gap: 1,
@@ -105,10 +106,11 @@ describe('Datenraster', () => {
   });
 
   it('Zelle auf flaeche; breit zieht über alle Spalten', () => {
-    expect(datenfeldStil(farbenHell, token, false)).toMatchObject({
+    expect(loeseStilAuf(datenfeldStil(farbenHell, token, false))).toMatchObject({
       background: farbenHell.flaeche,
       paddingBlock: 8,
-      paddingInline: 12,
+      paddingInlineStart: '12px',
+      paddingInlineEnd: 12,
     });
     expect(datenfeldStil(farbenHell, token, false).gridColumn).toBeUndefined();
     expect(datenfeldStil(farbenHell, token, true).gridColumn).toBe('1 / -1');

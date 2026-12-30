@@ -1,6 +1,13 @@
 import { IconChevronRechts, IconChevronRunter } from '../icons';
 import { Alert, App, Button, ConfigProvider, Popconfirm, Typography, theme } from 'antd';
-import type { CSSProperties, HTMLAttributes, Key, ReactNode, TableHTMLAttributes } from 'react';
+import type {
+  CSSProperties,
+  HTMLAttributes,
+  Key,
+  ReactNode,
+  RefObject,
+  TableHTMLAttributes,
+} from 'react';
 import type { TableColumnType } from 'antd';
 import {
   createContext,
@@ -17,13 +24,17 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
+import FilterBereich, { countEinschraenkungen, type GesetzteWahl } from './FilterBereich';
 import KatalogTabelle, { type KatalogSpalte } from './KatalogTabelle';
 import { Liste, ListenEintrag, type ListenKopf } from './Liste';
 import type { UnterEbene } from './Markdown';
 import { Select } from './Select';
 import StatusWahl, { type StatusBedienung } from './StatusWahl';
 import Feldetikett from './instrument/Feldetikett';
+import { NUR_VORLESER } from './instrument/Status';
 import Filterhinweis from './instrument/Filterhinweis';
+import { useTrenner } from './instrument/kette';
 import { monoStil, rollenwerte } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import { zielEinzug } from './instrument/zielEinzug';
@@ -64,7 +75,12 @@ import { useStueckweise } from './stueckweise';
 import { FENSTER_EINTRAG, FENSTER_ENDE, useFensterAusschnitt } from './fensterAusschnitt';
 import { schleuse as baumSchleuse, type Wartend } from './organigramm/baumSchleuse';
 import { aktiveFilter, FilterChips, filterMerkmale, kopfGefiltertStil } from './tabellenFilter';
-import { GEDAECHTNIS_ENTPRELLUNG_MS, type ListenGedaechtnis } from './listenGedaechtnis';
+import {
+  GEDAECHTNIS_ENTPRELLUNG_MS,
+  gleicheSortierung,
+  type ListenGedaechtnis,
+  type ListenZustand,
+} from './listenGedaechtnis';
 import { Status } from './instrument/Status';
 import { serverJetztMs } from '../offline/serveruhr';
 import { useAndereFenster } from '../arbeitsplatz/fensterZiele';
@@ -429,6 +445,12 @@ export type Kartenplan<T, K extends string> =
        * keine 60 px, der Titel brach Buchstabe für Buchstabe um (LLH-1093, Prüfliste).
        */
       gestapelt?: true;
+      /**
+       * Niedrige Karte am Handy im neuen Rahmen (`lebenslinie/AGENTS.md`, „Ruhige Gestalt“): Das
+       * Etikett steht neben dem Wert, der Aufklapper in der Reihe der Aktionen. Felder in
+       * `ohneEtikett` sprechen für sich; ihr Etikett bleibt für Vorlesegeräte.
+       */
+      niedrig?: { ohneEtikett: readonly K[] };
     }
   | {
       art: 'eigen';
@@ -439,6 +461,9 @@ export type Kartenplan<T, K extends string> =
 // ── Sortierung, Gruppierung, Baum, Zufluss ───────────────────────────────────────────
 /** Wert des Eintrags „wie geliefert“ der Sortierauswahl; ohne `:`, also nie `<spalte>:<richtung>`. */
 const WIE_GELIEFERT = 'wie-geliefert';
+/** Wert der Sortierauswahl zu einer Sortierung. */
+const sortierWert = (s: Sortierung<string>): string =>
+  s ? `${s.spalte}:${s.richtung}` : WIE_GELIEFERT;
 
 /** Schlüssel des Freiraums über den Zeilen: Anfangsfläche und Liste teilen ihn (Fokus bleibt). */
 const VOR_DEN_ZEILEN = 'vor-den-zeilen';
@@ -650,6 +675,13 @@ interface DatensichtProps<T extends object, K extends string> {
   /** Zusatzknöpfe links in der Werkzeugzeile (z. B. „Drucken"). */
   werkzeuge?: ReactNode;
   /**
+   * Wahlen der Seite zur Liste („Gruppieren“): wie `werkzeuge` links in der Zeile, am Handy im neuen
+   * Rahmen hinter „Filter“ (`FilterBereich`).
+   */
+  wahlen?: ReactNode;
+  /** Was die Seite selbst gesetzt hat (Reiter, Ansicht); steht dort als Text bei den Wahlen der Sicht. */
+  gesetzt?: readonly GesetzteWahl[];
+  /**
    * Eine Zeile unmittelbar über den Zeilen, im Rahmen der Liste (LLH-2420: die Kurzeingabe der
    * Betroffenen). In beiden Zweigen; sie gehört nicht zur Werkzeugzeile und hält keine Schleuse.
    */
@@ -657,10 +689,21 @@ interface DatensichtProps<T extends object, K extends string> {
   /**
    * Sortierung und Feldfilter der Werkzeugzeile ausblenden (LLH-1786, Change
    * `z137bgm5-seitenkopf-einzeilig` D5): am Handschirm stehen sie hinter dem Knopf „Filter“ der
-   * Seite, bis er offen ist. Die Suche bleibt stehen.
+   * Seite, bis er offen ist. Die Suche bleibt stehen. Angegeben, auch mit `false`, heißt: Die Seite
+   * trägt den Knopf, die Sicht zeigt am Handy im neuen Rahmen keinen eigenen.
    */
   wahlenVerborgen?: boolean;
-  /** Meldet die Zahl der Feldfilter mit Wahl, damit „Filter (n)“ auch Verborgenes zählt. */
+  /**
+   * Mit `wahlenVerborgen`: Der Knopf steht in der Sicht, die Seite hält nur seinen Stand
+   * (`useFilterUeberNeuaufbau`).
+   */
+  onWahlenVerborgen?: (verborgen: boolean) => void;
+  /** Der Knopf „Filter“ der Seite, für den Fokus nach dem Aufheben einer Wahl. */
+  filterKnopfRef?: RefObject<HTMLButtonElement | null>;
+  /**
+   * Meldet die Zahl der Feldfilter mit Wahl, damit „Filter (n)“ auch Verborgenes zählt, am Handy im
+   * neuen Rahmen samt Vorfilter.
+   */
   onFilterZahl?: (zahl: number) => void;
   /** Einziger Aufklappweg, beschriftet, in beiden Zweigen (LFH-697); schließt `baum` aus. */
   aufklappen?: Aufklappbereich<T>;
@@ -1238,8 +1281,12 @@ export default function Datensicht<T extends object, const K extends string>(
     zeilenKlasse,
     onZeileKlick,
     werkzeuge,
+    wahlen,
+    gesetzt: gesetztVonSeite,
     vorDenZeilen,
-    wahlenVerborgen = false,
+    wahlenVerborgen,
+    onWahlenVerborgen,
+    filterKnopfRef,
     onFilterZahl,
     aufklappen,
     sprungziel,
@@ -1257,6 +1304,7 @@ export default function Datensicht<T extends object, const K extends string>(
   const tabellenText = antdLocale?.Table;
   const { abBreite, istSchmal, istBeruehrung } = useViewport();
   const baumEinzug = istSchmal ? BAUM_EINZUG_SCHMAL_PX : BAUM_EINZUG_PX;
+  const isHandy = useHandyRahmen() !== null;
   const wurzel = useRef<HTMLElement>(null);
   const werkzeugWurzel = useRef<HTMLDivElement>(null);
 
@@ -1276,6 +1324,12 @@ export default function Datensicht<T extends object, const K extends string>(
     gedaechtnis ? gedaechtnis.start.sortierung : standardSortierung,
   );
   const aktiveSortierung = sortierung !== undefined ? sortierung : eigeneSortierung;
+  const [ersteSortierung] = useState(aktiveSortierung);
+  const vorgabeSortierung = gedaechtnis
+    ? (gedaechtnis.vorgabe ?? null)
+    : sortierung !== undefined
+      ? ersteSortierung
+      : standardSortierung;
   const setzeSortierung = useCallback(
     (s: Sortierung<K>) => {
       if (sortierung === undefined) setEigeneSortierung(s);
@@ -1338,11 +1392,6 @@ export default function Datensicht<T extends object, const K extends string>(
   const [filterWerte, setFilterWerte] = useState<Readonly<Record<string, readonly string[]>>>(
     () => gedaechtnis?.start.filter ?? {},
   );
-  // Zahl der Feldfilter mit Wahl, für „Filter (n)“ der Seite (LLH-1786).
-  const filterZahl = Object.values(filterWerte).filter((w) => w.length > 0).length;
-  useEffect(() => {
-    onFilterZahl?.(filterZahl);
-  }, [filterZahl, onFilterZahl]);
   const vorfilterAufheben = vorfilter?.onAufheben;
   const filterZuruecksetzen = useCallback(() => {
     setSuchbegriff('');
@@ -1389,6 +1438,13 @@ export default function Datensicht<T extends object, const K extends string>(
     );
     return () => clearTimeout(frist);
   }, [melde, aktiveSortierung, filterWerte, suchbegriff]);
+
+  /**
+   * Beim Aufheben sofort, nicht entprellt: Hebt derselbe Druck eine Wahl der Seite auf, kann sie die
+   * Sicht neu aufbauen, und die begänne sonst wieder mit dem alten Stand.
+   */
+  const meldeSofort = (aenderung: Partial<ListenZustand<K>>) =>
+    gedaechtnis?.melde({ ...gedaechtnis.start, ...aenderung });
 
   // ── Formwahl ──────────────────────────────────────────────────────────────────────
   // Steht HIER, weil die Ebenen-Registrierung darunter sie liest: der Spaltenschalter existiert
@@ -1630,7 +1686,7 @@ export default function Datensicht<T extends object, const K extends string>(
   // IDs für `aria-controls`/`aria-labelledby` im Kartenzweig. Die Zeilenkennung hängt kodiert
   // dahinter; ein Schlüssel mit Leerzeichen (Funkrufname) zerbräche sonst die IDREF-Liste.
   const idPraefix = useId();
-  const aufklappAusloeser = (zeile: T, mitRegion: boolean): ReactNode => {
+  const aufklappAusloeser = (zeile: T, mitRegion: boolean, isEng = false): ReactNode => {
     if (!aufklappen) return null;
     const k = schluessel(zeile);
     const offen = aufgeklappt.includes(k);
@@ -1642,7 +1698,10 @@ export default function Datensicht<T extends object, const K extends string>(
         aria-controls={mitRegion && offen ? `${idPraefix}-bereich-${idTeil(k)}` : undefined}
         aria-label={aufklappen.zugaenglicherName(zeile)}
         // `bedienText`, die Rolle für blauen TEXT; seit LFH-652 wertgleich mit antds `colorLink`.
-        style={{ color: rollenwerte(token).bedienText }}
+        style={{
+          color: rollenwerte(token).bedienText,
+          ...(isEng ? { paddingInline: token.paddingXS } : {}),
+        }}
         onClick={(e) => {
           // Die Tabelle darf den Klick nicht zusätzlich als Zeilenklick lesen.
           e.stopPropagation();
@@ -1853,6 +1912,52 @@ export default function Datensicht<T extends object, const K extends string>(
     })),
     wirksameFilterWerte,
   );
+  // Die Tabelle zeigt ihre Sortierung im Kopf der Spalte, die Karte hat keinen.
+  const istUmsortiert = !alsTabelle && !gleicheSortierung(aktiveSortierung, vorgabeSortierung);
+  /** Was in dieser Sicht gesetzt ist, je Merkmal ein Text (`FilterBereich`). */
+  const eigeneGesetzt: GesetzteWahl[] = isHandy
+    ? [
+        ...(vorfilterTrifft && vorfilter
+          ? [{ text: vorfilter.merkmal, onAufheben: vorfilter.onAufheben }]
+          : []),
+        ...filterSpalten.flatMap((s) => {
+          const werte = filterListe.filter((f) => f.spalte === s.key);
+          return werte.length > 0
+            ? [
+                {
+                  text: filterMerkmale('', werte)[0],
+                  onAufheben: () => {
+                    setzeFilter(s.key, []);
+                    meldeSofort({ filter: { ...gedaechtnis?.start.filter, [s.key]: [] } });
+                  },
+                },
+              ]
+            : [];
+        }),
+        ...(istUmsortiert
+          ? [
+              {
+                text: `Sortiert: ${
+                  sortierOptionen.find((o) => o.value === sortierWert(aktiveSortierung))?.label ??
+                  'wie geliefert'
+                }`,
+                onAufheben: () => {
+                  setzeSortierung(vorgabeSortierung);
+                  meldeSofort({ sortierung: vorgabeSortierung });
+                },
+                isEinschraenkung: false,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  // Für „Filter (n)“ der Seite (LLH-1786).
+  const filterZahl = isHandy
+    ? countEinschraenkungen(eigeneGesetzt)
+    : Object.values(filterWerte).filter((w) => w.length > 0).length;
+  useEffect(() => {
+    onFilterZahl?.(filterZahl);
+  }, [filterZahl, onFilterZahl]);
   /**
    * Gruppiert wird über die EINGEFRORENE Achse, solange die Schleuse zu ist. Der Rückfall auf die
    * frische Achse gilt nur für Zeilen, die beim Einfrieren nicht dabei waren; eine Zeile mit
@@ -1871,6 +1976,7 @@ export default function Datensicht<T extends object, const K extends string>(
    * zu, dort ist die Gruppe eine POSITION. `gruppenZaehler` (frische Achse) speist den
    * Zählerstreifen des Tabellenzweigs, dort ist sie eine ZAHL und muss sofort stimmen.
    */
+  const trenner = useTrenner();
   const gruppenZaehler = gruppen ? gruppiere(sichtbareZeilen, gruppen) : [];
   const gruppenKarten = useMemo(
     () => (gruppenAchse ? gruppiere(sichtbareZeilen, gruppenAchse) : []),
@@ -1935,15 +2041,17 @@ export default function Datensicht<T extends object, const K extends string>(
   const fensterAttribute = (zeile: T): HTMLAttributes<HTMLElement> =>
     ({ [FENSTER_EINTRAG]: String(schluessel(zeile)) }) as HTMLAttributes<HTMLElement>;
 
+  // Am Handy im neuen Rahmen verbirgt `FilterBereich`; hier fallen die Wahlen nur sonst weg.
+  const wahlenWeg = wahlenVerborgen === true && !isHandy;
   /** Was die Werkzeugzeile außer dem Banner trägt; EINE Wahrheit für Zeile und Schwebeform. */
   const feldFilter =
-    baum != null || wahlenVerborgen
+    baum != null || wahlenWeg
       ? []
       : alsTabelle
         ? feldSpalten
         : filterSpalten.filter((spalte) => !spalte.filter!.ohneKartenfeld);
   const zeigtSuche = suche != null && baum == null;
-  const zeigtSortierung = !alsTabelle && sortierOptionen.length > 0 && !wahlenVerborgen;
+  const zeigtSortierung = !alsTabelle && sortierOptionen.length > 0 && !wahlenWeg;
   const zeigtZaehler = gruppenZaehler.length > 0 && alsTabelle && gruppen?.zaehler !== false;
   /**
    * Schwebender Sammelbanner (LLH-1479): steht der Spaltenschalter bei der Seite und trüge die Zeile
@@ -1952,14 +2060,75 @@ export default function Datensicht<T extends object, const K extends string>(
    * Höhe, und der Banner schwebt als Pille über dem Tabellenkopf: nichts verschiebt sich, wenn er
    * erscheint (WCAG 3.2.5), und beim Rollen bleibt er unter dem Rahmen stehen. Ohne
    * `spaltenSchalterAussen` bleibt alles wie zuvor.
+   *
+   * Ebenso am Handy im neuen Rahmen, wenn „Filter“ in der Seite steht und zu ist: Ohne Suche und ohne
+   * gesetzte Wahl hielte die Zeile sonst leer eine Tastenhöhe über der ersten Karte.
    */
+  const isWahlenZu =
+    isHandy &&
+    wahlenVerborgen === true &&
+    !onWahlenVerborgen &&
+    !gesetztVonSeite?.length &&
+    eigeneGesetzt.length === 0;
   const bannerSchwebt =
-    aussen != null &&
     (werkzeuge == null || werkzeuge === false) &&
     !zeigtSuche &&
-    !zeigtSortierung &&
-    feldFilter.length === 0 &&
-    !zeigtZaehler;
+    !zeigtZaehler &&
+    (isWahlenZu ||
+      (aussen != null &&
+        (wahlen == null || wahlen === false) &&
+        !zeigtSortierung &&
+        feldFilter.length === 0));
+
+  const setzeSuche = (begriff: string) => {
+    setSuchbegriff(begriff);
+    nachBenutzeraktion();
+  };
+  // Bei fehlender Suche `undefined`: `FilterBereich` fragt danach.
+  const suchfeld = zeigtSuche ? (
+    // Ein nacktes `<input type="search">` statt `Input.Search`: `KatalogTabelle` bekommt hier keine
+    // `suche`, zwei Felder wären die Folge. Höhe aus `controlHeight`, fluide Breite.
+    <input
+      type="search"
+      aria-label={`Suche in ${bezeichnung}`}
+      placeholder={suche.platzhalter}
+      value={suchbegriff}
+      onChange={(e) => setzeSuche(e.target.value)}
+      style={{
+        height: token.controlHeight,
+        // Schrumpfbar statt `width: 100%`: bei 390 px stehen Suche und „Sortieren“ in EINER
+        // Zeile, die erste Karte bleibt im ersten Bild (`betroffene-handy.spec.ts`).
+        flex: '1 1 140px',
+        minWidth: 0,
+        maxWidth: 220,
+        paddingInline: token.paddingSM,
+        border: `1px solid ${token.colorBorder}`,
+        borderRadius: token.borderRadius,
+        background: token.colorBgContainer,
+        color: token.colorText,
+        fontSize: token.fontSize,
+      }}
+    />
+  ) : undefined;
+  // Steht der Schalter bei der Seite (`spaltenSchalterAussen`), zeichnet ihn nur sie.
+  const spaltenSchalter = alsTabelle && !aussen && (
+    <SpaltenSchalter
+      bezeichnung={bezeichnung}
+      spalten={spalten}
+      aus={aktiveSpaltenAus}
+      onAus={setzeSpaltenAus}
+      an={spaltenAn}
+      onAn={setzeSpaltenAn}
+      offen={spaltenOffen}
+      onOffen={setSpaltenOffen}
+      voreinstellung={spaltenAusVoreinstellung}
+    />
+  );
+  // Hinter „Filter“ geht der Schalter nur zu anderen Wahlen; allein sparte der Druck keine Zeile.
+  const isSpaltenAllein =
+    isHandy && wahlenVerborgen === undefined && !wahlen && feldFilter.length === 0;
+  const treffer = imServermodus ? serverseitig?.zahlen?.treffer : zeilen.length;
+  const gesamt = imServermodus ? serverseitig?.zahlen?.gesamt : daten.length;
 
   const werkzeugzeile = bannerSchwebt ? (
     /**
@@ -2009,8 +2178,9 @@ export default function Datensicht<T extends object, const K extends string>(
      * AUSSERHALB des Tabellenrahmens, weil `katalogtabelle-schmal.spec.ts` die Bildlaufbreite an
      * dessen Wurzel misst.
      */
-    <div
+    <FilterBereich
       ref={werkzeugWurzel}
+      name={`Filter zu ${bezeichnung}`}
       data-lfh="datensicht-werkzeuge"
       style={{
         display: 'flex',
@@ -2020,36 +2190,60 @@ export default function Datensicht<T extends object, const K extends string>(
         marginBlockEnd: token.marginXS,
         minHeight: token.controlHeight,
       }}
+      davor={
+        isHandy ? (
+          werkzeuge
+        ) : (
+          <>
+            {werkzeuge}
+            {wahlen}
+          </>
+        )
+      }
+      suche={suchfeld}
+      isOffen={wahlenVerborgen === undefined ? undefined : !wahlenVerborgen}
+      onOffenWechsel={onWahlenVerborgen && ((isOffen) => onWahlenVerborgen(!isOffen))}
+      knopfRef={filterKnopfRef}
+      gesetzt={[...(gesetztVonSeite ?? []), ...eigeneGesetzt]}
+      stand={
+        einschraenkungAktiv && treffer != null && gesamt != null
+          ? `${treffer} von ${gesamt} ${mehrzahl ?? 'Einträgen'}`
+          : undefined
+      }
+      onSucheLeeren={
+        zeigtSuche && suchbegriff.trim() !== ''
+          ? () => {
+              setzeSuche('');
+              meldeSofort({ suche: '' });
+            }
+          : undefined
+      }
+      danach={
+        <>
+          {isSpaltenAllein && spaltenSchalter}
+          {/* ZAHL VOR WORT, MIT SICHTBAREM TRENNER (LFH-973): „1 verfügbar · 6 gebunden · 1 nicht
+            verfügbar“. Wort vor Zahl und nur ein Abstand dazwischen las sich als „6 nicht
+            verfügbar“. Der Punkt ist Optik; vorgelesen trennen die Glieder sich selbst. */}
+          {zeigtZaehler && (
+            <Typography.Text type="secondary" data-lfh="datensicht-gruppenzaehler">
+              {gruppenZaehler.map((g, i) => (
+                <Fragment key={g.wert}>
+                  {i > 0 && <span aria-hidden="true">{trenner}</span>}
+                  <span style={{ whiteSpace: 'nowrap' }}>{gruppenZahl(g)}</span>
+                </Fragment>
+              ))}
+            </Typography.Text>
+          )}
+          {banner != null && (
+            // Sammelbanner statt eingeschobener Zeilen (WCAG 3.2.5). Kein `danger`: Rot bedient nichts.
+            <Button type="primary" onClick={nachBenutzeraktion}>
+              {banner}
+            </Button>
+          )}
+        </>
+      }
     >
-      {werkzeuge}
-      {zeigtSuche && (
-        // Ein nacktes `<input type="search">` statt `Input.Search`: `KatalogTabelle` bekommt hier keine
-        // `suche`, zwei Felder wären die Folge. Höhe aus `controlHeight`, fluide Breite.
-        <input
-          type="search"
-          aria-label={`Suche in ${bezeichnung}`}
-          placeholder={suche.platzhalter}
-          value={suchbegriff}
-          onChange={(e) => {
-            setSuchbegriff(e.target.value);
-            nachBenutzeraktion();
-          }}
-          style={{
-            height: token.controlHeight,
-            // Schrumpfbar statt `width: 100%`: bei 390 px stehen Suche und „Sortieren“ in EINER
-            // Zeile, die erste Karte bleibt im ersten Bild (`betroffene-handy.spec.ts`).
-            flex: '1 1 140px',
-            minWidth: 0,
-            maxWidth: 220,
-            paddingInline: token.paddingSM,
-            border: `1px solid ${token.colorBorder}`,
-            borderRadius: token.borderRadius,
-            background: token.colorBgContainer,
-            color: token.colorText,
-            fontSize: token.fontSize,
-          }}
-        />
-      )}
+      {isHandy && wahlen}
       {/* Sortierauswahl des Kartenzweigs (LLH-1086): die Karte hat keinen Kopf, der Pfeil fehlt.
           „wie geliefert“ ist ein Eintrag, kein Löschkreuz (LLH-1798, Spec
           `einsatztauglichkeit-layout`): das Kreuz war 12 × 12 px in jeder Stufe und der einzige
@@ -2062,11 +2256,7 @@ export default function Datensicht<T extends object, const K extends string>(
               Sortieren:
             </span>
           }
-          value={
-            aktiveSortierung
-              ? `${aktiveSortierung.spalte}:${aktiveSortierung.richtung}`
-              : WIE_GELIEFERT
-          }
+          value={sortierWert(aktiveSortierung)}
           onChange={(wert: string) => {
             if (wert === WIE_GELIEFERT) {
               setzeSortierung(null);
@@ -2091,7 +2281,8 @@ export default function Datensicht<T extends object, const K extends string>(
         <Select
           key={spalte.key}
           mode="multiple"
-          allowClear
+          // antds Kreuz misst 12 px; am Handy im neuen Rahmen hebt die Taste neben dem Text auf.
+          allowClear={!isHandy}
           /*
            * Im Kartenzweig fest der erste Wert, gekürzt, dazu „+n“ (LLH-2505): „responsive“ legt
            * einen Wert, der nicht ganz passt, in den Rest, und am Handy stand das Feld dann ohne Wert
@@ -2122,40 +2313,8 @@ export default function Datensicht<T extends object, const K extends string>(
           className={alsTabelle ? undefined : KARTENFILTER_KLASSE}
         />
       ))}
-      {/* Steht der Schalter bei der Seite (`spaltenSchalterAussen`), zeichnet ihn nur sie. */}
-      {alsTabelle && !aussen && (
-        <SpaltenSchalter
-          bezeichnung={bezeichnung}
-          spalten={spalten}
-          aus={aktiveSpaltenAus}
-          onAus={setzeSpaltenAus}
-          an={spaltenAn}
-          onAn={setzeSpaltenAn}
-          offen={spaltenOffen}
-          onOffen={setSpaltenOffen}
-          voreinstellung={spaltenAusVoreinstellung}
-        />
-      )}
-      {/* ZAHL VOR WORT, MIT SICHTBAREM TRENNER (LFH-973): „1 verfügbar · 6 gebunden · 1 nicht
-            verfügbar“. Wort vor Zahl und nur ein Abstand dazwischen las sich als „6 nicht
-            verfügbar“. Der Punkt ist Optik; vorgelesen trennen die Glieder sich selbst. */}
-      {zeigtZaehler && (
-        <Typography.Text type="secondary" data-lfh="datensicht-gruppenzaehler">
-          {gruppenZaehler.map((g, i) => (
-            <Fragment key={g.wert}>
-              {i > 0 && <span aria-hidden="true"> · </span>}
-              <span style={{ whiteSpace: 'nowrap' }}>{gruppenZahl(g)}</span>
-            </Fragment>
-          ))}
-        </Typography.Text>
-      )}
-      {banner != null && (
-        // Sammelbanner statt eingeschobener Zeilen (WCAG 3.2.5). Kein `danger`: Rot bedient nichts.
-        <Button type="primary" onClick={nachBenutzeraktion}>
-          {banner}
-        </Button>
-      )}
-    </div>
+      {!isSpaltenAllein && spaltenSchalter}
+    </FilterBereich>
   );
 
   // ── Tabellenzweig ─────────────────────────────────────────────────────────────────
@@ -2900,7 +3059,9 @@ export default function Datensicht<T extends object, const K extends string>(
           onOffenAenderung={(offen) => reportKartenMenue(schluessel(zeile), offen)}
         />
       ) : null;
-    const aktionen = [knopf, menueKnopf].filter((k) => k != null);
+    const { niedrig } = karte;
+    const aufklappKnopf = aufklappen ? aufklappAusloeser(zeile, true, niedrig !== undefined) : null;
+    const aktionen = [knopf, niedrig ? aufklappKnopf : null, menueKnopf].filter((k) => k != null);
 
     return (
       <div
@@ -2912,9 +3073,10 @@ export default function Datensicht<T extends object, const K extends string>(
         <ListenEintrag
           actions={aktionen.length > 0 ? aktionen : undefined}
           gestapelt={karte.gestapelt}
+          actionsUmbruch={niedrig !== undefined}
           // Gestapelt stünde die Aktionszeile mit `paddingXS` (5 / 7 px) unter dem letzten Ziel des
           // Inhalts; die Leitlinie verlangt ≥ 8 / ≥ 16 px (Prüfliste LLH-1093, Kriterium 2).
-          style={karte.gestapelt ? { rowGap: token.padding } : undefined}
+          style={karte.gestapelt ? { rowGap: niedrig ? token.marginSM : token.padding } : undefined}
         >
           <Stapel abstand="xxs">
             <div
@@ -2959,14 +3121,29 @@ export default function Datensicht<T extends object, const K extends string>(
               )}
             </div>
             {felder.length > 0 && (
-              <div style={kartenFelderStil(token)}>
+              <div
+                style={{
+                  ...kartenFelderStil(token),
+                  ...(niedrig ? { rowGap: token.marginXXS } : {}),
+                }}
+              >
                 {felder.map((spalte) => (
                   <span
                     key={spalte.key}
                     data-lfh="datensicht-feld"
-                    style={{ display: 'inline-flex', flexDirection: 'column', minWidth: 0 }}
+                    style={{
+                      display: 'inline-flex',
+                      ...(niedrig
+                        ? { alignItems: 'baseline', columnGap: token.marginXS }
+                        : { flexDirection: 'column' }),
+                      minWidth: 0,
+                    }}
                   >
-                    <Feldetikett>{etikettVon(spalte) ?? spalte.key}</Feldetikett>
+                    {niedrig?.ohneEtikett.includes(spalte.key) ? (
+                      <span style={NUR_VORLESER}>{etikettVon(spalte) ?? spalte.key}</span>
+                    ) : (
+                      <Feldetikett>{etikettVon(spalte) ?? spalte.key}</Feldetikett>
+                    )}
                     <span style={spalte.zahl ? monoStil(token.fontSize) : undefined}>
                       {zelle(spalte, zeile, index)}
                     </span>
@@ -2974,7 +3151,7 @@ export default function Datensicht<T extends object, const K extends string>(
                 ))}
               </div>
             )}
-            {aufklappen && <div>{aufklappAusloeser(zeile, true)}</div>}
+            {aufklappKnopf && !niedrig && <div>{aufklappKnopf}</div>}
             {fehlerZeile}
           </Stapel>
         </ListenEintrag>
@@ -3085,7 +3262,12 @@ export default function Datensicht<T extends object, const K extends string>(
           {kartenListe(
             virtuell ? g.zeilen.slice(teilVon, teilBis) : g.zeilen,
             {
-              inhalt: <Typography.Text strong>{gruppenZahl(g)}</Typography.Text>,
+              inhalt: (
+                // antds Text brächte seine eigene Zeilenhöhe mit und höbe die des Kopfs auf.
+                <Typography.Text strong style={isHandy ? { lineHeight: 'inherit' } : undefined}>
+                  {gruppenZahl(g)}
+                </Typography.Text>
+              ),
               unterEbene: gruppen!.unterEbene,
             },
             teilVon,
@@ -3196,9 +3378,10 @@ export default function Datensicht<T extends object, const K extends string>(
     <section ref={wurzel} aria-label={bezeichnung} {...zuflussBereich}>
       {werkzeugzeile}
       {sprungzielHinweis}
-      {einschraenkungAktiv && baum == null && (
+      {einschraenkungAktiv && baum == null && (!isHandy || bannerSchwebt) && (
         // Hinweis und Chips stehen nur bei Einschränkung; sie erscheinen als Antwort auf die
-        // eigene Wahl, nicht als Zufluss, und belegen sonst keinen Platz.
+        // eigene Wahl, nicht als Zufluss, und belegen sonst keinen Platz. Am Handy im neuen Rahmen
+        // stehen sie als Text in `FilterBereich`.
         <div
           data-lfh="datensicht-einschraenkung"
           style={{
@@ -3209,8 +3392,8 @@ export default function Datensicht<T extends object, const K extends string>(
           }}
         >
           <Filterhinweis
-            treffer={imServermodus ? serverseitig?.zahlen?.treffer : zeilen.length}
-            gesamt={imServermodus ? serverseitig?.zahlen?.gesamt : daten.length}
+            treffer={treffer}
+            gesamt={gesamt}
             merkmale={[
               ...(vorfilterTrifft && vorfilter ? [vorfilter.merkmal] : []),
               ...filterMerkmale(suchbegriff, filterListe),

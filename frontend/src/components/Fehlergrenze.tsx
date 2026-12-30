@@ -15,6 +15,7 @@ import Paneel from './instrument/Paneel';
 import { useRollen } from './instrument/rollenwerte';
 import Stapel from './instrument/Stapel';
 import Textstufe from './instrument/Textstufe';
+import { innenkante, stattKante } from '../theme/randkante';
 
 /**
  * Fehlergrenze je Rahmen (LLH-1822, Change `a12ms7g9-seitenzustaende`, D1/D2; Spec
@@ -74,7 +75,7 @@ function FehlerPaneel({ satz, ausweg }: { satz: string; ausweg: ReactNode }) {
         marginBlockStart: t.marginLG,
         // Die Kante trägt „gescheitert“ zusätzlich zum Wortlaut (WCAG 1.4.1); die Knöpfe bleiben
         // blau, Rot bedient nichts (wie `SeitenSackgasse`).
-        boxShadow: `inset 3px 0 0 0 ${rollen.alarm}`,
+        boxShadow: innenkante(rollen.alarm),
       }}
     >
       <div
@@ -82,7 +83,7 @@ function FehlerPaneel({ satz, ausweg }: { satz: string; ausweg: ReactNode }) {
         style={{ display: 'flex', flexDirection: 'column', gap: t.marginSM }}
       >
         <Textstufe stufe="seitentitel" als="div">
-          {FEHLERGRENZE_TITEL}
+          <span {...stattKante('alarm')}>{FEHLERGRENZE_TITEL}</span>
         </Textstufe>
         <Textstufe ton="text2" als="p">
           {satz}

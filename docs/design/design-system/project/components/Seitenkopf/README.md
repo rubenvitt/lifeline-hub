@@ -13,8 +13,9 @@ ihren Kopf selbst mit `level={1}`, die Anmeldeseite ist eine eigene Route ohne d
 Regeln dazu:
 
 - **Seitenkopf** `components/EinsatzSeite.tsx` (`SEITENKOPF_HOEHE` 44 px, wächst mit der
-  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern, `aktionen` rechts (Primär blau
-  gefüllt, sekundär umrandet); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
+  Staffel): `titel` als `h1` (Paneele ab `h2`), `meta` in Textschrift mit gleich breiten Ziffern (stehen
+  Worte eines Menschen darin, als Liste ihrer Teile), rechts `aktionen` (sekundär, umrandet) und dahinter `haupt`, die eine
+  Primäraktion (blau gefüllt; am Handy im neuen Rahmen steht sie unten, `lebenslinie/AGENTS.md`, „Am Handy“); Meta + Datenstand unter `md` eigene Zeile, Datenstand hält vorab
   seine Breite. Kommt die Meta erst mit den Daten, hält `metaPlatzhalter` (ihre Form, Zahlen als
   `0`) ihre Breite, sonst brechen die Aktionen nachträglich um. Wächst die Meta aus
   mehreren Abrufen zusammen, hält die Seite den Platz ihrer späten Teile selbst, sobald sie weiß,

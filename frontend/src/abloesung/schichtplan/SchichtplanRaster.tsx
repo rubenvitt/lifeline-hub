@@ -38,6 +38,7 @@ import {
   type ZugPruefung,
   type ZugStand,
 } from './raster';
+import { kantenbreite } from '../../theme/randkante';
 
 const KEINE_KANTEN = { anfang: false, ende: false } as const;
 
@@ -822,7 +823,7 @@ const BlockKachel = memo(function BlockKachel({
         // Ohne Kurzform: `border` neben `borderLeftWidth` warnt React beim Wechsel der Farbe.
         borderStyle: 'solid',
         borderColor: ton.kante,
-        borderWidth: `1px 1px 1px ${BLOCK_KANTE_LINKS}px`,
+        borderWidth: `1px 1px 1px ${kantenbreite(BLOCK_KANTE_LINKS)}`,
         outline: isOver ? `2px solid ${rollen.bedien}` : undefined,
         outlineOffset: 1,
         boxShadow: laeuft ? `inset 0 0 0 1px ${ton.kante}` : undefined,

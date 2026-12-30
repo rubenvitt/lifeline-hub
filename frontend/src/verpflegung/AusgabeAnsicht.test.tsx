@@ -179,9 +179,9 @@ describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
     // „Bedarf“ wie an der Karte, nie „Soll“ (LLH-2419 V3).
     expect(wert('Bedarf')).toHaveTextContent('250');
     expect(kennzahl('Soll')).toBeUndefined();
-    expect(wert('ausgegeben')).toHaveTextContent('230');
-    expect(wert('fehlt')).toHaveTextContent('20');
-    expect(kennzahl('fehlt')).toHaveAttribute('data-ton', 'alarm');
+    expect(wert('Ausgegeben')).toHaveTextContent('230');
+    expect(wert('Fehlt')).toHaveTextContent('20');
+    expect(kennzahl('Fehlt')).toHaveAttribute('data-ton', 'alarm');
     expect(screen.getByText('Unterdeckung')).toBeInTheDocument();
     expect(sammlungMenge()).toBe('0');
     expect(sammelZustand()).toContain('nichts gezählt');
@@ -201,7 +201,7 @@ describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
     await geladen();
     await userEvent.click(taste('+5'));
     expect(sammlungMenge()).toBe('5');
-    expect(wert('fehlt')).toHaveTextContent('20');
+    expect(wert('Fehlt')).toHaveTextContent('20');
     // Die Länge im Bild rechnet die Sammlung ab, die Zahl „fehlt“ nicht.
     expect(document.querySelector('[data-lfh="aufgliederung-legende"]')).toHaveTextContent(
       'ausgegeben 230 · Sammlung 5 · ausstehend 0 · Rest 15',
@@ -269,7 +269,7 @@ describe('AusgabeAnsicht — Kopf (LLH-1032, design.md D3)', () => {
   it('Zahlen in Monospace mit tabellarischen Ziffern', async () => {
     zeige();
     await geladen();
-    for (const t of ['Bedarf', 'ausgegeben', 'fehlt']) {
+    for (const t of ['Bedarf', 'Ausgegeben', 'Fehlt']) {
       expect(wert(t).style.fontVariantNumeric).toBe('tabular-nums');
     }
     await userEvent.click(taste('+1'));
@@ -499,7 +499,7 @@ describe('AusgabeAnsicht — ohne Netz (LLH-1032, AK 2)', () => {
         '+ 3 ausstehend',
       ),
     );
-    expect(wert('fehlt')).toHaveTextContent('20');
+    expect(wert('Fehlt')).toHaveTextContent('20');
     expect(sammlungMenge()).toBe('0');
     // Ausstehende stehen zuerst in „Letzte Buchungen“, ohne „Zurücknehmen“.
     const zeile = document.querySelector<HTMLElement>('[data-lfh="ausgabe-zeile-ausstehend"]')!;

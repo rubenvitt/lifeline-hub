@@ -107,4 +107,9 @@ describe('SchaedenDruckTabelle', () => {
     expect(zellen(0)[3]).toBe('Elektrizität · total zerstört');
     expect(zellen(1)[3]).toBe('teilzerstört');
   });
+
+  it('am Bildschirm rollt eine zu breite Tabelle in sich, nicht die Seite (nj8658vv)', () => {
+    render(<SchaedenDruckTabelle schaeden={[schaden(1)]} konventionen={DEFAULT_KONVENTIONEN} />);
+    expect(screen.getByRole('table').parentElement).toHaveClass('druckansicht-bildlauf');
+  });
 });

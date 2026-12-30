@@ -227,11 +227,12 @@ export function kartenZeiten(
   >,
   zeitpunkt: (zeit: string) => string,
   jetzt?: number,
+  trenner = ' · ',
 ): KartenZeit[] {
   const zeilen: KartenZeit[] = [
     {
       schluessel: 'angefordert',
-      text: `Angefordert: ${zeitpunkt(n.angefordert_at)}${n.erstellt_von_name ? ` · ${n.erstellt_von_name}` : ''}`,
+      text: `Angefordert: ${zeitpunkt(n.angefordert_at)}${n.erstellt_von_name ? `${trenner}${n.erstellt_von_name}` : ''}`,
     },
   ];
   if (n.benoetigt_bis) {
@@ -245,7 +246,7 @@ export function kartenZeiten(
     const verstrichen = jetzt != null && istUeberfaellig(n, jetzt);
     zeilen.push({
       schluessel: 'erwartet',
-      text: `Eintreffen erwartet: ${zeitpunkt(n.eintreffen_erwartet_at)}${nachBedarf ? ' · nach Bedarfszeit' : ''}`,
+      text: `Eintreffen erwartet: ${zeitpunkt(n.eintreffen_erwartet_at)}${nachBedarf ? `${trenner}nach Bedarfszeit` : ''}`,
       ...(nachBedarf || verstrichen ? { ton: 'achtung' as const } : {}),
     });
   }

@@ -191,12 +191,17 @@ export default function EvakuierungsbezirkPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         (zeigeKopf || zeigeMelden) && (
+          <Button type="primary" onClick={() => handlungen.oeffneStand(bezirk)}>
+            Stand melden
+          </Button>
+        )
+      }
+      aktionen={(haupt) =>
+        (haupt || zeigeKopf) && (
           <>
-            <Button type="primary" onClick={() => handlungen.oeffneStand(bezirk)}>
-              Stand melden
-            </Button>
+            {haupt}
             {zeigeKopf && plan.knopf && (
               <Button
                 loading={handlungen.raeumungLaeuft === plan.knopf.ziel}

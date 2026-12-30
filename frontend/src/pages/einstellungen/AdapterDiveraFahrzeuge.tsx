@@ -10,6 +10,7 @@ import {
   Stapel,
   monoStil,
   useRollen,
+  useTrenner,
 } from '../../components/instrument';
 import { Select } from '../../components/Select';
 import { SeitenFehler } from '../../components/SeitenZustand';
@@ -67,6 +68,7 @@ export default function AdapterDiveraFahrzeuge({
       setEntwurf({});
     },
   });
+  const trenner = useTrenner();
   const z = q.data;
   const liste = z?.divera_vehicles ?? [];
   const geaendert = z ? geaenderteZuordnung(z, entwurf) : [];
@@ -78,7 +80,7 @@ export default function AdapterDiveraFahrzeuge({
   const optionen = (eigene: number) =>
     (z?.vehicles ?? []).map((f) => ({
       value: f.id,
-      label: f.fahrzeugtyp ? `${f.funkrufname} · ${f.fahrzeugtyp}` : f.funkrufname,
+      label: f.fahrzeugtyp ? `${f.funkrufname}${trenner}${f.fahrzeugtyp}` : f.funkrufname,
       disabled: gewaehlt.has(f.id) && gewaehlt.get(f.id) !== eigene,
     }));
 
@@ -132,7 +134,7 @@ export default function AdapterDiveraFahrzeuge({
                       {d.fms != null && (
                         <span data-lfh="divera-fms" style={monoStil('monoKlein')}>
                           {`S${d.fms}`}
-                          {d.fms_at ? ` · ${zeitKurz(d.fms_at, konv)}` : ''}
+                          {d.fms_at ? `${trenner}${zeitKurz(d.fms_at, konv)}` : ''}
                         </span>
                       )}
                       {!d.in_divera && <Marke>nicht mehr in Divera</Marke>}

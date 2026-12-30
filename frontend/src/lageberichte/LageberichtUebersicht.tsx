@@ -1,3 +1,4 @@
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { Button } from 'antd';
 import { useQueries } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
@@ -140,7 +141,7 @@ function AktuellPaneel({
               {bericht.freigegeben_von_name ?? '—'}
               {bericht.freigegeben_at && (
                 <>
-                  {' · '}
+                  <Kette>{' · '}</Kette>
                   <ZeitAnzeige wert={bericht.freigegeben_at} />
                 </>
               )}
@@ -212,9 +213,13 @@ function InArbeitPaneel({
                   {b.titel}
                 </KennungsLink>
                 <div style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>
-                  {`${vorlageLabel(b.vorlage)} · v${b.version} · `}
-                  <ZeitAnzeige wert={b.zeitstand} />
-                  {` · ${b.ersteller_name}`}
+                  <Kette>
+                    <Wortlaut>{vorlageLabel(b.vorlage)}</Wortlaut>
+                    {` · v${b.version} · `}
+                    <ZeitAnzeige wert={b.zeitstand} />
+                    {' · '}
+                    <Wortlaut>{b.ersteller_name}</Wortlaut>
+                  </Kette>
                 </div>
                 <div
                   style={{

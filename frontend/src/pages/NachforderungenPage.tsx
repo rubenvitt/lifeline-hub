@@ -57,6 +57,7 @@ import { istZuLang, zeichenGrenze } from '../components/zeichenGrenze';
 import { NACHFORDERUNG_STATUS } from '../kommunikation';
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import NachforderungBoard, {
+  StufenWahl,
   sichtbareKarten,
   useBoardStand,
   type BoardAnsicht,
@@ -65,6 +66,7 @@ import {
   boardGruppe,
   istUeberfaellig,
   offenText,
+  stufeWort,
   vorgabeStufe,
 } from '../nachforderungen/nachforderungStufen';
 import NachforderungFormular, {
@@ -122,6 +124,8 @@ import {
   type NachforderungVorbelegung,
 } from '../routing/deeplinks';
 import { Filterhinweis, Paneel, Segmentleiste, useRollen } from '../components/instrument';
+import FilterBereich, { buildVorgabeWahl, type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import NachforderungVerlauf from '../nachforderungen/NachforderungVerlauf';
 import { Select } from '../components/Select';
 import { flaeche } from '../theme/tokens';
@@ -141,11 +145,13 @@ export default function NachforderungenPage() {
 
   const jetzt = useMinutenTakt();
   const schmal = !useViewport().abBreite('md');
+  const isHandy = useHandyRahmen() !== null;
   /*
    * Das Board (LLH-1078, Spec `nachforderungen-board`). Die Stufe zählt nur am Handy (Segment);
    * ohne Wahl steht dort die erste offene Stufe mit Karten. Abgelehnt und ältere Eingetroffene
    * sind eingeklappt, bis jemand sie aufklappt.
    */
+  const [startStufe, setStartStufe] = useState<NachforderungStatus | null>(null);
   const [gewaehlteStufe, setGewaehlteStufe] = useState<NachforderungStatus | null>(null);
   const [abgelehntOffen, setAbgelehntOffen] = useState(false);
   const [zurueckgezogenOffen, setZurueckgezogenOffen] = useState(false);
@@ -770,10 +776,10 @@ export default function NachforderungenPage() {
   // letzte Karte weiterwandert (sonst spränge das Segment am Handy mit).
   const vorgabe = vorgabeStufe(board.spalten);
   useEffect(() => {
-    if (gewaehlteStufe == null && nfQuery.isSuccess) setGewaehlteStufe(vorgabe);
-  }, [gewaehlteStufe, nfQuery.isSuccess, vorgabe]);
+    if (startStufe == null && nfQuery.isSuccess) setStartStufe(vorgabe);
+  }, [startStufe, nfQuery.isSuccess, vorgabe]);
   const ansicht: BoardAnsicht = {
-    stufe: gewaehlteStufe ?? vorgabe,
+    stufe: gewaehlteStufe ?? startStufe ?? vorgabe,
     abgelehntOffen,
     zurueckgezogenOffen,
     aeltereOffen,
@@ -1124,6 +1130,26 @@ export default function NachforderungenPage() {
     />
   );
 
+  const isBrettLeer = board.sortiert.length === 0 && board.geordnet.length === 0;
+  const hasStufenWahl = isHandy && schmal && nfQuery.isSuccess && sicht === 'board' && !isBrettLeer;
+  const gesetzt: GesetzteWahl[] = [];
+  // Die Startstufe hat niemand gesetzt, auch wenn ihre letzte Karte inzwischen weiter ist.
+  if (hasStufenWahl && ansicht.stufe !== vorgabe && ansicht.stufe !== startStufe)
+    gesetzt.push({
+      text: `Stufe: ${stufeWort(ansicht.stufe)}`,
+      onAufheben: () => setGewaehlteStufe(vorgabe),
+    });
+  else if (hasStufenWahl && gezeigt.length === 0)
+    gesetzt.push(
+      ...buildVorgabeWahl(`Stufe: ${stufeWort(ansicht.stufe)}`, 0, board.geordnet.length),
+    );
+  if (nur != null) gesetzt.push({ text: 'Nur überfällig', onAufheben: () => setNur(undefined) });
+  if (stelleFilter != null)
+    gesetzt.push({
+      text: `Für Stelle: ${filterName ?? 'eine Betreuungsstelle'}`,
+      onAufheben: () => aendereAdresse((naechste) => naechste.delete('stelle')),
+    });
+
   return (
     <EinsatzSeite
       titel={modulName('nachforderungen')}
@@ -1154,7 +1180,7 @@ export default function NachforderungenPage() {
           ]}
         />
       }
-      aktionen={
+      haupt={
         darfSchreiben && (
           // Solange eine Nachforderung unterwegs ist, bleibt das Formular offen: die Antwort braucht
           // ihren Ort (design.md D3).
@@ -1214,7 +1240,10 @@ export default function NachforderungenPage() {
         />
       )}
       <DeeplinkHinweis lage={deeplinkHinweis} sache="Nachforderung" />
-      <div
+      <FilterBereich
+        name="Nachforderungen filtern"
+        gesetzt={gesetzt}
+        isEinzelnVerborgen={schmal}
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -1222,16 +1251,21 @@ export default function NachforderungenPage() {
           gap: token.marginSM,
           marginBottom: token.margin,
         }}
+        davor={
+          <Segmentleiste
+            beschriftung="Ansicht"
+            wert={sicht}
+            onWechsel={setSicht}
+            optionen={[
+              { wert: 'board', label: 'Board' },
+              { wert: 'verlauf', label: 'Verlauf' },
+            ]}
+          />
+        }
       >
-        <Segmentleiste
-          beschriftung="Ansicht"
-          wert={sicht}
-          onWechsel={setSicht}
-          optionen={[
-            { wert: 'board', label: 'Board' },
-            { wert: 'verlauf', label: 'Verlauf' },
-          ]}
-        />
+        {hasStufenWahl && (
+          <StufenWahl spalten={board.spalten} ansicht={ansicht} onAnsicht={setzeAnsicht} />
+        )}
         {stellenOptionen.length > 0 && (
           <div style={{ display: 'inline-grid', minWidth: 'var(--lfh-feld-schmal)' }}>
             <Select<number>
@@ -1244,8 +1278,8 @@ export default function NachforderungenPage() {
             />
           </div>
         )}
-      </div>
-      {(stelleFilter != null || nur != null) && (
+      </FilterBereich>
+      {(stelleFilter != null || nur != null) && !isHandy && (
         <div style={{ marginBottom: token.marginSM }}>
           <Filterhinweis
             merkmale={[
@@ -1282,6 +1316,7 @@ export default function NachforderungenPage() {
           }
           ansicht={ansicht}
           onAnsicht={setzeAnsicht}
+          isStufeAussen={hasStufenWahl}
           karten={kartenProps}
         />
       )}

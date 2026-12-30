@@ -115,7 +115,7 @@ describe('Registrierliste — Liste mit Band', () => {
     expect(zahl('vegetarisch')).toContain('1');
     expect(zahl('Säugling/Kleinkind')).toContain('1');
     expect(zahl('vegan')).toContain('0');
-    expect(zahl('ohne Angabe')).toContain('1');
+    expect(zahl('Ohne Angabe')).toContain('1');
 
     const kopf = screen.getByRole('button', { name: /H-1 · Weber, Anna · 3 Personen/ });
     await user.click(kopf);

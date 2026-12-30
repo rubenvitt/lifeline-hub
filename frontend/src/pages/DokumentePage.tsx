@@ -41,6 +41,7 @@ import DownloadAnker from '../components/DownloadAnker';
 import { einsatzRechteGrund } from '../components/nurAnsicht';
 import { modulName } from '../einsatz/modulRegistry';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
+import { useTrenner } from '../components/instrument/kette';
 import Knopfreihe from '../components/instrument/Knopfreihe';
 import Textstufe from '../components/instrument/Textstufe';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
@@ -124,6 +125,7 @@ const dokumentSpalten = (
   onEntfernen: (d: Dokument) => void,
   entferntGerade: ReadonlySet<number>,
   darfOriginal: boolean,
+  trenner: string,
 ) =>
   spaltenFuer<Dokument>()([
     {
@@ -152,7 +154,7 @@ const dokumentSpalten = (
         return entferntGerade.has(d.id) ? (
           <span>
             {anker}
-            <span> · wird entfernt</span>
+            <span>{trenner}wird entfernt</span>
           </span>
         ) : (
           anker
@@ -197,7 +199,7 @@ const dokumentSpalten = (
       width: 264,
       abBreite: 'xl',
       sortWert: (d) => d.groesse,
-      render: (_, d) => `${d.dateiname} · ${formatGroesse(d.groesse)}`,
+      render: (_, d) => `${d.dateiname}${trenner}${formatGroesse(d.groesse)}`,
     },
     {
       title: 'Abgelegt',
@@ -207,7 +209,9 @@ const dokumentSpalten = (
       suchText: (d) => d.abgelegt_von_name,
       render: (_, d) => (
         <span>
-          {d.abgelegt_von_name ?? '—'} · <ZeitAnzeige wert={d.abgelegt_at} />
+          {d.abgelegt_von_name ?? '—'}
+          {trenner}
+          <ZeitAnzeige wert={d.abgelegt_at} />
         </span>
       ),
     },
@@ -352,6 +356,7 @@ export default function DokumentePage() {
 
   const darfSchreibenRoh = darfImEinsatzSchreiben(einsatzQuery.data, 'dokumente');
   const darfOriginal = darfOriginalLaden(einsatzQuery.data, benutzer);
+  const trenner = useTrenner();
   const spalten = useMemo(
     () =>
       dokumentSpalten(
@@ -361,8 +366,9 @@ export default function DokumentePage() {
         (d) => entfernen(d.id),
         entferntGerade,
         darfOriginal,
+        trenner,
       ),
-    [einsatzId, darfSchreibenRoh, entfernen, entferntGerade, darfOriginal],
+    [einsatzId, darfSchreibenRoh, entfernen, entferntGerade, darfOriginal, trenner],
   );
   const karte = useMemo(
     () => dokumentKarte(darfSchreibenRoh, setInBearbeitung, setZuEntfernen, entferntGerade),
@@ -447,33 +453,37 @@ export default function DokumentePage() {
       }
       // Gesperrt statt fehlend: der Rechte-Hinweis darüber nennt den Grund.
       aktionen={
-        legtInDenEingang ? (
-          <Button type="primary" onClick={() => setInDenEingangOffen(true)}>
-            In den Eingang legen
-          </Button>
-        ) : (
+        !legtInDenEingang &&
+        darfSchreiben && (
           <>
-            {darfSchreiben && eingangQuery.isSuccess && !qrBereit && (
+            {eingangQuery.isSuccess && !qrBereit && (
               // Der Grund steht sichtbar am Knopf, nicht nur im Tooltip (Touch, LFH-1078).
               <Textstufe stufe="meta" ton="gedaempft" title={OHNE_HTTPS}>
                 {OHNE_HTTPS_KURZ}
               </Textstufe>
             )}
-            {darfSchreiben && (
-              <Button
-                disabled={!qrBereit}
-                title={eingangQuery.isSuccess && !qrBereit ? OHNE_HTTPS : undefined}
-                onClick={() => setQrOffen(true)}
-              >
-                QR-Code für Externe
-              </Button>
-            )}
-            <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
-              Dokument ablegen
+            <Button
+              disabled={!qrBereit}
+              title={eingangQuery.isSuccess && !qrBereit ? OHNE_HTTPS : undefined}
+              onClick={() => setQrOffen(true)}
+            >
+              QR-Code für Externe
             </Button>
           </>
         )
       }
+      haupt={
+        legtInDenEingang ? (
+          <Button type="primary" onClick={() => setInDenEingangOffen(true)}>
+            In den Eingang legen
+          </Button>
+        ) : (
+          <Button type="primary" disabled={!darfSchreiben} onClick={() => setAblegenOffen(true)}>
+            Dokument ablegen
+          </Button>
+        )
+      }
+      isHauptImKopf={!darfSchreiben && !legtInDenEingang}
       neueZeile={darfSchreiben ? () => setAblegenOffen(true) : undefined}
       hinweis={
         <SeitenHinweise

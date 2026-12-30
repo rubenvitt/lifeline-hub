@@ -1,9 +1,11 @@
 import { Spin, theme } from 'antd';
+import { innenGrund, innenRahmen } from '../theme/randkante';
 import { createContext, useContext, useId } from 'react';
 import type { AriaAttributes, CSSProperties, Key, ReactNode } from 'react';
 import { KlickbareZeile } from './Klickbar';
 import type { UnterEbene } from './Markdown';
 import { SeitenLeer } from './SeitenZustand';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { useRollen } from './instrument/rollenwerte';
 import type { KontextHandler } from './useKontextMenue';
 
@@ -130,6 +132,7 @@ export function Liste<T>({
 }: ListeProps<T>) {
   const { token, rollen } = useRollen();
   const kopfId = useId();
+  const isHandy = useHandyRahmen() !== null;
   // Ein Kopf ohne Inhalt ergäbe eine leere Überschrift und einen leeren Listennamen.
   const KopfElement = kopf != null && kopf.inhalt != null ? KOPF_ELEMENT[kopf.unterEbene] : null;
   // Eintragstitel eine Ebene unter dem Kopf (der selbst `kopf.unterEbene + 1` ist); ohne
@@ -144,9 +147,9 @@ export function Liste<T>({
   const containerStyle: CSSProperties = {
     ...(bordered
       ? {
-          border: `1px solid ${rollen.linie}`,
+          border: innenRahmen(rollen.linie),
           borderRadius: 0,
-          background: rollen.flaeche,
+          background: innenGrund(rollen.flaeche),
         }
       : {}),
     ...style,
@@ -208,9 +211,10 @@ export function Liste<T>({
               margin: 0,
               fontSize: 'inherit',
               fontWeight: 'inherit',
-              lineHeight: 'inherit',
               color: 'inherit',
-              padding: `${token.paddingSM}px ${headerPaddingInline}px`,
+              // Der Kopf ist kein Ziel: Am Handy im neuen Rahmen kostet er nur seine Zeile (nj8658vv).
+              lineHeight: isHandy ? 1.25 : 'inherit',
+              padding: `${isHandy ? token.paddingXXS : token.paddingSM}px ${headerPaddingInline}px`,
               borderBlockEnd: `1px solid ${rollen.linie}`,
             }}
           >
@@ -246,12 +250,15 @@ interface ListenEintragAuswahlProps extends ListenEintragBasisProps {
   /** Button-semantische Auswahl der Zeile; Navigation bleibt ein nativer Link. */
   onClick: () => void;
   actions?: never;
+  actionsUmbruch?: never;
   kontext?: never;
 }
 
 interface ListenEintragAnzeigeProps extends ListenEintragBasisProps {
   /** Aktionen rechts, mit `gestapelt` darunter (analog antd `List.Item` `actions`). */
   actions?: ReactNode[];
+  /** Die Aktionen stehen mit Abstand statt Trennlinie und brechen um, wo die Breite nicht reicht. */
+  actionsUmbruch?: boolean;
   onClick?: never;
   /**
    * Handler des Kontextmenüs aus `useKontextMenue` (LLH-1598): Rechtsklick, langer Druck und Taste
@@ -265,6 +272,7 @@ type ListenEintragProps = ListenEintragAuswahlProps | ListenEintragAnzeigeProps;
 export function ListenEintrag({
   children,
   actions,
+  actionsUmbruch = false,
   onClick,
   gestapelt = false,
   style,
@@ -311,6 +319,7 @@ export function ListenEintrag({
             ...(gestapelt
               ? { flex: '1 1 100%', justifyContent: 'flex-start' }
               : { flex: '0 0 auto' }),
+            ...(actionsUmbruch ? { flexWrap: 'wrap' as const, gap: token.marginSM } : {}),
             margin: 0,
             padding: 0,
             listStyle: 'none',
@@ -322,7 +331,7 @@ export function ListenEintrag({
               // Farbe wie antds `.ant-list-item-action > li` (Buttons/Links überschreiben selbst;
               // greift nur für Text-/<span>-Aktionen).
               style={
-                i > 0
+                i > 0 && !actionsUmbruch
                   ? {
                       marginInlineStart: token.marginSM,
                       paddingInlineStart: token.marginSM,

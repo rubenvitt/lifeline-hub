@@ -88,7 +88,7 @@ export default function TerminPaneel({
   return (
     <Paneel titel="Termin" koerperPolster style={{ marginBottom: token.margin }}>
       <Stapel abstand="md">
-        <Kennzahlenband beschriftung="Termin der nächsten Lagebesprechung" spalten={2}>
+        <Kennzahlenband alsInhalt beschriftung="Termin der nächsten Lagebesprechung" spalten={2}>
           <Kennzahl
             titel="Nächste Lagebesprechung"
             groesse="gross"

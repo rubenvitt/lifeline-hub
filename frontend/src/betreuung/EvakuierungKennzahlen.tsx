@@ -1,9 +1,20 @@
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { theme } from 'antd';
-import { Kennzahl, Kennzahlenband } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, zahlenzeileAbstand } from '../components/instrument';
 import type { Evakuierungsbezirk } from '../api/types';
 import { personenZahl } from './betreuungText';
 import { bezirkLage } from './evakuierungKennzahl';
 import { useMemo } from 'react';
+
+const TITEL = ['Evakuiert', 'Geplant', 'Räumung läuft', 'Geräumt', 'Ohne Meldung'];
+
+/** In der Zeile am Handy steht das Wort hinter der Zahl. */
+const WORT: Partial<Record<string, string>> = {
+  Evakuiert: 'evakuiert',
+  Geplant: 'geplant',
+  Geräumt: 'geräumt',
+  'Ohne Meldung': 'ohne Meldung',
+};
 
 /**
  * Kennzahlenband der Evakuierungsseite (LLH-1034): Evakuiert, Geplant, Räumung läuft, Geräumt,
@@ -27,14 +38,23 @@ export default function EvakuierungKennzahlen({
 }) {
   const { token } = theme.useToken();
   const lage = useMemo(() => bezirkLage(bezirke), [bezirke]);
-  const abstand = { marginBottom: token.marginLG };
+  const abstand = {
+    marginBottom: useHandyRahmen() ? zahlenzeileAbstand(token, false) : token.marginLG,
+  };
 
   if (ladend) {
     return (
       <div data-lfh="evakuierung-kennzahlen" style={abstand}>
         <Kennzahlenband beschriftung="Räumung in Zahlen" notizZeilen={1}>
-          {['Evakuiert', 'Geplant', 'Räumung läuft', 'Geräumt', 'Ohne Meldung'].map((titel) => (
-            <Kennzahl key={titel} titel={titel} wert={null} zustand="laden" groesse="klein" />
+          {TITEL.map((titel) => (
+            <Kennzahl
+              key={titel}
+              titel={titel}
+              wort={WORT[titel]}
+              wert={null}
+              zustand="laden"
+              groesse="klein"
+            />
           ))}
         </Kennzahlenband>
       </div>
@@ -54,12 +74,15 @@ export default function EvakuierungKennzahlen({
       <Kennzahlenband beschriftung="Räumung in Zahlen" notizZeilen={1}>
         <Kennzahl
           titel="Evakuiert"
+          wort={WORT.Evakuiert}
           wert={evakuiert}
           groesse="klein"
           notiz={anteil == null ? 'keine Meldung' : `${anteil} % der Planung`}
+          isNotizInZeile={anteil == null}
         />
         <Kennzahl
           titel="Geplant"
+          wort={WORT.Geplant}
           wert={`${ca(lage.planGeschaetzt)}${personenZahl(k.geplant)}`}
           groesse="klein"
           notiz={k.bezirke === 1 ? 'in 1 Bezirk' : `in ${personenZahl(k.bezirke)} Bezirken`}
@@ -70,9 +93,15 @@ export default function EvakuierungKennzahlen({
           groesse="klein"
           notiz={lage.angeordnet > 0 ? `${personenZahl(lage.angeordnet)} angeordnet` : undefined}
         />
-        <Kennzahl titel="Geräumt" wert={personenZahl(lage.geraeumt)} groesse="klein" />
+        <Kennzahl
+          titel="Geräumt"
+          wort={WORT.Geräumt}
+          wert={personenZahl(lage.geraeumt)}
+          groesse="klein"
+        />
         <Kennzahl
           titel="Ohne Meldung"
+          wort={WORT['Ohne Meldung']}
           wert={personenZahl(k.ohneMeldung)}
           groesse="klein"
           notiz={k.ohneMeldung === 1 ? 'Bezirk' : 'Bezirke'}

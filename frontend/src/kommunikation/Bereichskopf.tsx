@@ -1,3 +1,4 @@
+import { useOhneMittelpunkt } from '../components/instrument/kette';
 import type { ReactNode } from 'react';
 import Datenstand from '../components/Datenstand';
 import { Augenbraue, schriftStil, useRollen } from '../components/instrument';
@@ -13,6 +14,7 @@ export default function Bereichskopf({
   dataUpdatedAt,
   aktion,
   ueberschrift = 'h3',
+  isEng = false,
 }: {
   titel: string;
   /** Mengen („3 offen · 2 abgeschlossen"). */
@@ -20,8 +22,11 @@ export default function Bereichskopf({
   dataUpdatedAt?: number;
   aktion?: ReactNode;
   ueberschrift?: 'h2' | 'h3';
+  /** Am Handy, direkt über der Filterzeile: Jede Zeile dort schiebt den ersten Eintrag nach unten. */
+  isEng?: boolean;
 }) {
   const { token, rollen } = useRollen();
+  const ohnePunkte = useOhneMittelpunkt();
   return (
     <div
       data-lfh="bereichskopf"
@@ -31,7 +36,7 @@ export default function Bereichskopf({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: token.marginSM,
-        marginBottom: token.margin,
+        marginBottom: isEng ? token.marginXS : token.margin,
       }}
     >
       <div
@@ -46,7 +51,9 @@ export default function Bereichskopf({
       >
         <Augenbraue als={ueberschrift}>{titel}</Augenbraue>
         {meta != null && (
-          <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>{meta}</span>
+          <span style={{ ...schriftStil('meta'), color: rollen.gedaempft }}>
+            {ohnePunkte(meta)}
+          </span>
         )}
         {dataUpdatedAt != null && <Datenstand dataUpdatedAt={dataUpdatedAt} />}
       </div>

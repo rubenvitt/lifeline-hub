@@ -202,7 +202,7 @@ Ableitungen in `etb/zeitachseModell.ts`)
   `typ=system` fällt der Ausschluss weg (sonst 422, `filterZusammenfuehren`). Einen Filter schreibt
   nur `etbFilterPfad` (bzw. `etbDruckPfad`) in eine Adresse; `etbPfad` nimmt kein `ohne_system`
   (Typ `never`), sonst fiele ein `system=an` still heraus. Der Ausschluss ist kein Filter
-  (`istGefiltert`): Kopf „Einträge“, kein Filterband, kein „ohne System“ unter den Merkmalen;
+  (`istGefiltert`): Kopf „Einträge“, kein Filterband (am Handy im neuen Rahmen keine Wahl in der Filterzeile), kein „ohne System“ unter den Merkmalen;
   eingeblendet zählt er in „Filter (n)“. Ein `?eintrag=`, der unter dem Ausschluss ohne Typfilter
   nicht auftaucht, blendet ein und sagt es (auch, wenn es ihn nicht gibt); unter einem Typfilter
   räumt er still. e2e öffnet Systemeinträge über `etbMitSystem` (`e2e/AGENTS.md`).

@@ -38,7 +38,10 @@ import {
   Status,
   useRollen,
   Zeitachseneintrag,
+  useTrenner,
 } from '../components/instrument';
+import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
+import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { darfBeantragen, darfImEinsatzSchreiben } from '../einsatz/schreibrecht';
 import { useModulFreigabenStand, useSprungSperre } from '../einsatz/useSprungSperre';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
@@ -72,6 +75,7 @@ import {
   uebergabeZeit,
 } from '../lagemeldungen/zeitachse';
 import ZeitraumWahl, { type ZeitraumGrenzen } from '../anzeige/ZeitraumWahl';
+import { zeitraumBeschriftung } from '../anzeige/zeitfenster';
 import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { serverJetzt } from '../offline/serveruhr';
 import { useLetzteLagebesprechung } from '../lagebesprechung/useLetzteLagebesprechung';
@@ -82,6 +86,7 @@ import { flaeche } from '../theme/tokens';
 import { vorgemerktDauer, vorgemerktText } from '../offline/vorgemerktText';
 import BeantragtListe from '../einsatz/spiegel/BeantragtListe';
 import { useVorgemerkteSchreibaktionen } from '../offline/useVorgemerkteSchreibaktionen';
+import { randkante, stattKante } from '../theme/randkante';
 
 const ORT_OPTIONEN: { value: Ortsfilter; label: string }[] = [
   { value: 'alle', label: 'Alle Orte' },
@@ -144,8 +149,10 @@ export default function LagemeldungenPage() {
   const einsatzId = Number(id);
   const { konventionen } = useAnzeigeKonventionen();
   const { token, rollen } = useRollen();
+  const trenner = useTrenner();
   const queryClient = useQueryClient();
   const ohneVerbindung = useOhneVerbindung();
+  const isHandy = useHandyRahmen() !== null;
   const [searchParams] = useSearchParams();
   // Über den Query-String, nicht das Objekt: react-router gibt bei jeder Navigation ein neues.
   const adresse = searchParams.toString();
@@ -500,13 +507,13 @@ export default function LagemeldungenPage() {
           <KennungsLink to={meldungenPfad(l.einsatz_id, { meldung: l.meldung_id })}>
             {`Meldung #${l.meldung_lfd_nr}`}
             {l.meldung_status !== 'neu' &&
-              ` · ${MELDUNG_STATUS[l.meldung_status]?.label ?? l.meldung_status}`}
+              `${trenner}${MELDUNG_STATUS[l.meldung_status]?.label ?? l.meldung_status}`}
           </KennungsLink>
-          {` · übernommen ${uebergabeZeit(l.ereigniszeit, l.erstellt_at, konventionen)}`}
+          {`${trenner}übernommen ${uebergabeZeit(l.ereigniszeit, l.erstellt_at, konventionen)}`}
           {!l.is_neu && l.gesehen_at && (
             <>
-              {` · gesehen ${zeitKurz(l.gesehen_at, konventionen, inZone(l.ereigniszeit, konventionen))}`}
-              {l.gesehen_von_name && ` · ${l.gesehen_von_name}`}
+              {`${trenner}gesehen ${zeitKurz(l.gesehen_at, konventionen, inZone(l.ereigniszeit, konventionen))}`}
+              {l.gesehen_von_name && `${trenner}${l.gesehen_von_name}`}
             </>
           )}
         </>
@@ -536,7 +543,7 @@ export default function LagemeldungenPage() {
         ) : undefined
       }
       hinweis={zeilenHinweis(l)}
-      verfasser={l.is_von_geraet ? `${l.meldung_absender} · Gerät` : l.meldung_absender}
+      verfasser={l.is_von_geraet ? `${l.meldung_absender}${trenner}Gerät` : l.meldung_absender}
     >
       {l.text}
     </Zeitachseneintrag>
@@ -600,6 +607,41 @@ export default function LagemeldungenPage() {
     ));
   }
 
+  const gesetzt: GesetzteWahl[] = [];
+  if (filter.von != null || filter.bis != null) {
+    const zeit = zeitraumBeschriftung(filter, {
+      jetzt: serverJetzt(),
+      zone: konventionen.zeitzone,
+      letzteLb,
+      darstellung: konventionen.zeitdarstellung,
+    });
+    gesetzt.push({
+      text: `Zeitraum: ${zeit}`,
+      onAufheben: () => zeitraumWaehlen({ von: undefined, bis: undefined }),
+    });
+  }
+  if (filter.ort !== LEERER_FILTER.ort)
+    gesetzt.push({
+      text: `Ort: ${ORT_OPTIONEN.find((o) => o.value === filter.ort)?.label}`,
+      onAufheben: () => setzeOrt(LEERER_FILTER.ort),
+    });
+  if (filter.herkunft !== LEERER_FILTER.herkunft)
+    gesetzt.push({
+      text: `Herkunft: ${HERKUNFT_OPTIONEN.find((o) => o.value === filter.herkunft)?.label}`,
+      onAufheben: () => setzeHerkunft(LEERER_FILTER.herkunft),
+    });
+
+  const alleGesehen = angezeigteNeue.length > 0 && darfSchreiben && (
+    <Button
+      disabled={ohneVerbindung}
+      loading={alleGesehenMutation.isPending}
+      // Höchstens so viele je Aufruf, wie der Server annimmt; der Rest bleibt neu.
+      onClick={() => alleGesehenMutation.mutate(angezeigteNeue.slice(0, LAGE_GESEHEN_MAX))}
+    >
+      Alle als gesehen markieren
+    </Button>
+  );
+
   return (
     <EinsatzSeite
       titel={modulName('lagemeldungen')}
@@ -620,7 +662,8 @@ export default function LagemeldungenPage() {
           rechteText={rechteGrund}
         />
       }
-      aktionen={
+      aktionen={isHandy && alleGesehen}
+      haupt={
         darfErfassen && (
           <Button type="primary" icon={<IconPlus />} onClick={() => setFormOffenFuer(einsatzId)}>
             Lagemeldung erfassen
@@ -665,25 +708,20 @@ export default function LagemeldungenPage() {
         />
       )}
       <DeeplinkHinweis lage={meldungHinweis} sache="Lagemeldung" />
-      {angezeigteNeue.length > 0 && darfSchreiben && (
+      {!isHandy && alleGesehen && (
         <div
           style={{ display: 'flex', justifyContent: 'flex-end', marginBlockEnd: token.marginSM }}
         >
-          <Button
-            disabled={ohneVerbindung}
-            loading={alleGesehenMutation.isPending}
-            // Höchstens so viele je Aufruf, wie der Server annimmt; der Rest bleibt neu.
-            onClick={() => alleGesehenMutation.mutate(angezeigteNeue.slice(0, LAGE_GESEHEN_MAX))}
-          >
-            Alle als gesehen markieren
-          </Button>
+          {alleGesehen}
         </div>
       )}
       {eintraege.length > 0 && (
-        <div
-          role="search"
-          aria-label="Lagemeldungen filtern"
+        <FilterBereich
+          rolle="search"
+          name="Lagemeldungen filtern"
           data-lfh="lagemeldungen-filter"
+          gesetzt={gesetzt}
+          onSucheLeeren={filter.suche.trim() === '' ? undefined : () => setzeSuche('')}
           style={{
             display: 'flex',
             flexWrap: 'wrap',
@@ -691,19 +729,21 @@ export default function LagemeldungenPage() {
             gap: token.marginSM,
             marginBlockEnd: token.margin,
           }}
+          suche={
+            <div
+              className={FELD_KLASSE}
+              style={{ flex: '1 1 220px', maxWidth: 'var(--lfh-feld-mittel)' }}
+            >
+              <Input.Search
+                allowClear
+                aria-label="Suche in Lagemeldungen"
+                placeholder="Meldungstext, Absender oder Nr."
+                value={filter.suche}
+                onChange={(e) => setzeSuche(e.target.value)}
+              />
+            </div>
+          }
         >
-          <div
-            className={FELD_KLASSE}
-            style={{ flex: '1 1 220px', maxWidth: 'var(--lfh-feld-mittel)' }}
-          >
-            <Input.Search
-              allowClear
-              aria-label="Suche in Lagemeldungen"
-              placeholder="Meldungstext, Absender oder Nr."
-              value={filter.suche}
-              onChange={(e) => setzeSuche(e.target.value)}
-            />
-          </div>
           <ZeitraumWahl
             von={filter.von}
             bis={filter.bis}
@@ -730,7 +770,7 @@ export default function LagemeldungenPage() {
               onChange={(wert: Herkunftsfilter) => setzeHerkunft(wert)}
             />
           </div>
-        </div>
+        </FilterBereich>
       )}
       {nachtraege.length > 0 && letzteLb && (
         // Gestaltet wie die Zeile im Filterband des ETB: Achtung, denn die Achse zeigt nicht alles,
@@ -738,10 +778,11 @@ export default function LagemeldungenPage() {
         <div
           role="status"
           data-lfh="lagemeldungen-nachtraege"
+          {...stattKante('achtung')}
           style={{
             background: rollen.achtungFlaeche,
             color: rollen.achtungText,
-            borderInlineStart: `2px solid ${rollen.achtung}`,
+            borderInlineStart: randkante(rollen.achtung, 2),
             paddingBlock: token.paddingXXS,
             paddingInline: token.paddingSM,
             marginBlockEnd: token.margin,

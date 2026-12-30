@@ -61,10 +61,10 @@ export function Zuerst({ zeilen, laedt = false, haeltPlatz = false, daneben }: Z
     >
       <div className="ll-zuerst-kopf">
         {hasOffenes && (
-          <h3 id={id} className="ll-zuerst-titel">
+          <h2 id={id} className="ll-zuerst-titel">
             Offen {laedt && zeilen.length > 0 && 'mind. '}
             {anzahl}
-          </h3>
+          </h2>
         )}
         {laedt && zeilen.length > 0 && <span className="ll-zuerst-laedt">lädt</span>}
         {rest > 0 && <span className="ll-zuerst-weit">{renderRest(rest)}</span>}

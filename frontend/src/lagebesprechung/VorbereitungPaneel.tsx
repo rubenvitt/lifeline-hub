@@ -1,3 +1,4 @@
+import { Kette, Wortlaut } from '../components/instrument/kette';
 import { wireAlsEpoche } from '../pages/lage-dashboard/lagebild';
 import { datenstandText } from '../components/Datenstand';
 import { useOhneVerbindung } from '../offline/verbindung';
@@ -157,14 +158,22 @@ export default function VorbereitungPaneel({
                 overflowWrap: 'anywhere',
               }}
             >
-              {z.wert}
+              <Kette>{z.wert}</Kette>
             </span>
             {/* Quelle unter der Bezeichnung, Notiz unter dem Wert. */}
             <Textstufe stufe="textKlein" ton="gedaempft">
               Quelle: {z.quelle}
             </Textstufe>
             <Textstufe stufe="textKlein" ton="gedaempft">
-              {z.notiz ?? ''}
+              <Kette>
+                {z.notiz ?? ''}
+                {z.wortlaut && (
+                  <>
+                    {' · '}
+                    <Wortlaut>{z.wortlaut}</Wortlaut>
+                  </>
+                )}
+              </Kette>
             </Textstufe>
           </div>
         </PaneelZeile>

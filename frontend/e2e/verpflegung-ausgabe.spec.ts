@@ -577,7 +577,7 @@ async function pruefeKurzzeile(page: Page, wo: string, scrollbereich: string | n
   // Am Ende des Bildlaufs: dieselben Zahlen wie im Kopf, das Tastenfeld ganz im Bild.
   await expect(kurzzeile, `${wo}, am Ende`).toHaveAttribute('data-sichtbar', 'true');
   await expect(kurzzeile, `${wo}, am Ende`).toBeInViewport({ ratio: 1 });
-  for (const titel of ['Bedarf', 'ausgegeben', 'fehlt']) {
+  for (const titel of ['Bedarf', 'Ausgegeben', 'Fehlt']) {
     const imKopf = await kopf
       .locator('[data-lfh="kennzahl"]', { hasText: titel })
       .locator('[data-lfh="kennzahl-wert"]')
@@ -587,7 +587,12 @@ async function pruefeKurzzeile(page: Page, wo: string, scrollbereich: string | n
       `${wo}: ${titel}`,
     ).toContainText(imKopf.replace(/\s*EP$/, ''));
   }
-  await expect(page.locator('[data-lfh="zaehltasten"]'), wo).toBeInViewport({ ratio: 1 });
+  // Höchstens ein halbes Pixel fehlt: Die Höhe des Inhalts ist krumm, der Bildlauf endet auf ganzen
+  // Pixeln, und Chromium 161 zählt den Rest als verdeckt, obwohl das Feld an der Kante endet.
+  // Ein ganzes fehlendes Pixel von 191 (0,9948) fällt weiter durch.
+  const feld = page.locator('[data-lfh="zaehltasten"]');
+  const hoehe = await feld.evaluate((el) => el.getBoundingClientRect().height);
+  await expect(feld, wo).toBeInViewport({ ratio: 1 - 0.5 / hoehe });
   const plusFrei = await plus1(page).evaluate((el) => {
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
@@ -670,6 +675,9 @@ test.describe('Handy mit Touch, komfortabel (390×700)', () => {
           return [r.left, r.top, r.width, r.height, z.left, z.width].map(Math.round);
         }),
       );
+    // Von oben: Steht der Schirm schon in der Liste, hält der Browser deren Zeilen fest, und die
+    // Tasten wandern mit der neuen Zeile aus dem Bild, ohne dass sich an ihnen etwas änderte.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const vorher = await lagen();
     await anlegen(page, `/api/incidents/${e}/catering/time-slots/${zf}/distributions`, {
       menge: 100,

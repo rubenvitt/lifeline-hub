@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useHandyRahmen } from '../../einsatz/neuerRahmen';
 import { IconChevronRechts, IconChevronRunter } from '../../icons';
 import { sicherLesen, sicherSchreiben } from '../../lib/sichererSpeicher';
 import { augenbraueStil } from './Augenbraue';
@@ -19,6 +20,8 @@ import './klappBand.css';
  *   Stufe (Spec `einsatztauglichkeit-layout`, „Klappkopf folgt der Dichtestufe“), Muster
  *   `KlappPaneel` der Lagekarte.
  *
+ * - Am Handy im neuen Rahmen ist das Band selbst nur eine Zeile (`Kennzahl.tsx`): Ein Klappkopf
+ *   darüber wäre höher als das, was er spart. Er fehlt dort, die gemerkte Wahl bleibt liegen.
  * - Im Druck steht das Band immer offen und der Kopf fehlt (`klappBand.css`).
  *
  * Nicht für die Sichtungszeile der Betroffenen: sie muss am Handschirm im ersten Bild stehen.
@@ -73,6 +76,7 @@ export default function KlappBand({ seite, titel, kurzform, children }: KlappBan
   const { token, rollen } = useRollen();
   const [offen, setOffen] = useState(() => gemerktOffen(seite));
   const inhaltId = useId();
+  if (useHandyRahmen() !== null) return children;
   const umschalten = () => {
     const neu = !offen;
     setOffen(neu);

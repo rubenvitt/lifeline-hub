@@ -608,7 +608,7 @@ describe('VerpflegungPage (LFH-634)', () => {
       expect(k).toHaveAttribute('data-einstufung', 'unterdeckung');
       expect(
         [...k.querySelectorAll<HTMLElement>('[data-lfh="kennzahl"]')].find((x) =>
-          x.textContent?.startsWith('fehlt'),
+          x.textContent?.startsWith('Fehlt'),
         )?.textContent,
       ).toContain('20');
       // Die vorgemerkte Ausgabe steht nur an IHREM Zeitfenster.

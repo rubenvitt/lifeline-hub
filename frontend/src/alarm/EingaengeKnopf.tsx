@@ -36,6 +36,7 @@ import {
   useBenachrichtigungVerlauf,
   useVerlaufAbgleich,
 } from './useBenachrichtigungVerlauf';
+import { alarmGrund, innenkante, randkante, stattKante } from '../theme/randkante';
 
 /** Ungelesen: unquittiert und nicht still. Ein offener Alarm steht unter „Neu“, zählt aber nicht. */
 function istNeu(a: BenachrichtigungAnzeige): boolean {
@@ -77,7 +78,8 @@ function Eintrag({
           padding: `${token.paddingXXS}px ${token.paddingXS}px`,
           color: token.colorText,
           // Ein Alarm trägt sein Wort, nie nur die Farbe; Rot bleibt dem Alarm vorbehalten.
-          borderInlineStart: `3px solid ${a.stufe === 'alarm' ? token.colorError : 'transparent'}`,
+          borderInlineStart: randkante(a.stufe === 'alarm' ? token.colorError : 'transparent'),
+          background: a.stufe === 'alarm' && istNeu(a) ? alarmGrund() : undefined,
         }}
       >
         <span
@@ -90,7 +92,10 @@ function Eintrag({
           <ZeitAnzeige wert={a.erstellt_at} rolle="kurz" />
         </span>
         <div style={{ minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: istNeu(a) ? 600 : 400 }}>
+          <span
+            {...stattKante(a.stufe === 'alarm' && 'alarm')}
+            style={{ display: 'block', fontWeight: istNeu(a) ? 600 : 400 }}
+          >
             {a.stufe === 'alarm' ? 'Alarm: ' : null}
             {titel}
           </span>
@@ -373,10 +378,12 @@ function AlarmAbschnitt({ schliessen }: { schliessen: () => void }) {
             marginBlockStart: token.paddingXS,
             padding: `${token.paddingXS}px ${token.paddingSM}px`,
             background: e.stufe === 'alarm' ? rollen.alarmFlaeche : rollen.bedienFlaeche,
-            boxShadow: `inset 4px 0 0 ${e.stufe === 'alarm' ? rollen.alarm : rollen.bedien}`,
+            boxShadow: innenkante(e.stufe === 'alarm' ? rollen.alarm : rollen.bedien, 4),
           }}
         >
-          <span style={{ fontWeight: 600 }}>{e.titel}</span>
+          <span {...stattKante(e.stufe === 'alarm' && 'alarm')} style={{ fontWeight: 600 }}>
+            {e.titel}
+          </span>
           {e.beschreibung && (
             <span title={e.beschreibungVoll} style={{ color: rollen.text2 }}>
               {e.beschreibung}
@@ -460,7 +467,8 @@ export default function EingaengeKnopf({ einsatzId }: { einsatzId: number }) {
         // Am Handschirm trägt das Blatt auch die Alarme (LLH-1738): sein Name sagt es.
         title={istSchmal ? 'Alarme und Eingänge' : null}
         closable
-        styles={{ body: { paddingBlock: token.paddingSM } }}
+        // Sonst stünden Kopf und Schließen bei viel Inhalt über dem oberen Rand.
+        styles={{ section: { maxHeight: '100dvh' }, body: { paddingBlock: token.paddingSM } }}
       >
         <AlarmAbschnitt schliessen={schliessen} />
         {paneel}

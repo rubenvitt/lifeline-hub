@@ -10,6 +10,7 @@ import {
   Stapel,
   monoStil,
   useRollen,
+  Kette,
 } from '../../components/instrument';
 import { SpeicherFehler } from '../../components/SpeicherHinweis';
 import {
@@ -119,7 +120,9 @@ export default function AdapterWebhook({
             </Datenfeld>
           </Datenraster>
         ) : (
-          <span style={{ color: rollen.gedaempft }}>keine Adresse · Abruf nur im Intervall</span>
+          <span style={{ color: rollen.gedaempft }}>
+            <Kette>keine Adresse · Abruf nur im Intervall</Kette>
+          </span>
         )}
         {frage == null && schluessel == null && (
           <SpeicherFehler fehler={erzeugen.error} titel="Adresse nicht erzeugt" />

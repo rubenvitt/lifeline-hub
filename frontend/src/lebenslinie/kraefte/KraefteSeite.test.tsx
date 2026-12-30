@@ -269,7 +269,7 @@ function renderSeite(route = 'kraefteuebersicht') {
   );
 }
 const spalte = (name: string) => screen.getByRole('region', { name });
-const spalten = () => [...document.querySelectorAll('.ll-tafel h3')].map((h) => h.textContent);
+const spalten = () => [...document.querySelectorAll('.ll-tafel h2')].map((h) => h.textContent);
 const adresse = () => screen.getByTestId('adresse').textContent;
 const name = (text: string) => screen.findByRole('button', { name: text });
 const akte = (titel: string) => screen.findByRole('complementary', { name: titel });
@@ -573,7 +573,7 @@ describe('Tafel', () => {
     renderSeite();
     await name('San-Zug');
     const san = spalte('Sanitätsdienst');
-    expect(within(san).getByRole('heading', { level: 4, name: /UHS West/ })).toBeInTheDocument();
+    expect(within(san).getByRole('heading', { level: 3, name: /UHS West/ })).toBeInTheDocument();
     expect(within(san).getByRole('button', { name: 'San-Zug' })).toBeInTheDocument();
   });
 

@@ -173,7 +173,7 @@ export default function LagebesprechungGrossbild({
                   key={z.schluessel}
                   bezeichnung={z.titel}
                   wert={z.wert}
-                  notiz={z.notiz}
+                  notiz={z.wortlaut ? `${z.notiz} · ${z.wortlaut}` : z.notiz}
                   art={ALS_ZAHL.test(z.wert) ? 'zahl' : 'wort'}
                 />
               ))}

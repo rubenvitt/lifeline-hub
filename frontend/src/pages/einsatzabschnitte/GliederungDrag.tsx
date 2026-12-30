@@ -2,6 +2,7 @@ import { useDndContext, useDraggable, useDroppable, type Announcements } from '@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import type { Einsatzabschnitt } from '../../api/types';
 import { useRollen } from '../../components/instrument';
+import { useViewport } from '../../components/useViewport';
 import { IconMenue } from '../../icons';
 import { OBERSTE_EBENE, canDropAbschnitt, canDropEinheit } from './gliederungDragKern';
 
@@ -146,12 +147,15 @@ export function DragHandle({ daten }: { daten: DragDaten }) {
 export function DropKnoten({
   abschnitt,
   abschnitte,
+  griff,
   children,
 }: {
   abschnitt: Einsatzabschnitt;
   abschnitte: readonly Einsatzabschnitt[];
+  griff: ReactNode;
   children: ReactNode;
 }) {
+  const { istSchmal } = useViewport();
   const drag = useActiveDrag();
   const frei = canDrop(drag, abschnitte, abschnitt.id);
   const id = useInstanzId(dropKey(abschnitt.id));
@@ -172,12 +176,20 @@ export function DropKnoten({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
+        flexWrap: istSchmal ? 'wrap' : undefined,
         ...stil,
         // Der gezogene Abschnitt steht als Lücke an seinem Ort; der Zug zeigt ihn am Zeiger.
         opacity: gezogen ? 0.4 : undefined,
       }}
     >
-      {children}
+      {griff}
+      {istSchmal ? (
+        // Passt der Inhalt neben Einzug und Griff nicht mehr, rutscht er unter den Griff
+        // (Handschuh: 72 px je Ziel); solange er durch Umbrechen passt, bleibt er daneben.
+        <span style={{ flex: '1 1 min-content', minWidth: 0 }}>{children}</span>
+      ) : (
+        children
+      )}
     </span>
   );
 }

@@ -586,7 +586,8 @@ export default function ChatPage() {
           Containerhöhe zu strecken — die Begrenzung liefe ins Leere und die Eingabe stünde
           unter dem Bild. Unbedenklich, weil unter `md` nur ein Col in der Zeile steht. */}
       <Row
-        gutter={token.marginLG}
+        // Unter `md` steht eine Spalte allein: Der negative Rand ragte über die Seitenrinne hinaus.
+        gutter={istSchmal ? 0 : token.marginLG}
         style={{ flex: 1, minHeight: 0, flexWrap: 'nowrap', alignItems: 'stretch' }}
       >
         {!istSchmal && (

@@ -61,24 +61,24 @@ export function erfasstText(e: AuswertungEinlage): string {
 }
 
 /** Eine erwartete Reaktion in einer Zeile: „ETB erfüllt · ETB 34“, „von der Regie“ dazu. */
-export function reaktionText(r: AuswertungReaktion, wort: string): string {
+export function reaktionText(r: AuswertungReaktion, wort: string, trenner = ' · '): string {
   const teile = [`${wort} ${STAND[r.state]}`];
   if (r.proof && r.state !== 'offen') teile.push(nachweisText(r.proof));
   if (r.source === 'regie') teile.push('von der Regie');
-  return teile.join(' · ');
+  return teile.join(trenner);
 }
 
 /** Einer der längsten Vorgänge: „E05“ bzw. „UHS 1 · Meldung 18“. */
-export function laengsteVorgang(l: AuswertungLaengste): string {
+export function laengsteVorgang(l: AuswertungLaengste, trenner = ' · '): string {
   if (l.inject_nr != null) return `E${einlageNr(l.inject_nr)}`;
   return [l.station, l.report_no != null ? `Meldung ${l.report_no}` : null]
     .filter(Boolean)
-    .join(' · ');
+    .join(trenner);
 }
 
 /** „1 min 40 s (E05), 1 min 10 s (UHS 1 · Meldung 18)“. */
-export function laengsteText(liste: readonly AuswertungLaengste[]): string {
-  return liste.map((l) => `${dauerSekunden(l.ms)} (${laengsteVorgang(l)})`).join(', ');
+export function laengsteText(liste: readonly AuswertungLaengste[], trenner?: string): string {
+  return liste.map((l) => `${dauerSekunden(l.ms)} (${laengsteVorgang(l, trenner)})`).join(', ');
 }
 
 /** Offen ist, was nicht erledigt ist; die Oberfläche hebt es in der Bedienfarbe hervor. */

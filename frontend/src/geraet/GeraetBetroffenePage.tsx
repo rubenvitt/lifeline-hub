@@ -74,7 +74,7 @@ export default function GeraetBetroffenePage() {
       titel="Betroffene"
       meta={stelle ?? undefined}
       dataUpdatedAt={personenQuery.dataUpdatedAt}
-      aktionen={
+      haupt={
         <Button
           type="primary"
           icon={<IconPersonPlus />}

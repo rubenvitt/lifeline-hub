@@ -533,13 +533,14 @@ export default function VerpflegungPage() {
         )
       }
       // Gesperrt statt versteckt: der Hinweis darunter nennt den Grund.
-      aktionen={
+      haupt={
         planen && (
           <Button type="primary" disabled={!darfSchreiben} onClick={oeffneAnlegen}>
             {stellenAnsicht ? 'Stelle anlegen' : 'Zeitfenster anlegen'}
           </Button>
         )
       }
+      isHauptImKopf={!darfSchreiben}
       neueZeile={darfSchreiben && planen ? oeffneAnlegen : undefined}
       // Nebenweg „Tag aus Vorlage anlegen“ (LLH-1058): öffnet die Seite des Tages; ohne
       // Schreibrecht gesperrt mit Grund, am Gerät (kein Planen) gar nicht.

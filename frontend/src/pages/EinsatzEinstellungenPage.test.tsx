@@ -71,7 +71,7 @@ function rendern(route = '/einsaetze/1/einstellungen/allgemein', isNeuerRahmen =
   );
   return renderMitProviders(
     isNeuerRahmen ? (
-      <NeuerRahmenContext value={{ gerippe: () => null }}>{routen}</NeuerRahmenContext>
+      <NeuerRahmenContext value={{ gerippe: () => null, handy: null }}>{routen}</NeuerRahmenContext>
     ) : (
       routen
     ),

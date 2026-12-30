@@ -1,8 +1,9 @@
 import { Space } from 'antd';
 import { Link } from 'react-router';
 import type { EinsatzMaterial } from '../api/types';
-import { useRollen } from '../components/instrument';
+import { Kennzahl, Kennzahlenband, useRollen, zahlenzeileAbstand } from '../components/instrument';
 import { modulName } from '../einsatz/modulRegistry';
+import { useHandyRahmen, useRuhigeGestalt } from '../einsatz/neuerRahmen';
 import { useSprungSperre } from '../einsatz/useSprungSperre';
 import { verdichteMaterial } from './materialVerdichtungKern';
 import { verdichtungsLinkStil, verdichtungsTextfarbe } from './Verdichtungszeile';
@@ -21,6 +22,10 @@ import { verdichtungsLinkStil, verdichtungsTextfarbe } from './Verdichtungszeile
  * Daten (Laden, erster Fehler) behauptet die Zeile keine Null: sie hält nur ihren Platz, unsichtbar
  * und für Hilfsmittel verborgen. Erschiene sie erst mit den Daten, schöbe sie die Liste darunter
  * nach unten (CLS 0,10–0,13 bei 1024 und 390 px, Prüfliste LLH-1093, Kriterium 12).
+ *
+ * Am Handy im neuen Rahmen stehen die Zahlen als eine Zeile wie jedes Band (`Kennzahl.tsx`), der
+ * Ausfall vorn. Den Sprung zu den Kräften trägt dort die Kopfzeile der Seite: Neben den Zahlen
+ * machte er ihre Zeile so hoch wie ein Ziel.
  */
 export default function MaterialVerdichtung({
   einsatzId,
@@ -33,11 +38,31 @@ export default function MaterialVerdichtung({
 }) {
   const { token, rollen } = useRollen();
   const meldebildGesperrt = useSprungSperre(einsatzId)('kraefteuebersicht');
+  const isRuhig = useRuhigeGestalt();
   const platzhalter = material == null;
   const v = verdichteMaterial(material ?? []);
+  if (useHandyRahmen() !== null)
+    return (
+      <div
+        data-testid={platzhalter ? 'material-verdichtung-platz' : 'material-verdichtung'}
+        aria-hidden={platzhalter || undefined}
+        style={{
+          marginBlockEnd: zahlenzeileAbstand(token, false),
+          ...(platzhalter ? { visibility: 'hidden' as const } : {}),
+        }}
+      >
+        <Kennzahlenband beschriftung={platzhalter ? undefined : 'Material in Zahlen'}>
+          <Kennzahl titel="Einsatzbereit" wort="einsatzbereit" wert={v.einsatzbereit} />
+          <Kennzahl titel="Im Einsatz" wort="im Einsatz" wert={v.imEinsatz} />
+          <Kennzahl titel="Ausfall" wert={v.ausfall} ton={v.ausfallRolle ?? 'neutral'} />
+        </Kennzahlenband>
+      </div>
+    );
+  const punkt = isRuhig ? null : <span aria-hidden>·</span>;
   return (
     <Space
       wrap
+      size={isRuhig ? 'middle' : 'small'}
       align="center"
       data-testid={platzhalter ? 'material-verdichtung-platz' : 'material-verdichtung'}
       data-lfh={platzhalter ? undefined : 'verdichtungszeile'}
@@ -48,9 +73,9 @@ export default function MaterialVerdichtung({
       }}
     >
       <span>{v.einsatzbereit} einsatzbereit</span>
-      <span aria-hidden>·</span>
+      {punkt}
       <span>{v.imEinsatz} im Einsatz</span>
-      <span aria-hidden>·</span>
+      {punkt}
       <span
         data-ton={v.ausfallRolle ?? undefined}
         style={
