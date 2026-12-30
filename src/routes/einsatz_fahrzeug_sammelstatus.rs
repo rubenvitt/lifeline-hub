@@ -26,6 +26,7 @@ use axum::extract::State;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use utoipa::ToSchema;
 
 /// Ein Fahrzeug im Body von [`setzen`]: die Einsatzzeile und der Status, den die Person gesehen
 /// hat (`null` = ohne Status). Der gesehene Status ist Pflicht: ohne ihn ließe sich ein
@@ -43,20 +44,31 @@ pub struct SammelStatusBody {
     pub fahrzeuge: Vec<SammelStatusFahrzeug>,
 }
 
+crate::wire_enum::wire_enum! {
+    /// Warum der Sammelweg ein Fahrzeug nicht angefasst hat.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+    pub enum NichtGeaendertGrund {
+        /// Inzwischen anders gesetzt, als die Person es sah (oder nicht mehr in der Einheit).
+        Veraltet => "veraltet",
+        /// Stand schon auf dem Zielstatus.
+        Unveraendert => "unveraendert",
+        /// Nur bei der Rücknahme: andere Person oder Rücknahmefrist vorbei.
+        Frist => "frist",
+    }
+}
+
 /// Ein Fahrzeug, das der Sammelweg nicht angefasst hat, mit dem Stand, der jetzt gilt.
-/// `grund`: `veraltet` (inzwischen anders gesetzt), `unveraendert` (stand schon so) oder bei der
-/// Rücknahme `frist` (andere Person oder Rücknahmefrist vorbei).
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct NichtGeaendert {
     pub ef_id: i64,
     pub funkrufname: String,
-    pub grund: &'static str,
+    pub grund: NichtGeaendertGrund,
     pub status_id: Option<i64>,
     pub status_label: Option<String>,
 }
 
 impl NichtGeaendert {
-    fn aus(anzeige: &EinsatzFahrzeugAnzeige, grund: &'static str) -> Self {
+    fn aus(anzeige: &EinsatzFahrzeugAnzeige, grund: NichtGeaendertGrund) -> Self {
         Self {
             ef_id: anzeige.id,
             funkrufname: anzeige.funkrufname.clone(),
@@ -67,7 +79,7 @@ impl NichtGeaendert {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct SammelStatusAntwort {
     /// Die gesetzten Fahrzeuge wie beim Status-PATCH, je mit Beleg für die Rücknahme.
     pub gesetzt: Vec<FahrzeugPatchAntwort>,
@@ -88,7 +100,7 @@ pub struct SammelRuecknahmeBody {
     pub belege: Vec<SammelBeleg>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct SammelRuecknahmeAntwort {
     pub zurueckgenommen: Vec<EinsatzFahrzeugAnzeige>,
     pub nicht_zurueckgenommen: Vec<NichtGeaendert>,
@@ -226,11 +238,14 @@ pub async fn setzen(
         let mut beruehrt = Beruehrt::default();
         for (vorher, gesehen) in anzeigen.into_iter().zip(erwartet.iter().copied()) {
             if vorher.status_id != gesehen {
-                uebersprungen.push(NichtGeaendert::aus(&vorher, "veraltet"));
+                uebersprungen.push(NichtGeaendert::aus(&vorher, NichtGeaendertGrund::Veraltet));
                 continue;
             }
             if vorher.status_id == Some(status_id) {
-                uebersprungen.push(NichtGeaendert::aus(&vorher, "unveraendert"));
+                uebersprungen.push(NichtGeaendert::aus(
+                    &vorher,
+                    NichtGeaendertGrund::Unveraendert,
+                ));
                 continue;
             }
             let mut altwerte = crate::feld_cas::ExpectedValues::new();
@@ -362,7 +377,7 @@ pub async fn zuruecknehmen(
                     Err(e) => return Err(e),
                 };
             if vorher.beendet_at.is_some() || vorher.einheit_id != Some(eid) {
-                nicht.push(NichtGeaendert::aus(&vorher, "veraltet"));
+                nicht.push(NichtGeaendert::aus(&vorher, NichtGeaendertGrund::Veraltet));
                 continue;
             }
             match disposition_repo::status_ruecknahme_pruefen_tx(
@@ -376,8 +391,12 @@ pub async fn zuruecknehmen(
             .await
             {
                 Ok(()) => offen.push((b, vorher)),
-                Err(AppError::Veraltet) => nicht.push(NichtGeaendert::aus(&vorher, "veraltet")),
-                Err(AppError::Conflict(_)) => nicht.push(NichtGeaendert::aus(&vorher, "frist")),
+                Err(AppError::Veraltet) => {
+                    nicht.push(NichtGeaendert::aus(&vorher, NichtGeaendertGrund::Veraltet))
+                }
+                Err(AppError::Conflict(_)) => {
+                    nicht.push(NichtGeaendert::aus(&vorher, NichtGeaendertGrund::Frist))
+                }
                 Err(e) => return Err(e),
             }
         }

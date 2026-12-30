@@ -4,6 +4,8 @@ import type {
   FahrzeugPatchAntwort,
   StatusRuecknahmeBeleg,
   EntlassungRuecknahmeAntwort,
+  SammelRuecknahmeAntwort,
+  SammelStatusAntwort,
 } from './types';
 import { apiGet, apiSend } from './client';
 import { mitKennung } from './kennungJeEingabe';
@@ -104,6 +106,37 @@ export function nimmStatuswechselZurueck(
     `/api/incidents/${einsatzId}/vehicles/${efId}/status/undo`,
     'POST',
     beleg,
+  );
+}
+
+/**
+ * Mehrere Fahrzeuge einer Einheit auf einen Status (LLH-2693). Je Fahrzeug geht der gesehene Status
+ * mit: Was inzwischen anders steht, bleibt und steht unter `uebersprungen`. Ein Fahrzeug, das nicht
+ * (mehr) zur Einheit gehört, lehnt alles ab (422).
+ */
+export function setzeFahrzeugeStatus(
+  einsatzId: number,
+  einheitId: number,
+  statusId: number,
+  fahrzeuge: readonly { ef_id: number; erwartet_status_id: number | null }[],
+): Promise<SammelStatusAntwort> {
+  return apiSend<SammelStatusAntwort>(
+    `/api/incidents/${einsatzId}/units/${einheitId}/vehicles/status`,
+    'POST',
+    { status_id: statusId, fahrzeuge },
+  );
+}
+
+/** Nimmt {@link setzeFahrzeugeStatus} mit den Belegen aus `gesetzt` zurück, je Fahrzeug. */
+export function nimmFahrzeugeStatusZurueck(
+  einsatzId: number,
+  einheitId: number,
+  belege: readonly ({ ef_id: number } & StatusRuecknahmeBeleg)[],
+): Promise<SammelRuecknahmeAntwort> {
+  return apiSend<SammelRuecknahmeAntwort>(
+    `/api/incidents/${einsatzId}/units/${einheitId}/vehicles/status/undo`,
+    'POST',
+    { belege },
   );
 }
 
