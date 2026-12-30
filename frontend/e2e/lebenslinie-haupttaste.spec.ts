@@ -169,6 +169,14 @@ test('am schmalsten Handy mit Handschuh liegt keine Taste über der nächsten, u
                 gefunden.push(`zerfällt: ${wort[0]}`);
             }
         });
+        // Neben der Haupttaste bleibt der Abstand der Hand (`--ll-a`, 16 px).
+        const haupt = [...document.querySelectorAll('.ll-rahmen-haupt button')].pop();
+        const eintragen = document.querySelector('[data-ll-oeffnet="eintragen"]');
+        if (haupt && eintragen) {
+          const luecke =
+            eintragen.getBoundingClientRect().left - haupt.getBoundingClientRect().right;
+          if (luecke < 15) gefunden.push(`${Math.round(luecke)} px neben ${name(haupt)}`);
+        }
         return gefunden;
       });
       expect.soft(befunde, s.name).toEqual([]);

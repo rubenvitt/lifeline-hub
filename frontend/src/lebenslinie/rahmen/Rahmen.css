@@ -201,14 +201,14 @@
   padding-inline: calc(var(--ll-a) * 0.6);
 }
 
-/* Der Pfeil am geteilten Knopf kostet ein ganzes Ziel; bei 360 px passt das Wort nur mit schmalem Rand,
-   auch an „Eintragen“ daneben. */
+/* Der Pfeil am geteilten Knopf kostet ein ganzes Ziel. Bei 360 px passen Wort, Ziele und Abstände nur, wenn
+   die Tasten der Reihe keinen eigenen Rand halten. */
 .ll-rahmen-haupt[data-ort='reihe'] [data-lfh='geteilter-knopf'] button:not(.ant-btn-icon-only) {
   padding-inline: calc(var(--ll-a) * 0.25);
 }
 
-.ll-rahmen-unten:has(> .ll-rahmen-haupt[data-ort='reihe'] [data-lfh='geteilter-knopf'])
-  > .ll-eintragen {
+.ll-rahmen-haupt[data-ort='reihe']:has([data-lfh='geteilter-knopf']) + .ll-bereiche-unten,
+.ll-rahmen-haupt[data-ort='reihe']:has([data-lfh='geteilter-knopf']) + .ll-bereiche-unten > button {
   padding-inline: 0;
 }
 
