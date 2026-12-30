@@ -36,6 +36,7 @@ Dieselben Kapitel erscheinen an drei Stellen:
 | Führung | [Dokumente](kapitel/dokumente.md) | Führung |
 | Führung | [Dateien von Externen annehmen](kapitel/dateien-von-externen.md) | Führung |
 | Führung | [Drucken und Export](kapitel/drucken-export.md) | Alle, Führung |
+| Führung | [Übungsregie](kapitel/uebungsregie.md) | Führung |
 | Kräfte & Mittel | [Kräfte und Kräfte-Zeitachse](kapitel/meldebild.md) | Führung |
 | Kräfte & Mittel | [Einheiten](kapitel/einheiten.md) | Führung |
 | Kräfte & Mittel | [Personal](kapitel/personal.md) | Führung |

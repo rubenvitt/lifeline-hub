@@ -23,6 +23,8 @@ export const KAPITEL_JE_PFAD: readonly { muster: string; kapitel: string }[] = [
   { muster: '/einsaetze/:id/einstellungen/zugriff*', kapitel: 'rechte-im-einsatz' },
   { muster: '/einsaetze/:id/einstellungen/aufbewahrung*', kapitel: 'aufbewahrung' },
   { muster: '/einsaetze/:id/einstellungen/abloesung*', kapitel: 'abloesung' },
+  // Regie und Auswertung einer Übung liegen unter den Einsatzdaten, haben aber ein eigenes Kapitel.
+  { muster: '/einsaetze/:id/einsatzdaten/regie*', kapitel: 'uebungsregie' },
   { muster: '/einsaetze', kapitel: 'einsatz-oberflaeche' },
   { muster: '/neuigkeiten', kapitel: 'neuigkeiten' },
   { muster: '/planungen*', kapitel: 'vorplanung' },
@@ -31,6 +33,7 @@ export const KAPITEL_JE_PFAD: readonly { muster: string; kapitel: string }[] = [
   { muster: '/admin/benutzer*', kapitel: 'benutzer' },
   { muster: '/admin/stammdaten/helfergeraete*', kapitel: 'helfer-anmelden' },
   { muster: '/admin/stammdaten/einsatzrollen*', kapitel: 'einsatzrollen' },
+  { muster: '/admin/stammdaten/drehbuecher*', kapitel: 'uebungsregie' },
   { muster: '/admin/stammdaten*', kapitel: 'stammdaten' },
   { muster: '/admin/demo-daten*', kapitel: 'demo-daten' },
   { muster: '/admin/aufbewahrung*', kapitel: 'aufbewahrung' },

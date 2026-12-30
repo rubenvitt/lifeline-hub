@@ -281,7 +281,7 @@ Auftragsverarbeitung hat.
    Inhalt hinaus.
 
 Dieselbe Anbindung formuliert in Übungen die Meldungen der gespielten Stellen (Kapitel
-[Einsatzdaten](einsatzdaten.md)); dorthin gehen
+[Übungsregie](uebungsregie.md)); dorthin gehen
 nur Vorlagen mit Platzhaltern, keine Namen.
 
 Ist die Anbindung angehalten oder gelöscht, verschwindet „Vorformulieren“, und die gespielten

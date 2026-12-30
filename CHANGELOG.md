@@ -1,3 +1,69 @@
+## [1.0.0-alpha.276](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.275...v1.0.0-alpha.276) (2026-12-30)
+
+### Wichtige Änderungen
+
+- **Kartenkatalog:** Der Hub akzeptiert nur noch die hybride Manifesthülle (Ed25519 und ML-DSA-65). Die ältere Hülle 1 wird abgelehnt. Der Kartenserver liefert das hybride Manifest seit dem 29.12.2026 aus.
+- **Updater:** Der öffentliche SLH-DSA-Schlüssel ist eingetragen. Dieses Release ist das Zwischen-Release und noch mit dem alten Ed25519-Schlüssel signiert. Danach prüft der Updater nur noch gegen SLH-DSA. Für den Schlüsseltausch gibt es neue Hinweise in der Betriebsdokumentation.
+- **Namen der Besatzung:** Ohne Lesefreigabe „Personal“ liefern Einheitenliste und alle Schreibwege der Einheiten keine Namen mehr. Anzahl, Funktion, Position und Stärke bleiben sichtbar, ebenso der Name des Einheitsführers. Geräte erhalten nie Namen. Neue Lagebild-Stände speichern keine Mitgliedernamen mehr, bei alten Ständen werden sie beim Ausliefern entfernt.
+- **Datenbank:** Das Datenbankschema wurde erweitert, unter anderem für Übungsauswertung, Sprachmodell-Schalter, Webhook-Auslöser und Divera-Fahrzeugzuordnung. Außerdem werden bestehende Statuszeiten von Meldungen auf Sekunden gekürzt.
+- **Neue Schnittstelle:** Anbindungen mit Auslöser, etwa Divera 24/7, bekommen eine eigene Webhook-Adresse.
+
+### Trainingsmodus und Übungsregie
+
+- **Auswertung der Übung:** Die neue Seite „Auswertung“ unter Regie ist nur mit „Übung leiten“ sichtbar und auch nach Abschluss lesbar.
+  - Je Einlage zeigt sie Eingang, Erfasst, Gesichtet, Bearbeitung und Erledigt in Übungszeit.
+  - Dazu kommen erwartete Reaktionen mit Nachweis. Die Regie kann Reaktionen auch von Hand setzen.
+  - Außerdem zeigt die Seite die Ereignisse gespielter Stellen und eine Zusammenfassung mit Median und längsten Zeiten.
+  - Die Druckansicht trägt den Vermerk „ÜBUNG“. Eine Auswertung je Person gibt es nicht.
+- **Gespielte Leitstelle:** Sie bearbeitet Nachforderungen als externe Gegenstelle. Sie sagt mit Rufnamen und voraussichtlichem Eintreffen zu oder lehnt mit Grund ab. Nach der Ausrückzeit meldet sie „unterwegs“, nach der Fahrzeit „eingetroffen“. Zeiten, Ablehnquote, Kontingent je Art und Adressaten legt das Drehbuch fest. Zwischen den Schritten liegt ein Puffer, damit Nachforderungen bei kurzen Zeiten nicht kurz vor der Meldung überfällig werden.
+- **Gespielte Einheiten:** Sie handeln wie das Gerät der Einheit.
+  - Sie quittieren Aufträge, bearbeiten sie nacheinander und melden sie als vollzogen.
+  - Ohne Fahrzeug setzen sie ihren Handstatus.
+  - Sie geben in festem Abstand Rückmeldungen, gelegentlich überfällig, und beantworten Aufträge mit „Lage“ oder „Sachstand“ mit einer Lagemeldung.
+  - Ablehnen können sie nicht, wie das echte Gerät.
+  - Gespielte Handlungen sind im Verlauf, am Vollzugsvermerk und am Status als „gespielt“ gekennzeichnet.
+- **Rückfragen an gespielte Stellen:** Eine Meldung der Übenden an eine gespielte Stelle (Art Anfrage oder „?“) beantwortet die Stelle nach 30–90 s Übungszeit aus ihrem Faktenblatt, das unter Regie › Stellen gepflegt wird. Sie beantwortet nur die gefragten Themen, sonst schildert sie ihre ganze Lage. Die Antwort verändert den Übungsablauf nicht.
+- **Sprachmodell für den Wortlaut:** Ist für die Organisation eine Anbindung „Sprachmodell“ eingerichtet, formuliert sie Meldungen und Antworten gespielter Stellen um. Was geschieht und welche Zahlen gemeldet werden, bestimmt weiter das Ablaufmodell. Weicht die Antwort bei Platzhaltern, Zahlen oder Reihenfolge ab, gilt der Textbaustein. Pro Rolle gibt es unter Regie › Stellen einen Schalter „Sprachmodell formuliert“ und einen Zähler „n × Sprachmodell · m × Textbaustein“. Bei Zeitüberschreitung oder Fehler pausiert die Anbindung 2 Minuten je Organisation.
+
+### Kräfte und Mittel
+
+- **Doppelte Anlage vermieden:** Ein zweiter Druck nach verlorener Antwort legt Personen, Fahrzeuge und Material im Einsatz sowie geteilte Materialposten nicht doppelt an. Es entstehen keine zweite Zeile, kein zweiter ETB-Eintrag und kein zweites Ereignis.
+- **Ablösung:** Wird das Entlassen einer Einheit zurückgenommen und ist ihre geplante ablösende Einheit inzwischen aufgelöst, nennt die Rücknahme den Wegfall (z. B. „Ablösende Einheit «B» (inzwischen aufgelöst)“). Der ETB-Eintrag nennt ihn ebenfalls.
+- **Fahrzeugstatus aus Divera 24/7:** Die neue Adapterart „Divera 24/7 · Fahrzeugstatus“ übernimmt den FMS-Status zugeordneter Stammfahrzeuge in laufende Einsätze, wenn er in Divera jünger ist als „Status seit“. Die Zuordnung erfolgt im Paneel „Fahrzeuge“ der Anbindung. Sie ist nach Funkrufname vorbelegt und wirkt mit „Speichern“. Erfasser ist ein eigenes Anbindungskonto. Besatzung, Notiz und Position werden nicht gelesen.
+- **Besatzungsnamen:** Ohne Freigabe „Personal“ zeigt die Oberfläche statt der Personen nur ihre Zahl und „keine Freigabe“. Den Einheitsführer zu wählen ist dann nicht möglich.
+
+### Einsatztagebuch
+
+- Beim Erfassen nennt der Knopf jetzt den Tag der angegebenen Zeit, etwa „Erfassen als gestern 0600“. Liegt die Zeit in einem anderen Jahr, nennt die Fußzeile das Jahr („Zeit liegt im Jahr 2025“), und erst „Trotzdem erfassen …“ trägt ein. Zuvor ging um 04:35 „0600“ als gestern und „29.12. 0600“ als Vorjahr ohne Rückfrage ins Tagebuch.
+
+### Meldungen, Aufträge und Nachforderungen
+
+- **Nachforderungen:** Trifft eine Nachforderung ein, deren Art keinem Einheitstyp gleicht (z. B. „Bootstrupp“), ist nicht mehr „Material“ vorgewählt. Damit wird verhindert, dass ein Druck versehentlich ein Gerät statt einer Einheit anlegt, was sich nicht zurücknehmen lässt. Vorgewählt wird nur, wenn Einheiten oder Material verknüpft sind, die Zusage Rufnamen trägt, die Art einem Einheitstyp gleicht oder nur „Nur melden“ möglich ist. Sonst ist die Taste gesperrt („Als noch nicht gewählt“), bis eine Wahl getroffen ist.
+- **Alarme (alte Oberfläche):** „Alle gelesen“ entfernt den Hinweis „Aufgenommen in …“ nun in allen Fenstern und auf allen Geräten, auch bei jüngeren Eingängen. Scheitert das Quittieren, bleibt „Alle gelesen“ aus und lässt sich wiederholen.
+
+### Verbindungsstatus und Bedienung
+
+- Die Meldung „Keine Verbindung — die Aktion wurde NICHT abgeschickt“ erscheint nur noch, wenn das Gerät beim Absenden tatsächlich ohne Netz war.
+  - Ging nur die Antwort verloren, lautet der Hinweis: „Keine Antwort — ob die Aktion angekommen ist, ist unklar“.
+  - Bei Aktionen mit Kennung heißt es: „erneut senden legt nichts doppelt an“.
+  - Die Seitenüberschrift lautet dann „…: Ausgang unklar“ statt „… nicht angelegt“.
+  - Warteschlange und Offline-Kennzeichnung bleiben unverändert.
+
+### Verwaltung und Anbindungen
+
+- **Divera-Webhook:** Anbindungen der Art Divera 24/7 bekommen eine eigene Webhook-Adresse. Ein Aufruf zieht den nächsten Abruf vor, frühestens 10 s nach dem letzten Erfolg. Ein Aufruf während eines laufenden Abrufs wird danach nachgeholt. Der Aufruf selbst liest und speichert keine Daten. Die Adresse lässt sich im Paneel „Webhook“ erzeugen (nur einmal sichtbar), wechseln und entfernen, jeweils mit Spur im Zugangsprotokoll.
+- **Stammfahrzeug-Auswahl:** Sie wurde in der Anbindungsansicht überarbeitet.
+
+### Betrieb und Installation
+
+- Sicherheitsupdates für die Linux-Komponenten der Desktop-Anwendung (zbus, zvariant; RUSTSEC-2026-0740 und -0741).
+
+### Dokumentation
+
+- Neues Anwenderkapitel „Übungsregie“ mit Bildern in hell und dunkel: Drehbuch schreiben, Übung vorbereiten, starten, anhalten und beenden, Einlagen einspielen, Regieplan drucken, Stellen spielen lassen oder besetzen, Rückfragen, Sprachmodell und Auswertung. Die Hilfe öffnet dieses Kapitel auf Regie, Auswertung und Drehbuch-Editor.
+- Die Kapitel zu Einsatzdaten, Anbindungen und Demo-Daten wurden ergänzt: gespielte Stellen fragen, Fahrzeugstatus aus Divera, Beispiel-Drehbücher der beiden Übungslagen.
+- Der Leitfaden ordnet die Übungsregie in die Etappe „Führen“ ein. Das Kapitel Einsatztagebuch beschreibt den Systemeintrag beim Wechsel einer Stelle zwischen „gespielt“ und „besetzt“.
+
 ## [1.0.0-alpha.275](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.274...v1.0.0-alpha.275) (2026-12-29)
 
 ### Wichtige Änderungen
