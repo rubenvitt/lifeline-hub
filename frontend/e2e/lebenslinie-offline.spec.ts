@@ -236,7 +236,10 @@ for (const u of [
     await expect.poll(() => countVorgemerkt(app), { timeout: 60_000 }).toBe(0);
     await expect(nichtAktuell(app)).toHaveCount(0, { timeout: 60_000 });
     // Der Fokus steht nach dem Formular wieder an der Einheit: Dann rückt die Tafel nicht von selbst.
-    await app.getByRole('button', { name: '1 Änderung übernehmen' }).click();
+    // Eine oder zwei: Kommt der Stand nach der eigenen Rückmeldung erst, wenn die Tafel schon hält,
+    // wartet auch der Trupp, der damit seinen Platz wechselt (`umgehaengt` in useGehalteneTafel).
+    // Unter Last gesehen, alpha-Lauf 52644953282. Ohne Zeichenklasse: `]` beendete den Selektor.
+    await app.getByRole('button', { name: /^(1 Änderung|2 Änderungen) übernehmen$/ }).click();
     await expect(
       app.locator('.ll-einheit-name').filter({ hasText: 'Trupp von nebenan' }),
     ).toBeAttached();
