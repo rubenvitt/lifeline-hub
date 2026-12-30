@@ -363,7 +363,7 @@ mod tests {
     ];
 
     /// Zeiten, die bewusst ohne Beilage bleiben, mit Grund.
-    const OHNE_BEILAGE: [(&str, &str); 12] = [
+    const OHNE_BEILAGE: [(&str, &str); 13] = [
         ("zeitdarstellung.rs", "der Kern selbst"),
         (
             "zeitstellen.rs",
@@ -372,6 +372,10 @@ mod tests {
         (
             "routes/einsatz_schaden.rs",
             "Schäden-CSV: gewählte Schreibweise, LLH-2435",
+        ),
+        (
+            "helferstunden/repo.rs",
+            "Helferstunden-CSV: gewählte Schreibweise, LLH-2115",
         ),
         (
             "ausgang/nachricht.rs",
