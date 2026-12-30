@@ -243,6 +243,19 @@ pub struct PatchBody {
     /// Konfliktdialog, Halter-Zuordnung aus der Personen-Detailseite), wird bewusst
     /// blind geschrieben.
     pub basis_geaendert_at: Option<String>,
+    /// Altwert des Fundorts (LLH-2745, Feld-CAS): der Kartenweg vergleicht nur die Koordinate.
+    #[serde(default)]
+    pub erwartet: Option<TierErwartet>,
+}
+
+/// `erwartet` des Tiers: nur der Fundort (LLH-2745); andere Felder sind ein Feldfehler (400).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TierErwartet {
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub antreff_lat: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub antreff_lon: Option<Option<f64>>,
 }
 
 /// PATCH /api/incidents/{id}/animals/{tid} — Stammfelder (Identität, Halter,
@@ -252,7 +265,7 @@ pub async fn aktualisieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Tiere>,
     PfadParam((_eid, tier_id)): PfadParam<(i64, i64)>,
-    JsonBody(body): JsonBody<PatchBody>,
+    JsonBody(mut body): JsonBody<PatchBody>,
 ) -> Result<Json<TierAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     parse_enum_opt(
@@ -261,6 +274,12 @@ pub async fn aktualisieren(
             .as_ref()
             .and_then(|o| o.as_deref().map(str::trim).filter(|s| !s.is_empty())),
         "Unbekanntes Geschlecht",
+    )?;
+    let erwartet = body.erwartet.take().unwrap_or_default();
+    let ort = super::ort_altwerte(
+        (erwartet.antreff_lat, erwartet.antreff_lon),
+        (body.antreff_lat.is_some(), body.antreff_lon.is_some()),
+        ("antreff_lat", "antreff_lon"),
     )?;
 
     let vorher = tier_repo::laden(&state.pool, einsatz_id, tier_id).await?;
@@ -318,6 +337,7 @@ pub async fn aktualisieren(
         tier_id,
         ctx.benutzer.id,
         body.basis_geaendert_at.as_deref(),
+        &ort,
         tier_repo::PatchDaten {
             rasse_beschreibung: rasse.as_ref().map(|o| o.as_deref()),
             rufname: rufname.as_ref().map(|o| o.as_deref()),

@@ -251,6 +251,7 @@ pub async fn update_tx(
     id: i64,
     geaendert_von: i64,
     daten: &PatchDaten<'_>,
+    ort: &crate::feld_cas::ExpectedValues<'_>,
 ) -> Result<BrAnzeige, AppError> {
     let roh = laden_tx(conn, einsatz_id, id).await?;
     if roh.storniert_at.is_some() {
@@ -271,6 +272,8 @@ pub async fn update_tx(
     if let Some(Some(abschnitt)) = daten.abschnitt_id {
         crate::einsatzabschnitt::repo::check_im_einsatz(&mut *conn, einsatz_id, abschnitt).await?;
     }
+    // Feld-CAS des Orts (LLH-2745) in dieser Transaktion, neben dem Basisstand des Formulars.
+    crate::feld_cas::check_zeile_tx(&mut *conn, "bereitstellungsraum", einsatz_id, id, ort).await?;
     // Der Basisstand steht im WHERE (Muster UHS): atomar, auch ohne umschließende Transaktion.
     // `?13 IS NULL` schaltet die Prüfung ab, wenn kein Stand mitkommt.
     let ergebnis = sqlx::query(
@@ -787,7 +790,15 @@ mod tests {
         daten: PatchDaten<'_>,
     ) -> Result<BrAnzeige, AppError> {
         crate::write_retry!(pool, |conn| {
-            update_tx(conn, einsatz_id, id, benutzer_id, &daten).await
+            update_tx(
+                conn,
+                einsatz_id,
+                id,
+                benutzer_id,
+                &daten,
+                &crate::feld_cas::ExpectedValues::new(),
+            )
+            .await
         })
     }
 

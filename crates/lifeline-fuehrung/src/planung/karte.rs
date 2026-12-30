@@ -204,6 +204,7 @@ pub async fn zeichen_aendern(
     id: i64,
     zeichen_spec: Option<&str>,
     label: Option<Option<&str>>,
+    erwartet: &zeichnung::ZeichenAltwerte,
 ) -> Result<PlanSymbol, AppError> {
     write_retry!(pool, |conn| {
         super::repo::schreibbar_tx(conn, org_id, planung_id).await?;
@@ -213,6 +214,7 @@ pub async fn zeichen_aendern(
             id,
             zeichen_spec,
             label,
+            erwartet,
         )
         .await?;
         Ok(PlanSymbol::from(z))

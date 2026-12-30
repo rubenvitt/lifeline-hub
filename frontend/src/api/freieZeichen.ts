@@ -35,8 +35,10 @@ export function verschiebeFreiesZeichen(
   einsatzId: number,
   id: number,
   ansichtId: number | null,
+  erwartet?: FreiesZeichenPatch['erwartet'],
 ): Promise<FreiesZeichen> {
   return apiSend<FreiesZeichen>(`/api/incidents/${einsatzId}/free-symbols/${id}`, 'PATCH', {
     ansicht_id: ansichtId,
+    ...(erwartet ? { erwartet } : {}),
   });
 }

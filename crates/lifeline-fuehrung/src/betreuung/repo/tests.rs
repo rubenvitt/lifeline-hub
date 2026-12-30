@@ -118,7 +118,16 @@ async fn bezirk(w: &Welt, bezeichnung: &str, plan: i64) -> i64 {
 
 async fn bezirk_aendern(w: &Welt, id: i64, a: BezirkAenderung) -> Result<Geschrieben, AppError> {
     write_retry!(&w.pool, |conn| {
-        bezirk_aendern_tx(conn, w.e, id, w.b, STARTWERT, &a).await
+        bezirk_aendern_tx(
+            conn,
+            w.e,
+            id,
+            w.b,
+            STARTWERT,
+            &a,
+            &crate::feld_cas::ExpectedValues::new(),
+        )
+        .await
     })
 }
 

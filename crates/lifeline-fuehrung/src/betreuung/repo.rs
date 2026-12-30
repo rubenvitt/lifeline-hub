@@ -1012,6 +1012,7 @@ pub async fn bezirk_aendern_tx(
     benutzer_id: i64,
     startwert: i64,
     eingabe: &BezirkAenderung,
+    erwartet: &crate::feld_cas::ExpectedValues<'_>,
 ) -> Result<Geschrieben, AppError> {
     let roh = bezirk_roh_tx(conn, einsatz_id, id).await?;
     bezirk_lebt(&roh)?;
@@ -1043,6 +1044,8 @@ pub async fn bezirk_aendern_tx(
         "sammelstelle_lat",
         "sammelstelle_lon",
     )?;
+    // Feld-CAS der Sammelstelle (LLH-2745): vor dem Leerlauf-Riegel und dem ersten Schreiben.
+    crate::feld_cas::check_zeile_tx(conn, "evakuierungsbezirk", einsatz_id, id, erwartet).await?;
 
     let stammdaten = etb_text::BezirkStammdaten {
         bezeichnung_vorher: (bezeichnung != roh.bezeichnung).then_some(roh.bezeichnung.as_str()),

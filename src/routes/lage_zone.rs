@@ -278,7 +278,51 @@ pub struct ZonePatchBody {
     /// Neue Geometrie (GeoJSON-String) derselben Klasse — eine punktweise Bearbeitung. Nimmt der
     /// Zone die Kreisangaben (LLH-1043, design.md D3).
     pub geometrie: Option<String>,
+    /// Altwerte der geänderten Felder (LLH-2745, Feld-CAS wie LLH-1945): weicht einer ab, 409
+    /// `veraltet` und nichts wird geschrieben. Ohne `erwartet` kein Vergleich.
+    #[serde(default)]
+    pub erwartet: Option<ZoneErwartet>,
 }
+
+/// Altwerte einer Zone, dreiwertig wie [`ZonePatchBody`]: absent = kein Vergleich, `null` = leer
+/// erwartet. Die Geometrie als ganzer String, der Kreis nur ganz (Mitte und Radius).
+#[derive(Debug, Default, Deserialize)]
+pub struct ZoneErwartet {
+    #[serde(default)]
+    pub typ: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub label: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub farbe: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub notiz: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub gefahrengebiet_id: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub ansicht_id: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub evakuierungsbezirk_id: Option<Option<i64>>,
+    #[serde(default)]
+    pub geometrie: Option<String>,
+    #[serde(default)]
+    pub kreis_radius_m: Option<f64>,
+    #[serde(default)]
+    pub kreis_mitte_lat: Option<f64>,
+    #[serde(default)]
+    pub kreis_mitte_lon: Option<f64>,
+}
+
+/// Wire-Namen der Zone an der Lagekarte, für die Meldungen des Feld-CAS.
+const ZONEN_FELDNAMEN: lage_zone::ZonenFeldnamen = lage_zone::ZonenFeldnamen {
+    typ: "typ",
+    label: "label",
+    farbe: "farbe",
+    notiz: "notiz",
+    geometrie: "geometrie",
+    kreis_radius_m: "kreis_radius_m",
+    kreis_mitte_lat: "kreis_mitte_lat",
+    kreis_mitte_lon: "kreis_mitte_lon",
+};
 
 /// Prüft eine neue Geometrie aus dem PATCH gegen die gespeicherte Klasse: Größe und Struktur
 /// sind Feldfehler (400), kaputtes JSON und eine andere Klasse der Zusammenhang (422) — dieselbe
@@ -303,10 +347,65 @@ pub async fn aktualisieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Lagekarte>,
     PfadParam((_eid, zid)): PfadParam<(i64, i64)>,
-    JsonBody(body): JsonBody<ZonePatchBody>,
+    JsonBody(mut body): JsonBody<ZonePatchBody>,
 ) -> Result<Json<LageZoneAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     let vorher = zone_repo::laden(&state.pool, einsatz_id, zid).await?;
+
+    // Altwerte (LLH-2745): nur zu einer Änderung desselben Felds, der Kreis nur ganz (422).
+    let erwartet = body.erwartet.take().unwrap_or_default();
+    let altwerte = lage_zone::zonen_altwerte(
+        lage_zone::ZonenErwartetEingabe {
+            typ: erwartet.typ,
+            label: erwartet.label,
+            farbe: erwartet.farbe,
+            notiz: erwartet.notiz,
+            geometrie: erwartet.geometrie,
+            kreis_radius_m: erwartet.kreis_radius_m,
+            kreis_mitte_lat: erwartet.kreis_mitte_lat,
+            kreis_mitte_lon: erwartet.kreis_mitte_lon,
+        },
+        ZONEN_FELDNAMEN,
+        lage_zone::ZonenPatchLage {
+            typ: body.typ.is_some(),
+            label: body.label.is_some(),
+            farbe: body.farbe.is_some(),
+            notiz: body.notiz.is_some(),
+            geometrie: body.geometrie.is_some(),
+            kreis: body.kreis_radius_m.is_some()
+                || body.kreis_mitte_lat.is_some()
+                || body.kreis_mitte_lon.is_some(),
+        },
+        &[
+            (
+                "gefahrengebiet_id",
+                erwartet.gefahrengebiet_id.is_some(),
+                body.gefahrengebiet_id.is_some(),
+            ),
+            (
+                "ansicht_id",
+                erwartet.ansicht_id.is_some(),
+                body.ansicht_id.is_some(),
+            ),
+            (
+                "evakuierungsbezirk_id",
+                erwartet.evakuierungsbezirk_id.is_some(),
+                body.evakuierungsbezirk_id.is_some(),
+            ),
+        ],
+    )?;
+    let altwerte_ids = [
+        ("gefahrengebiet_id", erwartet.gefahrengebiet_id),
+        ("ansicht_id", erwartet.ansicht_id),
+        ("evakuierungsbezirk_id", erwartet.evakuierungsbezirk_id),
+    ];
+    let erwartet_werte = {
+        let mut w = altwerte.werte();
+        for (spalte, wert) in altwerte_ids {
+            w.push(spalte, wert.map(crate::feld_cas::ExpectedValue::Integer));
+        }
+        w
+    };
 
     // Geometrie (LLH-1043, LLH-1344): Radius und/oder Mitte einer Kreiszone ODER frei — beides
     // zugleich ist ein Widerspruch (422). Felder für sich zuerst (400), dann der Zusammenhang
@@ -479,6 +578,7 @@ pub async fn aktualisieren(
             evakuierungsbezirk_id: body.evakuierungsbezirk_id,
             geometrie: geometrie_patch,
         },
+        &erwartet_werte,
     )
     .await?;
 

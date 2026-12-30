@@ -130,15 +130,18 @@ describe('ZonenInspector — Gefahrengebiet-Gruppe', () => {
     expect(screen.getByText('2.000 / 2.000')).toBeInTheDocument();
     expect(notiz).not.toHaveAttribute('aria-invalid');
     fireEvent.blur(notiz);
-    expect(onAendern).toHaveBeenCalledExactlyOnceWith({ notiz: 'x'.repeat(ZONE_NOTIZ_MAX) });
+    expect(onAendern).toHaveBeenCalledExactlyOnceWith(
+      { notiz: 'x'.repeat(ZONE_NOTIZ_MAX) },
+      expect.anything(),
+    );
   });
 
   it('hält Eingaben kontrolliert und quittiert den laufenden Speichervorgang sichtbar', async () => {
     let freigeben: (() => void) | undefined;
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
       () =>
-        new Promise<void>((resolve) => {
-          freigeben = resolve;
+        new Promise((resolve) => {
+          freigeben = () => resolve('gespeichert');
         }),
     );
     renderInspector({ onAendern });
@@ -147,7 +150,7 @@ describe('ZonenInspector — Gefahrengebiet-Gruppe', () => {
     await userEvent.type(label, 'Nordzone');
     fireEvent.blur(label);
 
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Nordzone' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Nordzone' }, expect.anything());
     expect(label).toHaveValue('Nordzone');
     expect(screen.getByText('speichert …')).toBeInTheDocument();
     expect(label).toBeDisabled();
@@ -220,7 +223,9 @@ describe('ZonenInspector — Gefahrengebiet-Gruppe', () => {
     fireEvent.mouseDown(selector);
     const optionen = await screen.findAllByText('Süd');
     await userEvent.click(optionen[optionen.length - 1]);
-    await waitFor(() => expect(onAendern).toHaveBeenCalledWith({ gefahrengebiet_id: 20 }));
+    await waitFor(() =>
+      expect(onAendern).toHaveBeenCalledWith({ gefahrengebiet_id: 20 }, expect.anything()),
+    );
   });
 
   it('Split: „+ Neues Gefahrengebiet" (Sentinel) ruft onAendern mit gefahrengebiet_id null', async () => {
@@ -231,7 +236,9 @@ describe('ZonenInspector — Gefahrengebiet-Gruppe', () => {
     fireEvent.mouseDown(selector);
     const optionen = await screen.findAllByText('+ Neues Gefahrengebiet');
     await userEvent.click(optionen[optionen.length - 1]);
-    await waitFor(() => expect(onAendern).toHaveBeenCalledWith({ gefahrengebiet_id: null }));
+    await waitFor(() =>
+      expect(onAendern).toHaveBeenCalledWith({ gefahrengebiet_id: null }, expect.anything()),
+    );
   });
 
   it('kein Löschen-Button wenn darfSchreiben=false', () => {
@@ -439,15 +446,15 @@ describe('ZonenInspector — Zonenwechsel (LFH-349/H43)', () => {
     await userEvent.clear(label);
     await userEvent.type(label, 'Charlie');
     fireEvent.blur(label);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Charlie' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Charlie' }, expect.anything());
   });
 
   it('trägt eine nach dem Wechsel eintreffende Quittung von A nicht an B', async () => {
     let freigeben: (() => void) | undefined;
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
       () =>
-        new Promise<void>((resolve) => {
-          freigeben = resolve;
+        new Promise((resolve) => {
+          freigeben = () => resolve('gespeichert');
         }),
     );
     const { rerenderZone } = renderInspector({ zone: zoneA, onAendern });
@@ -476,8 +483,8 @@ describe('ZonenInspector — Zonenwechsel (LFH-349/H43)', () => {
     let freigeben: (() => void) | undefined;
     const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
       () =>
-        new Promise<void>((resolve) => {
-          freigeben = resolve;
+        new Promise((resolve) => {
+          freigeben = () => resolve('gespeichert');
         }),
     );
     const { rerenderZone } = renderInspector({ zone: zoneA, onAendern });
@@ -494,6 +501,74 @@ describe('ZonenInspector — Zonenwechsel (LFH-349/H43)', () => {
       freigeben?.();
     });
     expect(await screen.findByText('gespeichert')).toBeInTheDocument();
+  });
+
+  // Feld-CAS (LLH-2745): der Entwurf folgt einer fremden Änderung derselben Zone nicht, also geht
+  // als Altwert mit, was er zeigt. Mutationsprobe: mit `zone` statt dem gesehenen Stand stünde hier
+  // „Fremd“, und der Server hätte nichts zu bemerken.
+  it('schickt als Altwert, was der Entwurf zeigt, nicht eine fremde Änderung dazwischen', async () => {
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('gespeichert'));
+    const { rerenderZone } = renderInspector({ zone: zoneA, onAendern });
+    rerenderZone({ ...zoneA, label: 'Fremd' });
+
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    expect(label).toHaveValue('Alpha');
+    await userEvent.type(label, 'X');
+    fireEvent.blur(label);
+
+    expect(onAendern).toHaveBeenCalledWith(
+      { label: 'AlphaX' },
+      expect.objectContaining({ id: zoneA.id, label: 'Alpha' }),
+    );
+    expect(await screen.findByText('gespeichert')).toBeInTheDocument();
+  });
+
+  it('„Verwerfen und neu laden“ setzt den Entwurf auf den frischen Stand', async () => {
+    let entscheide: ((e: 'verworfen') => void) | undefined;
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(
+      () =>
+        new Promise((resolve) => {
+          entscheide = resolve;
+        }),
+    );
+    const { rerenderZone } = renderInspector({ zone: zoneA, onAendern });
+
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    await userEvent.type(label, 'X');
+    fireEvent.blur(label);
+    // Die Rückfrage lädt frisch, der Cache rendert die Zone neu, dann fällt die Entscheidung.
+    rerenderZone({ ...zoneA, label: 'Fremd' });
+    await act(async () => entscheide?.('verworfen'));
+
+    await waitFor(() => expect(label).toHaveValue('Fremd'));
+    expect(screen.queryByText('gespeichert')).not.toBeInTheDocument();
+    // Der nächste Vergleich geht vom frischen Stand aus.
+    onAendern.mockImplementation(() => Promise.resolve('gespeichert'));
+    await userEvent.type(label, '2');
+    fireEvent.blur(label);
+    expect(onAendern).toHaveBeenLastCalledWith(
+      { label: 'Fremd2' },
+      expect.objectContaining({ label: 'Fremd' }),
+    );
+  });
+
+  it('Escape an der Rückfrage lässt die Eingabe stehen', async () => {
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('offen'));
+    renderInspector({ zone: zoneA, onAendern });
+
+    const label = screen.getByRole('textbox', { name: 'Label' });
+    await userEvent.type(label, 'X');
+    fireEvent.blur(label);
+
+    await waitFor(() => expect(screen.queryByText('speichert …')).not.toBeInTheDocument());
+    expect(label).toHaveValue('AlphaX');
+    expect(screen.queryByText('gespeichert')).not.toBeInTheDocument();
+    // Ein neuer Blur fragt wieder, gegen denselben gesehenen Stand.
+    fireEvent.blur(label);
+    expect(onAendern).toHaveBeenLastCalledWith(
+      { label: 'AlphaX' },
+      expect.objectContaining({ label: 'Alpha' }),
+    );
   });
 
   it('zieht beim Wechsel auch den Typ nach (Farbfeld weg, Gebiets-Zuordnung da)', () => {
@@ -546,7 +621,7 @@ describe('ZonenInspector — Evakuierungsbezirk (LFH-673)', () => {
       darfBezirkZuordnen?: boolean;
     } = {},
   ) {
-    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve());
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('gespeichert'));
     renderMitProviders(
       <ZonenInspector
         zone={opts.zone ?? bezirksZone}
@@ -579,11 +654,16 @@ describe('ZonenInspector — Evakuierungsbezirk (LFH-673)', () => {
     const feld = screen.getByLabelText('Gehört zu Evakuierungsbezirk');
     await userEvent.click(feld);
     await userEvent.click(await screen.findByTitle('Hafenviertel'));
-    await waitFor(() => expect(onAendern).toHaveBeenCalledWith({ evakuierungsbezirk_id: 6 }));
+    await waitFor(() =>
+      expect(onAendern).toHaveBeenCalledWith({ evakuierungsbezirk_id: 6 }, expect.anything()),
+    );
     await userEvent.click(feld);
     await userEvent.click(await screen.findByTitle('nicht zugeordnet'));
     await waitFor(() =>
-      expect(onAendern).toHaveBeenLastCalledWith({ evakuierungsbezirk_id: null }),
+      expect(onAendern).toHaveBeenLastCalledWith(
+        { evakuierungsbezirk_id: null },
+        expect.anything(),
+      ),
     );
   });
 
@@ -634,7 +714,7 @@ describe('ZonenInspector — Vorgabefarbe der freien Skizze (LFH-797)', () => {
     // Gegenaussage: eine echte Farbwahl kommt an.
     fireEvent.change(farbe, { target: { value: '#00ff00' } });
     fireEvent.blur(farbe);
-    expect(onAendern).toHaveBeenCalledWith({ farbe: '#00ff00' });
+    expect(onAendern).toHaveBeenCalledWith({ farbe: '#00ff00' }, expect.anything());
   });
 });
 
@@ -650,7 +730,7 @@ describe('ZonenInspector — Kreiszone (LLH-1043)', () => {
   };
 
   it('zeigt den Radius als Kennzahl und schreibt eine Änderung beim Verlassen', async () => {
-    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve());
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('gespeichert'));
     renderInspector({ zone: kreisZone, onAendern });
     expect(screen.getByText('Radius')).toBeInTheDocument();
     expect(screen.getByText('300 m')).toBeInTheDocument();
@@ -662,11 +742,13 @@ describe('ZonenInspector — Kreiszone (LLH-1043)', () => {
     expect(onAendern).not.toHaveBeenCalled();
     fireEvent.change(feld, { target: { value: '500' } });
     fireEvent.blur(feld);
-    await waitFor(() => expect(onAendern).toHaveBeenCalledWith({ kreis_radius_m: 500 }));
+    await waitFor(() =>
+      expect(onAendern).toHaveBeenCalledWith({ kreis_radius_m: 500 }, expect.anything()),
+    );
   });
 
   it('ein ungültiger Radius springt auf den gespeicherten zurück, ohne zu schreiben', () => {
-    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve());
+    const onAendern = vi.fn<ZonenInspectorProps['onAendern']>(() => Promise.resolve('gespeichert'));
     renderInspector({ zone: kreisZone, onAendern });
     const feld = screen.getByRole('spinbutton', { name: 'Radius in Metern' });
     fireEvent.change(feld, { target: { value: '' } });

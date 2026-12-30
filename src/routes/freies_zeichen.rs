@@ -174,8 +174,23 @@ pub struct PatchBody {
     /// Verschieben/Freigeben (LFH-320): absent = unverändert, `null` = auf alle Ansichten.
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub ansicht_id: Option<Option<i64>>,
+    /// Altwerte der geänderten Felder (LLH-2745, Feld-CAS wie LLH-1945): weicht einer ab, 409
+    /// `veraltet`. Ohne `erwartet` kein Vergleich.
+    #[serde(default)]
+    pub erwartet: Option<ZeichenErwartet>,
     #[serde(flatten)]
     pub alt: AltesFormat,
+}
+
+/// Altwerte eines Zeichens, dreiwertig wie [`PatchBody`].
+#[derive(Debug, Default, Deserialize)]
+pub struct ZeichenErwartet {
+    #[serde(default)]
+    pub zeichen_spec: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub label: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub ansicht_id: Option<Option<i64>>,
 }
 
 /// PATCH /api/incidents/{id}/free-symbols/{zid} — echter Teil-Patch (LFH-306): Feld absent
@@ -189,6 +204,36 @@ pub async fn aktualisieren(
 ) -> Result<Json<FreiesZeichenAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
     body.alt.ablehnen()?;
+    // Altwerte (LLH-2745): nur zu einer Änderung desselben Felds (422).
+    let erwartet = body.erwartet.unwrap_or_default();
+    crate::feld_cas::pruefe_felder(
+        &[
+            (
+                "zeichen_spec",
+                erwartet.zeichen_spec.is_some(),
+                body.zeichen_spec.is_some(),
+            ),
+            ("label", erwartet.label.is_some(), body.label.is_some()),
+            (
+                "ansicht_id",
+                erwartet.ansicht_id.is_some(),
+                body.ansicht_id.is_some(),
+            ),
+        ],
+        &[],
+    )?;
+    let erwartet_label = trimme_tri(erwartet.label);
+    let erwartet_werte = {
+        use crate::feld_cas::ExpectedValue::{Integer, Text};
+        let mut w = crate::feld_cas::ExpectedValues::new();
+        w.push(
+            "zeichen_spec",
+            erwartet.zeichen_spec.as_deref().map(|z| Text(Some(z))),
+        );
+        w.push("label", erwartet_label.as_ref().map(|l| Text(l.as_deref())));
+        w.push("ansicht_id", erwartet.ansicht_id.map(Integer));
+        w
+    };
     let label = trimme_tri(body.label);
     // Nur eine GESENDETE Beschreibung wird geprüft: ein absentes Feld ist schlicht kein Wunsch,
     // ein vorhandenes leeres bleibt 400.
@@ -214,6 +259,7 @@ pub async fn aktualisieren(
             label: label.as_ref().map(|v| v.as_deref()),
             ansicht_id: body.ansicht_id,
         },
+        &erwartet_werte,
     )
     .await?;
 
