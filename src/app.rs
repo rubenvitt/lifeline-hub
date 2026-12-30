@@ -3554,6 +3554,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/units/{eid}/personnel/{ep_id}",
             delete(routes::einsatz_einheit::personal_freigeben),
         )
+        // LLH-2693: Status mehrerer Fahrzeuge einer Einheit in einem Schritt, mit Rückweg.
+        .route(
+            "/api/incidents/{id}/units/{eid}/vehicles/status",
+            post(routes::einsatz_fahrzeug_sammelstatus::setzen),
+        )
+        .route(
+            "/api/incidents/{id}/units/{eid}/vehicles/status/undo",
+            post(routes::einsatz_fahrzeug_sammelstatus::zuruecknehmen),
+        )
         .route(
             "/api/incidents/{id}/units/{eid}/vehicles/{ef_id}",
             put(routes::einsatz_einheit::fahrzeug_zuordnen),

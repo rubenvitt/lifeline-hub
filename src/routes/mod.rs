@@ -37,6 +37,7 @@ pub mod einsatz_anbindungen;
 pub mod einsatz_bereitstellungsraum;
 pub mod einsatz_einheit;
 pub mod einsatz_fahrzeug;
+pub mod einsatz_fahrzeug_sammelstatus;
 pub mod einsatz_fuehrungsstelle;
 pub mod einsatz_material;
 pub mod einsatz_person;
