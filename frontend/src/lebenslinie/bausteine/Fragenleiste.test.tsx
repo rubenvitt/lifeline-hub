@@ -167,7 +167,7 @@ describe('Fragenleiste', () => {
     expect(screen.getByRole('status')).toHaveTextContent('3 von 5');
   });
 
-  test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Alle Fragen“ dem Ergebnis den Platz ab', async () => {
+  test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Filter“ dem Ergebnis den Platz ab', async () => {
     render(<Probe />);
     const reihe = document.querySelector('.ll-fragen-reihe')!;
     expect(reihe).not.toHaveAttribute('data-sucht');
@@ -175,9 +175,23 @@ describe('Fragenleiste', () => {
     expect(reihe).toHaveAttribute('data-sucht');
   });
 
-  test('„Alle Fragen“ klappt auf und wieder zu', async () => {
+  test('„Filter“ klappt auf und wieder zu und heißt dabei gleich', async () => {
     render(<Probe />);
-    await userEvent.click(frage('Alle Fragen'));
-    expect(frage('Weniger Fragen')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(frage('Filter'));
+    expect(frage('Filter')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(frage('Filter'));
+    expect(frage('Filter')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('das Wort „Fragen“ steht nirgends, auch nicht im Vorgelesenen', async () => {
+    const { container } = render(<Probe />);
+    await userEvent.click(frage(/^frei/));
+    await userEvent.click(frage('Filter'));
+    expect(screen.getByRole('group', { name: 'Filter' })).toBeInTheDocument();
+    const gelesen = [...container.querySelectorAll('[aria-label], [title]')].flatMap((e) => [
+      e.getAttribute('aria-label'),
+      e.getAttribute('title'),
+    ]);
+    expect([container.textContent, ...gelesen].join(' ')).not.toMatch(/Frage/);
   });
 });

@@ -580,8 +580,8 @@ for (const { mitAkte, ...u } of [
       await kopf.evaluate((k) => k.scrollIntoView({ block: 'center' }));
     };
 
-    const alleFragen = page.getByRole('button', { name: 'Alle Fragen' });
-    if (await alleFragen.isVisible()) await alleFragen.click();
+    const filter = page.getByRole('button', { name: 'Filter', exact: true });
+    if (await filter.isVisible()) await filter.click();
     await page.getByRole('button', { name: /^ohne Auftrag/ }).click();
     await expect(kopf).toContainText(/Zeigt (\d+) von \1/);
     const hoehe = (await kopf.boundingBox())!.height;
@@ -777,8 +777,8 @@ for (const u of [
   }) => {
     await ladeInUmstaenden(page, kraefte(voll), u);
     await waitForTafel(page);
-    const alleFragen = page.getByRole('button', { name: 'Alle Fragen' });
-    if (await alleFragen.isVisible()) await alleFragen.click();
+    const filter = page.getByRole('button', { name: 'Filter', exact: true });
+    if (await filter.isVisible()) await filter.click();
     const lage = () =>
       page
         .locator('.ll-einheit, .ll-kraefte-kopf, .ll-fragen')

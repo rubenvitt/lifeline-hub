@@ -11,7 +11,7 @@ interface AufklapperProps {
   children: ReactNode;
 }
 
-/** Taste, die eine Fläche zeigt: „2 weitere“, „Alle Fragen“, „Umstände“. Ein Doppelklick schaltet einmal. */
+/** Taste, die eine Fläche zeigt: „2 weitere“, „Filter“, „Umstände“. Ein Doppelklick schaltet einmal. */
 export function Aufklapper({ ref, offen, flaeche, onUmschalten, children }: AufklapperProps) {
   const riegel = useBestaetigungsRiegel();
   return (

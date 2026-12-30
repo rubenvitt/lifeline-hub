@@ -41,8 +41,9 @@ interface FragenleisteProps {
 
 /**
  * Fragen mit Zahl, ein Druck stellt sie, ein zweiter nimmt sie weg; dazu das Suchfeld. Die Leiste
- * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und „Alle
- * Fragen“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`).
+ * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und
+ * „Filter“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`). In der Oberfläche heißt sie nie
+ * „Fragen“: Das Wort sagt einer Einsatzkraft nicht, dass sie damit eingrenzt.
  */
 export function Fragenleiste({
   fragen,
@@ -69,7 +70,7 @@ export function Fragenleiste({
   return (
     <div className="ll-fragen">
       <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
-        <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
+        <div id={id} role="group" aria-label="Filter" className="ll-fragen-gruppe">
           {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
             const grund = laedt
               ? 'lädt'
@@ -121,7 +122,7 @@ export function Fragenleiste({
         {fragen.length > 3 && (
           <span className="ll-fragen-alle">
             <Aufklapper offen={alle} flaeche={id} onUmschalten={() => setAlle(!alle)}>
-              {alle ? 'Weniger Fragen' : 'Alle Fragen'}
+              Filter
             </Aufklapper>
           </span>
         )}

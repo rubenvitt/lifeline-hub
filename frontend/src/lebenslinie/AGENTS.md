@@ -121,8 +121,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
       `kraefteText.ts`). Eine weitere bekommt nur, was zu tun ist oder abweicht („1 Fahrzeug auf
       Anfahrt“ bricht um). Der ganze Block ist das
       Ziel, mit Handschuh in jeder Breite: Um den Namen allein stünden sonst 50 px Luft.
-    - **Suche und „Alle Fragen“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
-      gestellte Frage steht darunter.
+    - **Suche und „Filter“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
+      gestellte Frage steht darunter. Das Wort „Fragen“ steht nicht in der Oberfläche.
     - Was zu tun ist, steht am Handy, auch quer, und mit Handschuh in einer Zeile, der Rest hinter
       „3 weitere“.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet

@@ -156,7 +156,7 @@ describe('Zustände', () => {
   it('steht beim Laden schon mit Fragen da', async () => {
     renderSeite();
     expect(screen.getByText('Meldungen: lädt')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Fragen' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Filter' })).toBeInTheDocument();
     await steht('Trupp 1');
     expect(screen.queryByText('Meldungen: lädt')).toBeNull();
   });
