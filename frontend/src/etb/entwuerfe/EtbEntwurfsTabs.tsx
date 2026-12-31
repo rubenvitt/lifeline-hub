@@ -233,7 +233,9 @@ export default function EtbEntwurfsTabs({
     werte: EntwurfWerte;
     hatDateien: boolean;
   } | null>(null);
+  const sichtbarJetzt = useRef(sichtbar);
   useLayoutEffect(() => {
+    sichtbarJetzt.current = sichtbar;
     jetzt.current = aktiverEntwurfJetzt
       ? {
           aktiverId: aktiverEntwurfJetzt.id,
@@ -339,11 +341,14 @@ export default function EtbEntwurfsTabs({
             // Gleich weiter (LLH-2685): in einem anderen offenen Entwurf wie bisher nach dem
             // Schließen, sonst in einem neuen. Nur ein NEUER Folgeentwurf erhält die Übernahme; ein
             // bestehender bleibt auch mit bewusst leerem An maßgeblich (LFH-461).
-            const andere = sichtbar.filter((x) => x.id !== e.id);
-            if (andere.length > 0) aktivenSetzen(andere[andere.length - 1].id);
-            else neuerEntwurf(naechsteMetadaten, naechsterTyp);
-            // Mit Dateien erst nach dem Hochladen: Ab jetzt steht der nächste hier.
-            sendeRiegel.angefragt();
+            // Mit Dateien erst nach dem Hochladen: Hat inzwischen jemand einen anderen geöffnet,
+            // schreibt er dort und bleibt dort. Diese Funktion stammt aus dem Rendern beim Druck.
+            if (!jetzt.current || jetzt.current.aktiverId === e.id) {
+              const andere = sichtbarJetzt.current.filter((x) => x.id !== e.id);
+              if (andere.length > 0) aktivenSetzen(andere[andere.length - 1].id);
+              else neuerEntwurf(naechsteMetadaten, naechsterTyp);
+              sendeRiegel.angefragt();
+            }
 
             const gesendet = zuWerte(e);
             setAbgegeben((alt) => new Set(alt).add(e.id));
@@ -434,8 +439,13 @@ export default function EtbEntwurfsTabs({
           versand={versandJe[e.id] ?? VERSAND_RUHE}
           onVersandChange={(a) => {
             // Schon beim Hochladen: Auch dann darf ihn keine andere Fläche senden.
-            if (a.sendet) beginUnterwegs(e.id);
-            else if (a.sendet === false && !vorbei.current.has(e.id)) retractUnterwegs(e.id);
+            if (a.sendet) {
+              // Unter seiner id kann schon einmal etwas hinausgegangen sein: Aus einem zweiten Fenster
+              // blieb eine andere Fassung stehen. Was jetzt kommt, gilt ihr.
+              vorbei.current.delete(e.id);
+              umgezogen.current.delete(e.id);
+              beginUnterwegs(e.id);
+            } else if (a.sendet === false && !vorbei.current.has(e.id)) retractUnterwegs(e.id);
             versandAendern(e.id, a);
           }}
           eingeklappt={eingeklappt}

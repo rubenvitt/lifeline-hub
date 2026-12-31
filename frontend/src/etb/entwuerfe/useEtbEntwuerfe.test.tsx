@@ -707,6 +707,19 @@ describe('Nach dem Abhängen, nach dem Abmelden, beim Laden', () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it('nach dem Abmelden bleibt auch dann nichts zurück, wenn die Platte nicht antwortet', async () => {
+    await entwurfSpeichern(entwurf({ datei_namen: ['Lageplan.pdf'] }));
+    const alt = await loaded();
+    alt.unmount();
+    await entwuerfeRaeumen();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+      throw new Error('zu');
+    });
+    await alt.result.current.entwurfSchliessen('vorhanden', { isGesendet: true });
+    expect(localStorage.length).toBe(0);
+  });
+
   /** Der Bestand ist gelesen, aber noch nicht angezeigt. */
   const holdLaden = () => {
     const echt = entwurfStore.entwuerfeLaden;

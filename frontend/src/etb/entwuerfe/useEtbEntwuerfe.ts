@@ -351,7 +351,7 @@ export function useEtbEntwuerfe(
   const entwurfSchliessen = useCallback(
     async (id: string, { isGesendet = false, metadaten, typ }: Schliessen = {}) => {
       const gesehen = entwuerfeRef.current.find((e) => e.id === id);
-      if (benutzerId === null || !gesehen) return;
+      if (benutzerId === null || !gesehen || isAbgemeldet()) return;
       // Ab jetzt zeigt und ändert ihn keine Fläche mehr, auch bevor die Platte fertig ist.
       beginUnterwegs(id);
       setSchliessFehler(null);
@@ -394,7 +394,7 @@ export function useEtbEntwuerfe(
       // Danach: Er steht wieder da, ist aber nicht der offene.
       announceGeblieben(id, geblieben);
     },
-    [benutzerId, einsatzId, changeListe],
+    [benutzerId, einsatzId, changeListe, isAbgemeldet],
   );
 
   const schliessFehlerVerwerfen = useCallback(() => setSchliessFehler(null), []);
