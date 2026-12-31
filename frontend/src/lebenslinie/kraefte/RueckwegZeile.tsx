@@ -21,6 +21,8 @@ interface RueckwegZeileProps {
   onUeberholt: (vorgang: string) => void;
   /** „Zurücknehmen“ verschwand unter dem Fokus: Setzt ihn neu. */
   onVerlust: () => void;
+  /** Warum gerade nichts zurückzunehmen geht: „ohne Netz“. */
+  gesperrt?: string;
 }
 
 /** Was zuletzt an diesem Eintrag geschah, und der Rückweg, wenn die Quittung schon weg ist. */
@@ -30,6 +32,7 @@ export function RueckwegZeile({
   onSenden,
   onUeberholt,
   onVerlust,
+  gesperrt,
 }: RueckwegZeileProps) {
   // Fehlt er, gibt es nichts zurückzunehmen; ein Grund bleibt dann noch stehen.
   const weg = wege.get(eintrag);
@@ -88,6 +91,7 @@ export function RueckwegZeile({
       {weg && <span>{weg.text}</span>}
       {weg && (
         <Taste
+          gesperrt={gesperrt}
           laeuft={laeuft || weg.sachen.some(wege.isBelegt)}
           laeuftText={WIRD_GESPEICHERT}
           onClick={() => void retract(weg)}

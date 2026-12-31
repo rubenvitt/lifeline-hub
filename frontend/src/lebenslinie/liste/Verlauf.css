@@ -21,3 +21,15 @@
   padding-block-start: 0;
   border-block-start: 0;
 }
+
+.ll-verlauf > li:has(.ll-taste) {
+  align-items: center;
+}
+
+.ll-verlauf-was {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--ll-a);
+}

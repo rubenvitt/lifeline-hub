@@ -63,7 +63,7 @@ describe('useEinzeln', () => {
   it('zeigt nicht den alten Einzelstand, wenn das Ding die Liste verlässt', async () => {
     // Einmal einzeln geladen, danach stand es in der Liste: Die Abfrage ruhte und erfuhr nichts mehr.
     setEinzeln(5, 'von damals');
-    let gib = (_: Ding) => {};
+    let gib: (ding: Ding) => void = () => {};
     antwort = () => new Promise((resolve) => (gib = resolve));
     const { result, rerender } = render([liste(10, 'neu')]);
     void client.invalidateQueries({ queryKey: KEY });
