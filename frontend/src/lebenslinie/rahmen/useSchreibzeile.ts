@@ -10,6 +10,7 @@ import {
 import { ApiError, AusgangUnbekannt, fehlerText, NetzFehler } from '../../api/client';
 import { ETB_ANHAENGE_MAX, ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../../api/eingabegrenzen';
 import { listeBausteine } from '../../api/etbBaustein';
+import { FRAME_QUERY } from '../../api/frameQuery';
 import { globalKeys } from '../../api/queryKeys';
 import type {
   EinsatzAnzeige,
@@ -205,7 +206,7 @@ export function useSchreibzeile({
   const dateien = useEntwurfsDateien();
   const { erfassen } = useEtbErfassung(einsatz.id, benutzerId ?? undefined);
   const rufname = useStandardRufname();
-  const isModulGesperrt = useSprungSperre(einsatz.id);
+  const isModulGesperrt = useSprungSperre(einsatz.id, FRAME_QUERY);
   const { konventionen } = useAnzeigeKonventionen();
   const melde = useQuittung();
   const dismissQuittung = useDismissQuittung();

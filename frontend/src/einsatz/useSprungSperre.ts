@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { ladeModulFreigaben } from '../api/einsaetze';
 import { ohneStand } from '../api/abrufZustand';
+import type { FRAME_QUERY } from '../api/frameQuery';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben } from '../api/types';
 import { istSprungGesperrt } from './modulRegistry';
@@ -11,8 +12,11 @@ import { istSprungGesperrt } from './modulRegistry';
  * `undefined`, solange sie laden oder gescheitert sind. Für Stellen, die ein Ziel erst aus Daten
  * bauen (`istPfadGesperrt`); sonst {@link useSprungSperre}.
  */
-export function useModulFreigaben(einsatzId: number): ModulFreigaben | undefined {
-  return useModulFreigabenStand(einsatzId).freigaben;
+export function useModulFreigaben(
+  einsatzId: number,
+  options?: typeof FRAME_QUERY,
+): ModulFreigaben | undefined {
+  return useModulFreigabenStand(einsatzId, options).freigaben;
 }
 
 /**
@@ -22,13 +26,17 @@ export function useModulFreigaben(einsatzId: number): ModulFreigaben | undefined
  * einen laufenden Abruf, auch über einem alten Stand: ein Schnappschuss wartet darauf (LLH-1557).
  * Ohne Netz angehalten und ohne Stand ist ebenfalls gescheitert (LLH-2376): es kommt nichts.
  */
-export function useModulFreigabenStand(einsatzId: number): {
+export function useModulFreigabenStand(
+  einsatzId: number,
+  options?: typeof FRAME_QUERY,
+): {
   freigaben: ModulFreigaben | undefined;
   gescheitert: boolean;
   laedt: boolean;
   wiederholen: () => void;
 } {
   const query = useQuery({
+    ...options,
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
     // Eine verbogene Routen-ID (LFH-438) fragt nichts ab: die Seite leitet ohnehin um, und ein
@@ -49,9 +57,13 @@ export function useModulFreigabenStand(einsatzId: number): {
  * Sprung-Sperre einer Seite (LFH-888, Spec `modul-freigabe`): `(key) => boolean`, ob ein
  * Bedienelement in das Modul `key` gesperrt steht. Lesart {@link istSprungGesperrt}: unbekannt
  * heißt offen. Seiten, die die Freigaben schon selbst laden, nehmen `istSprungGesperrt` direkt.
+ * `options`: im Rahmen `FRAME_QUERY`, auf einer Seite nichts.
  */
-export function useSprungSperre(einsatzId: number): (key: string) => boolean {
-  const freigaben = useModulFreigaben(einsatzId);
+export function useSprungSperre(
+  einsatzId: number,
+  options?: typeof FRAME_QUERY,
+): (key: string) => boolean {
+  const freigaben = useModulFreigaben(einsatzId, options);
   return useCallback((key: string) => istSprungGesperrt(key, freigaben), [freigaben]);
 }
 
