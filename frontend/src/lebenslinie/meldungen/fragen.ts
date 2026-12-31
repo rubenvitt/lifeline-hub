@@ -1,6 +1,5 @@
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Meldung } from '../../api/types';
-import { normalisiere } from '../../command-palette/fuzzy';
 import {
   isDringendOffen,
   isSofortOffen,
@@ -9,6 +8,8 @@ import {
   isVergeben,
 } from '../../meldungen/meldungKennzahlen';
 import type { MeldungenNur, RichtungFilter } from '../../routing/deeplinks';
+import { toFrage, type Frage, type Gezaehlt } from '../liste/frage';
+import { matchText } from '../liste/suche';
 
 export type FrageKey = 'neu' | 'ohne_bearbeiter' | 'in_arbeit' | 'lage' | 'erledigt';
 
@@ -33,16 +34,6 @@ export function passtZurFrage(frage: Exclude<FrageKey, 'lage'> | null, m: Meldun
   return !isUnbearbeitet(m) && isVergeben(m) === (frage === 'in_arbeit');
 }
 
-interface Frage {
-  key: FrageKey;
-  text: string;
-  zahl: number | null;
-  gesperrt?: string;
-  laedt?: boolean;
-}
-
-export type Gezaehlt = { zahl: number } | Exclude<AbrufZustand, 'daten'>;
-
 /**
  * Die Fragen mit ihrer Zahl. Ist eine Liste nicht da, sagt die Frage warum, nie „0“. `lage` zählt die
  * Lagemeldungen, auch die eingearbeiteten; `erledigt` ist die Zahl vom Server: Von den erledigten ist
@@ -59,7 +50,7 @@ export function buildFragen({
   erledigt: Gezaehlt;
   /** Warum sich eine Frage gar nicht stellen lässt. */
   gesperrt?: (frage: FrageKey) => string | undefined;
-}): Frage[] {
+}): Frage<FrageKey>[] {
   return FRAGEN.map(({ key, text }) => {
     const grund = gesperrt?.(key);
     if (grund) return { key, text, zahl: null, gesperrt: grund };
@@ -69,14 +60,7 @@ export function buildFragen({
         : typeof offene === 'string'
           ? offene
           : { zahl: offene.filter((m) => passtZurFrage(key, m)).length };
-    if (typeof stand === 'object') return { key, text, zahl: stand.zahl };
-    if (stand === 'laden') return { key, text, zahl: null, laedt: true };
-    return {
-      key,
-      text,
-      zahl: null,
-      gesperrt: stand === 'gesperrt' ? 'keine Freigabe' : 'nicht geladen',
-    };
+    return toFrage({ key, text }, stand);
   });
 }
 
@@ -116,21 +100,6 @@ export function eingrenzungText(
     Boolean,
   );
   return was.length > 0 ? [`${gezeigt ?? '—'} von ${gesamt ?? '—'}`, ...was].join(', ') : null;
-}
-
-/**
- * Trifft die Suche? Jedes Wort muss im Text vorkommen. Eine Zahl trifft auch die ganze Nummer, „Nr. 40“
- * nur sie: „40“ soll nicht jede Meldung mit 140 bringen.
- */
-export function matchText(suche: string): (text: string, lfdNr: number) => boolean {
-  const gesucht = normalisiere(suche.trim());
-  const nummer = /^nr\.?\s*(\d+)$/.exec(gesucht)?.[1];
-  if (nummer) return (_, lfdNr) => String(lfdNr) === nummer;
-  const worte = gesucht.split(/\s+/).filter(Boolean);
-  return (text, lfdNr) => {
-    const ganz = normalisiere(text);
-    return worte.every((wort) => ganz.includes(wort) || String(lfdNr) === wort);
-  };
 }
 
 /** Sucht in Absender, Wortlaut und Nummer. */

@@ -1,0 +1,18 @@
+/* Der Wortlaut ist das Größte in der Akte, mit den Umbrüchen, mit denen er kam. */
+.ll-akte-wortlaut {
+  margin: 0;
+  font-size: var(--ll-t3);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ll-akte-fehler {
+  display: grid;
+  gap: var(--ll-a);
+  justify-items: start;
+}
+
+.ll-akte-fehler > p {
+  margin: 0;
+}

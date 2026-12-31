@@ -281,7 +281,7 @@ test('Text und Ort einer übernommenen Meldung ändern', async ({ page }) => {
   await expect(akte).toContainText('Mit neuem Text ist sie wieder einzuarbeiten.');
   await akte.getByRole('button', { name: 'Ändern', exact: true }).click();
   await expect(akte.getByText('Noch nicht eingearbeitet.')).toBeVisible();
-  await expect(akte.locator('.ll-meldung-wortlaut')).toHaveText('Deich bricht');
+  await expect(akte.locator('.ll-akte-wortlaut')).toHaveText('Deich bricht');
   await expect(akte.getByRole('region', { name: 'In der Lage' })).toContainText('Deich Nord');
   await expect(akte.getByRole('region', { name: 'In der Lage' })).toContainText(
     'Wortlaut am Funk.',

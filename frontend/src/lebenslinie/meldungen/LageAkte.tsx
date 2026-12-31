@@ -15,6 +15,7 @@ import { LageStand } from './LageZeile';
 import type { Ziel } from './ziel';
 import '../kraefte/Schritte.css';
 import '../kraefte/EinheitAkte.css';
+import '../liste/Akteninhalt.css';
 import './MeldungAkte.css';
 
 interface LageAkteProps {
@@ -47,7 +48,7 @@ export function LageAkte(props: LageAkteProps) {
   return (
     <Akte titel="Lagemeldung" kopf={null} fuss={null}>
       {zustand === 'fehler' ? (
-        <div className="ll-meldung-fehler">
+        <div className="ll-akte-fehler">
           <Zustandszeile zustand="nichtGeladen" text="Lagemeldung" />
           <p>{fehlerText(fehler)}</p>
           <Taste onClick={onErneut}>Erneut laden</Taste>
@@ -141,7 +142,7 @@ function Geladen({
       fuss={renderFuss()}
     >
       <div ref={flaeche} className="ll-meldung-akte">
-        <p className="ll-meldung-wortlaut">{l.text}</p>
+        <p className="ll-akte-wortlaut">{l.text}</p>
         <LageStand eintrag={l} zeit={zeit} />
         <LageAkteTeil
           einsatzId={einsatzId}

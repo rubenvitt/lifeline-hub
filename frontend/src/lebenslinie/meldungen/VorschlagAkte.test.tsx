@@ -173,7 +173,7 @@ describe('Akte eines Eingangs', () => {
     await userEvent.click(await zeile(/Erste Zeile/));
     expect(ort()).toBe('meldungen?eingang=1');
     const a = await akte('Knoten „Nord-1“');
-    expect(a.querySelector('.ll-meldung-wortlaut')?.textContent).toBe('Erste Zeile\nzweite  Zeile');
+    expect(a.querySelector('.ll-akte-wortlaut')?.textContent).toBe('Erste Zeile\nzweite  Zeile');
     expect(a).toHaveTextContent('Nicht geprüft');
     for (const wort of ['Mesh', 'Brücke Nord', 'Nord-1, !a1b2c3d1', 'nicht signiert'])
       expect(a).toHaveTextContent(wort);

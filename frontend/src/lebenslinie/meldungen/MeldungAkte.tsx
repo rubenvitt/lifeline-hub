@@ -50,6 +50,7 @@ import { useMeldungUmfeld } from './useMeldungUmfeld';
 import '../kraefte/KraefteSeite.css';
 import '../kraefte/Schritte.css';
 import '../kraefte/EinheitAkte.css';
+import '../liste/Akteninhalt.css';
 import './MeldungAkte.css';
 
 interface MeldungAkteProps {
@@ -108,7 +109,7 @@ export function MeldungAkte(props: MeldungAkteProps) {
   return (
     <Akte titel="Meldung" kopf={null} fuss={null}>
       {zustand === 'fehler' ? (
-        <div className="ll-meldung-fehler">
+        <div className="ll-akte-fehler">
           <Zustandszeile zustand="nichtGeladen" text="Meldung" />
           <p>{fehlerText(fehler)}</p>
           <Taste onClick={onErneut}>Erneut laden</Taste>
@@ -422,7 +423,7 @@ function Geladen({
         {/* Am Handy verdeckt die Akte die Quittung: Was eben geschah, stünde sonst nirgends. */}
         {isHandy && vorige !== null && rueckweg(vorige)}
         {rueckweg(m.id)}
-        <p className="ll-meldung-wortlaut">{(isLage && lage?.text) || m.inhalt}</p>
+        <p className="ll-akte-wortlaut">{(isLage && lage?.text) || m.inhalt}</p>
         {isLage && inDerLage}
         <MeldungStand
           meldung={m}

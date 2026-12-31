@@ -1,7 +1,7 @@
 import type { LageMeldung, Meldung } from '../../api/types';
+import { Verlauf, type VerlaufEintrag } from '../liste/Verlauf';
 import type { Bearbeiter } from './naechsterSchritt';
 import { describeHerkunft } from './vorschlaege';
-import './MeldungVerlauf.css';
 
 interface MeldungVerlaufProps {
   meldung: Meldung;
@@ -26,13 +26,13 @@ function eingangVon({ maschinen_herkunft: h, meldeweg }: Meldung): string {
   return `Übernommen aus ${weg}, ${wer}, ${signatur}`;
 }
 
-/** Was der Server belegt, das Neueste zuerst. Was er nicht weiß, etwa wer sie las, bleibt weg. */
+/** Was der Server belegt. Was er nicht weiß, etwa wer sie las, bleibt weg. */
 function buildVerlauf({
   meldung: m,
   bearbeiter,
   lage,
-}: Omit<MeldungVerlaufProps, 'zeit'>): { at: string; was: string }[] {
-  const verlauf: { at: string | null | undefined; was: string }[] = [
+}: Omit<MeldungVerlaufProps, 'zeit'>): VerlaufEintrag[] {
+  return [
     { at: m.eingang_at, was: eingangVon(m) },
     {
       at: m.bestaetigt_at,
@@ -54,21 +54,9 @@ function buildVerlauf({
     // Der Zeitpunkt bleibt am Server stehen, wenn jemand sie wieder öffnet.
     { at: m.ist_offen ? null : m.erledigt_at, was: 'Erledigt' },
   ];
-  return verlauf
-    .filter((e): e is { at: string; was: string } => !!e.at)
-    .reverse()
-    .sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** Der Weg der Meldung hier im Haus. */
 export function MeldungVerlauf({ zeit, ...angaben }: MeldungVerlaufProps) {
-  return (
-    <ol className="ll-meldung-verlauf" aria-label="Verlauf">
-      {buildVerlauf(angaben).map(({ at, was }) => (
-        <li key={was}>
-          <span>{zeit(at)}</span> <span>{was}</span>
-        </li>
-      ))}
-    </ol>
-  );
+  return <Verlauf eintraege={buildVerlauf(angaben)} zeit={zeit} />;
 }

@@ -13,7 +13,8 @@ import {
   type LageFilter,
 } from '../../lagemeldungen/zeitachse';
 import type { RichtungFilter } from '../../routing/deeplinks';
-import { matchText, RICHTUNG_TEXT } from './fragen';
+import { matchText } from '../liste/suche';
+import { RICHTUNG_TEXT } from './fragen';
 
 type LageGruppeKey = 'einarbeiten' | 'eingearbeitet';
 

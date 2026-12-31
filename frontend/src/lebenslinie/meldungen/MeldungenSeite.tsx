@@ -40,8 +40,8 @@ import {
   findMeldungen,
   passtZurFrage,
   type FrageKey,
-  type Gezaehlt,
 } from './fragen';
+import { toGezaehlt } from '../liste/frage';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { buildGruppen, GRUPPE_TITEL, sortGruppen, type GruppenKey } from './gruppen';
 import { LageAkte } from './LageAkte';
@@ -704,7 +704,3 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
     />
   );
 }
-
-/** Eine Zahl, die fehlt, obwohl ihr Abruf nicht scheiterte, gibt es nicht; dann gilt sie als ladend. */
-const toGezaehlt = (zahl: number | null, zustand: ReturnType<typeof abrufZustand>): Gezaehlt =>
-  zahl !== null ? { zahl } : zustand === 'daten' ? 'laden' : zustand;
