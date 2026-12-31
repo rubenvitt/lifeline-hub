@@ -51,8 +51,8 @@
   margin: 0;
 }
 
-/* Die Taste steht unter der Zeile, rechts beim Daumen, breit neben ihr. Eine `Rueckfrage` darin fragt
-   in eigener Reihe unter beiden. */
+/* Die Taste steht am Handy hochkant unter der Zeile, rechts beim Daumen, sonst neben ihr. Eine
+   `Rueckfrage` darin fragt in eigener Reihe unter beiden. */
 .ll-zeilen-neben {
   display: flex;
   flex-wrap: wrap;
@@ -61,7 +61,8 @@
   padding: var(--ll-a) calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.4);
 }
 
-/* Quer ist die Höhe knapp: Die Frage steht neben „Behalten“, sonst läge ihre Taste unter dem Bild. */
+/* Quer ist die Höhe knapp: Steht die Taste dort noch unter der Zeile, steht die Frage neben „Behalten“,
+   sonst läge ihre Taste unter dem Bild. */
 @media (max-height: 500px) and (min-width: 600px) {
   .ll-zeilen-neben {
     flex-wrap: nowrap;
@@ -80,7 +81,9 @@
   display: none;
 }
 
-@container (min-width: 44em) {
+/* Ab hier bleiben dem Text neben der breitesten Taste gut 20em: am Tablet hochkant und am queren Handy,
+   auch mit Handschuh. */
+@container (min-width: 34em) {
   .ll-zeilen-liste > li:has(> .ll-zeilen-neben:not([data-nur-spalten])) {
     display: flex;
     flex-wrap: wrap;
@@ -94,6 +97,8 @@
   }
 
   .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
+    flex: 1 0 100%;
+    order: 1;
     margin-block-end: calc(var(--ll-b) * 0.4);
   }
 

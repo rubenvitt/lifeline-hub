@@ -214,6 +214,31 @@ for (const [ziel, modul] of [
     await bild(page, `alarme-geladen-820-${ziel}`);
   });
 
+for (const ziel of ['auftraege', 'meldungen'])
+  for (const { hand, breite, isDaneben } of [
+    { hand: 'hand', breite: 820, isDaneben: true },
+    { hand: 'handschuh', breite: 820, isDaneben: true },
+    { hand: 'handschuh', breite: 844, isDaneben: true },
+    { hand: 'hand', breite: 390, isDaneben: false },
+    { hand: 'handschuh', breite: 390, isDaneben: false },
+  ] as const)
+    test(`die Taste steht ${isDaneben ? 'rechts neben' : 'unter'} dem Text: ${ziel}, ${breite}, ${hand}`, async ({
+      page,
+    }) => {
+      await ladeInUmstaenden(page, pfad(ziel), { hand, licht: 'tag', breite });
+      const sache = ersteSache(page);
+      const taste = sache.locator('.ll-zeilen-neben button');
+      await expect(taste).toBeVisible();
+      await bild(page, `taste-${ziel}-${breite}-${hand}`);
+      const zeile = await kasten(sache.locator('.ll-zeilen-zeile'));
+      const { links, oben, unten } = await kasten(taste);
+      if (isDaneben) {
+        expect(links).toBeGreaterThanOrEqual(zeile.rechts);
+        const [mitte, vonZeile] = [(oben + unten) / 2, (zeile.oben + zeile.unten) / 2];
+        expect(Math.abs(mitte - vonZeile), 'auf gleicher Höhe').toBeLessThanOrEqual(2);
+      } else expect(oben).toBeGreaterThanOrEqual(zeile.unten);
+    });
+
 test('in Spalten nutzt die Sofortmeldung die Breite: Ihr Text bricht nicht vor freiem Platz um', async ({
   page,
 }) => {
