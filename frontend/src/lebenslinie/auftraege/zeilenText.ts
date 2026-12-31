@@ -77,21 +77,24 @@ export function buildAuftragStand(
         },
       ]
     : ruhig(satz(!isQuittung && alle, erledigen && `erledigen bis ${erledigen}`));
-  if (!isQuittung) return vollzug;
-
-  const offen = findOhneQuittung(a.empfaenger);
-  const ablehnende = offen.filter((e) => e.abgelehnt_at);
-  const isAlt = isAltDringend(a, jetzt);
-  return [
-    ...(ablehnende.length > 0
+  // Mit der Ablehnung aus der Helfer-App gilt er als quittiert: Sie steht auch ohne offene Quittung da.
+  const ablehnende = a.empfaenger.filter((e) => e.abgelehnt_at);
+  const abgelehnt: ZeilenStand[] =
+    ablehnende.length > 0
       ? [
           {
-            art: 'beachten' as const,
+            art: 'beachten',
             inArbeit: isInArbeit,
             text: `abgelehnt von ${nameEmpfaenger(ablehnende)}`,
           },
         ]
-      : []),
+      : [];
+  if (!isQuittung) return [...abgelehnt, ...vollzug];
+
+  const offen = findOhneQuittung(a.empfaenger);
+  const isAlt = isAltDringend(a, jetzt);
+  return [
+    ...abgelehnt,
     {
       art: isQuittungUeberfaellig(a) ? 'handeln' : isAlt ? 'beachten' : 'ruhig',
       inArbeit: isInArbeit,

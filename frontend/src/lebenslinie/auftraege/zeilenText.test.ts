@@ -93,6 +93,14 @@ describe('buildAuftragStand', () => {
       }),
       ['beachten: abgelehnt von Trupp 1', 'ruhig: Quittung fehlt, Trupp 1, bis 1045'],
     ],
+    [
+      // Der Server setzt mit der Ablehnung in der Helfer-App auch die Quittung.
+      'abgelehnt aus der Helfer-App',
+      auftrag(1, {
+        empfaenger: [empfaenger(1, { ...QUITTIERT, abgelehnt_at: '2026-01-01 10:10:00' })],
+      }),
+      ['beachten: abgelehnt von Trupp 1', 'ruhig: Trupp 1'],
+    ],
     ['läuft ohne Frist', auftrag(1, LAEUFT), ['ruhig: Trupp 1']],
     [
       'läuft',
