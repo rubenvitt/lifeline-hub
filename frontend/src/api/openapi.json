@@ -15652,6 +15652,102 @@
           }
         }
       },
+      "Helferstunden": {
+        "type": "object",
+        "description": "Die Helferstunden eines abgeschlossenen Einsatzes.",
+        "required": [
+          "closed_at",
+          "minutes",
+          "persons",
+          "without_timeline"
+        ],
+        "properties": {
+          "closed_at": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Summe aller Perioden in Minuten."
+          },
+          "persons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HelferstundenPerson"
+            },
+            "description": "Personen mit mindestens einer Periode, nach Name."
+          },
+          "without_timeline": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Geführte Personen ohne Periode: sie zählen nicht, werden aber genannt."
+          }
+        }
+      },
+      "HelferstundenPeriode": {
+        "type": "object",
+        "description": "Eine Periode einer Person als Zeile der Helferstunden.",
+        "required": [
+          "start_at",
+          "end_at",
+          "minutes",
+          "until_closure"
+        ],
+        "properties": {
+          "end_at": {
+            "type": "string",
+            "description": "Ende der Periode; bei einer offenen Periode der Abschluss."
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Dauer in ganzen Minuten (abgerundet)."
+          },
+          "start_at": {
+            "type": "string",
+            "description": "Beginn der Periode: die Alarmierung, ohne sie das Eintreffen (UTC-Wirestring)."
+          },
+          "until_closure": {
+            "type": "boolean",
+            "description": "Die Periode war beim Abschluss noch offen und endet deshalb dort."
+          }
+        }
+      },
+      "HelferstundenPerson": {
+        "type": "object",
+        "description": "Eine Person mit ihren Perioden.",
+        "required": [
+          "personnel_id",
+          "name",
+          "has_source_id",
+          "minutes",
+          "periods"
+        ],
+        "properties": {
+          "has_source_id": {
+            "type": "boolean",
+            "description": "Die Person stammt aus den Stammdaten und trägt dort eine Kennung einer Quelle\n(`stammdaten_kennung`). Ohne Kennung (Spontankraft, von Hand angelegt) lässt sie sich\nkeinem Personalsystem zuordnen."
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HelferstundenPeriode"
+            }
+          },
+          "personnel_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Die Dispositionszeile (`einsatz_personal.id`)."
+          }
+        }
+      },
       "HelperTask": {
         "type": "object",
         "description": "Ein Auftrag in der Helfer-App.",

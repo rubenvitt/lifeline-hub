@@ -201,9 +201,10 @@ for (const u of [
       .allInnerTexts();
     const isHandy = u.breite === 390;
     expect(frei.map((t) => t.replace(/\s+/g, ' '))).toEqual(
+      // „Zu den Tasten“ springt nur zum Fuß und schreibt nichts (LLH-2708).
       isHandy
-        ? ['‹ zurück', 'Mehr', 'Rückmeldung eintragen']
-        : ['Schließen', 'Rückmeldung eintragen'],
+        ? ['Zu den Tasten', '‹ zurück', 'Mehr', 'Rückmeldung eintragen']
+        : ['Zu den Tasten', 'Schließen', 'Rückmeldung eintragen'],
     );
     for (const taste of await akte.locator('button[aria-disabled="true"]').all())
       await expectGesperrt(taste);

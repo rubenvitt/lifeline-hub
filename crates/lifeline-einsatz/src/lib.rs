@@ -39,6 +39,7 @@ pub mod fuehrung;
 pub mod gefahr;
 pub mod geraet;
 pub mod helfer;
+pub mod helferstunden;
 pub mod ios_push;
 pub mod karte_hintergrundbild;
 pub mod kommunikation;

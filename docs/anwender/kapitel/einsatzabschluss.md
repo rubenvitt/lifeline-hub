@@ -2,7 +2,7 @@
 titel: Einsatz abschließen und Einsatzbericht
 gruppen: [fuehrung]
 reihenfolge: 610
-quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, crates/lifeline-fachmodule/src/einsatz/abschluss.rs, crates/lifeline-einsatz/src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, frontend/src/druck/einsatzakte/WetterwarnungsListe.tsx, src/routes/einsatzakte.rs, crates/lifeline-fuehrung/src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, crates/lifeline-fuehrung/src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, crates/lifeline-einsatz/src/einsatz/berechtigung.rs, crates/lifeline-einsatz/src/einsatz/nachbereitung.rs, crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs, crates/lifeline-fuehrung/src/lagebild_extern/mod.rs, crates/lifeline-fuehrung/src/helfer/einladung.rs]
+quellen: [frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussPaneel.tsx, frontend/src/pages/einsatzdaten/EinsatzAbschlussDialog.tsx, frontend/src/pages/einsatzdaten/EinsatzWiedereroeffnenDialog.tsx, crates/lifeline-fachmodule/src/einsatz/abschluss.rs, crates/lifeline-einsatz/src/einsatz/kontext.rs, frontend/src/pages/EinsatzberichtDruckPage.tsx, frontend/src/druck/einsatzbericht/Auswahlleiste.tsx, frontend/src/druck/einsatzbericht/auswahl.ts, frontend/src/druck/einsatzbericht/quellen.ts, frontend/src/druck/einsatzbericht/verdichtung.ts, frontend/src/pages/EinsatzakteDruckPage.tsx, frontend/src/druck/einsatzakte/quellen.ts, frontend/src/druck/einsatzakte/abruf.ts, frontend/src/druck/einsatzakte/WetterwarnungsListe.tsx, src/routes/einsatzakte.rs, crates/lifeline-fuehrung/src/einsatzakte/mod.rs, frontend/src/personen/personenBilanz.ts, frontend/src/kraefte/kraefteBilanz.ts, frontend/src/components/instrument/diagramm/Bilanz.tsx, crates/lifeline-fuehrung/src/person/verbleib_repo.rs, frontend/src/einsatz/einsatzleiter.ts, frontend/src/einsatz/schreibrecht.ts, src/routes/einsatz.rs, crates/lifeline-einsatz/src/einsatz/repo.rs, crates/lifeline-einsatz/src/einsatz/berechtigung.rs, crates/lifeline-einsatz/src/einsatz/nachbereitung.rs, crates/lifeline-fuehrung/src/instanz/spiegel/uebernehmen.rs, crates/lifeline-fuehrung/src/lagebild_extern/mod.rs, crates/lifeline-fuehrung/src/helfer/einladung.rs, frontend/src/pages/einsatzdaten/HelferstundenPaneel.tsx, crates/lifeline-einsatz/src/helferstunden/mod.rs, crates/lifeline-einsatz/src/helferstunden/repo.rs, src/routes/helferstunden.rs]
 ---
 
 ## Überblick
@@ -112,6 +112,23 @@ dem Abschluss:
 
 Die App meldet „Einsatz wieder geöffnet“. Der Einsatz ist wieder aktiv und beschreibbar.
 
+### Helferstunden ins Personalsystem übertragen
+
+Für alle, die im abgeschlossenen Einsatz das Modul Personal lesen:
+
+1. Die „Einsatzdaten“ des abgeschlossenen Einsatzes öffnen. Unter dem Paneel „Einsatzabschluss“
+   steht das Paneel „Helferstunden“: je Person eine Zeile für jede Zeit im Einsatz, mit Beginn,
+   Ende und Dauer. Oben rechts stehen die Zahl der Personen und die Summe.
+
+   ![Paneel „Helferstunden“ mit drei Personen, Beginn, Ende und Dauer je Dienst, einer Zeile „bis Abschluss“ und der Marke „ohne Kennung“](../bilder/einsatzabschluss/helferstunden.png)
+
+2. „CSV exportieren“ wählen. Der Browser lädt eine Datei `helferstunden-einsatz-<Nr>-<Datum>.csv`
+   herunter. Der Winkel daneben bietet „Taktisch“ und „Datum und Uhrzeit“, wenn die Zeiten in einer
+   anderen Schreibweise als der des Einsatzes stehen sollen.
+3. Die Zeilen im Personalsystem der Organisation nachtragen, etwa als Helferstunden in HiOrg.
+
+Am laufenden Einsatz gibt es das Paneel nicht: erst der Abschluss legt die Zeiten fest.
+
 ## Hintergrund
 
 ### Was der Abschluss bewirkt
@@ -170,6 +187,23 @@ Nur Aufbewahrungsfrist und Nachbereitung lassen sich danach noch ändern; das Ka
   Wiederöffnen widerruft sie. Jeder widerrufene
   Link steht mit seinem Empfänger im Einsatztagebuch; wer das Lagebild weiter braucht, bekommt
   einen neuen Link, und Helfer melden sich über eine neue Einladung an.
+
+### Wie die Helferstunden gerechnet werden
+
+- Eine Zeit im Einsatz beginnt mit der Alarmierung, ohne Alarmierung mit dem Eintreffen, und endet
+  mit der Entlassung oder der Ablösung. Wer nach einer Ablösung zurückkommt, hat zwei Zeilen.
+- Pausen zählen mit: eine Kraft in der Pause bleibt im Einsatz.
+- Wer beim Abschluss noch nicht entlassen war, zählt bis zum Abschluss. Die Zeile trägt die Marke
+  „bis Abschluss“.
+- Die Dauer zählt volle Minuten je Zeile. Die Summe ist dieselbe wie die Helferstunden im
+  Einsatzbericht.
+- Stornierte Personen und gestrichene Zeitpunkte zählen nicht. Personen ohne Zeitpunkt in der
+  Zeitachse stehen nur als Zahl unten im Paneel („… ohne Zeitachse“).
+- „ohne Kennung“ trägt eine Person, die nicht aus den Stammdaten kommt (eine Spontankraft) oder
+  dort keine Kennung aus einem Personalabruf hat. Sie lässt sich nur von Hand zuordnen.
+- Die CSV-Datei hat die Spalten `name`, `beginn`, `ende`, `dauer` (Stunden und Minuten), `stunden`
+  (Dezimalstunden mit Komma, auf zwei Stellen gerundet) und `vermerk`. Sie enthält Namen: wie jede
+  Ausgabe mit Personenbezug nur so lange aufheben, wie es der Nachweis verlangt.
 
 ### Wann sich ein Einsatz nicht wieder öffnen lässt
 
