@@ -17,7 +17,7 @@
   width: max-content;
   min-width: 100%;
   max-width: calc(100vw - 22em); /* rechts daneben stehen „Dazu“ und „Eintragen“ */
-  max-height: calc(100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px));
+  max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px) - var(--lfh-rahmen-unten, 0px));
   margin-block-end: -1px; /* eine Linie mit dem, was darunter steht */
   padding: var(--ll-a);
   overflow-y: auto; /* nie unter den Kopf */
