@@ -165,7 +165,11 @@ test('Kreiszone punktweise: Eckgriff ziehen, genau ein PATCH, Kreisangaben weg, 
   await expect(inspector.getByRole('spinbutton', { name: 'Radius in Metern' })).toHaveCount(0);
 
   expect(patches).toHaveLength(1);
-  expect(Object.keys(JSON.parse(patches[0]))).toEqual(['geometrie']);
+  // Mit dem Wert, den die Karte vorher sah: Hat ihn inzwischen jemand geändert, antwortet der
+  // Server mit einem Konflikt, statt still zu überschreiben (LLH-2745).
+  const patch = JSON.parse(patches[0]);
+  expect(Object.keys(patch)).toEqual(['geometrie', 'erwartet']);
+  expect(patch.erwartet).toEqual({ geometrie: zone.geometrie });
   const [neu] = await zonen(page, eid);
   expect(neu.kreis_radius_m).toBeUndefined();
   expect(neu.kreis_mitte_lat).toBeUndefined();

@@ -179,12 +179,20 @@ export default function Schnellwahl({
       // Ein Tipp auf die Karte schließt nur: der folgende Klick erreichte sonst die Karte und setzte
       // bei laufendem Stempel ein Zeichen. Andere Ziele (Knöpfe) bekommen ihren Klick.
       if (ziel instanceof Element && ziel.closest('.maplibregl-canvas')) {
+        // Der Abfänger überdauert das Schließen (die Fläche ist dann weg). Darum hält er sein Fenster
+        // selbst fest, statt beim Ablauf das globale `window` zu suchen: Das gibt es nach dem Ende
+        // einer Testumgebung nicht mehr. Kommt der Klick, ist auch die Frist erledigt.
+        const fenster = ziel.ownerDocument.defaultView ?? window;
         const schlucke = (k: MouseEvent) => {
           k.stopPropagation();
           k.preventDefault();
+          fenster.clearTimeout(frist);
         };
-        window.addEventListener('click', schlucke, { capture: true, once: true });
-        window.setTimeout(() => window.removeEventListener('click', schlucke, true), 600);
+        fenster.addEventListener('click', schlucke, { capture: true, once: true });
+        const frist = fenster.setTimeout(
+          () => fenster.removeEventListener('click', schlucke, true),
+          600,
+        );
       }
     };
     window.addEventListener('keydown', taste);
