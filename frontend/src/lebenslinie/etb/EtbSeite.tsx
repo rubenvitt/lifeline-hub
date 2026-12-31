@@ -435,6 +435,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
         <div className="ll-etb-seite">
           <EtbLeiste
             adresse={adresse}
+            onAufheben={clear}
             filter={filter}
             jeTyp={geladeneDaten(zaehler.jeTyp)?.je_typ}
             systemZahl={systemZahl}

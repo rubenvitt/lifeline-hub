@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTastaturEbene } from '../../command-palette/CommandPaletteProvider';
 import { useRahmenObenQuelle } from '../../components/rahmenOben';
 import { useViewport } from '../../components/useViewport';
 import { Aufklapper, Feld } from '../bausteine';
@@ -22,6 +23,7 @@ interface EtbLeisteProps
     Omit<ComponentProps<typeof AnsichtWahl>, 'onFilter'>,
     Omit<ComponentProps<typeof Eingrenzen>, 'onFilter' | 'filter'> {
   adresse: Pick<EtbAdresse, 'change' | 'suche'>;
+  onAufheben: () => void;
   /** Die Fläche liegt über dem Strom: Er ist so lange `inert`, sonst träfe ein Druck daneben eine Zeile. */
   isOffen: boolean;
   onOffen: (isOffen: boolean) => void;
@@ -46,6 +48,7 @@ interface EtbLeisteProps
  */
 export function EtbLeiste({
   adresse: { suche, change },
+  onAufheben,
   isOffen,
   onOffen: setIsOffen,
   zahl,
@@ -70,6 +73,12 @@ export function EtbLeiste({
     },
     [messe],
   );
+
+  useTastaturEbene({
+    name: 'ETB-Filter',
+    wurzel,
+    aktionen: { 'filter-zuruecksetzen': onAufheben },
+  });
 
   const close = () => {
     setIsOffen(false);

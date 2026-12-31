@@ -6,6 +6,7 @@ import type { EinsatzAnzeige, EtbEintragAnzeige, EtbLesemarke, EtbTyp } from '..
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
+import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { QuittungPlatz, QuittungProvider } from '../bausteine';
@@ -194,11 +195,13 @@ export const renderSeite = (ziel = 'etb', { isQuer = false, client }: RenderOpti
     <ThemeModeProvider>
       <SeiteProvider isNeu>
         <QuittungProvider>
-          <Umgebung isQuer={isQuer} />
-          <Routes>
-            <Route path="/einsaetze/:id/etb" element={<EtbSeite />} />
-            <Route path="*" element={<p>woanders</p>} />
-          </Routes>
+          <CommandPaletteProvider>
+            <Umgebung isQuer={isQuer} />
+            <Routes>
+              <Route path="/einsaetze/:id/etb" element={<EtbSeite />} />
+              <Route path="*" element={<p>woanders</p>} />
+            </Routes>
+          </CommandPaletteProvider>
         </QuittungProvider>
       </SeiteProvider>
     </ThemeModeProvider>,

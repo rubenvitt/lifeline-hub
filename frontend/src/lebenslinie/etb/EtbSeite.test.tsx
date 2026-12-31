@@ -268,6 +268,15 @@ describe('Suche und Filter', () => {
     expect(ort()).toBe('etb');
   });
 
+  it('hebt den Filter mit Strg und Rücktaste in der Leiste auf, wie bisher', async () => {
+    renderSeite('etb?q=deich&typ=anordnung');
+    await waitFor(() => expect(texte()).toEqual(['Deich sichern']));
+    await userEvent.type(suche(), '{Control>}{Backspace}{/Control}');
+    await waitFor(() => expect(texte()).toHaveLength(3));
+    expect(suche()).toHaveValue('');
+    expect(ort()).toBe('etb');
+  });
+
   it('blendet Systemeinträge ein', async () => {
     renderSeite();
     await geladen();
