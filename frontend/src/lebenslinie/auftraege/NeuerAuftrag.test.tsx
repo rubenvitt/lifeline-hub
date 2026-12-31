@@ -167,8 +167,9 @@ describe('?neu=1', () => {
 
   it('öffnet ohne Recht nichts, räumt aber auch dann', async () => {
     nurLesen();
-    renderSeite('auftraege?neu=1');
-    await waitFor(() => expect(ort()).toBe('auftraege'));
+    renderSeite('auftraege?auftrag=1&neu=1');
+    // Was sonst in der Adresse steht, bleibt offen.
+    await waitFor(() => expect(ort()).toBe('auftraege?auftrag=1'));
     keinFormular();
   });
 });
@@ -218,7 +219,13 @@ describe('Erteilen', () => {
     await oeffne();
     await fuelle();
     const los = halte();
-    await userEvent.dblClick(await taste('An Trupp 1 erteilen'));
+    const senden = await taste('An Trupp 1 erteilen');
+    // Beide, bevor das Bild den ersten zeigt.
+    act(() => {
+      senden.click();
+      senden.click();
+    });
+    await waitFor(() => expect(gesendet()).toHaveLength(1));
     await druecke(/An Trupp 1 erteilen|Wird erteilt/);
     await userEvent.type(await text(), '{Control>}{Enter}{/Control}');
     await los();
