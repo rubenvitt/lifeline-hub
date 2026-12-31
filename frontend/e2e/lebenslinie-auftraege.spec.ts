@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
 import {
   bereiteMessungVor,
   expectGanzImBild,
@@ -28,10 +29,6 @@ const BILDER = process.env.BILDER;
 const LANG =
   'Zufahrt zur Verletztensammelstelle über die Nordseite freiräumen und offen halten, zwei liegengebliebene Fahrzeuge bergen, danach Einweiser an der Hafenstraße stellen.';
 
-interface Gesaet {
-  id: number;
-  empfaenger: { id: number }[];
-}
 let konto: { benutzername: string; passwort: string };
 /** Alle Gruppen besetzt, keine Frist überschritten: kein Alarm über der Liste. */
 let einsatzId: string;
@@ -46,45 +43,6 @@ let lang: number;
 let aufgehoben: number;
 let quittierfrist: number;
 let befehl: number;
-
-const wireVor = (minuten: number) =>
-  new Date(Date.now() - minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
-
-const sende = async <T extends { id: number } = Gesaet>(
-  page: Page,
-  pfad: string,
-  data: object = {},
-  method: 'POST' | 'PATCH' = 'POST',
-): Promise<T> => {
-  const r = await page.request.fetch(pfad, { method, data });
-  expect(r.ok(), `${pfad}: ${r.status()} ${await r.text()}`).toBe(true);
-  return (await r.json()) as T;
-};
-/** Erteilt vor so vielen Minuten; `quittiert` die ersten so vielen Empfänger. */
-const erteile = async (
-  page: Page,
-  einsatz: string,
-  vor: number,
-  auftrag_text: string,
-  { an, quittiert = 0, ...mehr }: { an: string[]; quittiert?: number } & Record<string, unknown>,
-) => {
-  const auftrag = await sende(page, `/api/incidents/${einsatz}/tasks`, {
-    auftrag_text,
-    erteilt_at: wireVor(vor),
-    empfaenger: an.map((extern_bezeichnung) => ({
-      empfaenger_typ: 'extern',
-      extern_kategorie: 'andere_bos',
-      extern_bezeichnung,
-    })),
-    ...mehr,
-  });
-  for (const e of auftrag.empfaenger.slice(0, quittiert))
-    await sende(
-      page,
-      `/api/incidents/${einsatz}/tasks/${auftrag.id}/recipients/${e.id}/acknowledge`,
-    );
-  return auftrag.id;
-};
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
