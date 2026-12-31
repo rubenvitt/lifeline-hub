@@ -133,6 +133,13 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/useFunkprotokollLauf',
+    namen: ['istAmEnde', 'useFunkprotokollLauf'],
+    grund:
+      'Älteste oben, am Ende beginnen und mitlaufen: ein Lauf für ETB, Infotelefon und den Strom, ' +
+      'ohne Oberfläche. Bleibt.',
+  },
+  {
     pfad: 'components/useZuflussSchleuse',
     namen: ['useZuflussSchleuse', 'useZuflussSteuerung'],
     grund: 'Hält eine Liste an, solange jemand auf ihr zielt; ohne Oberfläche. Bleibt.',

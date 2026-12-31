@@ -294,6 +294,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Filter.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Einträge von alt nach neu sind ein `Strom`** (`bausteine/Strom.tsx`, Bildlauf in
+  `useStromLauf.ts`): Er beginnt am Ende und läuft nur dort mit.
+  - **Neues wartet**, solange jemand weiter oben liest, der Fokus in einer Zeile steht oder ein Eintrag
+    offen ist; dann steht unten „3 neue zeigen“ (quer am Handy im Seitenkopf). Der eigene Eintrag
+    (`isEigen`) steht sofort da und wird angesteuert, Fremdes wartet dabei weiter. Als gelesen gilt
+    nichts von selbst: „Neu seit …“ rückt nur, wenn die Seite `ungelesenAb` ändert.
+  - **`keyVon` ist vorgemerkt und gesendet dieselbe** (`client_id`), sonst gälte das Gesendete als neu.
+    `keyVon`, `kopfVon`, `zeile`, `offen` und `isEigen` bleiben von Zeichnung zu Zeichnung dieselben,
+    sonst zeichnet jede Änderung alle Zeilen neu.
+  - **`useStromLauf` hält die gelesene Zeile selbst**, auch wenn die Seite dabei kürzer wird und der
+    Browser den Rollstand an ihr neues Ende zieht. Keine zweite Ankerung daneben.
+  - **Was der Rahmen unten zusätzlich deckt** (Blatt, wachsender Text, Bildschirmtastatur), misst
+    `rahmen/useUntenVerdeckt.ts`. Bekommt der Rahmen unten eine neue Fläche, die sich über die Seite
+    legt, kommt sie dort dazu.
 - **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
   - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
     Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
