@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 
 /** Die neuen Seiten und die Lagekarte haben keinen Seitenkopf aus `EinsatzSeite`. */
-const OHNE_KOPF = ['Kräfte', 'Einheit', 'Meldungen', 'Lagemeldungen', 'Lagekarte'];
+const OHNE_KOPF = ['Kräfte', 'Einheit', 'Meldungen', 'Lagemeldungen', 'Aufträge', 'Lagekarte'];
 
 /** Akten tragen ihren Namen im Kopf. Gibt es genau einen Raum oder eine Hilfsstelle, springt die Liste hin. */
 const isAkte = (s: Seite) =>
@@ -174,6 +174,7 @@ test('auch die neuen Seiten und eine geöffnete Einheit haben genau eine Übersc
     ['Einheit', 'Betreuungszug Musterstadt'],
     ['Meldungen', 'Meldungen'],
     ['Lagemeldungen', 'Lagemeldungen'],
+    ['Aufträge', 'Aufträge/Befehle'],
   ])
     await test.step(name, async () => {
       await ladeInDichte(page, seitenPfad(seite(name), lage), 'komfortabel');
