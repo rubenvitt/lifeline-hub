@@ -312,7 +312,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
-  hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends. Der Fuß des Formulars
+  hat, steht als „Nicht gesendet“ oder „Beantragt“ über der Liste (`Ausstehend.tsx`), gleich was sie zeigt
+  und ob sie da ist, in „Lage“ nur die Lagemeldungen; es zählt nirgends. Der Fuß des Formulars
   klebt unten im Platz; quer am Handy steht er unter den Feldern, denn dort nähme er den halben Platz.
   - **Was der Server ablehnt, hält der Rahmen** (`useEntwurf`, `meldungen/toFormWerte.ts`): Die Antwort kommt oft
     erst, wenn das Formular zu oder die Seite verlassen ist. Es beginnt dann damit, nie als

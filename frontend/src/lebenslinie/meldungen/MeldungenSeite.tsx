@@ -435,18 +435,9 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
       danach: m.ist_offen && render({ ...m, ist_offen: false, status: 'erledigt' }),
     };
   };
-  const ausstehende = useAusstehende(einsatzId, isLage);
+  const ausstehende = <Ausstehend gruppen={useAusstehende(einsatzId, isLage)} zeit={zeit} />;
   const zeilen = sortGruppen<SeitenGruppe>([
     ...(ungeprueft ? [ungeprueft] : []),
-    ...(zustand === 'daten' && !isSuchend && !hinweis && (frage === null || frage === 'neu')
-      ? ausstehende
-      : []
-    ).map((gruppe) => ({
-      key: gruppe.key,
-      titel: GRUPPE_TITEL[gruppe.key],
-      zeilen: [],
-      unten: <Ausstehend gruppe={gruppe} zeit={zeit} />,
-    })),
     ...(zustand === 'daten' ? gruppen : []).map(({ key, meldungen }) => ({
       key,
       titel: GRUPPE_TITEL[key],
@@ -504,6 +495,7 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
 
   const renderMeldungen = (): ReactNode => (
     <>
+      {ausstehende}
       {zustand === 'daten' && (isStandVeraltet(quelle.query) || ohneNetz) && (
         <AlterStand stand={standText(quelle.query)} {...erneut} />
       )}
@@ -598,7 +590,7 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
           standText={standText}
           aktiv={isNichtGefunden ? null : adresse.offen}
           arbeiteAlleEin={thenRunde(lageSchritte.arbeiteAlleEin)}
-          ausstehende={ausstehende}
+          oben={ausstehende}
           bekannte={bekannte}
           ansicht={suchtext}
           schritt={schritt}

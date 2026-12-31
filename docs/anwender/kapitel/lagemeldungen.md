@@ -129,7 +129,8 @@ Lagemeldungen, Text und Ort ändern mit Schreibrecht in den Meldungen:
 
 „Lagemeldung erfassen“, am Handy unten, öffnet das bekannte Formular neben der Liste oder an deren Stelle.
 Nach „Erfassen“ steht wieder die Liste da, mit der neuen unter „Noch einarbeiten“. Es braucht Schreibrecht
-in den Meldungen.
+in den Meldungen. Ohne Netz steht sie bis zum Senden über der Liste unter „Nicht gesendet“, gleich welcher
+Filter gilt.
 
 „Gelesen“ und „Eingearbeitet“ sind zweierlei: Das eine gilt für die Meldung, das andere für die Lage. Wer
 nur die Lagemeldungen lesen darf, sieht hier Text und Ort für die Lage, nicht den Wortlaut der Meldung.

@@ -1,9 +1,12 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EinsatzAnzeige, NeueMeldung } from '../../api/types';
-import { queueLeerenFuerTests } from '../../offline/queue';
+import { queueLeerenFuerTests, schreibaktionEinreihen } from '../../offline/queue';
+import { benutzerFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
+import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import { meldung } from './meldungFixture';
 import { akte, gruppen, lageVon, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
@@ -376,4 +379,87 @@ describe('Nicht gesendet', () => {
     expect(within(kopf.closest('section')!).getByText(/Deich hält/)).toBeVisible();
     expect(await taste('neu 1')).toBeVisible();
   });
+
+  /** Eine Meldung und eine Lagemeldung liegen noch hier, das Senden kommt nicht durch. */
+  const holdZwei = async () => {
+    stand.ohneAntwort = 'erfasse';
+    for (const [inhalt, meldungsart] of [
+      ['Deich hält', 'sonstige'],
+      ['Pegel steigt', 'lagemeldung'],
+    ] as const)
+      await schreibaktionEinreihen(benutzerFixture().id, 7, {
+        art: 'meldung',
+        daten: { absender: 'Florian 1', inhalt, meldungsart, client_id: inhalt } as NeueMeldung,
+      });
+  };
+  /** Steht es da, über allem anderen aus der Liste? */
+  const expectOben = async (...inhalte: string[]) => {
+    const kopf = await screen.findByRole('heading', { name: 'Nicht gesendet' });
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toBe(kopf);
+    const texte = [...kopf.closest('section')!.querySelectorAll('.ll-meldung-text')];
+    expect(texte.map((t) => t.textContent)).toEqual(inhalte);
+  };
+
+  it.each([
+    ['meldungen', /Trupp 1/],
+    ['meldungen?frage=neu', /Trupp 1/],
+    ['meldungen?frage=in_arbeit', 'Nichts in Arbeit.'],
+    ['meldungen?frage=erledigt', /Trupp 9/],
+    ['meldungen?nur=bestaetigung', /aufheben/],
+    ['meldungen?richtung=extern', /aufheben/],
+  ])('steht über der Liste, gleich was sie zeigt: %s', async (ziel, da) => {
+    await holdZwei();
+    stand.meldungen.push(meldung(9, { status: 'erledigt', ist_offen: false }));
+    renderSeite(ziel);
+    expect((await screen.findAllByText(da))[0]).toBeVisible();
+    await expectOben('Deich hält', 'Pegel steigt');
+  });
+
+  it('auch über „Zuerst“, bei einer Suche und wenn sonst nichts dasteht', async () => {
+    await holdZwei();
+    stand.meldungen = [meldung(1, { prioritaet: 'sofort', meldungsart: 'sofortmeldung' })];
+    renderSeite();
+    await screen.findByRole('heading', { name: 'Zuerst 1' });
+    await expectOben('Deich hält', 'Pegel steigt');
+    await userEvent.type(screen.getByRole('textbox', { name: /^Suche/ }), 'gibt es nicht');
+    await screen.findByText('kein Treffer');
+    await expectOben('Deich hält', 'Pegel steigt');
+  });
+
+  it.each([
+    ['meldungen', 'reports', ['Deich hält', 'Pegel steigt']],
+    ['lagemeldungen', 'situation/reports', ['Pegel steigt']],
+  ])('auch solange die Liste lädt und wenn sie nicht kommt: %s', async (ziel, route, da) => {
+    await holdZwei();
+    let weiter = () => {};
+    const halt = new Promise<void>((los) => (weiter = los));
+    server.use(
+      http.get(`/api/incidents/7/${route}`, async () => {
+        await halt;
+        return HttpResponse.json({ error: 'Störung am Server' }, { status: 500 });
+      }),
+    );
+    renderSeite(ziel);
+    await expectOben(...da);
+    expect(document.querySelector('.ll-meldungen')).toHaveTextContent(/meldungen.*lädt/i);
+    expect(gruppen()).toEqual(['Nicht gesendet: ']);
+    await act(async () => weiter());
+    await screen.findByText(/Störung am Server/, undefined, { timeout: 4000 });
+    await expectOben(...da);
+  });
+
+  it.each(['lagemeldungen', 'lagemeldungen?ort=ohne', 'lagemeldungen?richtung=extern'])(
+    'in der Lage nur die Lagemeldungen: %s',
+    async (ziel) => {
+      await holdZwei();
+      stand.meldungen = [meldung(1, { lagerelevant: true })];
+      stand.lagemeldungen = [lageVon(stand.meldungen[0], { is_neu: true })];
+      renderSeite(ziel);
+      await screen.findByText(ziel === 'lagemeldungen' ? /Noch einarbeiten/ : /aufheben/);
+      await expectOben('Pegel steigt');
+      await userEvent.type(screen.getByRole('textbox', { name: /^Suche/ }), 'gibt es nicht');
+      await screen.findByText('kein Treffer');
+      await expectOben('Pegel steigt');
+    },
+  );
 });

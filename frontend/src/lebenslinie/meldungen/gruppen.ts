@@ -8,11 +8,8 @@ import {
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 
 type MeldungGruppe = 'zuerst' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
-/**
- * „Nicht geprüft“ hält Eingänge (`vorschlaege.ts`), „Nicht gesendet“ und „Beantragt“, was der Server noch
- * nicht hat (`Ausstehend.tsx`). Alle drei sind keine Meldungen.
- */
-export type GruppenKey = MeldungGruppe | 'ungeprueft' | 'nichtGesendet' | 'beantragt';
+/** „Nicht geprüft“ hält Eingänge (`vorschlaege.ts`), keine Meldungen. */
+export type GruppenKey = MeldungGruppe | 'ungeprueft';
 
 export interface Gruppe {
   key: MeldungGruppe;
@@ -30,8 +27,6 @@ const FOLGE_MELDUNGEN: readonly MeldungGruppe[] = [
 const FOLGE: readonly GruppenKey[] = [
   'zuerst',
   'ungeprueft',
-  'nichtGesendet',
-  'beantragt',
   'neu',
   'gelesen',
   'arbeit',
@@ -41,8 +36,6 @@ const FOLGE: readonly GruppenKey[] = [
 export const GRUPPE_TITEL: Record<GruppenKey, string> = {
   zuerst: 'Zuerst',
   ungeprueft: 'Nicht geprüft',
-  nichtGesendet: 'Nicht gesendet',
-  beantragt: 'Beantragt',
   neu: 'Neu',
   gelesen: 'Gelesen, ohne Bearbeiter',
   arbeit: 'In Arbeit',

@@ -284,8 +284,8 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
 12. Mit Tastatur in der Liste oder der offenen Meldung: G gelesen, L in die Lage, A Auftrag erteilen,
     E erledigt, / Suche; der Tooltip der Taste nennt ihr Kürzel. Wartet eine Meldung auf „Empfang bestätigen“, führen die Kürzel nur dorthin.
 
-Was ohne Netz erfasst wurde, steht über „Neu“ unter „Nicht gesendet“, bis es gesendet ist; es zählt noch
-nicht als Meldung. Unter „erledigt“ holt „Ältere laden“ die nächsten 100. Mehr als 500 behält die Liste
+Was ohne Netz erfasst wurde, steht über der Liste unter „Nicht gesendet“, bis es gesendet ist, gleich
+welcher Filter oder welche Suche gilt; es zählt noch nicht als Meldung. Unter „erledigt“ holt „Ältere laden“ die nächsten 100. Mehr als 500 behält die Liste
 nicht; „Zu den neuesten“ führt an ihren Anfang zurück.
 
 Hat unten nicht jeder Schritt Platz, steht der Rest unter „Mehr“. Unter „Daraus wurde“ steht der Auftrag
