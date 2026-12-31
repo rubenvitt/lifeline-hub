@@ -122,7 +122,8 @@ const BENACHRICHTIGUNG_SKRIPT: &str = include_str!("benachrichtigung.js");
 
 /// Im WKWebView scheitert jeder Passkey, obwohl die Feature-Erkennung ihn meldet (LFH-783) — die
 /// macOS-Hülle sagt der Seite selbst, dass sie keinen ausführen kann (LFH-817).
-#[cfg(target_os = "macos")]
+/// WebKitGTK (Linux) kennt WebAuthn gar nicht: `navigator.credentials` fehlt dort ganz.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const FAEHIGKEITEN_SKRIPT: &str = include_str!("faehigkeiten.js");
 
 /// Was die Maske beim Öffnen zeigt.
@@ -779,8 +780,8 @@ fn baue_fenster(
             NewWindowResponse::Deny
         })
         .on_navigation(move |ziel| navigation(&fuer_navigation, &label_navigation, ziel))
-        // Die Kennung zuerst, dann die Meldung, auf macOS danach `faehigkeiten.js`: alle ergänzen
-        // dieselbe Kennung `__LIFELINE_HUELLE__`.
+        // Die Kennung zuerst, dann die Meldung, auf macOS und Linux danach `faehigkeiten.js`:
+        // alle ergänzen dieselbe Kennung `__LIFELINE_HUELLE__`.
         .initialization_script(kennung_skript())
         .initialization_script(BENACHRICHTIGUNG_SKRIPT);
     let builder = match ort {
@@ -800,6 +801,8 @@ fn baue_fenster(
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .initialization_script(DRUCK_SKRIPT)
         .initialization_script(FAEHIGKEITEN_SKRIPT);
+    #[cfg(target_os = "linux")]
+    let builder = builder.initialization_script(FAEHIGKEITEN_SKRIPT);
     let fenster = builder.build()?;
     if let Ort::Gemerkt(platz) = ort {
         stelle_hin(&fenster, &platz);
@@ -1647,8 +1650,8 @@ fn nach_vorn(fenster: &WebviewWindow) {
 }
 
 /// Serverseite (LFH-818): „Im Browser anmelden“. Öffnet die Bestätigungsseite des verbundenen
-/// Servers — nie eine Adresse des Aufrufers — in einer `ASWebAuthenticationSession`; der
-/// `verifier` bleibt in der Hülle.
+/// Servers — nie eine Adresse des Aufrufers — in einer `ASWebAuthenticationSession`, unter Linux
+/// im Standardbrowser; der `verifier` bleibt in der Hülle.
 #[tauri::command]
 fn anmeldung_im_browser(app: AppHandle, fenster: WebviewWindow) -> Result<(), String> {
     let server = verbundener_server(&app).ok_or("Es ist kein Server verbunden.")?;
@@ -1700,14 +1703,52 @@ fn im_browser_starten(
     )
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Linux hat keine `ASWebAuthenticationSession`: Die Bestätigungsseite öffnet im Standardbrowser,
+/// der Rücksprung kommt als globaler Deeplink (`redeem_ruecksprung`).
+#[cfg(target_os = "linux")]
+fn im_browser_starten(
+    _app: &AppHandle,
+    _fenster: &WebviewWindow,
+    ziel: Url,
+    _nummer: u32,
+) -> Result<(), String> {
+    tauri_plugin_opener::open_url(ziel.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Rücksprung der Anmeldung über den globalen Deeplink, nur Linux. Jede Webseite kann ihn
+/// auslösen; er zählt deshalb nur, solange ein Vorgang aus dieser App offen ist, und der Code gilt
+/// am Server nur mit dessen `verifier` (PKCE), den nur diese App kennt. Wahr, wenn der Link
+/// verbraucht ist.
+#[cfg(target_os = "linux")]
+fn redeem_ruecksprung(app: &AppHandle, link: &Url) -> bool {
+    let offen = app
+        .state::<Zustand>()
+        .anmeldung
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|a| (a.nummer, a.fenster.clone()));
+    if !anmeldung::accepts_ruecksprung(link, offen.is_some()) {
+        return false;
+    }
+    let Some((nummer, label)) = offen else {
+        return false;
+    };
+    anmeldung_abschliessen(app, nummer, Ok(link.to_string()));
+    if let Some(fenster) = app.get_webview_window(&label) {
+        nach_vorn(&fenster);
+    }
+    true
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn im_browser_starten(
     _app: &AppHandle,
     _fenster: &WebviewWindow,
     _ziel: Url,
     _nummer: u32,
 ) -> Result<(), String> {
-    Err("Die Anmeldung im Browser gibt es nur in der Mac-App.".to_string())
+    Err("Die Anmeldung im Browser gibt es nur unter macOS und Linux.".to_string())
 }
 
 /// Ende einer Sitzung: nur der aktuelle Vorgang zählt. Eingelöst wird nur im startenden Fenster
@@ -1761,6 +1802,10 @@ fn anmeldung_abschliessen(app: &AppHandle, nummer: u32, ergebnis: Result<String,
 
 fn deeplinks_verarbeiten(app: &AppHandle, links: Vec<Url>) {
     for link in links {
+        #[cfg(target_os = "linux")]
+        if redeem_ruecksprung(app, &link) {
+            continue;
+        }
         let Some(ziel) = deute(&link) else {
             // Ohne Query: ein `lifeline://anmeldung?code=…` von außen gehört nicht ins
             // Protokoll (LFH-818), ebenso wenig die Adresse eines verworfenen Links.

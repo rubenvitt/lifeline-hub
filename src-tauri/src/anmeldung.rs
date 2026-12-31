@@ -46,6 +46,15 @@ pub fn anmeldecode_aus(ruecksprung: &Url) -> Option<String> {
     gueltig.then(|| code.into_owned())
 }
 
+/// Ob ein globaler Deeplink als Rücksprung zählt (nur Linux, dort gibt es keine
+/// `ASWebAuthenticationSession`). Jede Webseite kann ihn auslösen: Er zählt nur mit Code in gültiger
+/// Form und nur, solange ein Vorgang aus dieser App offen ist. Ein kaputter Link beendet den
+/// Vorgang nicht; einen fremden Code weist der Server ab, er passt nicht zum `verifier`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn accepts_ruecksprung(link: &Url, has_vorgang: bool) -> bool {
+    has_vorgang && anmeldecode_aus(link).is_some()
+}
+
 /// Ob das Fenster gerade eine Seite des Servers zeigt, gegen den eingelöst wird.
 pub fn origin_passt(seite: &Url, server: &Url) -> bool {
     let origin = seite.origin();
@@ -196,6 +205,20 @@ mod tests {
             "lifeline://anmeldung".to_string(),
         ] {
             assert_eq!(anmeldecode_aus(&url(&fremd)), None, "{fremd}");
+        }
+    }
+
+    #[test]
+    fn globaler_ruecksprung_zaehlt_nur_bei_offenem_vorgang() {
+        let gueltig = url(&format!("lifeline://anmeldung?code={CODE}"));
+        assert!(accepts_ruecksprung(&gueltig, true));
+        assert!(!accepts_ruecksprung(&gueltig, false));
+        for fremd in [
+            "lifeline://anmeldung?code=kaputt".to_string(),
+            "lifeline://anmeldung".to_string(),
+            format!("lifeline://verbinden?code={CODE}"),
+        ] {
+            assert!(!accepts_ruecksprung(&url(&fremd), true), "{fremd}");
         }
     }
 

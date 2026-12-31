@@ -50,6 +50,11 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   `systembrowser`; die eingelöste Sitzung erbt die Höchstdauer der ausstellenden, LLH-2176,
   LLH-2322). Ein
   `lifeline://anmeldung` von außen bleibt wirkungslos.
+  **Ausnahme Linux** (Hülle nur selbst gebaut, WebKitGTK ohne WebAuthn): Es gibt keine
+  `ASWebAuthenticationSession`, die Seite öffnet im Standardbrowser, und der Rücksprung kommt als
+  globaler Deeplink. Er zählt nur, solange ein Vorgang aus dieser App offen ist
+  (`anmeldung::accepts_ruecksprung`, `redeem_ruecksprung`); gegen untergeschobene Codes steht der
+  `verifier`. macOS und Windows nehmen ihn weiter nicht an.
 - Adresse, Deeplink (`lifeline://verbinden?server=`, Vertrag für LFH-38) und Speicherung sind
   reine, getestete Funktionen (`adresse.rs`, `deeplink.rs`, `verbindung.rs`). `verbindung.json`
   trägt neben `server` die Liste `bekannt` (LLH-1282, neuester zuerst, höchstens
