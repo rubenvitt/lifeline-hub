@@ -64,30 +64,18 @@ describe('AuftragAkte', () => {
     expect(within(drei).queryByRole('link')).toBeNull();
   });
 
-  it('sagt „ohne Zustellung“ nur, wo der Server zustellen konnte und niemanden erreichte', async () => {
+  // `helfer_gesendet` zählt Geräte ohne Uhrzeit, und `0` heißt nicht, dass niemand ihn bekam.
+  it('sagt nichts über eine Zustellung, die der Server nicht mit Uhrzeit belegt', async () => {
     const a = await open({
       empfaenger: [
         empfaenger(1, { helfer_gesendet: 0 }),
         empfaenger(2, { helfer_gesendet: null }),
-        empfaenger(3, { helfer_gesendet: 0, ...QUITTIERT }),
-        empfaenger(4, { helfer_gesendet: 2 }),
-        empfaenger(5, {
-          empfaenger_typ: 'funktion',
-          einheit_id: null,
-          funktion: null,
-          snap_anzeige: 'EA Süd',
-        }),
+        empfaenger(3, { helfer_gesendet: 2 }),
       ],
     });
     const zeilen = within(teil(a, 'Empfänger')).getAllByRole('listitem');
-    expect(zeilen.map((z) => z.textContent.includes('ohne Zustellung'))).toEqual([
-      true,
-      false,
-      false,
-      false,
-      false,
-    ]);
-    expect(zeilen[3]).toHaveTextContent('an 2 Helfer-Apps gesendet');
+    expect(zeilen).toHaveLength(3);
+    for (const zeile of zeilen) expect(zeile).not.toHaveTextContent(/Zustellung|gesendet/);
   });
 
   it('nennt den Helfer, der quittierte, einmal', async () => {
