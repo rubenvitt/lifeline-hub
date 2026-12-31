@@ -4,7 +4,7 @@ import { matchesEmpfaenger, parseEmpfaengerFilter } from '../../auftraege/empfae
 import type { AuftraegeNur, RichtungFilter } from '../../routing/deeplinks';
 import { toFrage, type Frage, type Gezaehlt } from '../liste/frage';
 import { matchText } from '../liste/suche';
-import { FOLGE, type Dinge, type Gruppe, type GruppenKey } from './gruppen';
+import { buildGruppen, FOLGE, type Dinge, type Gruppe, type GruppenKey } from './gruppen';
 import { isOffen } from './schritt';
 
 /** Jede Frage meint eine Gruppe. */
@@ -136,6 +136,32 @@ export function eingrenzungText(
   ]
     .filter(Boolean)
     .join(', ');
+}
+
+/** Was einen Auftrag in der Liste verbergen kann. */
+export type Verbirgt = 'frage' | 'nur' | 'empf' | 'richtung' | 'art' | 'suche';
+
+/** Woran es liegt, dass die Liste diesen Auftrag nicht zeigt. */
+export function findVerbirgt(
+  auftrag: Auftrag,
+  {
+    frage,
+    eingrenzung: { nur, empf, richtung, isNurBefehle },
+    suche,
+  }: { frage: FrageKey | null; eingrenzung: Eingrenzung; suche: string },
+): Verbirgt[] {
+  const dinge: Dinge = { auftraege: [auftrag], befehle: [], sofortmeldungen: [] };
+  const hides = (teil: Partial<Eingrenzung>) =>
+    grenzeEin(dinge, { ...KEINE_EINGRENZUNG, ...teil }).auftraege.length === 0;
+  const je: [Verbirgt, boolean][] = [
+    ['frage', frage !== null && buildGruppen(dinge)[0].key !== frage],
+    ['nur', hides({ nur })],
+    ['empf', hides({ empf })],
+    ['richtung', hides({ richtung })],
+    ['art', hides({ isNurBefehle })],
+    ['suche', findEintraege(dinge, suche).auftraege.length === 0],
+  ];
+  return je.flatMap(([teil, isSchuld]) => (isSchuld ? [teil] : []));
 }
 
 /** Der Name des Empfängers, wie er an einem Auftrag oder Befehl steht. */

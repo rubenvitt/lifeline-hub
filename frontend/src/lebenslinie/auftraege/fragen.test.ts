@@ -13,6 +13,7 @@ import {
   buildFragen,
   eingrenzungText,
   findEintraege,
+  findVerbirgt,
   grenzeEin,
   KEINE_EINGRENZUNG,
   quellenVon,
@@ -61,6 +62,29 @@ describe('grenzeEin', () => {
     ['Befehle an einen Abschnitt', { isNurBefehle: true, empf: 'abschnitt:2' }, [[], [5], []]],
   ] as const)('%s', (_, teil, erwartet) => {
     expect(ids(grenzeEin(DINGE, mit(teil)))).toEqual(erwartet);
+  });
+});
+
+describe('findVerbirgt', () => {
+  const neu = auftrag(9, { auftrag_text: 'Deich sichern' });
+  it.each([
+    ['nichts', null, {}, '', []],
+    ['eine passende Frage', 'quittung', { empf: 'einheit:9', richtung: 'intern' }, 'deich', []],
+    ['eine andere Frage', 'laeuft', {}, '', ['frage']],
+    ['nur die Suche', 'quittung', { empf: 'einheit:9' }, 'Hafen', ['suche']],
+    ['nur der Empfänger', null, { empf: 'einheit:3', richtung: 'intern' }, 'deich', ['empf']],
+    ['nur überfällige', null, { nur: 'ueberfaellig' }, '', ['nur']],
+    ['nur externe', null, { richtung: 'extern' }, '', ['richtung']],
+    ['nur Befehle', null, { isNurBefehle: true }, '', ['art']],
+    [
+      'alles',
+      'entwurf',
+      { isNurBefehle: true, empf: 'einheit:3' },
+      'x',
+      ['frage', 'empf', 'art', 'suche'],
+    ],
+  ] as const)('%s', (_, frage, teil, suche, erwartet) => {
+    expect(findVerbirgt(neu, { frage, eingrenzung: mit(teil), suche })).toEqual(erwartet);
   });
 });
 

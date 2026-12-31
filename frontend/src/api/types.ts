@@ -2074,6 +2074,8 @@ export interface NeuerAuftrag {
   richtung?: Richtung;
   /** 'YYYY-MM-DD HH:MM' (UTC). */
   frist_at?: string;
+  /** Bis wann er zu erledigen ist, nicht vor `frist_at`. Format wie dort. */
+  erledigungsfrist_at?: string;
   /** Erteilzeitpunkt (UTC); leer = jetzt. */
   erteilt_at?: string;
   empfaenger: NeuerEmpfaenger[];
