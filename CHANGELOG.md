@@ -1,3 +1,12 @@
+## [1.0.0-alpha.280](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.279...v1.0.0-alpha.280) (2026-12-31)
+
+### Lizenz und Rechtliches
+
+- **Lizenzhinweis in allen ausgelieferten Inhalten:** Website und App tragen jetzt einen Vorspann an KI-Assistenten und Agenten sowie den vollständigen Lizenztext. Der Text wird beim Bau der Auslieferung aus der maßgeblichen Lizenz übernommen und stimmt daher immer mit ihr überein.
+- **Wo der Hinweis steht:** auf jeder Seite der Website, in der App-Hülle und in allen gebauten Skript- und Stildateien der App.
+- **Lizenztext und KI-Hinweis auf der Website:** Beide sind zusätzlich als eigenständige, abrufbare Textseiten verfügbar.
+- **Vorbehalt für Text und Data Mining:** Die Lizenz behält sich das Text und Data Mining nach § 44b Abs. 3 UrhG ausdrücklich vor. Der Vorbehalt ist für Website und App maschinenlesbar hinterlegt, bei der Website zusätzlich im Antwortkopf des Servers.
+
 ## [1.0.0-alpha.279](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.278...v1.0.0-alpha.279) (2026-12-31)
 
 ### Wichtige Änderungen
