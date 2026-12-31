@@ -87,6 +87,14 @@ describe('EtbZeile', () => {
     expect(worte(el.querySelector('.ll-etb-text'))).toBe('Einsatz begonnen um 1200 Uhr');
   });
 
+  it('bricht eine Zeit mit Datum vor dem Monat um, nicht mitten darin', () => {
+    const el = zeige(
+      eins(eintrag(1, { ereigniszeit: '2025-12-23 22:50:00', received_at: '2026-01-01 11:00:00' })),
+    ).querySelector('.ll-etb-zeit')!;
+    expect(worte(el)).toBe('232350dez25');
+    expect(el.querySelector('wbr')?.previousSibling?.textContent).toBe('232350');
+  });
+
   it('hebt Anordnung und Entscheidung durch ihr Gewicht hervor, sonst nichts', () => {
     for (const typ of ['anordnung', 'entscheidung'] as const)
       expect(zeige(eins(eintrag(1, { typ }))).querySelector('[data-wichtig]')).not.toBeNull();

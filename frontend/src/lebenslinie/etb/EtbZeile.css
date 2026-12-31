@@ -63,11 +63,12 @@
   font-weight: inherit;
 }
 
-/* Hier haben die Angaben ihre Flucht. Von und An brechen in ihrer Spalte um. */
+/* Hier haben die Angaben ihre Flucht. Von und An brechen in ihrer Spalte um; lange Namen stehen darin auf
+   zwei Zeilen, und auf schmaleren Schirmen bleibt dem Text mehr als ihnen. */
 @container (min-width: 56em) {
   .ll-etb-zeile:has(> .ll-etb-kopf) {
     display: grid;
-    grid-template-columns: 5.6em 3em 7em minmax(0, 17em) minmax(0, 1fr);
+    grid-template-columns: 4.4em 2.6em 6.4em min(22.5em, 30cqi) minmax(0, 1fr);
     column-gap: 0.8em;
     align-items: baseline;
   }

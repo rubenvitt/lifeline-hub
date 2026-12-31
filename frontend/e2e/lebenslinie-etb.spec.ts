@@ -49,6 +49,8 @@ let lebend: string;
 let arbeit: string;
 /** Zuletzt ein freigegebener Lagebericht. */
 let mitBericht: string;
+/** Nur kurze Namen: So viele Einträge passen höchstens ins Bild. */
+let kurzeNamen: string;
 type Eintrag = { id: number; lfd_nr: number };
 /** Nr. 21, eine Anordnung mit Folgeauftrag, weit über dem Ende. */
 let mitAuftrag: Eintrag;
@@ -78,8 +80,8 @@ test.beforeAll(async ({ browser }) => {
     await mitgliedEintragen(page, String(id), neu.id, 'fuehrungspersonal');
     return String(id);
   };
-  const addEintrag = (einsatz: string, i: number) => {
-    const [von, an] = STELLEN[i % STELLEN.length];
+  const addEintrag = (einsatz: string, i: number, stelle: number = i % STELLEN.length) => {
+    const [von, an] = STELLEN[stelle];
     return post<Eintrag>(`/api/incidents/${einsatz}/etb`, {
       typ: (['meldung', 'meldung', 'anordnung', 'lage', 'meldung', 'entscheidung'] as const)[i % 6],
       inhalt: `${TEXTE[i % TEXTE.length]} (${i + 1})`,
@@ -125,6 +127,8 @@ test.beforeAll(async ({ browser }) => {
   });
   await post(`${berichte}/${bericht.id}/release`, {});
   konto = neu;
+  kurzeNamen = await addUebung('Übung mit kurzen Namen');
+  for (let i = 0; i < 30; i++) await addEintrag(kurzeNamen, i, 2);
   mitarbeit = helfer;
   await benachrichtigungenQuittieren(konto);
   await benachrichtigungenQuittieren(mitarbeit);
@@ -598,3 +602,15 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER]) {
     await expect(page.getByRole('group', { name: /^Schritte an/ })).toHaveCount(0);
   });
 }
+
+// Lange Namen brauchen höchstens zwei Zeilen, dann bestimmt der Text die Höhe. Hier ist jeder zweite
+// zweizeilig; mit lauter einzeiligen wären es 16.
+for (const [fall, getEinsatz, zahl] of [
+  ['mit langen Namen', () => einsatzId, 11],
+  ['mit kurzen Namen', () => kurzeNamen, 12],
+] as const)
+  test(`am Rechner stehen mindestens ${zahl} Einträge ganz im Bild, ${fall}`, async ({ page }) => {
+    await open(page, RECHNER, 'etb', getEinsatz());
+    await bild(page, RECHNER, `spalten-${fall.replace(/ /g, '-')}`);
+    expect((await messeStrom(page)).ganz).toBeGreaterThanOrEqual(zahl);
+  });

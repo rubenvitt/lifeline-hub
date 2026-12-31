@@ -56,6 +56,19 @@ function werText({
   return [kern, wegText(meldeweg)].filter(Boolean).join(', ');
 }
 
+/** „232350dez25“ passt nicht in die Spalte der Zeit und bricht vor dem Monat um. */
+function Zeit({ text }: { text: string }) {
+  const teile = /^(\d{6})(\D.*)$/.exec(text);
+  if (!teile) return text;
+  return (
+    <>
+      {teile[1]}
+      <wbr />
+      {teile[2]}
+    </>
+  );
+}
+
 /** Zwischen den Angaben steht ein Leerzeichen: So liest es auch vor und bricht dort um. */
 function Zeile({
   zeit,
@@ -85,8 +98,11 @@ function Zeile({
       data-leise={lage.isLeise ? '' : undefined}
     >
       <span className="ll-etb-kopf">
-        <span className="ll-etb-zeit">{zeit}</span> <span className="ll-etb-nr">{nr}</span>{' '}
-        <span className="ll-etb-art">{art}</span> <span className="ll-etb-wer">{wer}</span>
+        <span className="ll-etb-zeit">
+          <Zeit text={zeit} />
+        </span>{' '}
+        <span className="ll-etb-nr">{nr}</span> <span className="ll-etb-art">{art}</span>{' '}
+        <span className="ll-etb-wer">{wer}</span>
       </span>{' '}
       <span className="ll-etb-inhalt">
         <span
