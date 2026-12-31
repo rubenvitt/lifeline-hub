@@ -552,6 +552,41 @@ export interface Messwerte {
   festes: string;
 }
 
+/**
+ * Zwei Linien in einer Akte, zwischen denen kein Text steht: die untere des letzten Werts und die obere
+ * des nächsten Teils. Eine trennt schon. Tasten und Felder haben einen ganzen Rahmen und zählen nicht.
+ */
+const findDoppelteLinien = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.ll-akte-inhalt')].flatMap((inhalt) => {
+      const linien: { y: number; name: string }[] = [];
+      const texte: { oben: number; unten: number }[] = [];
+      for (const e of inhalt.querySelectorAll('*')) {
+        const r = e.getBoundingClientRect();
+        const stil = getComputedStyle(e);
+        if (r.width < 80 || r.height === 0 || parseFloat(stil.borderLeftWidth) > 0) continue;
+        if (!e.checkVisibility()) continue;
+        const name = `${e.className} „${(e.textContent ?? '').trim().slice(0, 30)}“`;
+        if (parseFloat(stil.borderTopWidth) > 0) linien.push({ y: r.top, name });
+        if (parseFloat(stil.borderBottomWidth) > 0) linien.push({ y: r.bottom, name });
+      }
+      const knoten = document.createTreeWalker(inhalt, NodeFilter.SHOW_TEXT);
+      while (knoten.nextNode()) {
+        if (!knoten.currentNode.textContent?.trim()) continue;
+        const bereich = document.createRange();
+        bereich.selectNodeContents(knoten.currentNode);
+        for (const r of bereich.getClientRects())
+          if (r.height > 0) texte.push({ oben: r.top, unten: r.bottom });
+      }
+      linien.sort((a, b) => a.y - b.y);
+      return linien.slice(1).flatMap((b, i) => {
+        const a = linien[i];
+        const isLeer = b.y - a.y < 60 && !texte.some((t) => t.oben < b.y && t.unten > a.y);
+        return isLeer ? [`${a.name} und ${b.name}`] : [];
+      });
+    }),
+  );
+
 const rund = (wert: number) => Math.round(wert * 100) / 100;
 
 /** So lange darf ein markierter Vertreter zum Auflösen brauchen; ein stehender braucht Millisekunden. */
@@ -615,6 +650,7 @@ export async function sammle(page: Page, umstaende: Umstaende) {
 
   if (bild.blaue.length > 1) befunde.push(`Mehr als eine blaue Taste: ${bild.blaue.join(', ')}`);
   if (bild.querSeite > 0) befunde.push(`Die Seite rollt quer: ${bild.querSeite} px`);
+  befunde.push(...(await findDoppelteLinien(page)).map((l) => `Zwei Linien übereinander: ${l}`));
   befunde.push(...bild.querRollende.map((q) => `Rollt quer: ${q}`));
   for (const flaeche of await page.locator(FLAECHEN).all())
     befunde.push(

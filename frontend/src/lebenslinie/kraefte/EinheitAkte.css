@@ -85,8 +85,10 @@
   white-space: pre-wrap;
 }
 
-/* Am Ende einer Klappe steht schon deren Linie. */
-.ll-akte .ll-klappe-inhalt > :is(.ll-angabe, .ll-akte-wert):last-child {
+/* Eine Linie trennt schon: am Ende einer Klappe deren eigene, am Ende eines Teils die des nächsten. */
+.ll-akte .ll-klappe-inhalt > :is(.ll-angabe, .ll-akte-wert):last-child,
+.ll-akte-teil > :is(.ll-angabe, .ll-akte-wert, .ll-klappe):last-child,
+.ll-akte .ll-klappe:has(+ .ll-akte-teil) {
   border-block-end: 0;
 }
 
