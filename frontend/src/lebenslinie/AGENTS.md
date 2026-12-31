@@ -362,6 +362,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
   Ausführen, und jede neue Folge beginnt wieder mit 400 ms. Eine Frage, die über „Mehr“ gestellt wird,
   bekommt mit `auftrag` je Griff ein neues Objekt; „Behalten“ steht danach ganz im Bild.
+- **Eine `Rueckfrage` rollt beim Aufklappen auch ihre Bestätigung ins Bild** (`rueckfrageBild.ts`), nur so
+  weit wie nötig, ohne Animation und ohne ihr den Fokus zu geben; quer steht sie neben ihrem Satz. Nie liegt
+  sie danach dort, wo der Finger gerade drückte, und ein zweites Tippen an derselben Stelle trifft 400 ms
+  lang nichts. Im Browser: `pruefeRueckfrage` (`e2e/lebenslinie-kern.ts`).
 - **Mit Finger und Handschuh sagt jedes Ziel der Zielwahl, wer schon dort ist** (`zielAngaben.ts`:
   Abschnitt mit Stärke, Zahl der Einheiten und Lage, Einheit mit Abschnitt, Stärke und Stand). Es geht als
   `zusatz` in die Option der `Wahl`: sichtbar in der Taste, vorgelesen als Beschreibung, nicht im Namen.
@@ -721,6 +725,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.
+  In der Leiste unten steht das Schloss am Zeichen, nie vor dem Wort: Dort ragte „Kommunik.“ hinaus.
   Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
   „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
 - **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name, in

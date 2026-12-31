@@ -89,6 +89,14 @@ export async function bereiteMessungVor(page: Page) {
   await beobachteShifts(page);
 }
 
+/**
+ * Bei 360 px stoßen Alarme und Eingänge im Kopf aneinander, sonst verschwände der Name des Einsatzes
+ * (`lebenslinie/AGENTS.md`, `--ll-kopf-luecke`). Nur dieses Paar, und nur genau aneinander: Lägen sie
+ * übereinander, stünde dort eine Zahl unter 0.
+ */
+export const KOPF_BEI_360 =
+  /^Abstand button\.ll-kopf-taste „Alarme[^“]*“ neben button\.ll-kopf-taste „[^“]*Eingänge[^“]*“: 0 statt 10$/;
+
 /** Lädt `pfad` einmal in Hand, Licht und Breite und wartet, bis der Rahmen sie trägt. */
 export async function ladeInUmstaenden(page: Page, pfad: string, umstaende: Umstaende) {
   const { hand, licht, breite } = umstaende;
@@ -127,6 +135,32 @@ export async function expectGanzImBild(ziel: Locator, spiel = SUBPIXEL) {
   await expect(ziel).toBeVisible();
   const { height } = (await ziel.boundingBox())!;
   await expect(ziel).toBeInViewport({ ratio: 1 - (spiel + 0.01) / height });
+}
+
+/**
+ * Drückt eine `Rueckfrage` an ihrem ungünstigsten Platz, der Taste am unteren Rand. Danach steht die
+ * Bestätigung ganz im Bild und frei, ohne Fokus, und nie an der Stelle des Drucks.
+ */
+export async function pruefeRueckfrage(page: Page, taste: Locator) {
+  await taste.evaluate((e) => e.scrollIntoView({ block: 'end' }));
+  const { x, y, width, height } = (await taste.boundingBox())!;
+  const stelle = { x: x + width / 2, y: y + height / 2 };
+  await page.mouse.click(stelle.x, stelle.y);
+  const ja = page.locator('.ll-rueckfrage-frage button');
+  await expectGanzImBild(ja, 1);
+  await expect(ja).not.toBeFocused();
+  await expect
+    .poll(() =>
+      ja.evaluate((e, druck) => {
+        const { left, right, top, bottom } = e.getBoundingClientRect();
+        const trifft = (px: number, py: number) => e.contains(document.elementFromPoint(px, py));
+        return {
+          frei: [top + 2, bottom - 2].every((py) => trifft((left + right) / 2, py)),
+          unterDemFinger: trifft(druck.x, druck.y),
+        };
+      }, stelle),
+    )
+    .toEqual({ frei: true, unterDemFinger: false });
 }
 
 /**

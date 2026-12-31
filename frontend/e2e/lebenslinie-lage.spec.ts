@@ -2,8 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
+  KOPF_BEI_360,
   ladeInUmstaenden,
   messeSeite,
+  pruefeRueckfrage,
   sammle,
   type Umstaende,
 } from './lebenslinie-kern';
@@ -121,12 +123,14 @@ const melde = async (page: Page, wer: Konto) => {
 /** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
 // oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
 const liesKurz = (page: Page) => page.waitForTimeout(600);
-const expectBefundfrei = async (page: Page, umstaende: Umstaende, ohne?: RegExp) =>
+const expectBefundfrei = async (page: Page, umstaende: Umstaende) =>
   expect
-    .poll(async () => (await sammle(page, umstaende)).befunde.filter((b) => !ohne?.test(b)))
+    .poll(async () =>
+      (await sammle(page, umstaende)).befunde.filter(
+        (b) => umstaende.breite !== 360 || !KOPF_BEI_360.test(b),
+      ),
+    )
     .toEqual([]);
-/** Der Rahmen, nicht diese Seite: Mit Schloss davor ist „Kommunik.“ in der Leiste unten 1 px zu breit. */
-const BEREICH_MIT_SCHLOSS = /^Ragt hinaus: Kommunik\. \(\+1 px\)$/;
 
 for (const { hand, licht, breite } of [
   { hand: 'hand', licht: 'tag', breite: 390 },
@@ -145,8 +149,7 @@ for (const { hand, licht, breite } of [
     await bild(page, `liste-${name}`);
     await messeSeite(page, umstaende, 'Lage');
 
-    const alle = page.getByRole('button', { name: 'Bis hier eingearbeitet' });
-    await alle.click();
+    await pruefeRueckfrage(page, page.getByRole('button', { name: 'Bis hier eingearbeitet' }));
     await expect(page.getByText('3 Lagemeldungen als eingearbeitet eintragen?')).toBeInViewport();
     await bild(page, `bis-hier-${name}`);
     await expectBefundfrei(page, umstaende);
@@ -316,18 +319,20 @@ test('wer nur die Lagemeldungen darf, arbeitet hier und bekommt nichts abgewiese
   await melde(page, nurLage);
   for (const [breite, hand] of [
     [390, 'hand'],
+    [360, 'hand'],
+    [390, 'handschuh'],
     [1440, 'maus'],
   ] as const) {
     const umstaende = { hand, licht: 'daemmerung', breite } as const;
     await ladeInUmstaenden(page, seite(masse), umstaende);
     await expect(zeilen(page)).toHaveCount(4);
-    await bild(page, `nur-lage-liste-${breite}`);
-    await expectBefundfrei(page, umstaende, BEREICH_MIT_SCHLOSS);
+    await bild(page, `nur-lage-liste-${breite}-${hand}`);
+    await expectBefundfrei(page, umstaende);
     await zeilen(page).first().click();
     const akte = page.getByRole('complementary', { name: 'Abschnitt Deich' });
     await expect(akte.getByRole('button', { name: 'Eingearbeitet, nächste' })).toBeVisible();
-    await bild(page, `nur-lage-akte-${breite}`);
-    await expectBefundfrei(page, umstaende, BEREICH_MIT_SCHLOSS);
+    await bild(page, `nur-lage-akte-${breite}-${hand}`);
+    await expectBefundfrei(page, umstaende);
   }
   expect(abgewiesen.filter((url) => /reports|report-suggestions/.test(url))).toEqual([]);
 });

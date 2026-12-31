@@ -3,6 +3,7 @@ import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { Nummern } from './Nummern';
 import { Taste } from './Taste';
+import { getDruck, isGleicheStelle, rolleRueckfrageInsBild } from './rueckfrageBild';
 import { useDaneben } from './useDaneben';
 import './Rueckfrage.css';
 
@@ -63,15 +64,18 @@ export function Rueckfrage({
   /** Mit der Frage, zu der er gehört: Inzwischen kann eine andere dastehen. */
   const [fehler, setFehler] = useState<{ frage: string; text: string }>();
   const offen = gestellt === frage;
+  const gefragtBei = useRef<ReturnType<typeof getDruck>>(null);
 
   // Steht eine andere Folge da, hat sie noch niemand gelesen: Auch sie beginnt mit der Sperre, und
-  // sie rückt ins Bild. Unter dem Fuß einer Akte sähe man sonst nur „Behalten“.
+  // sie rückt samt Bestätigung ins Bild. Unter dem Fuß einer Akte sähe man sonst nur „Behalten“.
   useLayoutEffect(() => {
     if (!offen) return;
     riegel.angefragt();
-    frageRef.current?.scrollIntoView?.({ block: 'nearest' });
-    // Zuletzt der Weg zurück: Passt nicht beides ins Bild, steht er da.
-    huelle.current?.querySelector('button')?.scrollIntoView?.({ block: 'nearest' });
+    rolleRueckfrageInsBild(
+      frageRef.current!,
+      huelle.current!.querySelector('button')!,
+      frageRef.current!.querySelector('button')!,
+    );
     // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offen, folge, jaGesperrt]);
@@ -79,6 +83,7 @@ export function Rueckfrage({
   const ask = () => {
     onFrage?.();
     riegel.angefragt();
+    gefragtBei.current = getDruck();
     setFehler(undefined);
     setGestellt(frage);
   };
@@ -131,7 +136,13 @@ export function Rueckfrage({
     keep();
   };
 
-  useDaneben(huelle, offen, keep);
+  useDaneben(huelle, offen, (e) => {
+    // Rollt die Frage ins Bild, liegt unter dem Finger etwas anderes: Das zweite Tippen trifft nichts.
+    if (riegel.gesperrt() && isGleicheStelle(e, gefragtBei.current)) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else keep();
+  });
 
   return (
     <span ref={huelle} className="ll-rueckfrage" onKeyDown={handleEscape}>

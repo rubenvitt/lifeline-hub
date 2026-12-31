@@ -21,6 +21,13 @@ interface BereicheProps {
   onBlatt: (knopf: HTMLElement, bereich: BereichKey) => void;
 }
 
+/** Unten neben dem Zeichen: Vor dem Wort nähme es ihm die Breite, „Kommunik.“ ragte hinaus. */
+const Schloss = () => (
+  <span className="ll-bereich-schloss">
+    <IconSchloss />
+  </span>
+);
+
 const KURZ: Partial<Record<BereichKey, string>> = { kommunikation: 'Kommunik.' };
 
 /**
@@ -90,9 +97,14 @@ export function Bereiche({
               onBlatt(e.currentTarget, bereich.key);
             }}
           >
-            {ort === 'unten' && <Icon />}
+            {ort === 'unten' && (
+              <span className="ll-bereich-zeichen">
+                <Icon />
+                {isGesperrt && <Schloss />}
+              </span>
+            )}
             <span className="ll-bereich-text">
-              {isGesperrt && <IconSchloss />}
+              {isGesperrt && ort === 'kopf' && <IconSchloss />}
               {(isKurz && KURZ[bereich.key]) || bereich.text}
             </span>
           </a>

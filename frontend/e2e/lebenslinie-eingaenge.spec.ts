@@ -6,7 +6,7 @@ import {
   prepareRedeem,
   signRequest,
 } from '../../docs/api/clients/typescript/machineClient';
-import { bereiteMessungVor, ladeInUmstaenden, sammle } from './lebenslinie-kern';
+import { bereiteMessungVor, ladeInUmstaenden, pruefeRueckfrage, sammle } from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -163,9 +163,7 @@ test('ein Eingang passt in jede Hand, auch mit fremdem Namen und langem Text', a
       }
       await bild(page, `liste-${name}`);
       await messe();
-      await gruppe(page)
-        .getByRole('button', { name: /^Alle 2 von/ })
-        .click();
+      await pruefeRueckfrage(page, gruppe(page).getByRole('button', { name: /^Alle 2 von/ }));
       await expect(page.getByText('2 Eingänge von', { exact: false })).toBeInViewport();
       await bild(page, `alle-${name}`);
       await messe();

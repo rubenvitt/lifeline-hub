@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   setzeUngewoehnlichSperre,
@@ -100,7 +100,7 @@ describe('Rueckfrage', () => {
     expect(ja).toHaveBeenCalledTimes(1);
   });
 
-  test('rückt Frage und Folge ins Bild, auch eine nachgereichte', async () => {
+  test('rückt Frage und Bestätigung ins Bild, auch eine nachgereichte', async () => {
     const gerueckt: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
       gerueckt.push(this.textContent ?? '');
@@ -114,16 +114,50 @@ describe('Rueckfrage', () => {
       await userEvent.click(taste('Nord auflösen'));
       rerender(mitFolge(FOLGE));
       rerender(mitFolge(FOLGE));
-      // Zuletzt je der Weg zurück: Passt nicht beides ins Bild, steht er da.
+      // Zuletzt je die Bestätigung: Passt nicht alles ins Bild, steht sie da. Den Fokus bekommt sie nicht.
       expect(gerueckt).toEqual([
+        'Nord auflösenBehalten',
         'Nord auflösen? Folge wird geladen.Nord auflösen',
+        'Nord auflösen',
         'Nord auflösenBehalten',
         `Nord auflösen? ${FOLGE}Nord auflösen`,
-        'Nord auflösenBehalten',
+        'Nord auflösen',
       ]);
+      expect(taste('Behalten')).toHaveFocus();
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
+  });
+
+  test('das zweite Tippen an derselben Stelle trifft auch nichts, was dorthin gerückt ist', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const uhr = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const daneben = vi.fn();
+    render(
+      <>
+        <Rueckfrage taste="Nord auflösen" frage="Nord auflösen?" folge={FOLGE} onJa={vi.fn()} />
+        <button type="button" onClick={daneben}>
+          daneben
+        </button>
+      </>,
+    );
+    const tippe = (name: string, clientX: number) => {
+      const stelle = { bubbles: true, cancelable: true, clientX, clientY: 300 };
+      taste(name).dispatchEvent(new MouseEvent('pointerdown', stelle));
+      act(() => void taste(name).dispatchEvent(new MouseEvent('click', stelle)));
+    };
+    tippe('Nord auflösen', 100);
+    tippe('daneben', 104);
+    expect(daneben).not.toHaveBeenCalled();
+    expect(isZu()).toBe(false);
+    // Woanders, oder später an derselben Stelle, gilt der Druck.
+    tippe('daneben', 200);
+    expect(daneben).toHaveBeenCalledTimes(1);
+    tippe('Nord auflösen', 100);
+    uhr.mockReturnValue(1000 + 2 * UNGEWOEHNLICH_SPERRE_MS);
+    tippe('daneben', 104);
+    expect(daneben).toHaveBeenCalledTimes(2);
+    expect(isZu()).toBe(true);
   });
 
   test('gehaltenes Enter fragt nur', async () => {
