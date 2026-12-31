@@ -57,9 +57,17 @@ export class ListenAnker extends Component<ListenAnkerProps> {
     );
   }
 
-  /** Wo die Liste in der Seite beginnt. Rollen ändert es nicht, nur was über ihr dazukommt. */
+  /**
+   * Wo der Inhalt der Seite beginnt. Rollen ändert es nicht, nur was der Rahmen darüber zeigt. Nicht die
+   * Liste selbst: Was in der Seite über ihr aufklappt, etwa „Filter“, soll zu sehen sein.
+   */
   private beginn = 0;
-  private readBeginn = () => this.liste.current!.getBoundingClientRect().top + window.scrollY;
+  private readBeginn = () => {
+    const liste = this.liste.current!;
+    return (
+      (liste.closest('.ll-seite-inhalt') ?? liste).getBoundingClientRect().top + window.scrollY
+    );
+  };
 
   private readonly onRahmen = () => {
     if (!this.liste.current) return;
@@ -71,7 +79,7 @@ export class ListenAnker extends Component<ListenAnkerProps> {
   };
 
   /**
-   * Meldet, was über der Liste kommt, geht oder umbricht. Eine ganze Zeile, etwa „Offline“, meldet der
+   * Meldet, was im Rahmen über der Seite kommt, geht oder umbricht. Eine ganze Zeile, etwa „Offline“, meldet der
    * Baum noch vor dem nächsten Bild: Danach läge die Maus neben der Liste, und nichts hielte sie mehr.
    * Den Rest meldet die Höhe der Seite, ein Bild später wie `rahmenOben.ts`.
    */
