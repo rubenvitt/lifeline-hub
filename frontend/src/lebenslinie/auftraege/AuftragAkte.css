@@ -1,0 +1,24 @@
+/* Was noch fehlt, gleich unter dem Wortlaut. */
+.ll-auftrag-fehlt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ll-a) / 2) calc(var(--ll-b) * 0.8);
+}
+
+/* Text von Menschen, wie er kam. */
+.ll-auftrag-wort {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ll-auftrag-empfaenger {
+  display: grid;
+  gap: 0.1em;
+  padding-block: calc(var(--ll-a) / 2);
+}
+
+.ll-akte p.ll-akte-neben {
+  margin: 0;
+}

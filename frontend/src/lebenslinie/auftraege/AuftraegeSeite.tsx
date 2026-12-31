@@ -1,0 +1,402 @@
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { useUhr } from '../../abloesung/useUhr';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { zeitKurz } from '../../anzeige/zeitDarstellung';
+import {
+  abrufZustand,
+  geladeneDaten,
+  isStandVeraltet,
+  type AbrufZustand,
+} from '../../api/abrufZustand';
+import { einsatzKeys } from '../../api/queryKeys';
+import type { Auftrag } from '../../api/types';
+import { loadUebernahmen } from '../../api/uebernahmen';
+import { useAuth } from '../../auth/AuthContext';
+import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
+import { useGeraetDarf } from '../../geraet/geraetSicht';
+import { datenstandAufServeruhr } from '../../offline/serveruhr';
+import { useOhneVerbindung } from '../../offline/verbindung';
+import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
+import { Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
+import { GehalteneZeilen } from '../liste/GehalteneZeilen';
+import { AlterStand, OhneListe, ZuDenNeuesten } from '../liste/ListenStand';
+import type { HalteZeile } from '../liste/useGehalteneZeilen';
+import { MeldungZeile } from '../meldungen/MeldungZeile';
+import { toBearbeiter } from '../meldungen/naechsterSchritt';
+import { AUFTRAEGE_ANGABEN, SUCHE } from './AuftraegeGerippe';
+import { AuftragAkte } from './AuftragAkte';
+import { AuftragZeile, BefehlZeile } from './AuftragZeile';
+import { buildListe } from './buildListe';
+import { quellenVon, type FrageKey, type Quelle } from './fragen';
+import {
+  FOLGE,
+  GRUPPE_TITEL,
+  toEintraege,
+  toZiel,
+  type Eintrag,
+  type GruppenKey,
+  type Ziel,
+} from './gruppen';
+import { useAuftraege, useOffenerAuftrag } from './useAuftraege';
+import { useAuftraegeAdresse } from './useAuftraegeAdresse';
+import { nenntNeues } from './zeilenText';
+import '../liste/Listenseite.css';
+
+/** Was unter einer Frage steht, die niemanden trifft. */
+const LEER: Record<FrageKey, string> = {
+  auftrag_fehlt: 'Keine Sofortmeldung ohne Auftrag.',
+  quittung: 'Alle haben quittiert.',
+  abnahme: 'Nichts abzunehmen.',
+  laeuft: 'Kein Auftrag läuft.',
+  entwurf: 'Kein Entwurf.',
+  abgeschlossen: 'Noch nichts abgeschlossen.',
+};
+
+/** So heißt jede Quelle, wenn sie lädt oder fehlt. */
+const QUELLE_TEXT: Record<Quelle, string> = {
+  auftraege: 'Aufträge',
+  vollzogene: 'Vollzogene Aufträge',
+  befehle: 'Befehle',
+  meldungen: 'Sofortmeldungen',
+};
+
+/** Wo ohne Frage steht, dass eine Quelle fehlt: in der Gruppe, die ohne sie leer bliebe. */
+const GRUPPE_DER_QUELLE: Record<Exclude<Quelle, 'auftraege'>, GruppenKey> = {
+  vollzogene: 'abnahme',
+  befehle: 'entwurf',
+  meldungen: 'auftrag_fehlt',
+};
+const NEBENQUELLEN = ['vollzogene', 'befehle', 'meldungen'] as const;
+
+/** Die Aufträge und Befehle: was fehlt, zuerst. */
+export default function AuftraegeSeite() {
+  const einsatzId = Number(useParams().id);
+  // Was als neu gilt, gehört zu einem Einsatz.
+  return <Auftraege key={einsatzId} einsatzId={einsatzId} />;
+}
+
+function Auftraege({ einsatzId }: { einsatzId: number }) {
+  const navigate = useNavigate();
+  const { konventionen } = useAnzeigeKonventionen();
+  const uhr = useUhr();
+  const jetzt = useMemo(() => uhr.toDate(), [uhr]);
+  const zeit = useCallback((utc: string) => zeitKurz(utc, konventionen, uhr), [konventionen, uhr]);
+  const standUhr = { jetzt, zeit };
+  const ohneNetz = useOhneVerbindung();
+  const benutzerId = useAuth().benutzer?.id;
+  const sperreStand = useSprungSperreStand(einsatzId);
+  const darfFremdeModule = useGeraetDarf()('fremde-module');
+
+  const adresse = useAuftraegeAdresse(einsatzId);
+  const { frage, eingrenzung, platz, auftragId, befehlId } = adresse;
+  const isAbgeschlossen = frage === 'abgeschlossen';
+  const daten = useAuftraege(einsatzId, {
+    isAbgeschlossen,
+    eingrenzung,
+    suche: adresse.begriff,
+    meldungenStand: darfFremdeModule ? sperreStand('meldungen') : 'gesperrt',
+  });
+  const { quellen, queries, laufende, abgeschlossene, zahlen } = daten;
+  const offen = useOffenerAuftrag(
+    einsatzId,
+    auftragId,
+    [laufende, abgeschlossene.liste],
+    quellen.auftraege === 'laden',
+  );
+  const isOhneAuftrag = adresse.hasAuftrag && (auftragId === null || offen.isNichtGefunden);
+  const isOhneBefehl =
+    adresse.hasBefehl &&
+    (befehlId === null ||
+      (quellen.befehle === 'daten' && !daten.befehle.some((b) => b.id === befehlId)));
+
+  const uebernahmen = useQuery({
+    queryKey: einsatzKeys.uebernahmen(einsatzId),
+    queryFn: () => loadUebernahmen(einsatzId),
+  });
+  const bearbeiterVon = (a: Auftrag) => {
+    const u = geladeneDaten(uebernahmen)?.find(
+      (x) => x.reference_type === 'auftrag' && x.reference_id === a.id,
+    );
+    return u && toBearbeiter(u);
+  };
+  const beiWem = (a: Auftrag) => {
+    const bearbeiter = bearbeiterVon(a);
+    return bearbeiter && (bearbeiter.isIch ? 'mir' : bearbeiter.wer);
+  };
+
+  const liste = buildListe(daten, adresse);
+  const { alles, gruppen, isGezeigt, isSuchend, hinweis, treffer } = liste;
+  const gezeigt = gruppen.flatMap((g) => g.eintraege);
+
+  // Die abgeschlossenen Aufträge kommen seitenweise, alles andere ganz.
+  const isSeiten = isAbgeschlossen && !eingrenzung.isNurBefehle;
+  const gebraucht = quellenVon(frage, eingrenzung);
+  const hauptquery = isSeiten ? abgeschlossene.query : queries[gebraucht[0]];
+  const zustand = isSeiten ? abrufZustand(abgeschlossene.query) : quellen[gebraucht[0]];
+  const nebenquellen = isSeiten ? gebraucht : gebraucht.slice(1);
+  // Was gesperrt ist, sagt schon die Frage danach.
+  const fehlende = nebenquellen.filter((q) => ['laden', 'fehler'].includes(quellen[q]));
+
+  /** Zählt weiter, wenn die Person selbst etwas an der ganzen Liste getan hat. */
+  const [runde, setRunde] = useState(0);
+  const thenRunde =
+    <T,>(tu: () => Promise<T>) =>
+    async (): Promise<T> => {
+      try {
+        return await tu();
+      } finally {
+        setRunde((alt) => alt + 1);
+      }
+    };
+
+  /** Kommt eine Quelle erst nach den Aufträgen, ist nichts davon neu, nur später geladen. */
+  const [erste, setErste] = useState<Partial<Record<Quelle, readonly Ziel[]>>>({});
+  const erstmals = NEBENQUELLEN.filter((q) => !erste[q] && quellen[q] === 'daten');
+  if (erstmals.length > 0) {
+    const je: Record<(typeof NEBENQUELLEN)[number], Eintrag[]> = {
+      vollzogene: toEintraege({ ...alles, befehle: [], sofortmeldungen: [] }),
+      befehle: toEintraege({ ...alles, auftraege: [], sofortmeldungen: [] }),
+      meldungen: toEintraege({ ...alles, auftraege: [], befehle: [] }),
+    };
+    setErste({ ...erste, ...Object.fromEntries(erstmals.map((q) => [q, je[q].map(toZiel)])) });
+  }
+  const bekannte = new Set<Ziel>([
+    ...toEintraege({
+      auftraege: laufende.filter((a) => a.erstellt_von_id === benutzerId),
+      befehle: daten.befehle.filter((b) => b.ersteller_id === benutzerId),
+      sofortmeldungen: [],
+    }).map(toZiel),
+    ...Object.values(erste).flat(),
+  ]);
+
+  const toZeile = (e: Eintrag): HalteZeile<Ziel> => {
+    const key = toZiel(e);
+    if (e.art === 'befehl')
+      return { key, id: key, inhalt: <BefehlZeile befehl={e.befehl} uhr={standUhr} /> };
+    if (e.art === 'meldung')
+      return {
+        key,
+        id: key,
+        inhalt: <MeldungZeile meldung={e.meldung} jetzt={jetzt} zeit={zeit} />,
+        danach: (
+          <MeldungZeile
+            meldung={{ ...e.meldung, ist_offen: false, status: 'erledigt' }}
+            jetzt={jetzt}
+            zeit={zeit}
+          />
+        ),
+      };
+    const a = e.auftrag;
+    return {
+      key,
+      id: key,
+      inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} />,
+      danach: <AuftragZeile auftrag={a} uhr={standUhr} isWeg />,
+    };
+  };
+  const openZeile = (ziel: Ziel) => {
+    const id = Number(ziel.split('-')[1]);
+    if (ziel.startsWith('auftrag-')) adresse.openAuftrag(id);
+    else if (ziel.startsWith('befehl-')) void navigate(befehlDetailPfad(einsatzId, id));
+    else void navigate(meldungenPfad(einsatzId, { meldung: id }));
+  };
+
+  // Der Link auf einen Befehl markiert seine Zeile; sie kann weit unten stehen.
+  const geholt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (befehlId === null || geholt.current === befehlId) return;
+    const zeile = document.getElementById(`befehl-${befehlId}`);
+    if (!zeile) return;
+    geholt.current = befehlId;
+    zeile.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+  });
+
+  const erneut = (query: typeof hauptquery) => ({
+    query,
+    isOhneNetz: ohneNetz,
+    // Was die Person selbst holt, steht gleich da, auch wenn sie noch auf die Liste zielt.
+    onErneut: () =>
+      void thenRunde(() => Promise.all([query.refetch(), zahlen.eingegrenzt.refetch()]))(),
+  });
+  const untenVon = new Map(
+    fehlende.map((q) => {
+      const key = frage ?? GRUPPE_DER_QUELLE[q as keyof typeof GRUPPE_DER_QUELLE];
+      const stand = quellen[q] as Exclude<AbrufZustand, 'daten'>;
+      return [
+        key,
+        <OhneListe key={q} zustand={stand} was={QUELLE_TEXT[q]} {...erneut(queries[q])} />,
+      ] as const;
+    }),
+  );
+  const zeilen = FOLGE.filter(isGezeigt).flatMap((key) => {
+    const eintraege = gruppen.find((g) => g.key === key)?.eintraege ?? [];
+    const unten = untenVon.get(key);
+    if (eintraege.length === 0 && !unten) return [];
+    // Auch Befehle warten auf Quittungen: Ohne sie weiß niemand, wie viele es sind.
+    const isUngewiss = !!unten || (key === 'quittung' && fehlende.includes('befehle'));
+    return [
+      {
+        key,
+        titel: GRUPPE_TITEL[key],
+        zahl: isUngewiss ? null : isAbgeschlossen ? treffer : eintraege.length,
+        unten,
+        zeilen: eintraege.map(toZeile),
+      },
+    ];
+  });
+
+  /** Was dasteht und nicht das Neueste ist; es gilt der älteste Stand. */
+  const alte = [hauptquery, ...nebenquellen.map((q) => queries[q])].filter(
+    (q) => abrufZustand(q) === 'daten' && (isStandVeraltet(q) || ohneNetz),
+  );
+  const renderAlterStand = () => {
+    const at = Math.min(...alte.map((q) => q.dataUpdatedAt));
+    const stand = `Stand ${zeitKurz(datenstandAufServeruhr(at), konventionen)}`;
+    return (
+      <AlterStand
+        stand={ohneNetz ? `${stand}, ohne Netz` : stand}
+        query={{ error: null, isFetching: alte.some((q) => q.isFetching) }}
+        isOhneNetz={ohneNetz}
+        onErneut={() => void thenRunde(() => Promise.all(alte.map((q) => q.refetch())))()}
+      />
+    );
+  };
+
+  const renderLeer = (): ReactNode => {
+    if (isSuchend || hinweis) return <Zustandszeile zustand="gefiltertLeer" text="Aufträge" />;
+    if (frage) return <p>{LEER[frage]}</p>;
+    if (liste.zahlAbgeschlossen === 0 && liste.isVollstaendig)
+      return <p>Noch kein Auftrag. Der erste steht hier, sobald er erteilt ist.</p>;
+    return (
+      <>
+        <p>Hier steht nichts offen.</p>
+        <Taste onClick={() => adresse.setFrage('abgeschlossen')}>Abgeschlossene zeigen</Taste>
+      </>
+    );
+  };
+
+  const unten = isSeiten && abgeschlossene.query.hasNextPage && (
+    <div className="ll-listenseite-unten">
+      <Taste
+        laeuft={abgeschlossene.query.isFetchingNextPage}
+        laeuftText="Lädt"
+        gesperrt={ohneNetz ? 'ohne Netz' : undefined}
+        onClick={() => void thenRunde(abgeschlossene.query.fetchNextPage)()}
+      >
+        Ältere laden
+      </Taste>
+    </div>
+  );
+  const renderListe = (): ReactNode => {
+    if (zustand === 'laden')
+      return <Zustandszeile zustand="laedt" text={QUELLE_TEXT[gebraucht[0] ?? 'auftraege']} />;
+    const gezeigteZiele = new Set(gezeigt.map(toZiel));
+    const alle = toEintraege(alles);
+    return (
+      <>
+        {zustand !== 'daten' && (
+          <OhneListe
+            zustand={zustand}
+            was={QUELLE_TEXT[gebraucht[0] ?? 'auftraege']}
+            {...erneut(hauptquery)}
+          />
+        )}
+        <GehalteneZeilen<Ziel>
+          // Kommen die Aufträge erst nach einem Fehler, ist nichts davon neu.
+          key={zustand}
+          gruppen={zeilen}
+          uebrige={[
+            ...alle,
+            ...toEintraege({
+              auftraege: [],
+              befehle: [],
+              sofortmeldungen: daten.sofortmeldungen.mitAuftrag,
+            }),
+          ]
+            .filter((e) => !gezeigteZiele.has(toZiel(e)))
+            .map(toZeile)}
+          sofort="auftrag_fehlt"
+          alle={alle.map(toZiel)}
+          bekannte={bekannte}
+          ansicht={liste.ansicht}
+          schritt={`${runde}`}
+          nennt={nenntNeues}
+          aktiv={isOhneAuftrag || isOhneBefehl ? null : adresse.offen}
+          onWahl={openZeile}
+          unten={unten}
+          leer={
+            zustand === 'daten' &&
+            fehlende.length === 0 &&
+            gezeigt.length === 0 && <div className="ll-listenseite-zeile">{renderLeer()}</div>
+          }
+        />
+      </>
+    );
+  };
+
+  const inhalt = (
+    <div className="ll-listenseite">
+      <Fragenleiste
+        fragen={liste.fragen}
+        aktiv={frage}
+        onFrage={(key) => adresse.setFrage(key as FrageKey | null)}
+        suche={{
+          beispiel: SUCHE,
+          wert: adresse.suchtext,
+          onWert: adresse.setSuchtext,
+          laedt: quellen.auftraege === 'laden',
+          ergebnis: !isSuchend
+            ? ''
+            : treffer === 0
+              ? 'kein Treffer'
+              : `${treffer ?? '—'} von ${liste.zahl ?? '—'}`,
+        }}
+      />
+      {(isOhneAuftrag || isOhneBefehl) && (
+        <div className="ll-listenseite-zeile">
+          {/* An der Stelle der Zeile, die es nicht gibt: Geht die Akte zu, landet der Fokus hier. */}
+          <p role="status" id={adresse.offen ?? undefined} tabIndex={-1}>
+            Diesen {isOhneAuftrag ? 'Auftrag' : 'Befehl'} gibt es in diesem Einsatz nicht.
+          </p>
+          <Taste onClick={platz.close}>Hinweis schließen</Taste>
+        </div>
+      )}
+      {alte.length > 0 && renderAlterStand()}
+      {hinweis && (
+        <div className="ll-listenseite-zeile">
+          <p role="status">{hinweis}</p>
+          <Taste onClick={adresse.clearEingrenzung}>aufheben</Taste>
+        </div>
+      )}
+      {isSeiten && abgeschlossene.showNeueste && (
+        <ZuDenNeuesten show={thenRunde(abgeschlossene.showNeueste)} isOhneNetz={ohneNetz} />
+      )}
+      {renderListe()}
+    </div>
+  );
+
+  return (
+    <Seite
+      {...AUFTRAEGE_ANGABEN}
+      inhalt={inhalt}
+      adresse={platz}
+      zeile={(auftragId !== null && adresse.offen) || undefined}
+      platz={
+        auftragId === null || isOhneAuftrag ? null : (
+          <AuftragAkte
+            key={auftragId}
+            einsatzId={einsatzId}
+            auftrag={offen.auftrag}
+            zustand={offen.zustand}
+            fehler={offen.fehler}
+            onErneut={offen.erneut}
+            uhr={standUhr}
+            getBearbeiter={bearbeiterVon}
+          />
+        )
+      }
+    />
+  );
+}

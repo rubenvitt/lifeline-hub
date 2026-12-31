@@ -17,8 +17,8 @@ interface AuftragFilter {
   suche?: string;
 }
 
-/** Vollliste ohne Phase (Überblick, Sprungpalette, Chat, Übernahme); das Board liest getrennt
- *  nach Phase. */
+/** Vollliste ohne Phase (Überblick, Sprungpalette, Chat, Übernahme) oder alle mit einem `status`;
+ *  das Board liest getrennt nach Phase. */
 export function listeAuftraege(einsatzId: number, filter: AuftragFilter = {}): Promise<Auftrag[]> {
   return apiGet<Auftrag[]>(
     mitParametern(`/api/incidents/${einsatzId}/tasks`, {
@@ -26,6 +26,7 @@ export function listeAuftraege(einsatzId: number, filter: AuftragFilter = {}): P
       richtung: filter.richtung,
       abschnitt_id: filter.abschnittId,
       einheit_id: filter.einheitId,
+      q: filter.suche?.trim(),
     }),
   );
 }

@@ -1,0 +1,58 @@
+/* Ein Auftrag in der Liste. Die Breite ist die der Liste (`.ll-zeilen`): Neben einer Akte ist auch am
+   Rechner wenig Platz. Schmal steht die Uhrzeit vorn, alles andere untereinander daneben. */
+.ll-auftrag {
+  display: grid;
+  grid-template-areas: 'zeit text' 'zeit dazu' 'zeit stand';
+  grid-template-columns: minmax(2.6em, max-content) minmax(0, 1fr);
+  column-gap: calc(var(--ll-b) * 0.6);
+  line-height: 1.3;
+}
+
+.ll-auftrag-zeit {
+  grid-area: zeit;
+}
+
+/* Zwei Zeilen, dann abgeschnitten: Der ganze Wortlaut steht in der Akte. */
+.ll-auftrag-text {
+  display: -webkit-box;
+  grid-area: text;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ll-auftrag-dazu {
+  grid-area: dazu;
+  min-width: 0;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+.ll-auftrag-stand {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: stand;
+  align-items: center;
+  gap: 0.2em 0.8em;
+  min-width: 0;
+  margin-block-start: 0.2em;
+  font-size: var(--ll-t1);
+}
+
+@container (min-width: 44em) {
+  .ll-auftrag {
+    grid-template-areas: 'zeit text stand' 'zeit dazu stand';
+    grid-template-columns: minmax(2.6em, max-content) minmax(0, 1fr) minmax(0, 40%);
+    /* Ein hoher Stand macht die zweite Zeile höher, statt Text und Angaben zu trennen. */
+    grid-template-rows: auto 1fr;
+    align-items: baseline;
+  }
+
+  .ll-auftrag-stand {
+    margin-block-start: 0;
+  }
+}

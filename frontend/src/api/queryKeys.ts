@@ -1286,10 +1286,11 @@ export const einsatzKeys = {
   auftraege: (einsatzId: number) => [EINSATZ_KEYS.auftraege, einsatzId] as const,
   /** Auftragsboard nach Phase, Richtung, Empfänger und Suchbegriff (LFH-1071, oxgob5gk D9);
    *  `abgeschlossen` ist eine Seitenkette. Das Meldebild liest die ungefilterte offene Liste mit:
-   *  ohne Suchbegriff steht `''`, damit alle denselben Eintrag teilen. */
+   *  ohne Suchbegriff steht `''`, damit alle denselben Eintrag teilen. `vollzogen` sind die ohne
+   *  Abnahme (`lebenslinie/auftraege/`); der Server zählt sie sonst zu den abgeschlossenen. */
   auftraegePhase: (
     einsatzId: number,
-    phase: ListenPhase,
+    phase: ListenPhase | 'vollzogen',
     richtung: string,
     empfaenger: string,
     suche = '',

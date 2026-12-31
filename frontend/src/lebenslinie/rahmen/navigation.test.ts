@@ -148,6 +148,9 @@ describe('isNeueSeite', () => {
     ['/einsaetze/7/kraefteuebersicht', '?ansicht=personen', false],
     ['/einsaetze/7/einheiten/6', '?reiter=material', true],
     ['/einsaetze/7/material', '', false],
+    ['/einsaetze/7/auftraege', '?reiter=befehle', true],
+    ['/einsaetze/7/auftraege/befehle/4', '', false],
+    ['/einsaetze/7/auftraege/4/druck', '', false],
     ['/einsaetze', '', false],
   ])('%s%s: %s', (pathname, search, isNeu) => {
     expect(isNeueSeite({ pathname, search })).toBe(isNeu);

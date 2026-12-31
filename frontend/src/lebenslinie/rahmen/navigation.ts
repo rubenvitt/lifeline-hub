@@ -22,6 +22,7 @@ import { modulZeilenPfad } from '../../einsatz/modulZeilenPfad';
 import type { ModulZaehlerMap } from '../../einsatz/useModulZaehler';
 import { isAlteKraefteAnsicht } from '../../kraefte/kraefteWeiche';
 import { einsatzModulPfad } from '../../routing/deeplinks';
+import { isAlteAuftraegeAnsicht } from '../auftraege/auftraegeWeiche';
 
 /** Die fünf Bereiche. „Einstellungen“ ist keiner: Sie liegen im Bereich Führung. */
 export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
@@ -35,12 +36,18 @@ export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
   'einheiten',
   'meldungen',
   'lagemeldungen',
+  'auftraege',
 ]);
 
 /** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */
 export function isNeueSeite(ort: Pick<Path, 'pathname' | 'search'>): boolean {
   const modul = modulAusPfad(ort.pathname);
-  return modul !== null && NEUE_MODULE.has(modul.key) && !isAlteKraefteAnsicht(ort);
+  return (
+    modul !== null &&
+    NEUE_MODULE.has(modul.key) &&
+    !isAlteKraefteAnsicht(ort) &&
+    !isAlteAuftraegeAnsicht(ort.pathname)
+  );
 }
 
 /** Zahlen, die etwas zu tun geben. Bestandszahlen wie „ETB 167“ stehen auf ihrer Seite. */

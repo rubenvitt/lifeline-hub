@@ -77,6 +77,7 @@ import EinsatzakteDruckPage from './pages/EinsatzakteDruckPage';
 import ChatPage from './pages/ChatPage';
 import ErinnerungenPage from './pages/ErinnerungenPage';
 import AuftraegePage from './pages/AuftraegePage';
+import AuftraegeWeiche from './pages/AuftraegeWeiche';
 import MeldungenPage from './pages/MeldungenPage';
 import NachforderungenPage from './pages/NachforderungenPage';
 import LagemeldungenPage from './pages/LagemeldungenPage';
@@ -227,7 +228,7 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   etb: <EtbPage />,
   chat: <ChatPage />,
   erinnerungen: <ErinnerungenPage />,
-  auftraege: <AuftraegePage />,
+  auftraege: <AuftraegeWeiche alt={<AuftraegePage />} />,
   meldungen: <MeldungenWeiche sicht="meldungen" alt={<MeldungenPage />} />,
   nachforderungen: <NachforderungenPage />,
   lagemeldungen: <MeldungenWeiche sicht="lage" alt={<LagemeldungenPage />} />,
