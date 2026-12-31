@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useRahmenUntenQuelle } from '../../components/rahmenUnten';
 import { useTastaturVersatz } from '../../components/tastaturVersatz';
 import { AblehnungPlatz, QuittungPlatz, useDismissQuittung } from '../bausteine';
+import { useEintragen } from './eintragenKontext';
 import type { Hand, Licht } from './useUmstaende';
 
 interface UntenProps {
@@ -21,6 +22,7 @@ interface UntenProps {
  */
 export function Unten({ licht, hand, platz, onOeffnen, children }: UntenProps) {
   const dismissQuittung = useDismissQuittung();
+  const eintragen = useEintragen();
   const messe = useRahmenUntenQuelle();
   const flaeche = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => messe(flaeche.current), [messe]);
@@ -47,7 +49,7 @@ export function Unten({ licht, hand, platz, onOeffnen, children }: UntenProps) {
           if (!(e.target as Element).closest('button')) dismissQuittung?.();
         }}
       >
-        <QuittungPlatz />
+        <QuittungPlatz ohneHandlung={eintragen === null} />
       </div>
     </div>
   );

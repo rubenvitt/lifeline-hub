@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 
 // Riegel der Rückfrage bei Ungewöhnlichem (LLH-2475), eigenes Blattmodul ohne weitere Importe:
 // `src/test/setup.ts` setzt ihn vor jedem Test zurück und soll dafür nichts von antd oder der
@@ -56,14 +56,19 @@ export function ungewoehnlichZuruecksetzenFuerTests(): void {
  * Riegel der Bestätigung (LLH-2475): `angefragt()` beim fragenden Druck, `gesperrt()` vor dem
  * bestätigenden. Die Uhr ist `performance.now()`, nicht die Serveruhr.
  */
-export function useBestaetigungsRiegel() {
-  const angefragtUm = useRef<number | null>(null);
+export function createBestaetigungsRiegel() {
+  let angefragtUm: number | null = null;
   return {
     angefragt: () => {
-      angefragtUm.current = performance.now();
+      angefragtUm = performance.now();
     },
     gesperrt: () =>
-      gehaltenesEnter ||
-      (angefragtUm.current !== null && performance.now() - angefragtUm.current < sperreMs),
+      gehaltenesEnter || (angefragtUm !== null && performance.now() - angefragtUm < sperreMs),
+    /** Seither hat jemand etwas anderes getan: Der nächste Druck ist gewollt. */
+    freigeben: () => {
+      angefragtUm = null;
+    },
   };
 }
+
+export const useBestaetigungsRiegel = () => useState(createBestaetigungsRiegel)[0];

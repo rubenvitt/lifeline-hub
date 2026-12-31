@@ -45,6 +45,10 @@ const ERLAUBT: Record<string, { anzahl: number; grund: string }> = {
   'pages/lagekarte/kontextmenue.ts': { anzahl: 1, grund: 'Zwischenablage abgelehnt' },
   // „Text kopieren“ eines Abschnitts (LLH-1601): das Menü ist beim Ablehnen schon zu.
   'entwurf/DokumentEntwurf.tsx': { anzahl: 1, grund: 'Zwischenablage abgelehnt' },
+  'etb/Schnellerfassung.tsx': {
+    anzahl: 1,
+    grund: 'Die Dateiwahl endet, wenn der Entwurf, für den sie war, schon weg ist',
+  },
   'karten/OfflineRegionPicker.tsx': {
     anzahl: 2,
     grund: 'Kartenbau oder Download scheitert bei geschlossenem Dialog, kein Ort sichtbar',

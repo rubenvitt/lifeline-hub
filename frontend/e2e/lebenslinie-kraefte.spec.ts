@@ -1358,7 +1358,8 @@ test('Auf Papier steht das Meldeblatt, vom Rahmen und der Tafel nichts', async (
   // Gleich nach dem Öffnen nimmt das Menü keinen Klick an (`ungewoehnlichRiegel.ts`).
   const drucken = page.getByRole('menuitem', { name: 'Drucken oder als PDF' });
   await expect(async () => {
-    await drucken.click({ timeout: 1000 });
+    // Der Druck kann den Klick über seine Frist halten; das Menü ist dann schon zu.
+    if (await drucken.isVisible()) await drucken.click({ timeout: 1000 });
     await expect(drucken).toHaveCount(0, { timeout: 200 });
   }).toPass();
   await expect(page.locator('body[data-gedruckt]')).toBeVisible();

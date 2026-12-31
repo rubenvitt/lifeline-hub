@@ -3,15 +3,11 @@
 .ll-zeitlinie {
   position: relative;
   box-sizing: border-box;
-  height: 48px;
+  height: var(--ll-linie, 48px);
   padding-inline: calc(var(--ll-b) * 1.1);
   background: var(--ll-rahmen);
   color: var(--ll-text);
   font-size: var(--ll-t1);
-}
-
-[data-hand='handschuh'] > .ll-zeitlinie {
-  height: 72px;
 }
 
 /* Die Linie liegt über dem Inhalt statt neben ihm: Er füllt die ganze Höhe. */

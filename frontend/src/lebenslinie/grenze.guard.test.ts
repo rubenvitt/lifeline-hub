@@ -85,6 +85,12 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Eine Antwort, ob gerade jemand tippt, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/stammdatenFeldKern',
+    namen: ['baueVorschlagsliste'],
+    grund:
+      'Reiner Kern: Von, An und die eigene Stelle schlagen dasselbe in derselben Folge vor wie im ETB.',
+  },
+  {
     pfad: 'components/useMinutenTakt',
     namen: ['useMinutenTakt'],
     grund: 'Ein Takt nach der Uhr des Servers, ohne Oberfläche. Bleibt.',

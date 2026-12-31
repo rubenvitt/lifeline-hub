@@ -8,7 +8,13 @@ import type { NeuerEintrag } from '../../api/etb';
 import type { EtbBaustein } from '../../api/types';
 import { meHandler, server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import { entwuerfeLaden, entwuerfeLeerenFuerTests, entwurfEntfernen } from './entwurfStore';
+import {
+  aktivSchluessel,
+  entwuerfeLaden,
+  entwuerfeLeerenFuerTests,
+  entwurfEntfernen,
+  entwurfSpeichern,
+} from './entwurfStore';
 import EtbEntwurfsTabs, { entfernenStil } from './EtbEntwurfsTabs';
 import { benutzerFixture, einsatzFixture } from '../../test/fixtures';
 import { rufnameZugriff } from '../../test/standardRufname';
@@ -94,7 +100,43 @@ async function weitererEntwurf() {
   await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(vorher + 1));
 }
 
+/** Lehnt ab wie der Server: nicht, bevor der nächste Entwurf steht. */
+const rejectSpaeter = (grund: Error) =>
+  new Promise<void>((_, reject) => setTimeout(() => reject(grund)));
+
 describe('EtbEntwurfsTabs', () => {
+  it('eine Berichtigung aus der Schreibzeile steht hier nicht und geht von hier nie hinaus', async () => {
+    const jetzt = new Date().toISOString();
+    await entwurfSpeichern({
+      id: 'berichtigung',
+      benutzer_id: ich.id,
+      einsatz_id: 7,
+      inhalt: 'Pegel 3,40 m',
+      typ: 'berichtigung',
+      von: 'EA Nord',
+      berichtigt: { id: 910, laufende_nummer: 184, original: { inhalt: 'Pegel 3,20 m' } },
+      erstellt_at: jetzt,
+      geaendert_at: jetzt,
+    });
+    // Zuletzt stand sie in der Schreibzeile.
+    localStorage.setItem(aktivSchluessel(ich.id, 7), 'berichtigung');
+    const p = props();
+    renderMitProviders(<EtbEntwurfsTabs {...p} />);
+    expect(await screen.findByPlaceholderText(/Inhalt/)).toHaveValue('');
+    expect(screen.queryByText(/Pegel/)).toBeNull();
+    await setzeVon();
+    await waitFor(() => expect(screen.getByPlaceholderText(/Inhalt/)).toHaveFocus());
+    await userEvent.paste('Pumpe läuft');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(p.erfassen).toHaveBeenCalledWith(
+      expect.objectContaining({ typ: 'meldung', inhalt: 'Pumpe läuft' }),
+    );
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(ich.id, 7)).map((e) => e.id)).toEqual(['berichtigung']),
+    );
+  });
+
   it('LFH-894: der Standard-Rufname überlebt Absenden und Remount, ohne im Entwurf zu stehen', async () => {
     const p = props({
       einsatz: { ...einsatz, meine_fuehrungsstelle: 'Florian Leitung' },
@@ -424,7 +466,8 @@ describe('EtbEntwurfsTabs', () => {
 
   // --- Anhänge je Entwurf, nur im Speicher ---
 
-  function dateiEingabe(): HTMLInputElement {
+  async function openWahl(): Promise<HTMLInputElement> {
+    await userEvent.click(screen.getByRole('button', { name: 'Anhang' }));
     const el = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!el) throw new Error('Dateieingabe fehlt');
     return el;
@@ -433,7 +476,7 @@ describe('EtbEntwurfsTabs', () => {
   it('LFH-117: gewählte Dateien gehören ihrem Entwurf und überleben den Tabwechsel', async () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await screen.findByPlaceholderText(/Inhalt/);
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto-a.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto-a.jpg', { type: 'image/jpeg' }));
     expect(screen.getByRole('list', { name: 'Gewählte Anhänge' })).toHaveTextContent('foto-a.jpg');
 
     await weitererEntwurf();
@@ -447,19 +490,24 @@ describe('EtbEntwurfsTabs', () => {
     );
   });
 
-  it('LFH-117: der Entwurfsspeicher nimmt keine Dateien auf', async () => {
+  it('LFH-117: der Entwurfsspeicher nimmt keine Dateien auf, nur ihre Namen', async () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await screen.findByPlaceholderText(/Inhalt/);
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto-b.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(
+      await openWahl(),
+      new File(['bildinhalt'], 'foto-b.jpg', { type: 'image/jpeg' }),
+    );
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto');
     await waitFor(async () => expect((await entwuerfeLaden(ich.id, 7))[0]?.inhalt).toBe('Foto'));
-    expect(JSON.stringify(await entwuerfeLaden(ich.id, 7))).not.toContain('foto-b.jpg');
+    const [gespeichert] = await entwuerfeLaden(ich.id, 7);
+    expect(gespeichert).toMatchObject({ datei_namen: ['foto-b.jpg'], hochgeladen: [] });
+    expect(JSON.stringify(gespeichert)).not.toContain('bildinhalt');
   });
 
   it('LFH-117: ein geschlossener Entwurf nimmt seine Dateien mit', async () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await screen.findByPlaceholderText(/Inhalt/);
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto-c.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto-c.jpg', { type: 'image/jpeg' }));
     await weitererEntwurf();
     expect(screen.getAllByRole('tab', { name: /Neuer Eintrag/ })).toHaveLength(2);
     // Den ersten Entwurf schliessen (antds Entfernen-Knopf je Tab).
@@ -535,7 +583,7 @@ describe('EtbEntwurfsTabs', () => {
     const erfassen = vi.fn<(e: NeuerEintrag) => Promise<void>>().mockResolvedValue(undefined);
     renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
     const { ersterTab, zweiterTab } = await zweiEntwuerfe();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
 
@@ -583,7 +631,7 @@ describe('EtbEntwurfsTabs', () => {
     const upload = haengenderUpload();
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     const { ersterTab, zweiterTab } = await zweiEntwuerfe();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
 
@@ -603,7 +651,7 @@ describe('EtbEntwurfsTabs', () => {
     const erfassen = vi.fn<(e: NeuerEintrag) => Promise<void>>().mockResolvedValue(undefined);
     renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
     const { ersterTab, zweiterTab } = await zweiEntwuerfe();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
     await userEvent.click(zweiterTab);
@@ -625,7 +673,7 @@ describe('EtbEntwurfsTabs', () => {
     renderMitProviders(<EtbEntwurfsTabs {...props({ onSendetChange })} />);
     await screen.findByPlaceholderText(/Inhalt/);
     await setzeVon();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto{Enter}');
     await waitFor(() => expect(onSendetChange).toHaveBeenLastCalledWith(true));
     await act(async () => upload.freigeben());
@@ -679,7 +727,7 @@ describe('EtbEntwurfsTabs', () => {
       'client_id bereits für einen anderen Eintrag verwendet: dieser Wortlaut ist nicht erfasst.';
     const erfassen = vi
       .fn<(e: NeuerEintrag) => Promise<void>>()
-      .mockRejectedValueOnce(new ApiError(409, konflikt))
+      .mockImplementationOnce(() => rejectSpaeter(new ApiError(409, konflikt)))
       .mockResolvedValue(undefined);
     server.use(
       http.post('/api/incidents/7/etb/attachments', () =>
@@ -703,16 +751,16 @@ describe('EtbEntwurfsTabs', () => {
     await screen.findByPlaceholderText(/Inhalt/);
     const alteId = aktiveEntwurfsId();
     await setzeVon();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Wortlaut aus Tab 2{Enter}');
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
     expect(erfassen.mock.calls[0][0].client_id).toBe(alteId);
 
     // Der Hinweis steht AN der Erfassung, nicht nur im Toast.
-    expect(await screen.findByText(new RegExp(konflikt.slice(0, 40)))).toBeInTheDocument();
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf steht schon/)).toBeVisible();
     await waitFor(() => expect(aktiveEntwurfsId()).not.toBe(alteId));
     const neueId = aktiveEntwurfsId();
-    expect(screen.getAllByRole('tab', { hidden: true })).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('tab', { hidden: true })).toHaveLength(1));
     expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Wortlaut aus Tab 2');
     expect(screen.getByRole('list', { name: 'Gewählte Anhänge' })).toHaveTextContent('foto.jpg');
     await waitFor(async () =>
@@ -721,9 +769,11 @@ describe('EtbEntwurfsTabs', () => {
 
     // Der nächste Versuch geht mit der NEUEN id raus und kann gelingen.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Erfassen$/ })).not.toHaveClass('ant-btn-loading'),
+      expect(screen.getByRole('button', { name: /[Ee]rfassen$/ })).not.toHaveClass(
+        'ant-btn-loading',
+      ),
     );
-    fireEvent.click(screen.getByRole('button', { name: /Erfassen$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /[Ee]rfassen$/ }));
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(2));
     expect(erfassen.mock.calls[1][0].client_id).toBe(neueId);
   });
@@ -733,7 +783,7 @@ describe('EtbEntwurfsTabs', () => {
       'client_id bereits für einen anderen Eintrag verwendet: dieser Wortlaut ist nicht erfasst.';
     const erfassen = vi
       .fn<(e: NeuerEintrag) => Promise<void>>()
-      .mockRejectedValueOnce(new ApiError(409, konflikt));
+      .mockImplementationOnce(() => rejectSpaeter(new ApiError(409, konflikt)));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
     renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
@@ -756,7 +806,7 @@ describe('EtbEntwurfsTabs', () => {
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), '{Enter}');
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
 
-    expect(await screen.findByText(new RegExp(konflikt.slice(0, 40)))).toBeInTheDocument();
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf/)).toBeVisible();
     expect(screen.queryByText(/AbortError|abort/i)).toBeNull();
     await waitFor(() => expect(aktiveEntwurfsId()).not.toBe(alteId));
     const neueId = aktiveEntwurfsId();
@@ -886,7 +936,8 @@ describe('Weiterschreiben nach dem Absenden (LLH-2685)', () => {
  * ihn; ein einzelner Entwurf hat kein × (`ein Entwurf steht ohne Reiterband …`).
  */
 describe('Entwurf verwerfen — Rückfrage (LFH-957)', () => {
-  function dateiEingabe(): HTMLInputElement {
+  async function openWahl(): Promise<HTMLInputElement> {
+    await userEvent.click(screen.getByRole('button', { name: 'Anhang' }));
     const el = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!el) throw new Error('Dateieingabe fehlt');
     return el;
@@ -930,7 +981,10 @@ describe('Entwurf verwerfen — Rückfrage (LFH-957)', () => {
   it('fragt auch bei einem Entwurf nach, der nur Dateien trägt', async () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await zweiterEntwurf();
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'lagefoto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(
+      await openWahl(),
+      new File(['x'], 'lagefoto.jpg', { type: 'image/jpeg' }),
+    );
     await verwerfenKlicken();
     expect(await screen.findByRole('dialog', { name: 'Entwurf verwerfen?' })).toBeInTheDocument();
     expect(screen.getByText(/lagefoto\.jpg/)).toBeInTheDocument();
@@ -940,7 +994,10 @@ describe('Entwurf verwerfen — Rückfrage (LFH-957)', () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await zweiterEntwurf();
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Halb erfasst');
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'lagefoto.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(
+      await openWahl(),
+      new File(['x'], 'lagefoto.jpg', { type: 'image/jpeg' }),
+    );
     await verwerfenKlicken();
     const dialog = await screen.findByRole('dialog', { name: 'Entwurf verwerfen?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));

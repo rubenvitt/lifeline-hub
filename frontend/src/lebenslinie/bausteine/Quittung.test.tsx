@@ -299,3 +299,32 @@ describe('Quittung', () => {
     });
   });
 });
+
+test('der nächste Schritt steht dort, solange sie steht, und nimmt sie mit', async () => {
+  const onClick = vi.fn();
+  zeige({ text: 'Nr. 168 eingetragen', handlung: { text: 'Berichtigen', onClick } });
+  const handlung = () => screen.queryByRole('button', { name: 'Berichtigen' });
+  await druecke('eins');
+  await druecke('Berichtigen');
+  expect(onClick).toHaveBeenCalledTimes(1);
+  expect(handlung()).toBeNull();
+  await druecke('eins');
+  expect(handlung()).toBeInTheDocument();
+  await warte(10_000);
+  expect(handlung()).toBeNull();
+});
+
+test('wo er nirgends hinführt, fehlt er', async () => {
+  render(
+    <QuittungProvider>
+      <Ausloeser
+        name="eins"
+        quittung={{ text: 'da', handlung: { text: 'Weiter', onClick: () => {} } }}
+      />
+      <QuittungPlatz ohneHandlung />
+    </QuittungProvider>,
+  );
+  await druecke('eins');
+  expect(screen.getByText('da')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull();
+});

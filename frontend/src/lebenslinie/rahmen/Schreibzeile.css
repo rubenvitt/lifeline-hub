@@ -40,6 +40,7 @@
 
 .ll-schreibzeile-tasten {
   grid-area: 3 / 2;
+  gap: var(--ll-a);
   padding-inline-end: calc(var(--ll-b) * 0.6);
 }
 
@@ -97,6 +98,11 @@
   flex-direction: column;
 }
 
+/* Text und Menü. In der Zeile bleibt darüber die Zeitlinie frei (unten). */
+.ll-schreibfeld-nah {
+  display: contents;
+}
+
 /* In der Zeile wächst der Text nach oben über die Seite, die Zeile bleibt gleich hoch. */
 .ll-schreibzeile .ll-schreibfeld-platz {
   position: relative;
@@ -107,6 +113,20 @@
 .ll-schreibzeile .ll-schreibfeld-stapel {
   position: absolute;
   inset: auto 0 0;
+  pointer-events: none;
+}
+
+/* Was über der Zeile aufgeht, beginnt über der Zeitlinie, nicht auf ihr: Sie bleibt zu sehen und zu
+   drücken. Wächst der Text, füllt er zuerst diesen Platz. */
+.ll-schreibzeile .ll-schreibfeld-nah {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: calc((var(--ll-reihe) + var(--ll-ziel)) / 2 + var(--ll-linie, 0px));
+}
+
+.ll-schreibzeile :is(.ll-schreibfeld-stapel, .ll-schreibfeld-nah) > :not(.ll-schreibfeld-nah) {
+  pointer-events: auto;
 }
 
 .ll-schreibzeile textarea.ll-feld-eingabe {
@@ -136,8 +156,8 @@
 }
 
 .ll-schreibzeile .ll-schreibzeile-hinweise {
+  margin-block-end: -1px; /* eine Linie mit dem, was darunter steht */
   border: 1px solid var(--ll-rand);
-  border-block-end: 0;
   background: var(--ll-hoch);
 }
 
@@ -182,6 +202,11 @@
 .ll-schreibblatt .ll-schreibzeile-hinweise {
   order: 1;
   padding-inline: 0;
+}
+
+/* Mit Handschuh genügen drei Zeilen Text; so bleiben „Von“, Text und „Dazu“ zugleich im Bild. */
+:where(.ll-blatt-fuss[data-hand='handschuh']) .ll-schreibblatt textarea.ll-feld-eingabe {
+  min-height: calc(var(--ll-ziel) * 1.5);
 }
 
 /* Handy quer und kleiner: Der Text passt ganz zwischen Titel und Taste. */
@@ -372,9 +397,79 @@
   }
 }
 
-/* Ein abgelehnter oder wartender Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
+/* Ein abgelehnter Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
 .ll-schreibzeile-verweis {
   display: inline-flex;
   align-items: center;
   gap: var(--ll-a);
+}
+
+.ll-schreibzeile-berichtigt {
+  align-self: center;
+  font-weight: 600;
+}
+
+/* „Neuer Eintrag“ und „1 beiseite“, links neben „Dazu“. */
+.ll-schreibbeiseite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  margin-inline-end: auto;
+}
+
+/* Was beiseiteliegt: je Zeile die Taste, die den Eintrag zurückholt, daneben leiser „Verwerfen“, die
+   Frage dazu darunter. */
+.ll-schreibbeiseite-liste {
+  flex: 1 1 100%;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ll-schreibblatt .ll-schreibbeiseite-liste {
+  max-height: none;
+}
+
+.ll-schreibzeile .ll-schreibbeiseite-liste {
+  padding: var(--ll-a);
+  border: 1px solid var(--ll-rand);
+  background: var(--ll-rahmen);
+}
+
+.ll-schreibbeiseite-liste > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+.ll-schreibbeiseite-liste > li + li {
+  margin-block-start: var(--ll-a);
+}
+
+.ll-schreibbeiseite-liste > li > .ll-taste-platz > .ll-taste {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.8em;
+  min-width: 0;
+  text-align: start;
+}
+
+.ll-schreibbeiseite-eintrag {
+  flex: 1 1 10em;
+  min-width: 0;
+  font-weight: 400;
+}
+
+/* Ohne Rahmen wie ein Punkt im Menü, bis sie fragt: Dann ist „Behalten“ wieder eine Taste. */
+.ll-schreibbeiseite-liste
+  > li
+  > .ll-rueckfrage:not(:has(> .ll-rueckfrage-frage))
+  > .ll-taste-platz
+  > .ll-taste:not(:hover) {
+  border-color: transparent;
+  background: none;
 }

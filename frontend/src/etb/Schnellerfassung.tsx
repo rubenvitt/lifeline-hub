@@ -1,11 +1,18 @@
 import { IconAuge, IconBueroklammer, IconKreuz, IconWarndreieck } from '../icons';
-import { Alert, Button, Checkbox, type InputRef, type RefSelectProps } from 'antd';
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Alert, App, Button, Checkbox, type InputRef, type RefSelectProps } from 'antd';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
 import { useNavigate } from 'react-router';
-import { DOKUMENT_ACCEPT } from '../api/dokumente';
-import { DATEINAME_ZU_LANG, istDateinameZuLang, UPLOAD_MAX_GROESSE } from '../api/upload';
-import { ApiError, AusgangUnbekannt, fehlerText, type UploadFortschritt } from '../api/client';
-import { ETB_ANHAENGE_MAX, ladeEtbAnhangHoch, type NeuerEintrag } from '../api/etb';
+import { ApiError, AusgangUnbekannt, fehlerText } from '../api/client';
+import { ETB_ANHAENGE_MAX, type NeuerEintrag } from '../api/etb';
 import { formatGroesse } from '../karten/formatGroesse';
 import { useOnline } from '../offline/useOnline';
 import type { EinsatzAnzeige, EtbBaustein, EtbEintragAnzeige, EtbTyp } from '../api/types';
@@ -17,8 +24,8 @@ import Tastenkuerzel from '../components/Tastenkuerzel';
 import { serienKuerzel } from '../components/Erfassung';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
 import UploadFortschrittAnzeige from '../components/UploadFortschritt';
-import { weiter } from '../components/useUploadFortschritt';
 import {
+  Knopfreihe,
   Schnellerfassungszeile,
   Textstufe,
   monoStil,
@@ -46,19 +53,27 @@ import {
   wirksameMetadaten,
 } from './standardRufname';
 import type { StandardRufnameZugriff } from './useStandardRufname';
-import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
-import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
 import {
-  amZeilenanfang,
+  addAnhaenge,
+  AnhangFehler,
+  releaseAnhaenge,
+  uploadAnhaenge,
+  type AnhangDatei,
+  type AnhangFortschritt,
+} from './anhaenge';
+import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
+import { describeNichtAngehaengt, openDateiwahl } from './dateiwahl';
+import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
+import { describeSchonImEtb, isKennungKonflikt } from './kennungKonflikt';
+import {
   baueEintrag,
   einheitAusSchluessel,
-  parseAtTrigger,
-  parseSlashTrigger,
   parseTypBefehl,
   TYP_BEFEHLE,
   TYP_BEFEHLE_MITARBEIT,
   fehlendeSeiten,
   filterAtEintraege,
+  findTrigger,
   hatFormatierung,
   METADATEN_FELDER,
   nachtragHinweis,
@@ -70,12 +85,14 @@ import {
   parseZeitBefehl,
   zukunftsVerstoss,
 } from './schnellerfassungModell';
-import type { EntwurfWerte } from './entwuerfe/entwurfModell';
+import { describeDateiHalt, describeFehlende, type EntwurfWerte } from './entwuerfe/entwurfModell';
+import { sendeRiegel } from './entwuerfe/unterwegs';
 import type { Dayjs } from 'dayjs';
 import { berichtigungTitel } from './zeitachseModell';
 import { neueClientId } from '../offline/clientId';
 import { serverJetzt } from '../offline/serveruhr';
 import { useUngewoehnlich } from '../components/ungewoehnlich';
+import { useBestaetigungsRiegel } from '../components/ungewoehnlichRiegel';
 import { zukunftGrund } from '../anzeige/zukunftGrund';
 import { anderesJahrGrund } from '../anzeige/anderesJahrGrund';
 import { useZeitEingabe, type ZeitHinweis } from '../anzeige/ZeitpunktEingabe';
@@ -119,8 +136,21 @@ interface Props {
    * führt die Schnellerfassung die Liste selbst (Berichtigung). Dateien gehen nie in den
    * Entwurfsspeicher — der ist JSON.
    */
-  dateien?: File[];
-  onDateienChange?: (dateien: File[]) => void;
+  dateien?: AnhangDatei[];
+  onDateienChange?: (dateien: AnhangDatei[]) => void;
+  /**
+   * Was die Dateiwahl brachte. Der Aufrufer hängt es an den Entwurf, der beim Druck offen war; hier kann
+   * inzwischen ein anderer stehen. `false`: Den gibt es nicht mehr. Fehlt er, gehört es zu dieser
+   * Erfassung (Berichtigung).
+   */
+  onDateienGewaehlt?: (dateien: File[]) => boolean;
+  /** Eine Datei ist oben, der Eintrag noch nicht: Der Entwurf merkt sich ihre Nummer. */
+  onHochgeladen?: () => void;
+  /** Dateien, die dem Entwurf seit einem Neuladen fehlen. Mit ihnen geht er nicht hinaus. */
+  fehlen?: string[];
+  onWeglassen?: () => void;
+  /** Aus diesem Entwurf steht schon ein anderer Eintrag im ETB (`EtbEntwurf.schon_im_etb`). */
+  schonImEtb?: boolean;
   /**
    * Idempotenzschlüssel dieses Entwurfs. `EtbEntwurfsTabs` reicht die Entwurfs-id: sie überlebt
    * den Remount beim Tabwechsel, und ein zweites Absenden desselben Entwurfs dedupliziert der
@@ -157,8 +187,7 @@ interface Props {
 /** Sendezustand einer Erfassung: läuft ein Versand, wie weit der Upload ist, welcher Grund steht. */
 export interface Versand {
   sendet: boolean;
-  /** Datei `n` von `von`, mit dem Stand ihrer Übertragung (LFH-878). */
-  fortschritt: { n: number; von: number; stand: UploadFortschritt } | null;
+  fortschritt: AnhangFortschritt | null;
   /** Hinweis an der Dateiliste — bleibt stehen bis zur nächsten Wahl oder zum nächsten Absenden. */
   hinweis: string | null;
   /**
@@ -177,29 +206,10 @@ export const VERSAND_RUHE: Versand = {
 };
 
 /**
- * Welche Datei schon oben liegt: nach einem Teilausfall lädt der nächste Versuch nur den
- * Rest. Auf Modulebene, weil der Tabwechsel die Schnellerfassung neu montiert; ein `WeakMap`
- * nach `File` hält keine Datei fest, die niemand mehr kennt. Lehnt der Server fachlich ab,
- * werden die Zuordnungen dieses Versuchs verworfen, weil die ID die Ursache sein könnte.
- */
-const hochgeladeneIds = new WeakMap<File, number>();
-
-const ANHANG_ZU_GROSS = `ist zu groß (${UPLOAD_MAX_GROESSE / 1024 / 1024} MiB erlaubt)`;
-/**
  * Absenden ohne Netz mit Dateien in der Liste (LFH-1078): Zustand statt Anleitung; den Ausweg
  * trägt der Knopf „Anhänge entfernen“ am Hinweis, nicht ein Satz.
  */
 const ANHANG_OFFLINE_SENDEN = 'Offline – Anhänge nicht sendbar';
-
-/**
- * Dieselbe Datei, neu gewählt: jede Dateiwahl liefert NEUE `File`-Objekte, ein
- * Identitätsvergleich griffe nie. Name, Größe und Änderungszeit trennen zwei Dateien
- * hinreichend — ein Foto zweimal am Eintrag ließe sich wegen der Unveränderlichkeit nicht
- * mehr entfernen.
- */
-function gleicheDatei(a: File, b: File): boolean {
-  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
-}
 
 /** Ein Feld, in dem getippt wird — der Startfokus nimmt es niemandem weg (LFH-1089). */
 function istEingabefeld(element: Element | null): boolean {
@@ -312,6 +322,11 @@ export default function Schnellerfassung({
   onWerteBehaltenChange,
   dateien: dateienVonAussen,
   onDateienChange,
+  onDateienGewaehlt,
+  onHochgeladen,
+  fehlen = [],
+  onWeglassen,
+  schonImEtb,
   clientId,
   versand: versandVonAussen,
   onVersandChange,
@@ -320,6 +335,7 @@ export default function Schnellerfassung({
   onWeitererEntwurf,
 }: Props) {
   const navigate = useNavigate();
+  const { message } = App.useApp();
   const { token, rollen } = useRollen();
   const online = useOnline();
   // Unter `md` steht das Feld auf eigener Zeile: zwischen Typ-Präfix und „Erfassen" bliebe es
@@ -330,10 +346,9 @@ export default function Schnellerfassung({
   const einzeilig = istNiedrigBei(token.controlHeight) && !istSchmal;
   const [vorschauGewaehlt, setVorschauGewaehlt] = useState(false);
   const textRef = useRef<TextAreaRef>(null);
-  const dateiEingabe = useRef<HTMLInputElement>(null);
-  const [eigeneDateien, setEigeneDateien] = useState<File[]>([]);
+  const [eigeneDateien, setEigeneDateien] = useState<AnhangDatei[]>([]);
   const dateien = dateienVonAussen ?? eigeneDateien;
-  function setzeDateien(neu: File[]) {
+  function setzeDateien(neu: AnhangDatei[]) {
     if (onDateienChange) onDateienChange(neu);
     else setEigeneDateien(neu);
   }
@@ -358,6 +373,27 @@ export default function Schnellerfassung({
   const setFortschritt = (f: Versand['fortschritt']) => aendereVersand({ fortschritt: f });
   /** Eigener Schlüssel ohne Aufrufer-id: stabil über Fehlversuche, neu nach jedem Erfolg. */
   const eigeneClientId = useRef<string>(neueClientId());
+  // Ohne Entwurf (Berichtigung) merkt sie sich selbst, zu welchem Eintrag schon eine im ETB steht.
+  const [konfliktZuId, setKonfliktZuId] = useState<number | null>(null);
+  const isSchonImEtb = schonImEtb ?? konfliktZuId === (berichtigungZu?.id ?? 0);
+  const schonRiegel = useBestaetigungsRiegel();
+  const lockSchon = useEffectEvent(() => {
+    if (isSchonImEtb) schonRiegel.angefragt();
+  });
+  useLayoutEffect(() => lockSchon(), [isSchonImEtb]);
+  const [erfassenWort, trotzdemWort] = berichtigungZu
+    ? ['Berichtigung erfassen', 'Trotzdem Berichtigung erfassen']
+    : ['Erfassen', 'Trotzdem erfassen'];
+  /** Nimmt sie noch Dateien an? Die Wahl kann enden, wenn der Eintrag schon hinausgeht oder zu ist. */
+  const isOffen = useRef(false);
+  useLayoutEffect(() => {
+    isOffen.current = !sendet;
+    return () => {
+      isOffen.current = false;
+    };
+  }, [sendet]);
+  /** Ein Absenden hielt an, weil eine Datei fehlt. */
+  const [isDateiHalted, setIsDateiHalted] = useState(false);
   const menuRef = useRef<SlashMenuHandle>(null);
   // Was oben am Fenster klebt (Rahmen samt Übungsband, ETB-Köpfe): darüber geht das „/“-Menü nicht
   // hinaus (LLH-1847).
@@ -694,13 +730,11 @@ export default function Schnellerfassung({
   }, [rufname.standard]);
 
   function aktualisiereTrigger(text: string, caret: number) {
-    const slash = parseSlashTrigger(text, caret);
     // `@` gibt es im Berichtigungsmodus nicht: dort bleiben Von/An über `/von`, `/an`
     // erreichbar, aber die Zeile soll nichts still umschreiben, was das Original trug.
-    const at = slash.aktiv || berichtigungZu ? null : parseAtTrigger(text, caret);
-    const t = at?.aktiv ? at : slash;
-    setMenuModus(at?.aktiv ? 'at' : 'slash');
-    setTypenAnbieten(slash.aktiv && !berichtigungZu && amZeilenanfang(text, slash.start));
+    const t = findTrigger(text, caret, { isNurSlash: berichtigungZu != null });
+    setMenuModus(t.modus);
+    setTypenAnbieten(t.isAmZeilenanfang && !berichtigungZu);
     setMenuOffen(t.aktiv);
     setMenuFilter(t.filter);
     setTriggerStart(t.start);
@@ -847,28 +881,19 @@ export default function Schnellerfassung({
     }
   }
 
-  /**
-   * Dateiwahl: Name über 255 Zeichen, über 25 MiB, über der Höchstzahl und doppelt Gewähltes wird schon hier
-   * abgewiesen, jeweils mit Grund — nicht erst nach dem Upload.
-   */
-  function dateienGewaehlt(liste: FileList | null) {
-    const neu = [...dateien];
-    const gruende: string[] = [];
-    for (const d of Array.from(liste ?? [])) {
-      if (istDateinameZuLang(d.name))
-        // Der Name selbst ist das Problem: gekürzt, sonst sprengt er die Zeile.
-        gruende.push(`${[...d.name].slice(0, 40).join('')}…: ${DATEINAME_ZU_LANG}`);
-      else if (d.size > UPLOAD_MAX_GROESSE) gruende.push(`${d.name} ${ANHANG_ZU_GROSS}`);
-      else if (neu.some((x) => gleicheDatei(x, d))) gruende.push(`${d.name} ist schon gewählt`);
-      else if (neu.length >= ETB_ANHAENGE_MAX)
-        gruende.push(`${d.name}: höchstens ${ETB_ANHAENGE_MAX} Anhänge je Eintrag`);
-      else neu.push(d);
-    }
+  /** Dateiwahl: Was nicht geht, wird mit Grund abgewiesen (`addAnhaenge`). */
+  function dateienGewaehlt(gewaehlt: File[]): boolean {
+    if (!isOffen.current) return false;
+    const { dateien: neu, gruende } = addAnhaenge(dateien, gewaehlt);
     setAnhangHinweis(gruende.length > 0 ? gruende.join(' · ') : null);
     setzeDateien(neu);
-    // Dieselbe Datei soll sich nach dem Entfernen erneut wählen lassen.
-    if (dateiEingabe.current) dateiEingabe.current.value = '';
+    return true;
   }
+  const chooseDateien = () =>
+    openDateiwahl((gewaehlt) => {
+      if (!(onDateienGewaehlt ?? dateienGewaehlt)(gewaehlt))
+        message.error(describeNichtAngehaengt(gewaehlt));
+    });
 
   /**
    * Lädt die gewählten Dateien nacheinander hoch (eine je Anfrage) und liefert ihre IDs in
@@ -876,39 +901,17 @@ export default function Schnellerfassung({
    * es wird NICHT erfasst.
    */
   async function ladeAnhaengeHoch(): Promise<number[] | null> {
-    const ids: number[] = [];
-    for (const [i, d] of dateien.entries()) {
-      let id = hochgeladeneIds.get(d);
-      if (id == null) {
-        const n = i + 1;
-        const von = dateien.length;
-        // Sofort ein Balken ohne Zahl; danach nur vorwärts (`weiter`), wie im Ablegen-Dialog.
-        let stand: UploadFortschritt = { phase: 'senden', anteil: null };
-        let laeuft = true;
-        setFortschritt({ n, von, stand });
-        try {
-          id = (
-            await ladeEtbAnhangHoch(einsatz.id, d, (neu) => {
-              if (!laeuft) return;
-              stand = weiter(stand, neu);
-              setFortschritt({ n, von, stand });
-            })
-          ).id;
-        } catch (e) {
-          setAnhangHinweis(uploadFehlerHinweis(d, e));
-          return null;
-        } finally {
-          laeuft = false;
-        }
-        hochgeladeneIds.set(d, id);
-      }
-      ids.push(id);
+    try {
+      return await uploadAnhaenge(einsatz.id, dateien, setFortschritt, onHochgeladen);
+    } catch (e) {
+      if (!(e instanceof AnhangFehler)) throw e;
+      setAnhangHinweis(uploadFehlerHinweis(e.datei, e.cause));
+      return null;
     }
-    return ids;
   }
 
   async function absenden() {
-    if (sendet) return;
+    if (sendet || sendeRiegel.gesperrt()) return;
     // Alles VOR Upload und Warteschlange, in der Folge von `checkEintrag`. Text, Felder und Anhänge
     // bleiben stehen; der Grund steht am Feld bzw. in der Fußzeile, der Fokus geht dorthin.
     const halt = checkEintrag({
@@ -969,6 +972,9 @@ export default function Schnellerfassung({
       else fokusFeld('ereigniszeit');
       return;
     }
+    // Eine Datei fehlt seit dem Neuladen: Ohne sie ginge ein anderer Eintrag hinaus als der begonnene.
+    setIsDateiHalted(fehlen.length > 0);
+    if (fehlen.length > 0) return;
     // Ereigniszeit in der Zukunft (LLH-2276) oder in einem anderen Jahr (LLH-2710): ungewöhnlich,
     // nicht verboten. Ebenso VOR Upload und Warteschlange, nach der Serveruhr. Der erste Druck
     // sendet nicht, der Fokus geht ins Feld Zeit, der Knopf heißt dann „Trotzdem erfassen …“; der
@@ -977,6 +983,8 @@ export default function Schnellerfassung({
       fokusFeld('ereigniszeit');
       return;
     }
+    // Ein zweiter Eintrag aus demselben Entwurf entsteht nicht mit dem zweiten Klick eines Doppelklicks.
+    if (isSchonImEtb && schonRiegel.gesperrt()) return;
     // Nur der UPLOAD braucht Netz. Mit Dateien in der Liste wird ohne Verbindung abgewiesen, ohne
     // etwas zu leeren — ein Eintrag ohne die gewählten Dateien wäre eine stille Auslassung.
     // Über der Höchstzahl gar nicht erst hochladen: das Erfassen scheiterte mit 400, und die
@@ -994,6 +1002,7 @@ export default function Schnellerfassung({
     // bekannt ist: eine vorgehende Geräteuhr datierte den Eintrag sonst zu spät (LFH-895,
     // `openspec/changes/archive/2026-10-04-lfh-895-ereigniszeit-serveruhr/design.md`, D1/D2).
     const jetztIso = serverJetzt().toISOString();
+    sendeRiegel.angefragt();
     aendereVersand({ sendet: true, hinweis: null, ablehnung: null });
     try {
       const anhangIds = await ladeAnhaengeHoch();
@@ -1014,22 +1023,20 @@ export default function Schnellerfassung({
       try {
         await erfassen(eintrag);
       } catch (e) {
-        // Die IDs dieses Versuchs nur verwerfen, wenn die Ablehnung an ihnen liegen kann
-        // (400/422: unbekannt, gebunden, zu viele). Bei 403 oder 409 sind die Dateien frei und
-        // unverändert oben — ein zweiter Upload wäre nur Volumen und verwaiste Bytes.
-        if (e instanceof ApiError && (e.status === 400 || e.status === 422)) {
-          for (const d of dateien) hochgeladeneIds.delete(d);
-        }
+        releaseAnhaenge(dateien, e);
         // 409: die client_id steht schon für einen anderen Eintrag (zweiter Browser-Tab), oder der
         // Einsatz ist abgeschlossen. Der nächste Versuch nimmt einen neuen Schlüssel; mit
         // Aufrufer-id gibt `EtbEntwurfsTabs` dem Entwurf eine neue.
         if (e instanceof ApiError && e.status === 409) eigeneClientId.current = neueClientId();
         // Jede Ablehnung: der Wortlaut bleibt, der Grund steht AN der Erfassung, kein Toast
         // (LFH-1077). Netzfehler kommen hier nicht an, die nimmt die Offline-Queue.
-        aendereVersand({ ablehnung: fehlerText(e, 'Senden fehlgeschlagen') });
+        // Dass aus dem Entwurf schon ein Eintrag im ETB steht, trägt er selbst.
+        if (isKennungKonflikt(e)) setKonfliktZuId(berichtigungZu?.id ?? 0);
+        else aendereVersand({ ablehnung: fehlerText(e, 'Senden fehlgeschlagen') });
         throw e;
       }
       eigeneClientId.current = neueClientId();
+      setKonfliktZuId(null);
       setInhalt('');
       // Die Dateiliste geht immer — auch mit „Werte behalten": eine Datei gehört zu genau
       // einem Eintrag (`nurUebernahme` kennt keine Dateien).
@@ -1048,7 +1055,11 @@ export default function Schnellerfassung({
       setNurProtokollieren(undefined);
       setVeranlassungOffen(false);
       setMenuOffen(false);
-      if (berichtigungZu) onBerichtigungAbbrechen();
+      if (berichtigungZu) {
+        // Jetzt erst steht an dieser Stelle der nächste Entwurf.
+        sendeRiegel.angefragt();
+        onBerichtigungAbbrechen();
+      }
       setFokusNachErfassen((n) => n + 1);
     } catch {
       // Abgelehnt: der Grund steht schon an der Erfassung (`ablehnung`), der Wortlaut bleibt im
@@ -1111,12 +1122,14 @@ export default function Schnellerfassung({
       ? zeitMitTagwort(metadaten.ereigniszeit, konventionen, jetzt)
       : null;
   // Nach der ersten Anfrage einer ungewöhnlichen Zeit „Trotzdem …“ (LLH-2276, LLH-2710).
-  const knopfWort = berichtigungZu
-    ? `${ungewoehnlich.bereit ? 'Trotzdem ' : ''}Berichtigung erfassen`
-    : ungewoehnlich.bereit
-      ? 'Trotzdem erfassen'
-      : 'Erfassen';
+  const knopfWort = ungewoehnlich.bereit || isSchonImEtb ? trotzdemWort : erfassenWort;
   const knopfText = zeitAmKnopf && !berichtigungZu ? `${knopfWort} als ${zeitAmKnopf}` : knopfWort;
+  /** Warum er nicht im ETB steht: abgelehnt, oder aus dem Entwurf steht dort schon ein anderer. */
+  const grund =
+    ablehnung ?? (isSchonImEtb ? describeSchonImEtb('Nicht erfasst', trotzdemWort) : null);
+  // Schmal wüchse die Leiste mit Grund und fehlender Datei über das halbe Fenster (LFH-373): Erst der
+  // Grund, der sie nennt; die Knöpfe zu ihr bringt der Halt beim nächsten Druck.
+  const isEinHinweis = istSchmal && !!grund && fehlen.length > 0;
 
   // „Vorschau“ nur, wenn der Inhalt Formatierung trägt (Spec „Entwurfsreiter und Vorschau nur bei
   // Bedarf“); ohne Formatierung schließt sie von selbst.
@@ -1319,8 +1332,8 @@ export default function Schnellerfassung({
   const einheitenTreffer =
     menuModus === 'at' ? filterAtEintraege(menuFilter, funkrufnamen, typ) : null;
 
-  // „+ Anhang“: ein antd-Knopf plus unsichtbare Dateieingabe statt antds `Upload` — der wickelte
-  // den Knopf in ein zweites `role="button"` mit eigenem Tabstopp.
+  // „+ Anhang“: ein antd-Knopf und eine eigene Dateiwahl (`dateiwahl.ts`) statt antds `Upload` — der
+  // wickelte den Knopf in ein zweites `role="button"` mit eigenem Tabstopp.
   const anGrenze = dateien.length >= ETB_ANHAENGE_MAX;
   // Zweiter Kanal neben dem Grau (WCAG 1.4.1), in wenigen Wörtern statt eines Satzes (LFH-1078):
   // ohne Netz „offline“, sonst der Zähler „3/10“, sobald Dateien gewählt sind — an der Grenze ist
@@ -1346,19 +1359,9 @@ export default function Schnellerfassung({
             <IconBueroklammer />
           </span>
         ),
-        onClick: () => dateiEingabe.current?.click(),
+        onClick: chooseDateien,
         children: 'Anhang',
       })}
-      <input
-        ref={dateiEingabe}
-        type="file"
-        multiple
-        hidden
-        disabled={!online || sendet}
-        accept={DOKUMENT_ACCEPT}
-        data-lfh="etb-anhang-eingabe"
-        onChange={(e) => dateienGewaehlt(e.target.files)}
-      />
       {/* In `text2`, nicht `Typography` „secondary": der hält am Tag den 7 : 1-Boden auf dem Grund
          der Erfassung nicht (e2e `etb-anhang-pruefliste`). */}
       {anhangGrund != null && (
@@ -1463,6 +1466,7 @@ export default function Schnellerfassung({
     <div
       className="etb-erfassung-card"
       data-lfh="etb-erfassung"
+      onInput={sendeRiegel.freigeben}
       // Das erste leere Pflichtfeld, für Fokuswege von außen (`EtbPage`, `?neu=1`).
       // Ohne Standard „rufname“, wenn die Abfrage eine fehlende Seite füllt (LLH-1764).
       data-startfeld={
@@ -1716,14 +1720,64 @@ export default function Schnellerfassung({
           }
         />
       )}
-      {ablehnung && (
+      {fehlen.length > 0 && !eingeklappt && (!isEinHinweis || isDateiHalted) && (
+        <Alert
+          // Mit dem Halt ein neues Element, damit er vorgelesen wird.
+          key={isDateiHalted ? 'halt' : 'fehlt'}
+          type={isDateiHalted ? 'error' : 'warning'}
+          showIcon
+          data-lfh="etb-datei-fehlt"
+          style={{ marginTop: token.marginXS }}
+          title={
+            // Schmal stehen die Knöpfe unter dem Satz; neben ihm bliebe ihm eine Wortbreite.
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: token.marginXS,
+              }}
+            >
+              <span style={{ flex: '1 1 14em' }}>
+                {isDateiHalted
+                  ? describeDateiHalt('Nicht erfasst', fehlen)
+                  : describeFehlende(fehlen)}
+              </span>
+              <Knopfreihe>
+                <Button disabled={!online || sendet || anGrenze} onClick={chooseDateien}>
+                  Datei wählen
+                </Button>
+                <Button
+                  disabled={sendet}
+                  onClick={() => {
+                    onWeglassen?.();
+                    fokusInsFeld();
+                  }}
+                >
+                  Weglassen
+                </Button>
+              </Knopfreihe>
+            </div>
+          }
+        />
+      )}
+      {grund && !(isEinHinweis && isDateiHalted) && (
         // Eine Zeile wie der Dateihinweis: die angepinnte Leiste hat ein Höhenbudget (≤ 50 %).
         <Alert
           type="error"
           showIcon
           data-lfh="etb-ablehnung"
           style={{ marginTop: token.marginXS }}
-          title={ablehnung}
+          title={
+            isEinHinweis ? (
+              <>
+                {grund}
+                <div>{describeFehlende(fehlen)}</div>
+              </>
+            ) : (
+              grund
+            )
+          }
         />
       )}
 
