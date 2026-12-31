@@ -38,6 +38,30 @@ const schreibe = async (name: string, text: string) => {
 };
 const ADRESSEN = ['meldungen?meldung=1', 'lagemeldungen?meldung=1'];
 
+describe('Das Angefangene in „Text und Ort ändern“', () => {
+  it('bleibt mit der Akte stehen, wenn jemand die Frage wechselt', async () => {
+    renderSeite('meldungen?meldung=1');
+    await klappe();
+    await schreibe('Text für die Lage', 'Deich bricht');
+    await userEvent.click(screen.getByRole('button', { name: /^neu/i }));
+    await waitFor(() => expect(ort()).toBe('meldungen?meldung=1&frage=neu'));
+    await akte('Trupp 1');
+    expect(await feld('Text für die Lage')).toHaveValue('Deich bricht');
+  });
+
+  it('steht in der anderen Sicht und unter ihren Eingrenzungen auch da', async () => {
+    renderSeite('meldungen?meldung=1');
+    await klappe();
+    await schreibe('Text für die Lage', 'Deich bricht');
+    act(() => stand.geh('/einsaetze/7/lagemeldungen?ort=mit&meldung=1'));
+    expect(await feld('Text für die Lage')).toHaveValue('Deich bricht');
+    act(() => stand.geh('/einsaetze/7/lagemeldungen'));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    act(() => stand.geh('/einsaetze/7/lagemeldungen?herkunft=geraet&meldung=1'));
+    expect(await feld('Text für die Lage')).toHaveValue('Deich bricht');
+  });
+});
+
 describe('Text und Ort für die Lage ändern', () => {
   it.each(ADRESSEN)(
     'beginnt mit dem, was dasteht, und schickt nur Geändertes (%s)',

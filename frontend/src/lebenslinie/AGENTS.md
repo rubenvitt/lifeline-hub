@@ -285,6 +285,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Servers weder `in_bearbeitung` noch `erledigt` nennt.
   - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
     `Rueckfrage`, die den Alarm nennt.
+  - **Angefangenes hängt an der Meldung, nie an der Adresse der Akte** (`inDieLageZiel` und
+    `lageAendernZiel` in `teilLage.ts`): In der Adresse stehen Frage und Eingrenzung, und ein Wechsel
+    schlösse die Akte über dem Getippten. Auch die Adresse einer Ablehnung (`adresseVon`) trägt keine
+    Filter.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
 - **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):

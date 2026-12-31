@@ -69,6 +69,27 @@ describe('Öffnen', () => {
     );
   });
 
+  it('behält Getipptes, wenn jemand die Frage, die Eingrenzung oder die Sicht wechselt', async () => {
+    renderSeite('meldungen?erfassen=meldung');
+    await tippe('Deich hält');
+    const steht = () =>
+      waitFor(() =>
+        expect(screen.getByRole('textbox', { name: 'Inhalt / Wortlaut' })).toHaveValue(
+          'Deich hält',
+        ),
+      );
+    await userEvent.click(screen.getByRole('button', { name: /^neu/i }));
+    await waitFor(() => expect(ort()).toBe('meldungen?erfassen=meldung&frage=neu'));
+    await steht();
+    await userEvent.click(screen.getByRole('button', { name: /^lage\b/i }));
+    await waitFor(() => expect(ort()).toBe('lagemeldungen?erfassen=meldung'));
+    await steht();
+    act(() => stand.geh('/einsaetze/7/meldungen?richtung=intern'));
+    await waitFor(keinFormular);
+    act(() => stand.geh('/einsaetze/7/meldungen?frage=neu&erfassen=meldung'));
+    await steht();
+  });
+
   it('ist ohne Recht gesperrt, mit Grund', async () => {
     nurLesen();
     renderSeite();

@@ -12,8 +12,6 @@ import { LageKonflikt, type MeldungFolgen } from './useMeldungFolgen';
 
 interface InDieLageProps {
   lage: TeilLage;
-  /** Die Adresse der Akte: Darunter bleibt das Getippte. */
-  adresse: string;
   inDieLage: MeldungFolgen['inDieLage'];
   /** Jedes neue Objekt klappt sie auf (Kürzel L). */
   stelle?: { offen: boolean };
@@ -32,20 +30,20 @@ interface Eingaben {
  */
 export function InDieLage(props: InDieLageProps) {
   const { meldung: m } = props.lage;
-  const hasEntwurf = useHasEntwurf(inDieLageZiel(props.adresse));
+  const hasEntwurf = useHasEntwurf(inDieLageZiel(props.lage));
   if (m.lagerelevant && !hasEntwurf) return null;
   return <Formular {...props} hasEntwurf={hasEntwurf} />;
 }
 
 function Formular({
-  lage: { einsatzId, meldung: m, gesperrt, laeuft, wege, senden },
-  adresse,
+  lage,
   inDieLage,
   stelle,
   hasEntwurf,
 }: InDieLageProps & { hasEntwurf: boolean }) {
+  const { einsatzId, meldung: m, gesperrt, laeuft, wege, senden } = lage;
   const { werte, grund, seitVorher, change, reject, verwerfen } = useEntwurf<Eingaben>(
-    inDieLageZiel(adresse),
+    inDieLageZiel(lage),
     { text: m.inhalt, ort: { text: '', koordinate: null }, fremd: null },
   );
   const { text, ort, fremd } = werte;

@@ -18,8 +18,6 @@ interface LageAendernProps {
   lage: TeilLage;
   /** Fehlt, wenn sie inzwischen niemand mehr in der Lage findet; das Getippte bleibt trotzdem. */
   eintrag: LageMeldung | undefined;
-  /** Die Adresse der Akte: Darunter bleibt das Getippte. */
-  adresse: string;
   aendereLage: MeldungFolgen['aendereLage'];
 }
 
@@ -44,13 +42,13 @@ export function LageAendern(props: LageAendernProps) {
 }
 
 function Formular({
-  lage: { einsatzId, meldung: m, gesperrt, laeuft, wege, senden },
+  lage,
   eintrag,
-  adresse,
   aendereLage,
   onFertig,
 }: LageAendernProps & { onFertig: () => void }) {
-  const ziel = lageAendernZiel(adresse);
+  const { einsatzId, meldung: m, gesperrt, laeuft, wege, senden } = lage;
+  const ziel = lageAendernZiel(lage);
   const hasEntwurf = useHasEntwurf(ziel);
   const { werte, grund, seitVorher, change, reject, verwerfen } = useEntwurf(ziel, UNVERAENDERT);
   const [isOffen] = useState(hasEntwurf);

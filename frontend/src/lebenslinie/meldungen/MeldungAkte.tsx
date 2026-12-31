@@ -401,7 +401,6 @@ function Geladen({
       lage={teilLage}
       recht={recht}
       folgen={folgen}
-      adresse={adresse}
       eintrag={lage}
       isLage={isLage}
     />
@@ -436,7 +435,6 @@ function Geladen({
           lage={teilLage}
           umfeld={umfeld}
           folgen={folgen}
-          adresse={adresse}
           zeit={zeit}
           isAuftragImFuss={isAuftragImFuss}
           onDialog={openDialog}
