@@ -30,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUFTRAG_HANDLUNG,
   AUFTRAG_STATUS,
+  BEFEHL_STATUS,
   MELDUNG_HANDLUNG,
   MELDUNG_STATUS,
   NACHFORDERUNG_HANDLUNG,
@@ -78,11 +79,11 @@ const KARTEN = [
   ['auftraege/AuftragTeile.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragAkte.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragBerichtigen.tsx', AUFTRAG_STATUS],
-  ['lebenslinie/auftraege/AuftragEmpfaenger.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragText.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragVerlauf.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragVollzug.tsx', AUFTRAG_STATUS],
   ['lebenslinie/auftraege/AuftragZeile.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/StellenListe.tsx', { ...AUFTRAG_STATUS, ...BEFEHL_STATUS }],
   ['nachforderungen/NachforderungKarte.tsx', NACHFORDERUNG_STATUS],
   ['stammdaten/dienststatus.tsx', dienststatus],
 ] as const;
