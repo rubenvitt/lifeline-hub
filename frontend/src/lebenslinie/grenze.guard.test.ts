@@ -62,6 +62,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'components/rahmenOben',
     namen: [
       'RAHMEN_RANG',
+      'useRahmenObenQuelle',
       'useRahmenObenStapel',
       'setRahmenObenAnteil',
       'readRahmenOben',
@@ -69,7 +70,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     ],
     grund:
       'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen, die ' +
-      'weichende Ortszeile ihren sichtbaren Teil. ' +
+      'weichende Ortszeile ihren sichtbaren Teil, die Suchzeile des Tagebuchs ihre Höhe. ' +
       'Entfällt mit der letzten alten Seite.',
   },
   {
@@ -134,10 +135,27 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/useFunkprotokollLauf',
-    namen: ['istAmEnde', 'useFunkprotokollLauf'],
+    namen: ['funkprotokollFolge', 'istAmEnde', 'useFunkprotokollLauf'],
     grund:
       'Älteste oben, am Ende beginnen und mitlaufen: ein Lauf für ETB, Infotelefon und den Strom, ' +
       'ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/Fundstellen',
+    namen: ['default'],
+    grund: 'Markiert, was die Volltextsuche des Servers fand; nur Text und `<mark>`. Bleibt.',
+  },
+  {
+    pfad: 'components/DownloadAnker',
+    namen: ['AnhangVerweis'],
+    grund:
+      'Der Verweis kennt am Spiegel „wird geholt“. Entfällt, wenn der Anhang einen Baustein hat.',
+  },
+  {
+    pfad: 'components/AnhangVorschau',
+    namen: ['default', 'AnhangVorschauGruppe'],
+    grund:
+      'Bild und Großansicht in der App, auch HEIC und am Spiegel. Entfällt mit demselben Baustein.',
   },
   {
     pfad: 'components/useZuflussSchleuse',

@@ -1,0 +1,26 @@
+/* Unter der geöffneten Zeile, auf derselben Fläche: kein eigener Kasten. */
+.ll-etb-offen {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.4);
+}
+
+.ll-etb-offen > p {
+  margin: 0;
+  color: var(--ll-neben);
+}
+
+.ll-etb-offen ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a) calc(var(--ll-b) * 1.2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-etb-datei {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}

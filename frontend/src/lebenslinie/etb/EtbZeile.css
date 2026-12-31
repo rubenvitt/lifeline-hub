@@ -1,0 +1,78 @@
+/* Ein Eintrag im Strom. Die Breite ist die des Stroms (`.ll-strom` ist der Behälter): Schmal läuft der
+   Kopf als Text über die ganze Breite, ohne Spalte, unter der Leere stünde. */
+.ll-etb-zeile {
+  display: block;
+  line-height: 1.35;
+}
+
+.ll-etb-zeit {
+  font-weight: 700;
+}
+
+.ll-etb-nr {
+  color: var(--ll-neben);
+}
+
+.ll-etb-wer {
+  overflow-wrap: anywhere;
+}
+
+.ll-etb-inhalt {
+  display: block;
+}
+
+/* Drei Zeilen, dann abgeschnitten; geöffnet steht alles da. */
+.ll-etb-text {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.ll-etb-text[data-ganz] {
+  display: block;
+}
+
+.ll-etb-dazu {
+  display: block;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+.ll-etb-neu {
+  color: var(--ll-text);
+  font-weight: 700;
+}
+
+.ll-etb-zeile[data-wichtig] :is(.ll-etb-art, .ll-etb-text) {
+  font-weight: 600;
+}
+
+.ll-etb-zeile[data-leise] {
+  color: var(--ll-neben);
+}
+
+.ll-etb-zeile[data-leise] .ll-etb-zeit {
+  font-weight: inherit;
+}
+
+/* Hier haben die Angaben ihre Flucht. Von und An brechen in ihrer Spalte um. */
+@container (min-width: 56em) {
+  .ll-etb-zeile:has(> .ll-etb-kopf) {
+    display: grid;
+    grid-template-columns: 5.6em 3em 7em minmax(0, 17em) minmax(0, 1fr);
+    column-gap: 0.8em;
+    align-items: baseline;
+  }
+
+  .ll-etb-kopf {
+    display: contents;
+  }
+
+  .ll-etb-nr {
+    text-align: end;
+  }
+}
