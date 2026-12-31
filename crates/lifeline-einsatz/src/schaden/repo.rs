@@ -492,13 +492,15 @@ pub async fn anlegen(
 /// Last-write-wins-Overwrites. `None` = bewusstes Overwrite (Escape-Hatch des Konfliktdialogs,
 /// des Lagekarten-Drags und der Geschädigt-Zuordnung aus der Personen-Detailseite). Bei 0
 /// betroffenen Zeilen wird 404 (Zeile fehlt) von 409 (Zeile existiert, Stand veraltet)
-/// unterschieden.
+/// unterschieden. Der Ort vergleicht zusätzlich je Spalte (`ort`, Feld-CAS LLH-2745): weicht er
+/// ab, 409 `veraltet`.
 pub async fn aktualisiere(
     pool: &SqlitePool,
     einsatz_id: i64,
     schaden_id: i64,
     geaendert_von: i64,
     erwartet_geaendert_at: Option<&str>,
+    ort: &crate::feld_cas::ExpectedValues<'_>,
     daten: PatchDaten<'_>,
 ) -> Result<SchadenAnzeige, AppError> {
     let mut sql = String::from(
@@ -524,6 +526,8 @@ pub async fn aktualisiere(
     if erwartet_geaendert_at.is_some() {
         sql.push_str(" AND geaendert_at = ?");
     }
+    // Feld-CAS des Orts (LLH-2745) hinter den 27 (mit Stand 28) Platzhaltern davor.
+    sql.push_str(&ort.sql_suffix(28 + usize::from(erwartet_geaendert_at.is_some())));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(daten.typ)
         .bind(daten.ausmass)
@@ -555,8 +559,19 @@ pub async fn aktualisiere(
     if let Some(stand) = erwartet_geaendert_at {
         q = q.bind(stand);
     }
-    let betroffen = q.execute(pool).await?.rows_affected();
+    let betroffen = ort.bind_all(q).execute(pool).await?.rows_affected();
     if betroffen == 0 {
+        // Ein überholter Ort (LLH-2745) ist `Veraltet`, gleich ob auch ein Stand mitkam.
+        if !ort.is_empty() {
+            return Err(crate::feld_cas::ohne_treffer(
+                pool,
+                "einsatz_schaden",
+                einsatz_id,
+                schaden_id,
+                ort,
+            )
+            .await);
+        }
         // Mit Guard: existiert die Zeile → veralteter Stand (409), sonst fehlt sie (404).
         if erwartet_geaendert_at.is_some() {
             let existiert: Option<i64> =
@@ -917,6 +932,7 @@ mod tests {
             s.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 geschaedigt_kontakt: Some(None),
                 ..Default::default()
@@ -988,6 +1004,7 @@ mod tests {
             s.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 geschaedigt_kontakt: Some(None),
                 geschaedigt_personal_id: Some(Some(ep)),
@@ -1045,6 +1062,7 @@ mod tests {
             s.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 beschreibung: Some("A"),
                 ..Default::default()
@@ -1060,6 +1078,7 @@ mod tests {
             s.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 beschreibung: Some("B"),
                 ..Default::default()
@@ -1084,6 +1103,7 @@ mod tests {
             s.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 beschreibung: Some("C"),
                 ..Default::default()
@@ -1103,6 +1123,7 @@ mod tests {
             999_999,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 beschreibung: Some("D"),
                 ..Default::default()

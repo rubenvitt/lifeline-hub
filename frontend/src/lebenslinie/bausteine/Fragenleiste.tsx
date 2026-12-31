@@ -29,8 +29,10 @@ interface FragenleisteProps {
     beispiel?: string;
     wert: string;
     onWert: (wert: string) => void;
-    /** Enter in der Suche, etwa um zum nächsten Treffer zu gehen. */
+    /** Enter in der Suche, etwa um den gezeigten Treffer zu öffnen. */
     onUebernehmen?: () => void;
+    /** Pfeil runter und hoch in der Suche: zum nächsten oder vorigen Treffer. */
+    onPfeil?: (richtung: 1 | -1) => void;
     gesperrt?: string;
     /** Noch gibt es nichts zu durchsuchen. Nur vorgelesen, damit die Leiste so hoch ist wie danach. */
     laedt?: boolean;

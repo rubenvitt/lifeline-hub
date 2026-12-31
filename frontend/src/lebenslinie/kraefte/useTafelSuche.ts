@@ -26,7 +26,8 @@ export function showBlock(key: string): boolean {
 
 /**
  * Die Suche der Tafel. Tippen rahmt die Treffer und holt die Spalte des ersten herbei; das Suchfeld
- * bleibt dabei im Bild. Enter geht zum gezeigten Treffer, steht der schon da, zum nächsten.
+ * bleibt dabei im Bild. Pfeil runter geht zum gezeigten Treffer, steht der schon da, zum nächsten,
+ * Pfeil hoch ebenso zum vorigen. Enter öffnet den gezeigten (`onOeffnen`).
  *
  * Der Text steht nie in der Adresse: Gesucht werden auch Namen. Er gehört der Seite, damit er ohne
  * Tafel (Einheiten nicht geladen) erhalten bleibt.
@@ -37,9 +38,11 @@ export function useTafelSuche(
   erwartet: readonly ErwarteteZeile[],
   /** Dieser Abschnitt soll offen stehen; `null`: keiner mehr. */
   onTreffer: (abschnitt: string | null) => void,
+  /** Öffnet, was zum Block gehört: die Akte der Einheit, das Eintreffen des Erwarteten. */
+  onOeffnen: (key: string) => void = () => undefined,
 ) {
   const [key, setKey] = useState<string | null>(null);
-  /** Zählt die Wechsel per Enter: Der neue Block steht erst nach dem Zeichnen da. */
+  /** Zählt die Wechsel per Pfeil: Der neue Block steht erst nach dem Zeichnen da. */
   const [sprung, setSprung] = useState(0);
   const treffer = useMemo(() => findTreffer(tafel, erwartet, text), [tafel, erwartet, text]);
   const index = Math.max(treffer?.findIndex((t) => t.key === key) ?? 0, 0);
@@ -66,13 +69,16 @@ export function useTafelSuche(
       setText(neu);
       setKey(null);
     },
-    onWeiter: () => {
+    onWeiter: (richtung: 1 | -1 = 1) => {
       if (!treffer || aktuell === null || showBlock(aktuell)) return;
-      const naechster = treffer[(index + 1) % treffer.length].key;
+      const naechster = treffer[(index + richtung + treffer.length) % treffer.length].key;
       setKey(naechster);
       // Zugleich, damit der Block schon dasteht, wenn die Seite zu ihm rollt.
       onTreffer(spalteVonBlock(tafel, naechster));
       setSprung((n) => n + 1);
+    },
+    onOeffnen: () => {
+      if (aktuell !== null) onOeffnen(aktuell);
     },
     gefunden: useMemo(
       () => treffer && { namen: new Map(treffer.map((t) => [t.key, t.namen])), aktuell },
@@ -89,4 +95,4 @@ export function useTafelSuche(
 
 /** Was die Leiste über der Tafel von der Suche braucht. */
 export type TafelSuche = Pick<ReturnType<typeof useTafelSuche>, 'text' | 'onText' | 'ergebnis'> &
-  Partial<Pick<ReturnType<typeof useTafelSuche>, 'onWeiter'>>;
+  Partial<Pick<ReturnType<typeof useTafelSuche>, 'onWeiter' | 'onOeffnen'>>;

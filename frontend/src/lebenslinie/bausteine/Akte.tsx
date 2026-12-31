@@ -42,7 +42,9 @@ interface AkteProps {
  * An Stelle des Inhalts heißt ihre Taste „‹ zurück“ und steht vorn. Am Handy ist der Kopf eine Zeile
  * aus „‹ zurück“, Titel und „Mehr“, dort, wo sonst die Ortszeile steht.
  *
- * Beim Öffnen geht der Fokus hinein, Esc oder „Schließen“ bringt ihn zum Auslöser zurück. Für ein
+ * Beim Öffnen geht der Fokus hinein, Esc oder „Schließen“ bringt ihn zum Auslöser zurück. Hat sie
+ * einen Fuß, ist das erste Ziel für Tab der Sprung „Zu den Tasten“, nur mit Tastaturfokus zu sehen:
+ * Sonst stünden alle Felder und Klappen des Inhalts vor ihnen. Für ein
  * anderes Ding braucht die Akte einen anderen `key`, sonst gilt der alte Auslöser weiter. Was in ihr
  * Esc selbst braucht, hält das Ereignis an.
  */
@@ -90,6 +92,14 @@ export function Akte({
     close();
   };
 
+  const jumpToFuss = () => {
+    const fussFlaeche = flaeche.current?.querySelector<HTMLElement>(':scope > .ll-akte-fuss');
+    if (fussFlaeche?.checkVisibility?.() === false) return;
+    fussFlaeche
+      ?.querySelector<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled)')
+      ?.focus();
+  };
+
   // Am Handy steht der Kopf der Akte statt der Ortszeile, also ist er dort die Überschrift der Seite.
   const Ueberschrift = lage.isHandy ? 'h1' : 'h2';
   const titelZeile = (
@@ -120,6 +130,11 @@ export function Akte({
       tabIndex={-1}
       onKeyDown={handleEscape}
     >
+      {fuss && (
+        <span className="ll-akte-sprung">
+          <Taste onClick={jumpToFuss}>Zu den Tasten</Taste>
+        </span>
+      )}
       {lage.isHandy ? (
         <header className="ll-akte-kopf" data-handy="">
           {taste}

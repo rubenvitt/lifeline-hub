@@ -24,7 +24,8 @@ import {
   passtText,
   umfangText,
 } from './klappen';
-import { abschnittId, ERWARTET_ID } from './sprungziele';
+import { abschnittId, blockId, ERWARTET_ID } from './sprungziele';
+import { einheitVonBlock } from './tafelSuche';
 import type { Ziel } from './verschiebeZiele';
 import { BlockGerippe, OHNE_ABSCHNITT_TITEL } from './TafelGerippe';
 import type { GehalteneTafel } from './useGehalteneTafel';
@@ -110,7 +111,17 @@ export function KraefteTafel({
   const { tafel, erwartet, wartend, uebernehmen, wurzel, bereich } = gehalten;
   const { ohne, spalten } = tafel;
   // Gesucht wird in dem, was dasteht: „1 von 1“ ohne Block fände niemand.
-  const suche = useTafelSuche(suchtext, tafel, erwartet, klappen.showSuche);
+  // Enter in der Suche öffnet den gezeigten Treffer wie ein Druck auf seinen Namen.
+  const openTreffer = (key: string) => {
+    const einheit = einheitVonBlock(tafel, key);
+    // Wer gerade eine Einheit verschiebt, wählt Ziele, er öffnet nichts.
+    if (einheit !== null) return lageOhneSuche.zielwahl || lageOhneSuche.onOpen(einheit);
+    const kommt = erwartet.find((z) => z.schluessel === key);
+    if (kommt && !eintreffenGesperrt) return onEintreffen(kommt.nachforderung.id);
+    // Was nichts öffnet, bekommt den Fokus: „Einteilen“, oder die Taste mit ihrem Grund.
+    document.getElementById(blockId(key))?.querySelector<HTMLElement>('a[href], button')?.focus();
+  };
+  const suche = useTafelSuche(suchtext, tafel, erwartet, klappen.showSuche, openTreffer);
   const lage: BlockLage = { ...lageOhneSuche, gefunden: isLadend ? null : suche.gefunden };
 
   const { zielwahl } = lage;
@@ -139,7 +150,7 @@ export function KraefteTafel({
       stand: (stand || treffer || gefunden !== undefined) && (
         <>
           {gefunden !== undefined && <strong>{gefunden} gefunden</strong>}
-          {/* Eine Frage klappt nichts auf, darum steht an jedem Kopf, was sie dort trifft. */}
+          {/* Auch zugeklappt sagt jeder Kopf, was die Frage dort trifft. */}
           {treffer && (
             <strong>
               {passtText(tafel, key, treffer, !!eigene && passtNichtEingeteilt(eigene, treffer))}

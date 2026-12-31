@@ -258,7 +258,7 @@ describe('Akte eines Eingangs', () => {
       }),
     );
     await druecke('Als Meldung übernehmen');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/nicht übernommen/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Eingang: Keine Antwort/);
     await waitForFuss(...OFFEN);
     await druecke('Als Meldung übernehmen');
     await akte('Nord-1');

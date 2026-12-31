@@ -55,6 +55,8 @@ const KREISZONE = zone({
   kreis_mitte_lon: 9.5,
   kreis_radius_m: 300,
 });
+/** Altwert eines Kreis-Patches: der ganze Kreis beim Start (LLH-2745). */
+const KREIS_BEIM_START = { kreis_mitte_lat: 54, kreis_mitte_lon: 9.5, kreis_radius_m: 300 };
 
 function rendere(opts: { fehler?: (e: unknown) => void; erfolg?: (t: string) => void } = {}) {
   const client = neuerQueryClient();
@@ -121,8 +123,10 @@ describe('useKartenInteraktion — Punkte bearbeiten (LLH-1344)', () => {
       Record<string, unknown>,
     ];
     expect([eid, zid]).toEqual([1, 7]);
-    // Nur die Geometrie: die Kreisangaben nimmt der Server weg (LLH-1043, D3).
-    expect(Object.keys(patch)).toEqual(['geometrie']);
+    // Nur die Geometrie: die Kreisangaben nimmt der Server weg (LLH-1043, D3). Altwert ist die
+    // Geometrie beim Start (Feld-CAS, LLH-2745).
+    expect(Object.keys(patch)).toEqual(['geometrie', 'erwartet']);
+    expect(patch.erwartet).toEqual({ geometrie: KREISZONE.geometrie });
     const g = JSON.parse(patch.geometrie as string) as GeoJsonPolygon;
     expect(g.coordinates[0][0]).toEqual([9.5, 54.004]);
     expect(g.coordinates[0][g.coordinates[0].length - 1]).toEqual([9.5, 54.004]);
@@ -212,6 +216,8 @@ describe('useKartenInteraktion — Mitte verschieben (LLH-1344)', () => {
     expect(lagezonenApi.aktualisiereZone.mock.calls[0][2]).toEqual({
       kreis_mitte_lat: 54.002,
       kreis_mitte_lon: 9.51,
+      // Den Kreis vergleicht der Server nur ganz (LLH-2745).
+      erwartet: KREIS_BEIM_START,
     });
     expect(result.current.zoneAuswahl).toBe(7);
   });
@@ -224,7 +230,10 @@ describe('useKartenInteraktion — Mitte verschieben (LLH-1344)', () => {
     act(() => result.current.onKreisRadius(500));
     act(() => result.current.kreisUebernehmen());
     await waitFor(() => expect(lagezonenApi.aktualisiereZone).toHaveBeenCalledTimes(1));
-    expect(lagezonenApi.aktualisiereZone.mock.calls[0][2]).toEqual({ kreis_radius_m: 500 });
+    expect(lagezonenApi.aktualisiereZone.mock.calls[0][2]).toEqual({
+      kreis_radius_m: 500,
+      erwartet: KREIS_BEIM_START,
+    });
   });
 
   it('erstes Esc (verwerfen) setzt auf den gespeicherten Kreis zurück, die Art bleibt fest', () => {

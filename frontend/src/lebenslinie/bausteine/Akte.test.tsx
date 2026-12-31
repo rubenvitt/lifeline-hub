@@ -63,6 +63,24 @@ describe('Akte', () => {
     expect(isRahmenAn()).toBe(false);
   });
 
+  test('das erste Ziel für Tab springt zu den Tasten des Fußes', async () => {
+    render(<Probe />);
+    await userEvent.click(taste('San-Zug'));
+    await userEvent.tab();
+    expect(taste('Zu den Tasten')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(taste('Rückmeldung eintragen')).toHaveFocus();
+  });
+
+  test('ohne Fuß gibt es keinen Sprung', () => {
+    render(
+      <Akte titel="San-Zug" kopf={null} onSchliessen={vi.fn()} fuss={null}>
+        Inhalt
+      </Akte>,
+    );
+    expect(screen.queryByRole('button', { name: 'Zu den Tasten' })).toBeNull();
+  });
+
   test('auch im StrictMode, der den Effekt beim Öffnen zweimal laufen lässt', async () => {
     render(
       <StrictMode>

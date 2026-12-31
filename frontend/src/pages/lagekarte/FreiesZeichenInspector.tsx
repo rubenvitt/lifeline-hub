@@ -1,6 +1,7 @@
 import { App, Button, Input, Popconfirm } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { parseAnySpec, serializeAnySpec } from '@einsatzzeichen/core/exact';
+import type { KartenSpeicherErgebnis } from './zonenKonflikt';
 import type {
   FreiesZeichen,
   FreiesZeichenPatch,
@@ -60,11 +61,18 @@ export interface FreiesZeichenInspectorProps {
   zeichen: FreiesZeichen;
   darfSchreiben: boolean;
   onSchliessen: () => void;
-  /** Zeichen und Bezeichnung als Ganzes (lat/lon unveränderbar in v1). */
-  onAendern: (spec: FreiesZeichenPatch) => void;
+  /**
+   * Zeichen und Bezeichnung als Ganzes (lat/lon unveränderbar in v1). `gesehen` ist das Zeichen,
+   * wie der Inspector es zeigte: Altwert des Feld-CAS (LLH-2745). `verworfen` setzt den Entwurf auf
+   * den frischen Stand, `offen` lässt eine getippte Bezeichnung stehen; `undefined` ist ein Fehler.
+   */
+  onAendern: (
+    spec: FreiesZeichenPatch,
+    gesehen: FreiesZeichen,
+  ) => Promise<KartenSpeicherErgebnis | undefined> | void;
   onLoeschen: () => void;
   ansichten: KartenAnsicht[];
-  onVerschieben: (ansichtId: number | null) => void;
+  onVerschieben: (ansichtId: number | null, gesehen: FreiesZeichen) => void;
 }
 
 function eingabe(z: FreiesZeichen): FreiesZeichenEingabe {
@@ -197,16 +205,39 @@ export default function FreiesZeichenInspector({
   const [getippt, setGetippt] = useState(false);
   if (!getippt && bezeichnung !== (entwurf.label ?? '')) setBezeichnung(entwurf.label ?? '');
 
-  const schreibe = (neu: FreiesZeichenUpdate) => {
+  // Das Zeichen, wie es dargestellt ist (es folgt dem Server), und die Bezeichnung beim ersten
+  // Tastendruck: Altwerte des Feld-CAS (LLH-2745). Die Bezeichnung wartet auf ihren Blur, ein fremdes
+  // Umbenennen dazwischen fragt dann „Zwischenzeitlich geändert“.
+  const aktuellesZeichen = useRef(zeichen);
+  aktuellesZeichen.current = zeichen;
+  const tippBasis = useRef<string | null>(null);
+  const schreibe = async (neu: FreiesZeichenUpdate, gesehen: FreiesZeichen = zeichen) => {
     setEntwurf(neu);
-    onAendern(sendung(neu, JSON.parse(serverStand) as FreiesZeichenUpdate));
+    const ergebnis = await onAendern(
+      sendung(neu, JSON.parse(serverStand) as FreiesZeichenUpdate),
+      gesehen,
+    );
+    // Verworfen: der frische Stand liegt im Cache und ist mit der Rückfrage gerendert.
+    if (ergebnis === 'verworfen') setEntwurf(baueWert(aktuellesZeichen.current));
+    return ergebnis;
   };
   /** Die getippte Bezeichnung übernehmen; gesendet wird nur, was sich geändert hat. */
   const uebernimmBezeichnung = () => {
     if (!getippt) return;
     setGetippt(false);
-    const label = bezeichnung.trim() || null;
-    if (label !== (entwurf.label ?? null)) schreibe({ ...entwurf, label });
+    const getipptesLabel = bezeichnung;
+    const label = getipptesLabel.trim() || null;
+    if (label === (entwurf.label ?? null)) return;
+    void schreibe({ ...entwurf, label }, { ...zeichen, label: tippBasis.current }).then(
+      (ergebnis) => {
+        if (ergebnis === 'offen') {
+          // Escape entscheidet nichts: das Getippte bleibt im Feld, der Entwurf beim Server.
+          setEntwurf(baueWert(aktuellesZeichen.current));
+          setBezeichnung(getipptesLabel);
+          setGetippt(true);
+        }
+      },
+    );
   };
 
   // Wer die Auswahl mit getippter Bezeichnung verlässt (Tipp auf ein anderes Zeichen), verlöre sie
@@ -325,6 +356,7 @@ export default function FreiesZeichenInspector({
               placeholder={benennung.kuerzel}
               value={bezeichnung}
               onChange={(e) => {
+                if (!getippt) tippBasis.current = entwurf.label ?? null;
                 setBezeichnung(e.target.value);
                 setGetippt(true);
               }}
@@ -424,7 +456,7 @@ export default function FreiesZeichenInspector({
             ansichten={ansichten}
             wert={zeichen.ansicht_id}
             disabled={!darfSchreiben}
-            onChange={onVerschieben}
+            onChange={(ansichtId) => onVerschieben(ansichtId, zeichen)}
           />
           {/* Hart gelöscht (`freies_zeichen/repo.rs`), also Rückfrage mit rotem OK. */}
           <Popconfirm

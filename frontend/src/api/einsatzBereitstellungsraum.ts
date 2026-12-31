@@ -93,6 +93,11 @@ export interface BrPatch {
    * er, schreibt der Server ohne Prüfung.
    */
   basis_geaendert_at?: string;
+  /**
+   * Altwert des Orts (LLH-2745, Feld-CAS): der Stand, den die Karte beim Verorten gesehen hat;
+   * weicht er ab, 409 `veraltet` und nichts wird geschrieben. Fehlt er, ohne Vergleich.
+   */
+  erwartet?: { lat: number | null; lon: number | null };
 }
 
 export function aktualisiereBr(

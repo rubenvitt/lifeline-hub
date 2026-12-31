@@ -21,6 +21,13 @@
   gap: var(--ll-a);
 }
 
+/* Zwei Tasten am Kopf eines Teils bleiben beieinander. */
+.ll-akte-teil-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}
+
 .ll-akte-fahrzeug {
   min-width: 0;
   overflow-wrap: anywhere;

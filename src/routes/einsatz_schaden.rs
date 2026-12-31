@@ -641,15 +641,24 @@ pub struct PatchBody {
     /// Konfliktdialog, Lagekarten-Drag, Geschädigt-Zuordnung aus der Personen-Detailseite),
     /// wird bewusst blind geschrieben.
     pub basis_geaendert_at: Option<String>,
+    /// Altwert des Orts (LLH-2745, Feld-CAS): der Kartenweg vergleicht nur die Koordinate.
+    #[serde(default)]
+    pub erwartet: Option<super::OrtErwartet>,
 }
 
 pub async fn aktualisieren(
     State(state): State<AppState>,
     ctx: EinsatzSchreibzugriff<Schaeden>,
     PfadParam((_eid, schaden_id)): PfadParam<(i64, i64)>,
-    JsonBody(body): JsonBody<PatchBody>,
+    JsonBody(mut body): JsonBody<PatchBody>,
 ) -> Result<Json<SchadenAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let erwartet = body.erwartet.take().unwrap_or_default();
+    let ort_altwert = super::ort_altwerte(
+        (erwartet.lat, erwartet.lon),
+        (body.lat.is_some(), body.lon.is_some()),
+        ("lat", "lon"),
+    )?;
     let vorher = schaden_repo::laden(&state.pool, einsatz_id, schaden_id).await?; // 404
     if vorher.storniert_at.is_some() {
         return Err(AppError::Conflict(
@@ -799,6 +808,7 @@ pub async fn aktualisieren(
         schaden_id,
         ctx.benutzer.id,
         body.basis_geaendert_at.as_deref(),
+        &ort_altwert,
         schaden_repo::PatchDaten {
             typ: body.typ.as_deref(),
             ausmass: body.ausmass.as_deref(),

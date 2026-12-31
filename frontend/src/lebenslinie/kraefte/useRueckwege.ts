@@ -28,6 +28,8 @@ export const RUECKWEG_MS = 10 * 60_000;
 export const einheitWeg = (einheitId: number) => `einheit-${einheitId}`;
 /** Der eigene Stand einer Einheit ohne Fahrzeuge. */
 export const handWeg = (einheitId: number) => `stand-${einheitId}`;
+/** Der Stand aller Fahrzeuge einer Einheit, in einem Schritt gesetzt (LLH-2693). */
+export const alleFahrzeugeWeg = (einheitId: number) => `fahrzeuge-${einheitId}`;
 /** Der Stand eines Fahrzeugs. */
 export const fahrzeugWeg = (efId: number) => `fahrzeug-${efId}`;
 /** Wer und was zur Einheit gehört und auf welchem Fahrzeug jemand sitzt. */

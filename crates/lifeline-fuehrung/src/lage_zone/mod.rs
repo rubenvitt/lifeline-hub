@@ -271,6 +271,145 @@ pub struct Kreis {
     pub radius_m: f64,
 }
 
+/// Altwerte einer Zone für den Feld-CAS (LLH-2745, Muster LLH-1945): `None` = kein Vergleich,
+/// bei den Texten `Some(None)` = leer erwartet. Die Geometrie zählt als ganzer String, der Kreis
+/// nur als Ganzes (Mitte und Radius). Geteilt von der Lagekarte und den Zeichnungen von Planung
+/// und Skizze; die Wire-Namen der Felder legt die Route fest.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ZonenAltwerte {
+    pub typ: Option<String>,
+    pub label: Option<Option<String>>,
+    pub farbe: Option<Option<String>>,
+    pub notiz: Option<Option<String>>,
+    pub geometrie: Option<String>,
+    pub kreis: Option<Kreis>,
+}
+
+impl ZonenAltwerte {
+    /// Die Altwerte als Spaltenvergleich, in fester Reihenfolge.
+    pub fn werte(&self) -> crate::feld_cas::ExpectedValues<'_> {
+        use crate::feld_cas::ExpectedValue::{Real, Text};
+        let mut w = crate::feld_cas::ExpectedValues::new();
+        w.push("typ", self.typ.as_deref().map(|t| Text(Some(t))));
+        w.push("label", self.label.as_ref().map(|v| Text(v.as_deref())));
+        w.push("farbe", self.farbe.as_ref().map(|v| Text(v.as_deref())));
+        w.push("notiz", self.notiz.as_ref().map(|v| Text(v.as_deref())));
+        w.push(
+            "geometrie",
+            self.geometrie.as_deref().map(|g| Text(Some(g))),
+        );
+        if let Some(k) = self.kreis {
+            w.push("kreis_mitte_lat", Some(Real(Some(k.mitte_lat))));
+            w.push("kreis_mitte_lon", Some(Real(Some(k.mitte_lon))));
+            w.push("kreis_radius_m", Some(Real(Some(k.radius_m))));
+        }
+        w
+    }
+}
+
+/// Die Altwerte aus `erwartet` einer Zone, wie die Route sie gelesen hat.
+#[derive(Debug, Clone, Default)]
+pub struct ZonenErwartetEingabe {
+    pub typ: Option<String>,
+    pub label: Option<Option<String>>,
+    pub farbe: Option<Option<String>>,
+    pub notiz: Option<Option<String>>,
+    pub geometrie: Option<String>,
+    pub kreis_radius_m: Option<f64>,
+    pub kreis_mitte_lat: Option<f64>,
+    pub kreis_mitte_lon: Option<f64>,
+}
+
+/// Wire-Namen der Felder einer Zone in Body und `erwartet` (Lagekarte deutsch, Zeichnungen
+/// englisch), für die Meldungen von [`zonen_altwerte`].
+#[derive(Debug, Clone, Copy)]
+pub struct ZonenFeldnamen {
+    pub typ: &'static str,
+    pub label: &'static str,
+    pub farbe: &'static str,
+    pub notiz: &'static str,
+    pub geometrie: &'static str,
+    pub kreis_radius_m: &'static str,
+    pub kreis_mitte_lat: &'static str,
+    pub kreis_mitte_lon: &'static str,
+}
+
+/// Was der PATCH einer Zone ändert: je Feld, ob es im Body steht; `kreis` = Radius oder Mitte.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ZonenPatchLage {
+    pub typ: bool,
+    pub label: bool,
+    pub farbe: bool,
+    pub notiz: bool,
+    pub geometrie: bool,
+    pub kreis: bool,
+}
+
+/// Prüft `erwartet` einer Zone gegen den PATCH (422, `feld_cas::pruefe_felder`): jedes Feld mit
+/// Altwert muss sich ändern, der Kreis nur ganz (Mitte und Radius) und nur zu einer Kreisänderung.
+/// `weitere` sind die Felder, die nur die Lagekarte kennt (Gruppe, Ansicht, Bezirk). Liefert die
+/// Altwerte, Texte getrimmt, die Farbe wie gespeichert klein.
+pub fn zonen_altwerte(
+    e: ZonenErwartetEingabe,
+    namen: ZonenFeldnamen,
+    patch: ZonenPatchLage,
+    weitere: &[crate::feld_cas::FeldLage],
+) -> Result<ZonenAltwerte, crate::error::AppError> {
+    let kreis_meldung = format!(
+        "erwartet trägt den Kreis nur ganz ({}, {} und {})",
+        namen.kreis_mitte_lat, namen.kreis_mitte_lon, namen.kreis_radius_m
+    );
+    let mut felder = vec![
+        (namen.typ, e.typ.is_some(), patch.typ),
+        (namen.label, e.label.is_some(), patch.label),
+        (namen.farbe, e.farbe.is_some(), patch.farbe),
+        (namen.notiz, e.notiz.is_some(), patch.notiz),
+        (namen.geometrie, e.geometrie.is_some(), patch.geometrie),
+        (
+            namen.kreis_radius_m,
+            e.kreis_radius_m.is_some(),
+            patch.kreis,
+        ),
+        (
+            namen.kreis_mitte_lat,
+            e.kreis_mitte_lat.is_some(),
+            patch.kreis,
+        ),
+        (
+            namen.kreis_mitte_lon,
+            e.kreis_mitte_lon.is_some(),
+            patch.kreis,
+        ),
+    ];
+    felder.extend_from_slice(weitere);
+    crate::feld_cas::pruefe_felder(
+        &felder,
+        &[
+            (namen.kreis_mitte_lat, namen.kreis_mitte_lon, &kreis_meldung),
+            (namen.kreis_mitte_lat, namen.kreis_radius_m, &kreis_meldung),
+        ],
+    )?;
+    let kreis = match (e.kreis_mitte_lat, e.kreis_mitte_lon, e.kreis_radius_m) {
+        (Some(mitte_lat), Some(mitte_lon), Some(radius_m)) => Some(Kreis {
+            mitte_lat,
+            mitte_lon,
+            radius_m,
+        }),
+        _ => None,
+    };
+    let trimme = |v: Option<Option<String>>| -> Option<Option<String>> {
+        v.map(|t| t.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+    };
+    Ok(ZonenAltwerte {
+        typ: e.typ.map(|t| t.trim().to_string()),
+        label: trimme(e.label),
+        farbe: trimme(e.farbe).map(|f| f.map(|f| f.to_ascii_lowercase())),
+        notiz: trimme(e.notiz),
+        geometrie: e.geometrie,
+        kreis,
+    })
+}
+
 /// Radius für sich: endlich, größer 0, höchstens [`KREIS_RADIUS_M_MAX`] — sonst 400 (Feldfehler).
 pub fn pruefe_radius(radius_m: f64) -> Result<(), crate::error::AppError> {
     if !radius_m.is_finite() || radius_m <= 0.0 || radius_m > KREIS_RADIUS_M_MAX as f64 {

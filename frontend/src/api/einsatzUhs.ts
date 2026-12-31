@@ -125,6 +125,11 @@ export interface UhsPatch {
   /** LLH-1553: Qualifikationssoll, `[]` oder `null` = keins. */
   quali_soll?: QualiSollEingabe[] | null;
   /**
+   * Altwert des Orts (LLH-2745, Feld-CAS): der Stand, den die Karte beim Verorten gesehen hat;
+   * weicht er ab, 409 `veraltet` und nichts wird geschrieben. Fehlt er, ohne Vergleich.
+   */
+  erwartet?: { lat: number | null; lon: number | null };
+  /**
    * Optimistisches Lock (LLH-1920): `geaendert_at` beim Öffnen; ein anderer Stand gibt 409. Fehlt
    * er, schreibt der Server ohne Prüfung.
    */

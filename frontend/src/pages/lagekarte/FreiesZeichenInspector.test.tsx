@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { meHandler, server } from '../../test/server';
 import { adminFixture, benutzerFixture } from '../../test/fixtures';
@@ -100,6 +100,61 @@ function renderInspector(
   const serverstand = (zeichen: FreiesZeichen) => ergebnis.rerender(element(zeichen));
   return { onAendern, onLoeschen, serverstand, unmount: ergebnis.unmount };
 }
+
+describe('FreiesZeichenInspector — zwischenzeitlich geändert (LLH-2745)', () => {
+  // Mutationsprobe: ohne die Bezeichnung beim ersten Tastendruck ginge der fremde Name „Fremd“ als
+  // Altwert mit, und das fremde Umbenennen bliebe still überschrieben.
+  it('vergleicht die Bezeichnung mit dem Stand beim ersten Tastendruck', async () => {
+    const onAendern = vi.fn<FreiesZeichenInspectorProps['onAendern']>(() =>
+      Promise.resolve('gespeichert'),
+    );
+    const { serverstand } = renderInspector({ onAendern });
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: 'Zug 7' } });
+    serverstand({ ...basis, label: 'Fremd' });
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenCalledWith(
+      { label: 'Zug 7' },
+      expect.objectContaining({ id: basis.id, label: 'Zug 1' }),
+    );
+  });
+
+  it('Escape an der Rückfrage lässt die getippte Bezeichnung stehen', async () => {
+    const onAendern = vi.fn<FreiesZeichenInspectorProps['onAendern']>(() =>
+      Promise.resolve('offen'),
+    );
+    const { serverstand } = renderInspector({ onAendern });
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: 'Zug 7' } });
+    serverstand({ ...basis, label: 'Fremd' });
+    fireEvent.blur(feld);
+    await waitFor(() => expect(onAendern).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(feld).toHaveValue('Zug 7'));
+    // Der nächste Blur fragt wieder, gegen denselben gesehenen Stand.
+    fireEvent.blur(feld);
+    expect(onAendern).toHaveBeenLastCalledWith(
+      { label: 'Zug 7' },
+      expect.objectContaining({ label: 'Zug 1' }),
+    );
+  });
+
+  it('„Verwerfen und neu laden“ zeigt den frischen Stand', async () => {
+    let entscheide: ((e: 'verworfen') => void) | undefined;
+    const onAendern = vi.fn<FreiesZeichenInspectorProps['onAendern']>(
+      () =>
+        new Promise((resolve) => {
+          entscheide = resolve;
+        }),
+    );
+    const { serverstand } = renderInspector({ onAendern });
+    const feld = screen.getByLabelText('Bezeichnung');
+    fireEvent.change(feld, { target: { value: 'Zug 7' } });
+    fireEvent.blur(feld);
+    serverstand({ ...basis, label: 'Fremd' });
+    await act(async () => entscheide?.('verworfen'));
+    expect(feld).toHaveValue('Fremd');
+  });
+});
 
 describe('FreiesZeichenInspector — Auswahl danach (LLH-2577)', () => {
   it('Bezeichnung und Organisation stehen offen, ohne Aufklappen', () => {
@@ -235,7 +290,7 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     expect(onAendern).not.toHaveBeenCalled();
     fireEvent.blur(feld);
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'RTW 83-1' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'RTW 83-1' }, expect.anything());
   });
 
   it('Enter übernimmt den Wortlaut; das Verlassen danach schreibt nicht noch einmal', async () => {
@@ -245,7 +300,10 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     await userEvent.type(feld, 'Zug 3');
     await userEvent.keyboard('{Enter}');
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith(expect.objectContaining({ label: 'Zug 3' }));
+    expect(onAendern).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Zug 3' }),
+      expect.anything(),
+    );
     fireEvent.blur(feld);
     expect(onAendern).toHaveBeenCalledTimes(1);
     expect(feld).toHaveValue('Zug 3');
@@ -256,14 +314,14 @@ describe('FreiesZeichenInspector — Bezeichnung', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: '  ' } });
     fireEvent.blur(feld);
-    expect(onAendern).toHaveBeenCalledWith({ label: null });
+    expect(onAendern).toHaveBeenCalledWith({ label: null }, expect.anything());
   });
 
   it('holt eine getippte Bezeichnung beim Abbau nach', () => {
     const { onAendern, unmount } = renderInspector();
     fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Zug 4' } });
     unmount();
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 4' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 4' }, expect.anything());
   });
 
   // „Bezeichnung" zeigt nach einer fremden Änderung nicht den alten Wortlaut und schreibt ihn beim
@@ -326,7 +384,10 @@ describe('FreiesZeichenInspector — Zeichen tauschen', () => {
     const wahl = screen.getByRole('dialog', { name: 'Zeichen tauschen' });
     await user.type(within(wahl).getByRole('combobox', { name: 'Zeichen suchen' }), 'lf{Enter}');
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith({ zeichen_spec: katalogSpec('lf'), label: 'Wagen 1' });
+    expect(onAendern).toHaveBeenCalledWith(
+      { zeichen_spec: katalogSpec('lf'), label: 'Wagen 1' },
+      expect.anything(),
+    );
     expect(screen.queryByRole('dialog', { name: 'Zeichen tauschen' })).toBeNull();
   });
 
@@ -483,7 +544,7 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     fireEvent.change(feld, { target: { value: 'Zug 2' } });
     fireEvent.blur(feld);
     expect(onAendern).toHaveBeenCalledTimes(1);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Zug 2' }, expect.anything());
   });
 
   it('eine Umbenennung lässt auch eine unlesbare Spec aus einer neueren Bibliothek stehen', () => {
@@ -496,7 +557,7 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' }, expect.anything());
   });
 
   it('nennt bei einem vereinfacht dargestellten Altzeichen die Alt-Kennung', () => {
@@ -566,7 +627,7 @@ describe('FreiesZeichenInspector — Altzeichen (LFH-836)', () => {
     const feld = screen.getByLabelText('Bezeichnung');
     fireEvent.change(feld, { target: { value: 'Neu' } });
     fireEvent.blur(feld);
-    expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' });
+    expect(onAendern).toHaveBeenCalledWith({ label: 'Neu' }, expect.anything());
   });
 
   it('zeigt keinen Hinweis bei einem vollständig dargestellten Zeichen', () => {

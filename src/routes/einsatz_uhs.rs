@@ -239,6 +239,9 @@ pub struct PatchBody {
     /// Stimmt er nicht mehr → 409 statt stillem Overwrite. Fehlt er (Overwrite aus dem
     /// Konfliktdialog), wird bewusst blind geschrieben.
     pub basis_geaendert_at: Option<String>,
+    /// Altwert des Orts (LLH-2745, Feld-CAS): der Kartenweg vergleicht nur die Koordinate.
+    #[serde(default)]
+    pub erwartet: Option<super::OrtErwartet>,
 }
 
 /// PATCH /api/incidents/{id}/uhs/{uid} — Stammfelder. KEIN ETB-Eintrag.
@@ -260,6 +263,12 @@ pub async fn aktualisieren(
         }
     }
     let quali_soll = quali_soll::form_tri(body.quali_soll)?;
+    let erwartet = body.erwartet.unwrap_or_default();
+    let ort = super::ort_altwerte(
+        (erwartet.lat, erwartet.lon),
+        (body.lat.is_some(), body.lon.is_some()),
+        ("lat", "lon"),
+    )?;
     let vorher = uhs_repo::laden(&state.pool, einsatz_id, uhs_id).await?; // 404 falls fremd
     if vorher.storniert_at.is_some() {
         return Err(AppError::Conflict(
@@ -295,6 +304,7 @@ pub async fn aktualisieren(
         uhs_id,
         ctx.benutzer.id,
         body.basis_geaendert_at.as_deref(),
+        &ort,
         PatchDaten {
             bezeichnung: bezeichnung.as_deref(),
             abschnitt_id: body.abschnitt_id,
