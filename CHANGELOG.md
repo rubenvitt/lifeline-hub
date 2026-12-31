@@ -1,3 +1,21 @@
+## [1.0.0-alpha.279](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.278...v1.0.0-alpha.279) (2026-12-31)
+
+### Wichtige Änderungen
+
+- **Datenmodell erweitert:** Aufträge haben jetzt eine eigene Erledigungsfrist. Dafür enthält dieses Release eine Datenbankmigration. Vor dem Update sollte eine Datensicherung des Einsatzbestands erstellt werden.
+
+### Aufträge und Befehle
+
+- **Erledigungsfrist:** Neben der Quittierfrist kann ein Auftrag eine Frist für die Erledigung erhalten.
+- **Überfällige Aufträge:** Ist die Erledigungsfrist abgelaufen und der Auftrag weder vollzogen noch abgenommen, gilt er als überfällig. Auftraggeber und Empfänger, die noch nicht erledigt haben, werden erinnert.
+- **Rücknahme von Quittung, Vollzug und Abnahme:** Eine versehentliche Quittung, eine Vollzugsmeldung oder eine Abnahme lässt sich zurücknehmen. Die jeweils passende Frist wird dadurch wieder geöffnet.
+- **Grenzen der Rücknahme:** Bei einem aufgehobenen Auftrag ist keine Rücknahme möglich. Das gilt auch für Zeilen, die bereits über die Helfer-App beantwortet wurden.
+- **Fristen nachträglich anpassen:** Quittierfrist und Erledigungsfrist lassen sich nach der ersten Quittung bis zum Vollzug noch ändern.
+
+### Einsatztagebuch
+
+- **Nachvollziehbare Rücknahmen:** Jede Rücknahme einer Quittung, eines Vollzugs oder einer Abnahme wird als Vermerk im Einsatztagebuch festgehalten.
+
 ## [1.0.0-alpha.278](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.277...v1.0.0-alpha.278) (2026-12-31)
 
 ### Kräfte und Mittel
