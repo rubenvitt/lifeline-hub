@@ -471,7 +471,7 @@ export default function KartenZeichnen({
       zeichen={ausgewaehltesZeichen}
       darfSchreiben={darfSchreiben}
       onSchliessen={() => k.setAuswahl(null)}
-      onAendern={(spec) => k.zeichenAendern(ausgewaehltesZeichen.id, spec)}
+      onAendern={(spec, gesehen) => k.zeichenAendern(ausgewaehltesZeichen.id, spec, gesehen)}
       onLoeschen={() => k.zeichenLoeschen(ausgewaehltesZeichen.id)}
       ansichten={[]}
       onVerschieben={() => {}}
@@ -483,7 +483,7 @@ export default function KartenZeichnen({
       typen={PLANUNG_ZONEN_TYPEN}
       darfSchreiben={darfSchreiben}
       onSchliessen={() => k.setZoneAuswahl(null)}
-      onAendern={(patch) => k.zoneAendern(ausgewaehlteZone.id, patch)}
+      onAendern={(patch, gesehen) => k.zoneAendern(ausgewaehlteZone.id, patch, gesehen)}
       onMatrixOeffnen={() => {}}
       onLoeschen={() => k.zoneLoeschen(ausgewaehlteZone.id)}
       onPunkteBearbeiten={() => k.onPunkteBearbeiten(ausgewaehlteZone)}

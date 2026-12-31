@@ -874,7 +874,9 @@ describe('LagekartePage', () => {
     renderSeite();
     await user.click(await screen.findByRole('button', { name: 'Platzieren' }));
     await user.click(await screen.findByText('karte-klick'));
-    await waitFor(() => expect(patchBody).toEqual({ lat: 50.1, lon: 8.6 }));
+    await waitFor(() =>
+      expect(patchBody).toEqual({ lat: 50.1, lon: 8.6, erwartet: { lat: null, lon: null } }),
+    );
   });
 
   it('verschiebt den Einsatzort: Verschieben → Karten-Klick → Teil-PATCH nur mit der Koordinate', async () => {
@@ -1038,7 +1040,9 @@ describe('LagekartePage', () => {
     expect(screen.queryByRole('link', { name: /Im Fachmodul öffnen/ })).not.toBeInTheDocument();
     // Platzier-Modus intakt: der nächste Karten-Klick verortet weiterhin.
     await user.click(screen.getByText('karte-klick'));
-    await waitFor(() => expect(patchBody).toEqual({ lat: 50.1, lon: 8.6 }));
+    await waitFor(() =>
+      expect(patchBody).toEqual({ lat: 50.1, lon: 8.6, erwartet: { lat: null, lon: null } }),
+    );
   });
 
   it('rendert verortete Lagemeldungen als Marker; Klick öffnet Inspector mit Backlink zur Quell-Meldung', async () => {

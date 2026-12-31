@@ -128,6 +128,14 @@ Handler (`JsonBody`, LFH-1074).
   `PUT …/units/{eid}/vehicles/{ef_id}`, `expected` mit den vier Ortsspalten an
   `POST …/material/{em_id}/split`. Fehlt es, wird nicht verglichen; steht es an `…/crew`, muss das
   Fahrzeug zur gesehenen Einheit gehören (sonst 422 wie `…/placement`).
+- **Feld-CAS an den Kartenwegen** (LLH-2745), gleiche Form: die Zone (`PATCH …/zones/{zid}`,
+  `lage_zone::zonen_altwerte`; Geometrie als ganzer Text, der Kreis nur ganz aus Mitte und Radius,
+  sonst 422), das freie Zeichen (`zeichen_spec`, `label`, `ansicht_id`), Zonen und Zeichen von
+  Planung und Skizze (`expected` mit den englischen Feldnamen, `zeichnung::pruefe_altwerte_tx`) und
+  der Ort von UHS, Schaden, BR (`erwartet.lat/lon`), Tier (`antreff_lat/lon`) und Sammelstelle
+  (`sammelstelle_lat/lon`), immer nur als Paar (`routes::ort_altwerte`). An Schaden, Tier, UHS und
+  BR bleibt der Zeilenvergleich `basis_geaendert_at` der Formulare daneben bestehen; der Ort
+  vergleicht nur sich selbst. Ohne `erwartet` wie vorher, kein Eintrag in `einsatz_feld_vermerk`.
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und

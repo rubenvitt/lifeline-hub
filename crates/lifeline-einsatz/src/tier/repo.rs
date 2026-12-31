@@ -233,6 +233,7 @@ pub async fn aktualisiere(
     tier_id: i64,
     geaendert_von: i64,
     erwartet_geaendert_at: Option<&str>,
+    ort: &crate::feld_cas::ExpectedValues<'_>,
     daten: PatchDaten<'_>,
 ) -> Result<TierAnzeige, AppError> {
     // ALLE Spalten nutzen ein Flag/Wert-Paar (`CASE WHEN ?n IS NULL THEN spalte ELSE ?n+1
@@ -268,6 +269,8 @@ pub async fn aktualisiere(
     if erwartet_geaendert_at.is_some() {
         sql.push_str(" AND geaendert_at = ?30");
     }
+    // Feld-CAS des Fundorts (LLH-2745) ab ?31, neben dem Zeilenvergleich des Formulars.
+    sql.push_str(&ort.sql_suffix(31));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(daten.rasse_beschreibung.map(|_| 1_i64))
         .bind(daten.rasse_beschreibung.and_then(|v| v))
@@ -298,11 +301,24 @@ pub async fn aktualisiere(
         .bind(daten.antreff_lat.and_then(|v| v))
         .bind(daten.antreff_lon.map(|_| 1_i64))
         .bind(daten.antreff_lon.and_then(|v| v));
-    if let Some(stand) = erwartet_geaendert_at {
-        q = q.bind(stand);
+    // ?30 ist der optionale Stand; mit Ortsvergleich bindet er auch ohne Guard, damit ?31… ihren
+    // Platz behalten (ohne beides gibt es keinen ?30).
+    if erwartet_geaendert_at.is_some() || !ort.is_empty() {
+        q = q.bind(erwartet_geaendert_at);
     }
-    let betroffen = q.execute(pool).await?.rows_affected();
+    let betroffen = ort.bind_all(q).execute(pool).await?.rows_affected();
     if betroffen == 0 {
+        // Ein überholter Fundort (LLH-2745) ist `Veraltet`, gleich ob auch ein Stand mitkam.
+        if !ort.is_empty() {
+            return Err(crate::feld_cas::ohne_treffer(
+                pool,
+                "einsatz_tier",
+                einsatz_id,
+                tier_id,
+                ort,
+            )
+            .await);
+        }
         // Mit Guard: existiert die Zeile → veralteter Stand (409), sonst fehlt sie (404).
         if erwartet_geaendert_at.is_some() {
             let existiert: Option<i64> =
@@ -642,6 +658,7 @@ mod tests {
             t.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 halter_person_id: Some(None),
                 halter_kontakt: Some(Some("Frau Müller, 0170-123")),
@@ -726,6 +743,7 @@ mod tests {
             t.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("Weide")),
                 ..PatchDaten::default()
@@ -745,6 +763,7 @@ mod tests {
             t.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 antreff_lat: Some(Some(51.5)),
                 antreff_lon: Some(Some(8.75)),
@@ -769,6 +788,7 @@ mod tests {
             t.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 antreff_lat: Some(None),
                 antreff_lon: Some(None),
@@ -855,6 +875,7 @@ mod tests {
             t.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("A")),
                 ..PatchDaten::default()
@@ -870,6 +891,7 @@ mod tests {
             t.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("B")),
                 ..PatchDaten::default()
@@ -895,6 +917,7 @@ mod tests {
             t.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("C")),
                 ..PatchDaten::default()
@@ -914,6 +937,7 @@ mod tests {
             999_999,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("D")),
                 ..PatchDaten::default()

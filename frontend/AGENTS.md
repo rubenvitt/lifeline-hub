@@ -641,7 +641,13 @@ Ansicht“; schreibt LFH-19 und LFH-979 fort)
    jüngste im Paneelkopf (`PaneelVermerk`). **Wege ohne offenes Feld** (Platzieren, Fläche, Zeichen
    wählen, Umhängen per Ziehen, Skizze; LLH-1945) schicken den Stand zu Beginn der Handlung als
    `erwartet` und zeigen beim 409 denselben Dialog; „Übernehmen“ schreibt ohne Altwert,
-   „Verwerfen“ und Escape lassen die Handlung verfallen. Ohne Altwert bleiben Knöpfe und Dialoge,
+   „Verwerfen“ und Escape lassen die Handlung verfallen. Seit LLH-2745 gilt das an der Karte für
+   jede Punktart (UHS, Schaden, Tier, BR, Betroffene, Sammelstelle; Quellen in
+   `pages/lagekarte/lageStand.ts`), für „Verortung löschen“ und für Flächen und freie Zeichen samt
+   Planung und Skizze (`zonenKonflikt.ts`, Altwert über die `ZeichnungsAblage`, `zoneLaden`).
+   Zonen- und Zeichen-Inspector schicken, was ihr Entwurf zeigt (die Bezeichnung beim ersten
+   Tastendruck); „Verwerfen“ setzt ihn auf den frischen Stand, Escape lässt die Eingabe stehen,
+   in der Punkt- und Kreisbearbeitung den Modus samt Änderung. Ohne Altwert bleiben Knöpfe und Dialoge,
    die einen festen oder errechneten Wert setzen (Status, Lagezustand, „Kapazität übernehmen“).
    Ausnahme ist der **Fahrzeugstatus** (`kraefte/useFahrzeugStatusWechsel.ts`: Liste, Tableau, Einheit):
    Er schickt den Status beim Öffnen des Menüs (`StatusWahl`, `onWaehlen(wert, beimOeffnen)`), bei
