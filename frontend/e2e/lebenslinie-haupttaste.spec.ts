@@ -30,10 +30,9 @@ test.beforeAll(async ({ browser }) => {
 
 const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 
-/** Seiten, deren Taste allein, hinter und zwischen anderen Tasten und im Reiter statt im Kopf steht. */
+/** Seiten, deren Taste allein, hinter und zwischen anderen Tasten steht. */
 const HAUPT = [
   ['Einsatzabschnitte', 'Abschnitt anlegen'],
-  ['Aufträge', 'Auftrag erteilen'],
   ['Fahrzeuge', 'Fahrzeuge disponieren'],
   ['Betroffene', 'Betroffene erfassen'],
   ['Schäden', 'Schaden erfassen'],
@@ -105,6 +104,8 @@ const OHNE_TASTE = [
   'Überblick',
   'Einsatztagebuch',
   'Einsatzdaten',
+  // Die neue Seite liest nur; mit dem Erteilen kommt „Auftrag erteilen“ wieder in beide Listen.
+  'Aufträge',
   'Kräfte',
   'Lagebild',
   'Lagekarte',

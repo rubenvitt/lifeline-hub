@@ -47,8 +47,8 @@ const LISTEN: readonly Liste[] = [
   { seite: 'Überblick', eintrag: 'main li:has([data-lfh="startliste-punkt"])', hoechstens: 315 },
   { seite: 'Einsatztagebuch', eintrag: '[data-lfh-eintrag="zeitachse"]', beginntUnten: true },
   { seite: 'Einsatzabschnitte', eintrag: '[role="treeitem"]' },
-  { seite: 'Aufträge', eintrag: 'main article' },
-  { seite: 'Aufträge', eintrag: 'main article', ansicht: '?reiter=befehle' },
+  { seite: 'Aufträge', eintrag: '.ll-zeilen-zeile' },
+  { seite: 'Aufträge', eintrag: '.ll-zeilen-zeile', ansicht: '?reiter=befehle' },
   { seite: 'Dokumente', eintrag: KARTE },
   // Die Tafel listet Abschnitte; jeder nennt Einheiten und Stärke und klappt auf.
   { seite: 'Kräfte', eintrag: '.ll-tafel-kopf' },

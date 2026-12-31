@@ -194,9 +194,9 @@ for (const fall of FAELLE) {
     });
 
     test('ein altes Fenster liegt ganz über Kopf und Bereichen', async ({ page }) => {
-      await open(page, 'auftraege', fall);
-      await page.getByRole('button', { name: 'Auftrag erteilen' }).first().click();
-      const fenster = await dialogSteht(page, 'Auftrag erteilen');
+      await open(page, 'einsatzabschnitte', fall);
+      await page.getByRole('button', { name: 'Abschnitt anlegen' }).first().click();
+      const fenster = await dialogSteht(page, 'Abschnitt anlegen');
       const kasten = await box(fenster);
       expect(kasten.x).toBeGreaterThanOrEqual(0);
       expect(kasten.rechts).toBeLessThanOrEqual(fall.width + 0.5);
@@ -818,7 +818,7 @@ for (const fall of [...FAELLE, TABLETS_NIEDRIG[0]])
     page,
   }) => {
     await stelleAlarme(page, einsatzId, () => [1, 2, 3, 4]);
-    await open(page, 'auftraege', fall);
+    await open(page, 'einsatzabschnitte', fall);
     await zeichen(page).click();
     const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
     await expect(platz).toBeFocused();
@@ -837,7 +837,7 @@ test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten
   page,
 }) => {
   await stelleAlarme(page, einsatzId, () => [1, 2]);
-  await open(page, 'auftraege', TABLETS_NIEDRIG[0]);
+  await open(page, 'einsatzabschnitte', TABLETS_NIEDRIG[0]);
   const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
   const erster = platz.getByRole('listitem').first();
   const checkErster = async (tasten: string[]) => {
