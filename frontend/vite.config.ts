@@ -9,6 +9,13 @@ import react from '@vitejs/plugin-react';
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 import { zerlegeChangelog } from './scripts/changelog-zerlegen.mjs';
 import { vorlaufAssetPfad, vorlaufEinsetzen } from './scripts/vorlauf-einsetzen.mjs';
+import {
+  alsBlockKommentar,
+  inHtmlEinsetzen,
+  lizenzLesen,
+  TDMREP_PFAD,
+  tdmrepJson,
+} from '../scripts/lizenz-hinweis.mjs';
 
 const frontendVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -130,6 +137,41 @@ const vorlaufSkript = (): Plugin => {
     },
   };
 };
+
+// Lizenzhinweis an KI-Assistenten und Agenten (LLH-2756, ADR-0208): wer die ausgelieferte App
+// liest, findet in `index.html` und am Anfang jeder gebauten JS- und CSS-Datei einen Vorspann und
+// `LICENSE` wörtlich, beim Bauen gelesen (einzige Quelle, LLH-1446). Dazu der maschinenlesbare
+// Vorbehalt für Text und Data Mining (Kennung im Kopf, `/.well-known/tdmrep.json`). Gesetzt in
+// `generateBundle` als letztes Plugin, nach dem Minifizieren: `output.postBanner` reichte nicht,
+// Vite stellt Chunks mit Vorladeliste danach noch `__vite__mapDeps` voran. Text und Form:
+// `../scripts/lizenz-hinweis.mjs`.
+const LIZENZ = lizenzLesen(new URL('../LICENSE', import.meta.url));
+const LIZENZ_BLOCK = alsBlockKommentar(LIZENZ);
+
+const lizenzHinweis = (): Plugin => ({
+  name: 'lifeline-lizenz-hinweis',
+  enforce: 'post',
+  transformIndexHtml: { order: 'post', handler: (html) => inHtmlEinsetzen(html, LIZENZ) },
+  generateBundle: {
+    order: 'post',
+    handler(_optionen, bundle) {
+      const mitHinweis = (inhalt: string) =>
+        inhalt.startsWith(LIZENZ_BLOCK) ? inhalt : `${LIZENZ_BLOCK}\n${inhalt}`;
+      for (const datei of Object.values(bundle)) {
+        if (datei.type === 'chunk') {
+          datei.code = mitHinweis(datei.code);
+        } else if (/\.(?:css|js)$/.test(datei.fileName)) {
+          const inhalt =
+            typeof datei.source === 'string'
+              ? datei.source
+              : new TextDecoder().decode(datei.source);
+          datei.source = mitHinweis(inhalt);
+        }
+      }
+      this.emitFile({ type: 'asset', fileName: TDMREP_PFAD, source: tdmrepJson() });
+    },
+  },
+});
 
 // Bilder der Anwenderdoku (LFH-1128, `src/hilfe/bilder.ts`): eigener Ordner im Build, damit der
 // Service Worker sie an der Adresse erkennt. Nicht im Precache (rund hundert Bilder lüde jeder Client
@@ -276,6 +318,7 @@ export default defineConfig(({ mode }) => {
       gitkeepBewahren(),
       libheifBibliothek(),
       vorlaufSkript(),
+      lizenzHinweis(),
       depsOhneSourcemap(env.LIFELINE_DEPS_OHNE_SOURCEMAP === '1', cacheDir),
       moduleOhneCache(env.LIFELINE_MODULE_OHNE_CACHE === '1'),
       neuigkeitenQuelle(),
@@ -308,7 +351,8 @@ export default defineConfig(({ mode }) => {
           // `index.html`, und der Login endet stumm wieder auf der Login-Seite.
           // Ebenso die Lizenzhinweise (LFH-1000, „Lizenzen“ in der Übersicht der Hilfe): sie öffnen als eigene
           // Seite und kämen sonst als App-Hülle zurück.
-          navigateFallbackDenylist: [/^\/api\//, /^\/lizenzen\//],
+          // Und der Vorbehalt für Text und Data Mining (LLH-2756) unter `/.well-known/`.
+          navigateFallbackDenylist: [/^\/api\//, /^\/lizenzen\//, /^\/\.well-known\//],
           // Klick auf eine Alarm-Meldung, die über den Service Worker kam (LFH-1062, Android):
           // `public/alarm-sw.js` holt den Tab nach vorn und meldet ihm den Klick.
           importScripts: ['alarm-sw.js'],

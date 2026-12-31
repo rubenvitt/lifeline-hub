@@ -1,0 +1,10 @@
+export declare const VORSPANN: string;
+export declare const TRENNER: string;
+export declare function lizenzLesen(pfad: string | URL): string;
+export declare function hinweisText(lizenz: string): string;
+export declare function alsHtmlKommentar(lizenz: string): string;
+export declare function alsBlockKommentar(lizenz: string): string;
+export declare const TDM_META: string;
+export declare const TDMREP_PFAD: string;
+export declare function tdmrepJson(): string;
+export declare function inHtmlEinsetzen(html: string, lizenz: string): string;
