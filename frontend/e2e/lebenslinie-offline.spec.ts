@@ -252,6 +252,120 @@ for (const u of [
     await expect(await openTrupp(app)).toContainText('Lage unverändert');
   });
 
+for (const u of [
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+  { breite: 390, hand: 'hand', licht: 'tag' },
+] satisfies Umstaende[])
+  test(`„Eintragen“ ohne Netz: Beiseitegelegtes ist nach dem Neuladen da, Eintrag und Berichtigung sind vorgemerkt: ${u.breite}`, async ({
+    page,
+  }) => {
+    const teile = (p: Page) => ({
+      text: p.getByRole('textbox', { name: 'Text', exact: true }),
+      von: p.getByRole('combobox', { name: 'Von', exact: true }),
+      quittung: p.getByRole('status', { name: 'Quittung' }),
+      senden: p.locator('.ll-rahmen-unten .ll-taste').filter({ hasText: /^Eintragen/ }),
+      taste: (name: string) => p.getByRole('button', { name, exact: true }),
+    });
+    const openFelder = async (p: Page) => {
+      const knopf = p.locator('[data-ll-oeffnet="eintragen"]');
+      // Kurz nach dem letzten Druck nimmt auch dieser Knopf keinen an.
+      await expect(async () => {
+        if (u.breite < 1366 && (await knopf.getAttribute('aria-expanded')) === 'false')
+          await knopf.click();
+        await expect(teile(p).text).toBeVisible({ timeout: 100 });
+      }).toPass({ intervals: [150] });
+    };
+    const layAside = async (p: Page) => {
+      const { taste, text } = teile(p);
+      if (!(await taste('Neuer Eintrag').isVisible())) await taste('Dazu').click();
+      await taste('Neuer Eintrag').click();
+      await expect(text).toHaveValue('');
+    };
+    /** Auf dem Gerät vorgemerkt, für den Server noch nicht da. */
+    const readVorgemerkt = async (p: Page) =>
+      (
+        JSON.parse((await readDb(p, 'lifeline-offline', 'ausstehend')) ?? '[]') as {
+          eintrag: { inhalt: string; berichtigt_eintrag_id?: number };
+        }[]
+      ).map(({ eintrag }) => [eintrag.inhalt, eintrag.berichtigt_eintrag_id ?? null]);
+    interface Eintrag {
+      id: number;
+      inhalt: string;
+      typ: string;
+      berichtigt_eintrag_id: number | null;
+    }
+    const readEtb = async () => (await (await admin.request.get(api('etb'))).json()) as Eintrag[];
+
+    // Mit Netz begonnen: ein eigener Eintrag, seine Berichtigung und ein dritter liegen beiseite.
+    await ladeInUmstaenden(page, kraefte(), u);
+    await openFelder(page);
+    const vorher = teile(page);
+    await vorher.von.fill('EA Nord');
+    await page.getByRole('combobox', { name: 'An', exact: true }).fill('ELW 1');
+    await vorher.text.fill('Pegel 3,50 m');
+    await vorher.senden.click();
+    await vorher.taste('Berichtigen').click();
+    await vorher.text.fill('Pegel 3,60 m');
+    await layAside(page);
+    await vorher.text.fill('Straße gesperrt');
+    await layAside(page);
+    const eigener = (await readEtb()).find((e) => e.inhalt === 'Pegel 3,50 m')!.id;
+
+    const app = await startOhneNetz(page, u);
+    const { text, von, quittung, senden, taste } = teile(app);
+    await openFelder(app);
+    await taste('2 beiseite').click();
+    await app
+      .getByRole('list', { name: 'Beiseite' })
+      .getByRole('button', { name: /Pegel 3,60 m.* Zurückholen/ })
+      .click();
+    await expect(text).toHaveValue('Pegel 3,60 m');
+    await senden.click();
+    await expect(quittung).toHaveText('Vorgemerkt, noch nicht gesendet');
+    // Ohne Nummer gibt es nichts zu berichtigen.
+    await expect(taste('Berichtigen')).toHaveCount(0);
+    // Am Handy geht das Blatt nach dem Eintragen zu, am Rechner bleiben die Felder stehen.
+    if (u.breite < 1366) {
+      await expect(text).toHaveCount(0);
+      await openFelder(app);
+    }
+    await von.fill('EA Nord');
+    await app.getByRole('combobox', { name: 'An', exact: true }).fill('ELW 1');
+    await text.fill('Damm hält');
+    // Kurz nach dem ersten Druck nimmt die Taste keinen zweiten an.
+    await expect(async () => {
+      await senden.click();
+      expect(
+        await text.evaluateAll((el) => el.map((t) => (t as HTMLTextAreaElement).value)),
+      ).not.toContain('Damm hält');
+    }).toPass({ intervals: [150] });
+    const erwartet = [
+      ['Pegel 3,60 m', eigener],
+      ['Damm hält', null],
+    ];
+    await expect.poll(() => readVorgemerkt(app)).toEqual(erwartet);
+
+    // Noch ein Neuladen in der Funkstille: Vorgemerktes und Beiseitegelegtes bleiben.
+    await app.reload();
+    await openFelder(app);
+    await expect(taste('1 beiseite')).toBeVisible();
+    expect(await readVorgemerkt(app)).toEqual(erwartet);
+    const vomServer = (await readEtb()).map((e) => e.inhalt);
+    expect(vomServer).not.toContain('Pegel 3,60 m');
+
+    await app.context().setOffline(false);
+    await expect.poll(() => readVorgemerkt(app), { timeout: 60_000 }).toEqual([]);
+    const neu = (await readEtb()).filter((e) => e.id !== eigener);
+    expect(neu.filter((e) => ['Pegel 3,60 m', 'Damm hält'].includes(e.inhalt))).toHaveLength(2);
+    expect(neu.find((e) => e.inhalt === 'Pegel 3,60 m')).toMatchObject({
+      typ: 'berichtigung',
+      berichtigt_eintrag_id: eigener,
+    });
+    expect(neu.map((e) => e.inhalt)).not.toContain('Straße gesperrt');
+    await taste('1 beiseite').click();
+    await expect(text).toHaveValue('Straße gesperrt');
+  });
+
 const MAUS = { breite: 1440, hand: 'maus', licht: 'tag' } satisfies Umstaende;
 
 test('Geht das Netz bei offenem Formular weg, bleibt seine Taste über der Zeitlinie', async ({

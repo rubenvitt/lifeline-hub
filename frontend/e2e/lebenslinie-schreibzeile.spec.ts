@@ -41,6 +41,11 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • die Liste „beiseite“ fehlt im flachen Fenster in `SchreibDazu.css` → „mehrere beiseite“ (liegt auf dem Text)
 //  • `.ll-quittung` am Handy mit ganzem Abstand → „Handy“ (drei Zeilen neben „Berichtigen“)
 //  • „Neuer Eintrag“ schließt den Entwurf, statt ihn beiseitezulegen → „von der Quittung aus berichtigt“
+//  • `.ll-schreibfeld-nah` ohne `min-height` → „„Dazu“ geht auf: Rechner“ (liegt auf der Zeitlinie)
+//  • … mit, aber ohne `pointer-events` → derselbe (die Zeitlinie nimmt keinen Druck an)
+//  • „Dazu“ ohne `max-height` → „niedriger Rechner: „Dazu“ mit Textbausteinen“ (unter dem Kopf)
+//  • `order: 1` an der Liste der Textbausteine → „nur mit der Tastatur“ (Tab springt zurück)
+//  • die Dateien gehen hoch, der Eintrag aber ohne ihre Nummern → „Meldeweg, Datei und Veranlassung“
 
 interface Fall {
   name: string;
@@ -683,6 +688,19 @@ for (const { tastatur, ...fall } of [
     await expect(quittung(page)).toHaveText('');
   });
 
+/** Stellen quer über die Fläche, die sie nicht selbst sind: Dort liegt etwas darauf. */
+const readVerdeckt = (flaeche: Locator) =>
+  flaeche.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return Array.from({ length: 40 }, (_, i) =>
+      Math.round(left + ((i + 0.5) / 40) * (right - left)),
+    )
+      .filter((x) =>
+        [top + 3, bottom - 3].some((y) => !el.contains(document.elementFromPoint(x, y))),
+      )
+      .map((x) => `x ${x}`);
+  });
+
 for (const fall of [
   RECHNER,
   { ...RECHNER, name: 'Rechner, Hand', width: 1366, height: 768, dichte: 'komfortabel' },
@@ -707,6 +725,9 @@ for (const fall of [
     const felder = page.getByRole('group', { name: 'Dazu', exact: true });
     const meldeweg = page.getByRole('combobox', { name: 'Meldeweg' });
     const eingang = page.getByRole('checkbox', { name: 'Meldungseingang' });
+    const linie = page.getByRole('region', { name: 'Zeitlinie' });
+    if (fall === RECHNER) await expect(linie).toBeVisible();
+    const hasLinie = fall.form === 'zeile' && (await linie.isVisible());
     await dazu.click();
     await expect(meldeweg).toBeFocused();
     await expect(eingang).toBeVisible();
@@ -721,6 +742,7 @@ for (const fall of [
       // Rollt das Blatt, ist es zu erreichen; nichts liegt darüber.
       await ziel.click({ trial: true });
     }
+    if (hasLinie) expect.soft(await readVerdeckt(linie), 'Zeitlinie verdeckt').toEqual([]);
     await von(page).fill('EA Nord');
     await text(page).fill('Eins\nZwei\nDrei');
     await meldeweg.selectOption('funk');
@@ -751,8 +773,11 @@ for (const fall of [
     expect(await readRand()).toEqual(rand);
 
     // Zugeklappt steht nur das Gesetzte da, und es geht mit.
-    await dazu.click();
-    await expect(eingang).toHaveCount(0);
+    // Auch „Dazu“ nimmt kurz nach dem ersten Druck keinen zweiten an.
+    await expect(async () => {
+      if ((await dazu.getAttribute('aria-expanded')) === 'true') await dazu.click();
+      await expect(eingang).toHaveCount(0, { timeout: 100 });
+    }).toPass({ intervals: [150] });
     await expect(meldeweg).toHaveValue('funk');
     await expectGanzImBild(senden(page));
     const anfrage = page.waitForRequest(
@@ -958,10 +983,21 @@ for (const fall of [
     const liste = page.getByRole('list', { name: 'Beiseite' });
     const zeilen = liste.getByRole('listitem');
     await expect(zeilen).toHaveText([
-      /^\d{4}Pumpe 2 läuft/,
-      /^\d{4}Keller Hauptstraße/,
-      /^\d{4}Straße nach Weiler/,
+      /^\d{4} Pumpe 2 läuft Zurückholen/,
+      /^\d{4} Keller Hauptstraße.* Zurückholen/,
+      /^\d{4} Straße nach Weiler.* Zurückholen/,
     ]);
+    // Zurückholen ist die Taste der Zeile, „Verwerfen“ steht leiser daneben.
+    const isGerahmt = (ziel: Locator) =>
+      ziel.evaluate((el) => getComputedStyle(el).borderTopColor !== 'rgba(0, 0, 0, 0)');
+    const holen = zeilen.nth(1).getByRole('button', { name: /Zurückholen$/ });
+    const weg = zeilen.nth(1).getByRole('button', { name: 'Verwerfen' });
+    expect.soft([await isGerahmt(holen), await isGerahmt(weg)]).toEqual([true, false]);
+    expect.soft((await box(holen)).width).toBeGreaterThan((await box(weg)).width);
+    if (fall.form === 'zeile')
+      expect
+        .soft(await readVerdeckt(page.getByRole('region', { name: 'Zeitlinie' })), 'Zeitlinie')
+        .toEqual([]);
     expect((await box(liste)).y).toBeGreaterThanOrEqual(
       fall.form === 'zeile' ? 0 : (await box(text(page))).unten - SUBPIXEL,
     );
@@ -1010,9 +1046,12 @@ for (const fall of [
     const fehlt = page.getByText('Nach dem Neuladen fehlt: Pegel.jpg');
     await expect(fehlt).toBeVisible();
     await senden(page).click();
-    await expect(page.getByRole('alert')).toHaveText('Nicht eingetragen: Pegel.jpg fehlt');
+    const halt = page.getByRole('alert');
+    await expect(halt).toHaveText('Nicht eingetragen: Pegel.jpg fehlt');
+    // Ein Satz an derselben Stelle, nicht zwei übereinander.
+    await expect(page.getByText(/Pegel\.jpg/)).toHaveCount(1);
     await expect(wahl).toBeFocused();
-    await expectGanzImBild(fehlt);
+    await expectGanzImBild(halt);
     const weg = page.getByRole('button', { name: 'Weglassen' });
     for (const ziel of [wahl, weg]) {
       expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
@@ -1020,11 +1059,142 @@ for (const fall of [
     }
     expect(await readEintraege(page, inhalt)).toBe(0);
     await choose();
-    await expect(fehlt).toHaveCount(0);
+    await expect(halt).toHaveCount(0);
     await pressErneut(page);
     await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
     expect(await readDateinamen(page, inhalt)).toEqual(['Pegel.jpg']);
   });
+
+for (const fall of [
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+] satisfies Fall[])
+  test(`Meldeweg, Datei und Veranlassung stehen danach am Eintrag im ETB: ${fall.name}`, async ({
+    page,
+  }) => {
+    const inhalt = `Damm mit allem ${fall.width}${fall.dichte}`;
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await text(page).fill(inhalt);
+    await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Meldeweg' }).selectOption('funk');
+    await page.getByRole('textbox', { name: 'Veranlassung' }).fill('EA Nord sichert den Damm');
+    const auswahl = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Datei wählen' }).click();
+    await (await auswahl).setFiles([jpg('Damm.jpg')]);
+    await expect(page.getByRole('list', { name: 'Dateien' })).toContainText('Damm.jpg');
+    await expectGanzImBild(senden(page));
+    await senden(page).click();
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+    const r = await page.request.get(`/api/incidents/${einsatzId}/etb`);
+    const eintraege = (await r.json()) as { inhalt: string }[];
+    expect(eintraege.filter((e) => e.inhalt === inhalt)).toEqual([
+      expect.objectContaining({
+        von: 'EA Nord',
+        meldeweg: 'funk',
+        veranlassung: 'EA Nord sichert den Damm',
+        anhaenge: [expect.objectContaining({ dateiname: 'Damm.jpg' })],
+      }),
+    ]);
+  });
+
+test('nur mit der Tastatur: Zeit, Art, Von, An, Weg, Text, und in „Dazu“ von oben nach unten', async ({
+  page,
+}) => {
+  await anmeldenAls(page, ohneRufname.benutzername, ohneRufname.passwort, { startseite: false });
+  await open(page, 'einsatzdaten', RECHNER);
+  const { keyboard } = page;
+  const feld = (name: string) =>
+    page
+      .getByRole('combobox', { name, exact: true })
+      .or(page.getByRole('textbox', { name, exact: true }));
+  const dazu = page.getByRole('button', { name: 'Dazu', exact: true });
+  await text(page).focus();
+  await keyboard.type('Pegel steigt nur mit Tasten');
+  await keyboard.press('Tab');
+  await expect(dazu).toBeFocused();
+  await keyboard.press('Enter');
+  await expect(feld('Meldeweg')).toBeFocused();
+  await keyboard.press('F');
+  await expect(feld('Meldeweg')).toHaveValue('funk');
+
+  // Mit offener Liste der Textbausteine: Was als Nächstes kommt, steht auch darunter oder rechts.
+  const felder = page.getByRole('group', { name: 'Dazu', exact: true });
+  await felder.getByRole('button', { name: 'Textbaustein' }).focus();
+  await keyboard.press('Enter');
+  const liste = page.getByRole('group', { name: 'Textbausteine' });
+  await expect(liste.getByRole('button').first()).toBeVisible();
+  await keyboard.press('Tab');
+  await expect(liste.getByRole('button').first()).toBeFocused();
+  await feld('Meldeweg').focus();
+  // In der Liste zählt sie selbst als Stopp: Ihre Zeilen rollen mit dem Fokus.
+  const readFokus = () =>
+    felder.evaluate((el) => {
+      const fokus = document.activeElement!;
+      if (!el.contains(fokus)) return null;
+      const ziel = fokus.closest('.ll-schreibliste') ?? fokus;
+      const { left, top, bottom } = ziel.getBoundingClientRect();
+      return { name: (ziel.textContent || ziel.tagName).slice(0, 30), left, top, bottom };
+    });
+  const stopps: string[] = [];
+  for (let vorher = (await readFokus())!; ;) {
+    await keyboard.press('Tab');
+    const hier = await readFokus();
+    if (!hier) break;
+    if (hier.name === vorher.name) continue;
+    stopps.push(hier.name);
+    expect
+      .soft(
+        hier.top >= vorher.bottom - SUBPIXEL ||
+          (hier.bottom > vorher.top && hier.top < vorher.bottom && hier.left > vorher.left),
+        `${hier.name} nach ${vorher.name}`,
+      )
+      .toBe(true);
+    vorher = hier;
+  }
+  expect(stopps).toEqual(expect.arrayContaining(['Textbaustein', 'Datei wählen']));
+  await expect(text(page)).toBeFocused();
+  await keyboard.press('Tab');
+  await expect(dazu).toBeFocused();
+  await keyboard.press('Enter');
+
+  await feld('Zeit').focus();
+  for (const name of ['Art', 'Von', 'An', 'Meldeweg', 'Text']) {
+    await keyboard.press('Tab');
+    await expect(feld(name)).toBeFocused();
+    if (name === 'Von') await keyboard.type('EA Nord');
+    if (name === 'An') await keyboard.type('ELW 1');
+  }
+  await keyboard.press('Enter');
+  await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+  await expect(text(page)).toBeFocused();
+});
+
+test('niedriger Rechner: „Dazu“ mit Textbausteinen und Datei bleibt unter dem Kopf und ganz zu erreichen', async ({
+  page,
+}) => {
+  const fall = FAELLE.find((f) => f.name === 'Rechner, kleinste Höhe mit Linie')!;
+  await open(page, 'einsatzdaten', fall);
+  await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+  const auswahl = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Datei wählen' }).click();
+  await (await auswahl).setFiles([jpg('a.jpg'), jpg('b.jpg')]);
+  await page.getByRole('button', { name: 'Textbaustein' }).click();
+  await expect(page.getByRole('group', { name: 'Textbausteine' })).toBeVisible();
+  const kopf = await box(page.locator('.ll-rahmen-oben'));
+  expect((await box(page.locator('.ll-schreibdazu-reihe'))).y).toBeGreaterThanOrEqual(
+    kopf.unten - SUBPIXEL,
+  );
+  for (const ziel of [
+    page.getByRole('combobox', { name: 'Meldeweg' }),
+    page
+      .getByRole('textbox', { name: 'Eigene Stelle' })
+      .or(page.getByRole('combobox', { name: 'Eigene Stelle' })),
+    senden(page),
+  ])
+    await ziel.click({ trial: true });
+});
 
 for (const fall of [HANDY, RECHNER])
   test(`ein Textbaustein geht nicht mit offener Lücke hinaus, ohne dass es dasteht: ${fall.name}`, async ({
