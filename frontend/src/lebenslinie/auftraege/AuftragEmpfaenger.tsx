@@ -1,16 +1,13 @@
-import { useId } from 'react';
 import type { AuftragEmpfaenger as Empfaenger } from '../../api/types';
 import { useEmpfaengerPfad } from '../../auftraege/empfaengerPfad';
 import { EXTERN_KATEGORIE_LABEL } from '../../fuehrung/empfaengerKern';
 import { besetzungText } from '../../fuehrung/funktionsOptionenKern';
-import { Taste, Verweis } from '../bausteine';
-import { AkteTeil } from '../kraefte/AkteTeil';
 import type { AuftragLage, SendSchritt } from './auftragLage';
 import { isQuittierbar, isQuittungZuruecknehmbar } from './regeln';
 import { findOhneQuittung } from './schritt';
+import { StellenListe } from './StellenListe';
 import { getan, type AuftragSchritte } from './useAuftragSchritte';
 import { auftragName } from './zeilenText';
-import '../bausteine/NurVorlesen.css';
 
 interface AuftragEmpfaengerProps {
   lage: AuftragLage;
@@ -28,76 +25,40 @@ const sortEmpfaenger = (alle: readonly Empfaenger[]): Empfaenger[] => [
 
 /** Wer den Auftrag hat, was jeder tat, und an jedem die Quittung. */
 export function AuftragEmpfaenger({ lage, schritte, send, zuletzt }: AuftragEmpfaengerProps) {
-  const id = useId();
   const { einsatzId, auftrag: a, darf, gesperrt, laeuft, zeit } = lage;
   const pfadVon = useEmpfaengerPfad(einsatzId);
   const alle = a.empfaenger;
-  if (alle.length === 0) return null;
-
-  const renderTaste = (e: Empfaenger) => {
-    if (!darf) return null;
-    if (isQuittierbar(a, e))
-      return (
-        <Taste
-          gesperrt={gesperrt}
-          laeuft={laeuft}
-          onClick={() =>
-            send('quittieren', `${auftragName(a)}, ${e.snap_anzeige} nicht quittiert`, () =>
-              schritte.quittiere(a, [e.id]),
-            )
-          }
-        >
-          Quittung eintragen <span className="ll-nur-vorlesen">für {e.snap_anzeige}</span>
-        </Taste>
-      );
-    if (!isQuittungZuruecknehmbar(a, e) || zuletzt === getan.quittiert(a, e)) return null;
-    return (
-      <Taste
-        gesperrt={gesperrt}
-        laeuft={laeuft}
-        onClick={() =>
-          send(`quittung-zurueck-${e.id}`, `${getan.quittiert(a, e)}, nicht zurückgenommen`, () =>
-            schritte.undoQuittung(a, e),
-          )
-        }
-      >
-        Zurücknehmen <span className="ll-nur-vorlesen">der Quittung von {e.snap_anzeige}</span>
-      </Taste>
-    );
-  };
-
+  const isUndoFrei = (e: Empfaenger) =>
+    darf && isQuittungZuruecknehmbar(a, e) && zuletzt !== getan.quittiert(a, e);
   return (
-    <AkteTeil titel="Empfänger">
-      {alle.length > 1 && (
-        <p id={id} className="ll-akte-neben">
-          {alle.length - findOhneQuittung(alle).length} von {alle.length} quittiert
-        </p>
-      )}
-      <ul className="ll-akte-liste" aria-describedby={alle.length > 1 ? id : undefined}>
-        {sortEmpfaenger(alle).map((e) => {
-          const pfad = pfadVon(e);
-          return (
-            <li key={e.id} className="ll-auftrag-empfaenger">
-              <div className="ll-auftrag-wer">
-                <span>
-                  {pfad ? <Verweis ziel={pfad}>{e.snap_anzeige}</Verweis> : e.snap_anzeige}
-                </span>
-                <span className="ll-akte-neben">{describeEmpfaenger(e, zeit)}</span>
-                {[e.ablehnungsgrund, e.rueckmeldung].map(
-                  (wort, i) =>
-                    wort?.trim() && (
-                      <span key={i} className="ll-auftrag-wort">
-                        {wort}
-                      </span>
-                    ),
-                )}
-              </div>
-              {renderTaste(e)}
-            </li>
-          );
-        })}
-      </ul>
-    </AkteTeil>
+    <StellenListe
+      titel="Empfänger"
+      quittiert={alle.length - findOhneQuittung(alle).length}
+      gesperrt={gesperrt}
+      laeuft={laeuft}
+      zeilen={sortEmpfaenger(alle).map((e) => ({
+        id: e.id,
+        name: e.snap_anzeige,
+        pfad: pfadVon(e),
+        neben: describeEmpfaenger(e, zeit),
+        worte: [e.ablehnungsgrund, e.rueckmeldung],
+        onQuittieren:
+          darf && isQuittierbar(a, e)
+            ? () =>
+                send('quittieren', `${auftragName(a)}, ${e.snap_anzeige} nicht quittiert`, () =>
+                  schritte.quittiere(a, [e.id]),
+                )
+            : undefined,
+        onUndo: isUndoFrei(e)
+          ? () =>
+              send(
+                `quittung-zurueck-${e.id}`,
+                `${getan.quittiert(a, e)}, nicht zurückgenommen`,
+                () => schritte.undoQuittung(a, e),
+              )
+          : undefined,
+      }))}
+    />
   );
 }
 

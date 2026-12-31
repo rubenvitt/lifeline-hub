@@ -1,7 +1,6 @@
 import type { Auftrag, BefehlKopf } from '../../api/types';
 import { Stand, Taste } from '../bausteine';
 import {
-  auftragName,
   buildAuftragAngaben,
   buildAuftragStand,
   buildBefehlStand,
@@ -70,11 +69,12 @@ export function AuftragZeile({
 
 /** Der nächste Schritt neben der Zeile. Zu sehen ist nur das Verb; vorgelesen wird, woran. */
 export function ZeilenTaste({
-  auftrag: a,
+  an,
   text,
   ...taste
 }: {
-  auftrag: Auftrag;
+  /** „Auftrag 4“. */
+  an: string;
   text: string;
   gesperrt?: string;
   laeuft: boolean;
@@ -82,7 +82,7 @@ export function ZeilenTaste({
 }) {
   return (
     <Taste {...taste}>
-      {text} <span className="ll-nur-vorlesen">an {auftragName(a)}</span>
+      {text} <span className="ll-nur-vorlesen">an {an}</span>
     </Taste>
   );
 }

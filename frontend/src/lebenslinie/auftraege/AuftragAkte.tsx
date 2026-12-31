@@ -1,24 +1,22 @@
-import { use, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import { fehlerText } from '../../api/client';
 import type { Auftrag } from '../../api/types';
-import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useSprungSperre } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { AUFTRAG_HANDLUNG } from '../../kommunikation';
 import { auftraegePfad, auftragDruckPfad, etbPfad, meldungenPfad } from '../../routing/deeplinks';
-import { Akte, Menue, Stand, Taste, Verweis, Zustandszeile } from '../bausteine';
+import { Akte, Stand, Taste } from '../bausteine';
 import type { MenuePunkt } from '../bausteine/Menue';
-import { PlatzLageContext } from '../bausteine/platzLage';
 import { AkteTeil } from '../kraefte/AkteTeil';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { useFormular } from '../kraefte/useFormular';
 import { useHandlung } from '../kraefte/useHandlung';
-import { useKeepFocus } from '../kraefte/useKeepFocus';
 import { useLetzterStand } from '../kraefte/useLetzterStand';
 import { auftragWeg } from '../kraefte/useRueckwege';
+import { AkteOhneDing } from '../liste/AkteOhneDing';
+import { useAkteFuss } from '../liste/useAkteFuss';
 import type { Bearbeiter } from '../meldungen/naechsterSchritt';
 import { AuftragAngaben, AuftragFristen } from './AuftragAngaben';
 import { AuftragAufheben } from './AuftragAufheben';
@@ -28,9 +26,11 @@ import type { AuftragLage, SchreibTeil, SendSchritt } from './auftragLage';
 import type { AuftragRecht } from './auftragRecht';
 import { AuftragVerlauf } from './AuftragVerlauf';
 import { AuftragVollzug } from './AuftragVollzug';
+import { DazuGehoert } from './DazuGehoert';
+import { QuittungenFehlen } from './quittungen';
 import { isAufhebbar } from './regeln';
 import { findOhneQuittung, getSchritt, isOffen } from './schritt';
-import { QuittungenFehlen, type AuftragSchritte } from './useAuftragSchritte';
+import type { AuftragSchritte } from './useAuftragSchritte';
 import { useIsTeilOffen, type Geoeffnet } from './useSchreibTeil';
 import { auftragName, buildAuftragStand, type StandUhr } from './zeilenText';
 import '../kraefte/KraefteSeite.css';
@@ -63,22 +63,7 @@ export function AuftragAkte(props: AuftragAkteProps) {
   const { ding: a, fehlt } = useLetzterStand(props.auftrag);
   const { zustand, fehler, onErneut } = props;
   if (a) return <Geladen {...props} auftrag={a} isUnbekannt={fehlt} />;
-  return (
-    <Akte titel="Auftrag" kopf={null} fuss={null}>
-      {zustand === 'fehler' ? (
-        <div className="ll-akte-fehler">
-          <Zustandszeile zustand="nichtGeladen" text="Auftrag" />
-          <p>{fehlerText(fehler)}</p>
-          <Taste onClick={onErneut}>Erneut laden</Taste>
-        </div>
-      ) : (
-        <Zustandszeile
-          zustand={zustand === 'gesperrt' ? 'keineFreigabe' : 'laedt'}
-          text="Auftrag"
-        />
-      )}
-    </Akte>
-  );
+  return <AkteOhneDing was="Auftrag" zustand={zustand} fehler={fehler} onErneut={onErneut} />;
 }
 
 function Geladen({
@@ -99,7 +84,6 @@ function Geladen({
 }) {
   const { zeit } = uhr;
   const { darf, sperre, gesperrt, darfErinnern } = recht;
-  const { isHandy = false } = use(PlatzLageContext);
   const navigate = useNavigate();
   const isModulGesperrt = useSprungSperre(einsatzId);
   const darfFremdeModule = useGeraetDarf()('fremde-module');
@@ -220,61 +204,20 @@ function Geladen({
     { text: 'Drucken', onWahl: () => void navigate(auftragDruckPfad(einsatzId, a.id)) },
   ];
 
-  // An der Stelle einer Taste steht nach ihrem Druck die nächste: Der zweite Tipp eines Doppeltipps mit
-  // Handschuh löste sie mit aus.
-  const riegel = useBestaetigungsRiegel();
-  const stelle = `${a.id} ${[...imFuss, beimStand].map((p) => p?.text).join()}`;
-  useLayoutEffect(() => {
-    riegel.angefragt();
-    // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stelle]);
-  const press = (punkt: MenuePunkt) => {
-    if (!riegel.gesperrt() && !laeuft) punkt.onWahl();
-  };
-  const focusFuss = () => {
-    const akte = flaeche.current?.closest<HTMLElement>('.ll-akte');
-    (akte?.querySelector<HTMLElement>('.ll-akte-fuss button') ?? akte)?.focus({
-      preventScroll: true,
-    });
-  };
-  useKeepFocus(laeuft, focusFuss);
-
-  /** Steht auch neben einer Sperre: Warum es eben nicht ging, sagt sie nicht. */
-  const alleGruende = [...new Set([...(grundVonZeile ? [grundVonZeile] : []), ...gruende])];
-  const renderFuss = (): ReactNode => {
-    const menue = !isHandy && <Menue punkte={punkte} />;
-    const isNichtGeladen = isUnbekannt && zustand === 'fehler';
-    const isLeer = !sperre && !isNichtGeladen && imFuss.length === 0 && !menue;
-    if (isLeer && alleGruende.length === 0) return null;
-    return (
-      <>
-        {alleGruende.map((grund) => (
-          <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
-            {grund}
-          </p>
-        ))}
-        {sperre && <p className="ll-akte-folge">{sperre}</p>}
-        {isNichtGeladen && !sperre ? (
-          <>
-            <p className="ll-akte-folge">Der neue Stand ist nicht geladen.</p>
-            <Taste onClick={onErneut}>Erneut laden</Taste>
-          </>
-        ) : (
-          imFuss.map((punkt, i) => (
-            <Taste key={punkt.text} haupt={i === 0} laeuft={laeuft} onClick={() => press(punkt)}>
-              {punkt.text}
-            </Taste>
-          ))
-        )}
-        {menue}
-      </>
-    );
-  };
+  const { fuss, press, focusFuss } = useAkteFuss({
+    flaeche,
+    stelle: `${a.id} ${[...imFuss, beimStand].map((p) => p?.text).join()}`,
+    tasten: imFuss,
+    punkte,
+    gruende: [...(grundVonZeile ? [grundVonZeile] : []), ...gruende],
+    sperre,
+    onErneut: isUnbekannt && zustand === 'fehler' ? onErneut : undefined,
+    laeuft,
+  });
 
   const teil = { lage, geoeffnet, onZu: closeTeil };
   return (
-    <Akte titel={name} kopf={<span>{kopf.join(', ')}</span>} mehr={punkte} fuss={renderFuss()}>
+    <Akte titel={name} kopf={<span>{kopf.join(', ')}</span>} mehr={punkte} fuss={fuss}>
       <div ref={flaeche} className="ll-auftrag-akte">
         <RueckwegZeile
           wege={wege}
@@ -313,7 +256,7 @@ function Geladen({
         {isBerichtigenOffen && <AuftragBerichtigen {...teil} berichtige={schritte.berichtige} />}
         {schritt === 'aufgehoben' && (
           <AkteTeil titel="Aufgehoben">
-            <p className="ll-auftrag-wort">{a.aufhebungsgrund}</p>
+            <p className="ll-akte-wort">{a.aufhebungsgrund}</p>
             <p className="ll-akte-neben">
               {[a.aufgehoben_von_name, a.aufgehoben_at && zeit(a.aufgehoben_at)]
                 .filter(Boolean)
@@ -323,7 +266,7 @@ function Geladen({
         )}
         {a.vollzugsmeldung?.trim() && (
           <AkteTeil titel="Vollzugsmeldung">
-            <p className="ll-auftrag-wort">{a.vollzugsmeldung}</p>
+            <p className="ll-akte-wort">{a.vollzugsmeldung}</p>
           </AkteTeil>
         )}
         <AuftragEmpfaenger lage={lage} schritte={schritte} send={send} zuletzt={zuletzt} />
@@ -333,7 +276,25 @@ function Geladen({
           berichtige={schritte.berichtige}
           isKarteFrei={isFrei('lagekarte')}
         />
-        <Herkunft einsatzId={einsatzId} auftrag={a} isFrei={isFrei} />
+        <DazuGehoert
+          wege={[
+            a.meldung_id != null &&
+              isFrei('meldungen') && {
+                ziel: meldungenPfad(einsatzId, { meldung: a.meldung_id }),
+                text: `Aus Meldung${a.meldung_lfd_nr == null ? '' : ` Nr. ${a.meldung_lfd_nr}`}`,
+              },
+            a.quell_etb_eintrag_id != null &&
+              isFrei('etb') && {
+                ziel: etbPfad(einsatzId, { eintrag: a.quell_etb_eintrag_id }),
+                text: 'Aus dem Tagebuch',
+              },
+            a.etb_anordnung_id != null &&
+              isFrei('etb') && {
+                ziel: etbPfad(einsatzId, { eintrag: a.etb_anordnung_id }),
+                text: 'Anordnung im Tagebuch',
+              },
+          ]}
+        />
         <AuftragVerlauf
           lage={lage}
           schritte={schritte}
@@ -343,46 +304,5 @@ function Geladen({
         />
       </div>
     </Akte>
-  );
-}
-
-/** Woraus er wurde und wo er im Tagebuch steht. Ohne Freigabe des Moduls bleibt es weg. */
-function Herkunft({
-  einsatzId,
-  auftrag: a,
-  isFrei,
-}: {
-  einsatzId: number;
-  auftrag: Auftrag;
-  isFrei: (modul: string) => boolean;
-}) {
-  const wege = [
-    a.meldung_id != null &&
-      isFrei('meldungen') && {
-        ziel: meldungenPfad(einsatzId, { meldung: a.meldung_id }),
-        text: `Aus Meldung${a.meldung_lfd_nr == null ? '' : ` Nr. ${a.meldung_lfd_nr}`}`,
-      },
-    a.quell_etb_eintrag_id != null &&
-      isFrei('etb') && {
-        ziel: etbPfad(einsatzId, { eintrag: a.quell_etb_eintrag_id }),
-        text: 'Aus dem Tagebuch',
-      },
-    a.etb_anordnung_id != null &&
-      isFrei('etb') && {
-        ziel: etbPfad(einsatzId, { eintrag: a.etb_anordnung_id }),
-        text: 'Anordnung im Tagebuch',
-      },
-  ].filter((w) => w !== false);
-  if (wege.length === 0) return null;
-  return (
-    <AkteTeil titel="Dazu gehört">
-      <ul className="ll-akte-liste">
-        {wege.map(({ ziel, text }) => (
-          <li key={text}>
-            <Verweis ziel={ziel}>{text}</Verweis>
-          </li>
-        ))}
-      </ul>
-    </AkteTeil>
   );
 }

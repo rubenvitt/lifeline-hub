@@ -33,6 +33,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
 import { Akte, Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
+import { auftragWeg } from '../kraefte/useRueckwege';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe, ZuDenNeuesten } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
@@ -61,7 +62,7 @@ import { useAuftragSchritte } from './useAuftragSchritte';
 import { useErteilen } from './useErteilen';
 import { useErteilte } from './useErteilte';
 import { getZeilenSchritt, useZeilenSchritte } from './useZeilenSchritte';
-import { nenntNeues } from './zeilenText';
+import { auftragName, nenntNeues } from './zeilenText';
 import '../liste/Listenseite.css';
 
 /** Was unter einer Frage steht, die niemanden trifft. */
@@ -155,7 +156,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
   const freigaben = useModulFreigaben(einsatzId);
   const recht = buildAuftragRecht(einsatz, freigaben, ohneNetz, darfFremdeModule);
   const schritte = useAuftragSchritte(einsatzId);
-  const zeilenSchritte = useZeilenSchritte(einsatzId);
+  const zeilenSchritte = useZeilenSchritte();
 
   const erteilen = useErteilen(einsatzQuery, meldungenStand, adresse);
   const meldungId = typeof erteilen.offen === 'number' ? erteilen.offen : null;
@@ -264,18 +265,18 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
         ),
       };
     const a = e.auftrag;
-    const schritt = recht.darf ? getZeilenSchritt(a, schritte) : null;
+    const schritt = recht.darf ? getZeilenSchritt(einsatzId, a, schritte) : null;
     return {
       key,
       id: key,
       inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} />,
       neben: schritt && (
         <ZeilenTaste
-          auftrag={a}
+          an={auftragName(a)}
           text={schritt.text}
           gesperrt={recht.gesperrt}
-          laeuft={zeilenSchritte.laeuftAn(a)}
-          onClick={() => void zeilenSchritte.run(a, schritt)}
+          laeuft={zeilenSchritte.laeuftAn(schritt.sache)}
+          onClick={() => void zeilenSchritte.run(schritt)}
         />
       ),
       danach: <AuftragZeile auftrag={a} uhr={standUhr} isWeg />,
@@ -521,7 +522,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
             getBearbeiter={bearbeiterVon}
             recht={recht}
             schritte={schritte}
-            grundVonZeile={zeilenSchritte.grundVon(auftragId)}
+            grundVonZeile={zeilenSchritte.grundVon(auftragWeg(auftragId))}
           />
         ))
       }

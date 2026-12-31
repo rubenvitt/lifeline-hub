@@ -8,19 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
-import { fehlerText } from '../../api/client';
 import type { LageMeldung, Meldung } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
-import {
-  Akte,
-  Menue,
-  Rueckfrage,
-  scheiterText,
-  Taste,
-  useAkteEntwurf,
-  Zustandszeile,
-} from '../bausteine';
+import { Akte, Menue, Rueckfrage, scheiterText, Taste, useAkteEntwurf } from '../bausteine';
 import type { MenuePunkt } from '../bausteine/Menue';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
@@ -31,6 +22,7 @@ import { useKeepFocus } from '../kraefte/useKeepFocus';
 import { useLetzterStand } from '../kraefte/useLetzterStand';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { ENDGUELTIG } from '../kraefte/zuordnen';
+import { AkteOhneDing } from '../liste/AkteOhneDing';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { DRUCK, isDruck, type Druck } from './druck';
 import { EmpfangBestaetigen } from './EmpfangBestaetigen';
@@ -107,22 +99,7 @@ export function MeldungAkte(props: MeldungAkteProps) {
   const { ding: m, fehlt } = useLetzterStand(props.meldung);
   const { zustand, fehler, onErneut } = props;
   if (m) return <Geladen {...props} meldung={m} isUnbekannt={fehlt} />;
-  return (
-    <Akte titel="Meldung" kopf={null} fuss={null}>
-      {zustand === 'fehler' ? (
-        <div className="ll-akte-fehler">
-          <Zustandszeile zustand="nichtGeladen" text="Meldung" />
-          <p>{fehlerText(fehler)}</p>
-          <Taste onClick={onErneut}>Erneut laden</Taste>
-        </div>
-      ) : (
-        <Zustandszeile
-          zustand={zustand === 'gesperrt' ? 'keineFreigabe' : 'laedt'}
-          text="Meldung"
-        />
-      )}
-    </Akte>
-  );
+  return <AkteOhneDing was="Meldung" zustand={zustand} fehler={fehler} onErneut={onErneut} />;
 }
 
 function Geladen({

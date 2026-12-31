@@ -11,14 +11,14 @@ import {
   undoQuittung,
   undoVollzug,
 } from '../../api/auftraege';
-import { ApiError, fehlerText } from '../../api/client';
 import { legeErinnerungAn } from '../../api/erinnerungen';
 import type { Auftrag, AuftragEmpfaenger, AuftragPatch } from '../../api/types';
 import { bezugKennung } from '../../erinnerung/bezugWort';
 import { serverJetzt } from '../../offline/serveruhr';
-import { AngabeKonflikt, isUngewiss, useQuittung } from '../bausteine';
+import { AngabeKonflikt, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { auftragWeg } from '../kraefte/useRueckwege';
+import { buildQuittungWeg, nenntQuittiert, sendQuittungen } from './quittungen';
 import { isQuittungZuruecknehmbar } from './regeln';
 import { useAuftragSpeicher } from './useAuftragSpeicher';
 import { auftragName } from './zeilenText';
@@ -26,7 +26,7 @@ import { auftragName } from './zeilenText';
 /** Was geschah, wie es in der Quittung und am Rückweg steht. */
 export const getan = {
   quittiert: (a: Auftrag, e: Pick<AuftragEmpfaenger, 'snap_anzeige'>) =>
-    `${auftragName(a)}, ${e.snap_anzeige} quittiert`,
+    nenntQuittiert(auftragName(a), [e]),
   begonnen: (a: Auftrag) => `${auftragName(a)} in Arbeit`,
   vollzogen: (a: Auftrag) => `${auftragName(a)} vollzogen`,
   abgenommen: (a: Auftrag) => `${auftragName(a)} abgenommen`,
@@ -34,29 +34,6 @@ export const getan = {
 
 /** Was mit dem Vollzug geht und was bleibt. */
 export const VOLLZUG_ZURUECK = 'Der Vollzugstext ist weg, der Eintrag im Tagebuch bleibt.';
-
-/** Warum an einem Empfänger keine Quittung einzutragen war. */
-const toQuittungFehler = (e: unknown): unknown =>
-  e instanceof ApiError && e.status === 404 ? new ApiError(404, 'steht nicht mehr am Auftrag') : e;
-
-/** Nicht jede Quittung ließ sich eintragen. Sagt selbst alles, ohne Satz davor. */
-export class QuittungenFehlen extends ApiError {
-  constructor(a: Auftrag, gesamt: number, fehler: ReadonlyMap<number, unknown>) {
-    /** Wem je Grund die Quittung fehlt. */
-    const namenJe = new Map<string, string[]>();
-    for (const { id, snap_anzeige } of a.empfaenger) {
-      if (!fehler.has(id)) continue;
-      const grund = fehlerText(fehler.get(id));
-      namenJe.set(grund, [...(namenJe.get(grund) ?? []), snap_anzeige]);
-    }
-    const saetze = [...namenJe].map(([grund, namen]) => `${namen.join(', ')}: ${grund}`);
-    super(
-      Math.max(0, ...[...fehler.values()].map((e) => (e instanceof ApiError ? e.status : 0))),
-      `${auftragName(a)}, ${gesamt - fehler.size} von ${gesamt} Quittungen eingetragen. ${saetze.join('. ')}`,
-    );
-    this.name = 'QuittungenFehlen';
-  }
-}
 
 /** Eine Berichtigung: nur, was sich ändert, und woran es gemessen wird. */
 export interface Aenderung {
@@ -112,64 +89,26 @@ export function useAuftragSchritte(einsatzId: number) {
     /** Von der Stelle aus, an der es dauerhaft steht: Die Quittung davor meinte denselben Schritt. */
     const retract = (a: Auftrag, text: string) => end(auftragWeg(a.id), `Zurückgenommen: ${text}`);
 
-    const addQuittungWeg = (a: Auftrag, ids: readonly number[]) => {
-      const an = a.empfaenger.filter((e) => ids.includes(e.id));
-      // Scheitert es in der Mitte, nimmt der zweite Druck nur noch die übrigen zurück.
-      const offene = new Set(ids);
-      const alle = (
-        jetzt: Auftrag | undefined,
-        passt: (a: Auftrag, e: AuftragEmpfaenger) => boolean,
-      ) =>
-        jetzt !== undefined &&
-        [...offene].every((id) => {
-          const e = jetzt.empfaenger.find((x) => x.id === id);
-          return e !== undefined && passt(jetzt, e);
-        });
-      addWeg(
-        a,
-        an.length === 1
-          ? getan.quittiert(a, an[0])
-          : `${auftragName(a)}, ${an.length} Quittungen eingetragen`,
-        {
-          gilt: (jetzt) => alle(jetzt, isQuittungZuruecknehmbar),
-          davor: (jetzt) => alle(jetzt, (_, e) => !e.quittiert_at),
-          zuruecknehmen: async () => {
-            for (const id of [...offene]) {
-              show(await undoQuittung(einsatzId, a.id, id));
-              offene.delete(id);
-            }
-          },
-        },
-      );
-    };
-
     return {
-      /**
-       * Trägt die Quittungen ein, eine nach der anderen. Scheitert eine, gehen die anderen trotzdem
-       * hinaus, außer der Server antwortet gar nicht.
-       */
-      quittiere: thenReload(async (a: Auftrag, empfaengerIds: readonly number[]) => {
-        const offene = a.empfaenger.filter((e) => empfaengerIds.includes(e.id));
-        const gelungen: number[] = [];
-        const fehler = new Map<number, unknown>();
-        for (const { id } of offene) {
-          try {
-            show(await quittiereEmpfaenger(einsatzId, a.id, id));
-            gelungen.push(id);
-          } catch (roh) {
-            const e = toQuittungFehler(roh);
-            if (offene.length === 1) throw e;
-            fehler.set(id, e);
-            if (isUngewiss(e)) break;
-          }
-        }
-        if (gelungen.length > 0) addQuittungWeg(a, gelungen);
-        const fehlen = offene.filter(({ id }) => !gelungen.includes(id));
-        if (fehlen.length === 0) return;
-        for (const { id } of fehlen)
-          if (!fehler.has(id)) fehler.set(id, new ApiError(0, 'nicht mehr versucht'));
-        throw new QuittungenFehlen(a, offene.length, fehler);
-      }),
+      quittiere: thenReload((a: Auftrag, empfaengerIds: readonly number[]) =>
+        sendQuittungen({
+          name: auftragName(a),
+          stellen: a.empfaenger.filter((e) => empfaengerIds.includes(e.id)),
+          send: async (id) => void show(await quittiereEmpfaenger(einsatzId, a.id, id)),
+          fehlt: 'steht nicht mehr am Auftrag',
+          onGelungen: (stellen) =>
+            addWeg(
+              a,
+              nenntQuittiert(auftragName(a), stellen),
+              buildQuittungWeg<Auftrag, AuftragEmpfaenger>({
+                stellen,
+                getStellen: (jetzt) => jetzt.empfaenger,
+                isZuruecknehmbar: isQuittungZuruecknehmbar,
+                undo: async (id) => void show(await undoQuittung(einsatzId, a.id, id)),
+              }),
+            ),
+        }),
+      ),
       undoQuittung: thenReload(async (a: Auftrag, e: AuftragEmpfaenger) => {
         show(await undoQuittung(einsatzId, a.id, e.id));
         retract(a, getan.quittiert(a, e));
