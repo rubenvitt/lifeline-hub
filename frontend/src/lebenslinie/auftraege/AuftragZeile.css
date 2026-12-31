@@ -107,4 +107,16 @@
   li:not(:has(> .ll-zeilen-neben)) .ll-auftrag-meldung {
     margin-inline-end: calc(4 * var(--ll-spalte));
   }
+
+  /* Ihr Teil der Zeile ist halb so breit wie die Liste. Wie ein Auftrag trägt sie darum oben, was
+     gemeldet ist, und darunter, was daran abweicht: So hat der Text die ganze Breite. */
+  .ll-auftrag-meldung > .ll-meldung {
+    grid-template-areas: 'zeit von text' 'zeit stand stand';
+    grid-template-columns: minmax(2.6em, max-content) fit-content(13em) minmax(0, 1fr);
+  }
+
+  .ll-auftrag-meldung > .ll-meldung > .ll-meldung-stand {
+    justify-content: flex-start;
+    margin-block-start: 0.2em;
+  }
 }

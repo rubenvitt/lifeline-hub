@@ -213,3 +213,18 @@ for (const [ziel, modul] of [
     expect(await kasten(taste)).toEqual(vorher);
     await bild(page, `alarme-geladen-820-${ziel}`);
   });
+
+test('in Spalten nutzt die Sofortmeldung die Breite: Ihr Text bricht nicht vor freiem Platz um', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, pfad('auftraege'), { hand: 'maus', licht: 'tag', breite: 1440 });
+  const text = ersteSache(page).locator('.ll-meldung-text');
+  await expect(text).toHaveText('Person im Wasser an der Nordmole.');
+  await bild(page, 'sofortmeldung-1440');
+  const zeilen = await text.evaluate((e) => {
+    const alles = document.createRange();
+    alles.selectNodeContents(e);
+    return new Set([...alles.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(zeilen).toBe(1);
+});
