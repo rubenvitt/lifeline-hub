@@ -18,7 +18,10 @@ interface MenueProps {
   punkte: readonly MenuePunkt[];
 }
 
-/** Was vom Fenster übrig bleibt, wenn jede Fläche ringsum abschneidet, die rollt (Tafel, Akte). */
+/**
+ * Was vom Fenster übrig bleibt, wenn jede Fläche ringsum abschneidet, die rollt (Tafel, Akte), und die
+ * Leisten unten im Rahmen darüber liegen.
+ */
 function visibleArea(element: HTMLElement) {
   let left = 0;
   let top = 0;
@@ -32,6 +35,9 @@ function visibleArea(element: HTMLElement) {
     right = Math.min(right, kasten.left + e.clientLeft + e.clientWidth);
     bottom = Math.min(bottom, kasten.top + e.clientTop + e.clientHeight);
   }
+  const leisten = document.querySelector('.ll-rahmen-unten');
+  if (leisten && !leisten.contains(element))
+    bottom = Math.min(bottom, leisten.getBoundingClientRect().top);
   return { left, top, right, bottom };
 }
 
