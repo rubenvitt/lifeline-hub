@@ -313,6 +313,20 @@ describe('Stillhalten', () => {
     await trifftEin(auftrag(3));
     expect(await taste('1 neuer Auftrag')).toBeInTheDocument();
   });
+
+  it('meldet nicht als neu, was nur später geladen ist', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 5000, 300, 60),
+    );
+    stand.befehle = [befehl(3, ENTWURF)];
+    stand.stoerung = { befehle: 500 };
+    renderSeite();
+    await steht('Störung am Server');
+    stand.stoerung = {};
+    await act(() => stand.client.invalidateQueries());
+    await zeigt('Quittung fehlt 1: auftrag-1', 'Entwürfe 1: befehl-3');
+    expect(screen.queryByRole('button', { name: /neue/ })).toBeNull();
+  });
 });
 
 describe('Akte aus der Adresse', () => {
