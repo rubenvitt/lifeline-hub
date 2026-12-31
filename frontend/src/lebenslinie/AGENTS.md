@@ -285,6 +285,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Servers weder `in_bearbeitung` noch `erledigt` nennt.
   - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
     `Rueckfrage`, die den Alarm nennt.
+  - **Eine ruhende Abfrage ist keine Quelle** (`useMeldungen.ts`, `useLage.ts`): Sie hält ihre Daten,
+    erfährt aber keine Änderung mehr. Ihre Liste ist dann leer, und die offene Meldung kommt einzeln.
+    Kennen sie mehrere, gilt der jüngste Stand; bis der neue da ist, hält die Akte, was sie zeigt.
   - **Angefangenes hängt an der Meldung, nie an der Adresse der Akte** (`inDieLageZiel` und
     `lageAendernZiel` in `teilLage.ts`): In der Adresse stehen Frage und Eingrenzung, und ein Wechsel
     schlösse die Akte über dem Getippten. Auch die Adresse einer Ablehnung (`adresseVon`) trägt keine

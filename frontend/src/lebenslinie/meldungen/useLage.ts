@@ -20,7 +20,10 @@ export function useLagemeldungen(einsatzId: number, isLesbar: boolean) {
     queryFn: () => listeLageMeldungen(einsatzId),
     enabled: isLesbar,
   });
-  return { query, zustand: abrufZustand(query), liste: geladeneDaten(query) ?? KEINE };
+  // Ohne Freigabe hält der Speicher noch den letzten Stand; den zeigt niemand weiter.
+  return isLesbar
+    ? { query, zustand: abrufZustand(query), liste: geladeneDaten(query) ?? KEINE }
+    : { query, zustand: 'laden' as const, liste: KEINE };
 }
 export type Lagemeldungen = ReturnType<typeof useLagemeldungen>;
 

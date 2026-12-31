@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
 import { listeAuftraege } from '../../api/auftraege';
 import { ApiError } from '../../api/client';
@@ -74,12 +74,14 @@ export function useMeldungen(
   const erledigteKey = einsatzKeys.meldungenPhase(einsatzId, 'abgeschlossen', richtung);
   const loadErledigte = (vor?: AbschlussCursor) =>
     listeAbgeschlosseneMeldungen(einsatzId, richtungFilter, vor);
+  // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
+  const hasErledigte =
+    isLesbar && (frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt));
   const erledigte = useInfiniteQuery({
     ...SEITEN,
     queryKey: erledigteKey,
     queryFn: ({ pageParam }) => loadErledigte(pageParam),
-    // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
-    enabled: frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt),
+    enabled: hasErledigte,
   });
   // Der Zähler „Bestätigung überfällig“ zählt auch erledigte, also zeigt sein Link sie.
   const hasUeberfaellige = nur === 'bestaetigung';
@@ -95,7 +97,11 @@ export function useMeldungen(
   useKopfBeimVerlassen(erledigteKey, frage === 'erledigt');
   useKopfBeimVerlassen(ueberfaelligeKey, hasUeberfaellige);
 
-  const erledigteListe = useMemo(() => vereine(erledigte.data?.pages), [erledigte.data]);
+  // Eine ruhende Abfrage hält ihre Daten, erfährt aber keine Änderung mehr: Sie ist keine Quelle.
+  const erledigteListe = useMemo(
+    () => (hasErledigte ? vereine(erledigte.data?.pages) : []),
+    [hasErledigte, erledigte.data],
+  );
   const ueberfaelligeListe = useMemo(
     () => (hasUeberfaellige ? vereine(ueberfaellige.data?.pages) : []),
     [hasUeberfaellige, ueberfaellige.data],
@@ -123,24 +129,45 @@ export function useMeldungen(
   };
 }
 
-/** Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. */
+interface Quelle {
+  liste: readonly Meldung[];
+  query: { dataUpdatedAt: number };
+}
+
+/**
+ * Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. Kennen sie Liste
+ * und Einzelabruf, gilt der jüngere Stand; verlässt sie die Liste, zählt ein älterer Einzelstand nicht,
+ * bis der neue da ist (die Akte hält so lange, was sie zeigt).
+ */
 export function useOffeneMeldung(
   einsatzId: number,
   id: number | null,
-  listen: readonly (readonly Meldung[])[],
+  quellen: readonly Quelle[],
   isListeLadend: boolean,
 ) {
-  const geladen = id === null ? undefined : listen.flat().find((m) => m.id === id);
+  const quelle = quellen.find(({ liste }) => liste.some((m) => m.id === id));
+  const ausListe = quelle?.liste.find((m) => m.id === id);
+  const [zuletzt, setZuletzt] = useState({ id, at: 0 });
+  const at = quelle ? quelle.query.dataUpdatedAt : zuletzt.id === id ? zuletzt.at : 0;
+  if (zuletzt.id !== id || zuletzt.at !== at) setZuletzt({ id, at });
   const einzeln = useQuery({
     queryKey: einsatzKeys.meldungEinzeln(einsatzId, id ?? 0),
     queryFn: () => ladeMeldung(einsatzId, id!),
-    enabled: id !== null && !geladen && !isListeLadend,
+    enabled: id !== null && !ausListe && !isListeLadend,
   });
   const isNichtGefunden =
-    !geladen && einzeln.error instanceof ApiError && einzeln.error.status === 404;
+    !ausListe && einzeln.error instanceof ApiError && einzeln.error.status === 404;
+  const isAelter = einzeln.dataUpdatedAt <= at;
+  /** Älter als das, was dastand, und der neue ist noch nicht da. */
+  const isUeberholt = isAelter && (einzeln.fetchStatus !== 'idle' || einzeln.isError);
+  const allein =
+    id === null || (ausListe ? isAelter : isUeberholt) ? undefined : geladeneDaten(einzeln);
+  const meldung = allein ?? ausListe;
+  const zustand = abrufZustand(einzeln);
+  const ohneNeuen = einzeln.isFetching ? ('laden' as const) : ('fehler' as const);
   return {
-    meldung: geladen ?? (id === null ? undefined : geladeneDaten(einzeln)),
-    zustand: geladen ? ('daten' as const) : abrufZustand(einzeln),
+    meldung,
+    zustand: meldung ? ('daten' as const) : zustand === 'daten' ? ohneNeuen : zustand,
     fehler: einzeln.error,
     erneut: () => void einzeln.refetch(),
     isNichtGefunden,
@@ -154,11 +181,13 @@ export function useOffeneMeldung(
 export function useAuftragStand(einsatzId: number, meldungen: readonly Meldung[]) {
   const isFrei = useSprungSperreStand(einsatzId)('auftraege') === 'frei';
   const darfFremdeModule = useGeraetDarf()('fremde-module');
-  const { data } = useQuery({
+  const isGefragt = isFrei && darfFremdeModule && meldungen.some(hasGeltendenAuftrag);
+  const query = useQuery({
     queryKey: einsatzKeys.auftraege(einsatzId),
     queryFn: () => listeAuftraege(einsatzId),
-    enabled: isFrei && darfFremdeModule && meldungen.some(hasGeltendenAuftrag),
+    enabled: isGefragt,
   });
+  const data = isGefragt ? query.data : undefined;
   const je = useMemo(
     () =>
       new Map<number, AuftragStand>(

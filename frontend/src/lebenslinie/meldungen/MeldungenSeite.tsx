@@ -127,7 +127,7 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
   const offen = useOffeneMeldung(
     einsatzId,
     isNurLage ? null : meldungId,
-    [offene.liste, erledigte.liste, ueberfaellige.liste],
+    [offene, erledigte, ueberfaellige],
     offeneZustand === 'laden',
   );
   const isNichtGefunden =
