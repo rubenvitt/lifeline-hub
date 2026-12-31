@@ -54,7 +54,7 @@ describe('Fuß der Akte', () => {
     [
       'ohne zwei Quittungen',
       { empfaenger: [empfaenger(1), empfaenger(2)] },
-      ['Alle Quittungen eintragen', 'Vollzug melden'],
+      ['Alle quittieren', 'Vollzug melden'],
     ],
     ['läuft', LAEUFT, ['Vollzug melden', 'Bearbeitung beginnen']],
     ['in Arbeit', { ...LAEUFT, bearbeitungsstatus: 'in_arbeit' as const }, ['Vollzug melden']],

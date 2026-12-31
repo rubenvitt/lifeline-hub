@@ -179,7 +179,7 @@ function Geladen({
       const isEiner = ohneQuittung.length === 1;
       imFuss.push(
         {
-          text: isEiner ? 'Quittung eintragen' : 'Alle Quittungen eintragen',
+          text: isEiner ? 'Quittung eintragen' : 'Alle quittieren',
           onWahl: () =>
             send(
               'quittieren',

@@ -131,7 +131,7 @@ describe('Gleich nach dem Schritt', () => {
 describe('Mehrere Quittungen', () => {
   it('trägt alle offenen ein, nacheinander, und nimmt sie zusammen zurück', async () => {
     await open({ empfaenger: [empfaenger(1, QUITTIERT), empfaenger(2), empfaenger(3)] });
-    await druecke('Alle Quittungen eintragen');
+    await druecke('Alle quittieren');
     await waitFor(() => expect(quittung()).toContain('Auftrag 1, 2 Quittungen eingetragen'));
     expect(stand.schritte).toEqual(['quittiere 1/2', 'quittiere 1/3']);
     await nimmZurueck();
@@ -143,7 +143,7 @@ describe('Mehrere Quittungen', () => {
   it('sagt halb gelungen je Empfänger, was fehlt; der zweite Druck schickt nur die fehlenden', async () => {
     const a = await open(VIELE);
     stand.ablehnung = { 'quittiere 1/2': 'Störung am Funk' };
-    await druecke('Alle Quittungen eintragen');
+    await druecke('Alle quittieren');
     const grund = await within(a).findByRole('alert');
     expect(grund).toHaveTextContent(
       'Auftrag 1, 2 von 3 Quittungen eingetragen. Trupp 2: Störung am Funk',
@@ -164,7 +164,7 @@ describe('Mehrere Quittungen', () => {
   it('nimmt nach halbem Gelingen zurück, was gelungen ist', async () => {
     await open(VIELE);
     stand.ablehnung = { 'quittiere 1/2': 'Störung am Funk' };
-    await druecke('Alle Quittungen eintragen');
+    await druecke('Alle quittieren');
     await waitFor(() => expect(quittung()).toContain('Auftrag 1, 2 Quittungen eingetragen'));
     stand.schritte = [];
     await nimmZurueck();
@@ -173,7 +173,7 @@ describe('Mehrere Quittungen', () => {
 
   it('nimmt halb zurückgenommen nur noch die übrigen zurück', async () => {
     await open({ empfaenger: [empfaenger(1), empfaenger(2)] });
-    await druecke('Alle Quittungen eintragen');
+    await druecke('Alle quittieren');
     await waitFor(() => expect(quittung()).toContain('2 Quittungen eingetragen'));
     stand.ablehnung = { 'undoQuittung 1/2': 'Störung am Server' };
     await nimmZurueck();
@@ -187,7 +187,7 @@ describe('Mehrere Quittungen', () => {
   it('hört auf, wenn der Server nicht antwortet, und sagt, dass es ungewiss ist', async () => {
     const a = await open(VIELE);
     stand.ohneAntwort = 'quittiere';
-    await druecke('Alle Quittungen eintragen');
+    await druecke('Alle quittieren');
     expect(await within(a).findByRole('alert')).toHaveTextContent(
       /Trupp 2, Trupp 3: nicht mehr versucht$/,
     );

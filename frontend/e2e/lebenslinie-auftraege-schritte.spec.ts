@@ -109,6 +109,12 @@ for (const [i, umstaende] of (
 
     await oeffne(viele);
     await pruefe('quittung');
+    if (breite === 1440) {
+      const oben = await fuss
+        .getByRole('button')
+        .evaluateAll((t) => t.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(oben).size, 'Reihen im Fuß').toBe(1);
+    }
     await akte.getByRole('region', { name: 'Empfänger' }).scrollIntoViewIfNeeded();
     await pruefe('quittung-empfaenger');
     await akte.getByRole('region', { name: 'Angaben' }).scrollIntoViewIfNeeded();
@@ -120,7 +126,7 @@ for (const [i, umstaende] of (
         ? route.fulfill({ status: 422, json: { error: 'Störung am Server' } })
         : route.fallback(),
     );
-    await fuss.getByRole('button', { name: 'Alle Quittungen eintragen' }).click();
+    await fuss.getByRole('button', { name: 'Alle quittieren' }).click();
     await expect(akte.getByRole('alert')).toContainText('2 von 3 Quittungen eingetragen');
     await pruefe('ablehnung');
     await page.unroute('**/recipients/*/acknowledge');
