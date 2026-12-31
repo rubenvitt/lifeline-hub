@@ -38,18 +38,18 @@ export function BeiseiteListe({ beiseite, liste, isOffen, onOffen }: BeiseitePro
     <ul ref={flaeche} id={liste} aria-label="Beiseite" className="ll-schreibbeiseite-liste">
       {beiseite.liste.map((e) => (
         <li key={e.id}>
-          <button
-            type="button"
-            className="ll-punkt"
+          <Taste
             onClick={() => {
               onOffen(false);
               beiseite.show(e.id);
             }}
           >
-            <span className="ll-schreibdazu-satz">{e.zeit}</span>
-            <span className="ll-punkt-text">{e.text}</span>
-            {e.isAbgelehnt && <span className="ll-schreibdazu-satz">nicht eingetragen</span>}
-          </button>
+            <span className="ll-schreibbeiseite-eintrag">
+              <span className="ll-schreibdazu-satz">{e.zeit}</span> {e.text}
+              {e.isAbgelehnt && <span className="ll-schreibdazu-satz"> nicht eingetragen</span>}
+            </span>{' '}
+            <span>Zurückholen</span>
+          </Taste>
           <Rueckfrage
             taste="Verwerfen"
             frage={`„${e.text}“ verwerfen?`}

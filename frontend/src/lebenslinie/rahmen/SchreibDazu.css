@@ -17,8 +17,10 @@
   width: max-content;
   min-width: 100%;
   max-width: calc(100vw - 22em); /* rechts daneben stehen „Dazu“ und „Eintragen“ */
+  max-height: calc(100dvh - var(--lfh-kopf-oben, 0px) - var(--lfh-rahmen-unten, 0px));
   margin-block-end: -1px; /* eine Linie mit dem, was darunter steht */
   padding: var(--ll-a);
+  overflow-y: auto; /* nie unter den Kopf */
   border: 1px solid var(--ll-rand);
   background: var(--ll-rahmen);
 }
@@ -63,7 +65,8 @@
   flex: 1 1 12em;
 }
 
-/* Die Tasten „Textbaustein“ und „Datei wählen“ teilen sich eine Reihe, ihre Listen stehen darunter. */
+/* Die Tasten „Textbaustein“ und „Datei wählen“ teilen sich eine Reihe. Ihre Listen stehen gleich hinter
+   ihrer Taste, wo auch Tab hinführt; offen schiebt die der Textbausteine „Datei wählen“ unter sich. */
 .ll-schreibdazu-tasten,
 .ll-schreibstelle,
 .ll-schreibdateien-liste > li {
@@ -86,7 +89,6 @@
 
 .ll-schreibdazu-tasten :is(.ll-schreibliste, .ll-schreibdateien-liste) {
   flex: 1 1 100%;
-  order: 1;
   min-width: 0;
 }
 

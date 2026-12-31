@@ -175,7 +175,9 @@ export function Schreibzeile({
       else if (jetzt.current.knopf) closeMitFokus();
     },
   });
-  const { stand, isGeladen, fehler, verweise, hinweise, berichtigt, beiseite } = zeile;
+  const { stand, isGeladen, verweise, hinweise, berichtigt, beiseite } = zeile;
+  /** Fehlt eine Datei, steht der Halt bei ihr (`SchreibDateien`). */
+  const fehler = zeile.dateien.halt === null ? zeile.fehler : null;
 
   /** Womit sie begonnen hat, gilt als erledigt: In StrictMode läuft der Effekt zweimal. */
   const erledigt = useRef<EintragenVorgabe>(null);
@@ -459,35 +461,38 @@ export function Schreibzeile({
             {form === 'reihe' && <BeiseiteListe {...beiseiteProps} />}
             {form === 'reihe' && dazu}
             {meldungen}
-            {menue.isOffen && <SchreibMenue id={`${id}-menue`} menue={menue} />}
-            <textarea
-              {...feld('text')}
-              id={`${id}-text`}
-              rows={form === 'reihe' ? 1 : 3}
-              enterKeyHint={enterKeyHintFuer(enter)}
-              value={zeile.inhalt}
-              aria-autocomplete="list"
-              aria-controls={menue.isOffen ? `${id}-menue` : undefined}
-              aria-activedescendant={
-                menue.isOffen && menue.gruppen.length > 0
-                  ? punktId(`${id}-menue`, menue.aktiv)
-                  : undefined
-              }
-              onChange={(e) => {
-                zeile.changeText(e.target.value);
-                menue.update(e.target.value, e.target.selectionStart);
-              }}
-              onBlur={() => {
-                menue.close();
-                zeile.leave();
-              }}
-              onClick={(e) => {
-                // Ein Tipp in eine Lücke wählt sie ganz; sonst löschte man sie Zeichen für Zeichen.
-                const { selectionStart, selectionEnd } = e.currentTarget;
-                const luecke = selectionStart === selectionEnd && zeile.findLuecke(selectionStart);
-                if (luecke) e.currentTarget.setSelectionRange(luecke.start, luecke.end);
-              }}
-            />
+            <div className="ll-schreibfeld-nah">
+              {menue.isOffen && <SchreibMenue id={`${id}-menue`} menue={menue} />}
+              <textarea
+                {...feld('text')}
+                id={`${id}-text`}
+                rows={form === 'reihe' ? 1 : 3}
+                enterKeyHint={enterKeyHintFuer(enter)}
+                value={zeile.inhalt}
+                aria-autocomplete="list"
+                aria-controls={menue.isOffen ? `${id}-menue` : undefined}
+                aria-activedescendant={
+                  menue.isOffen && menue.gruppen.length > 0
+                    ? punktId(`${id}-menue`, menue.aktiv)
+                    : undefined
+                }
+                onChange={(e) => {
+                  zeile.changeText(e.target.value);
+                  menue.update(e.target.value, e.target.selectionStart);
+                }}
+                onBlur={() => {
+                  menue.close();
+                  zeile.leave();
+                }}
+                onClick={(e) => {
+                  // Ein Tipp in eine Lücke wählt sie ganz; sonst löschte man sie Zeichen für Zeichen.
+                  const { selectionStart, selectionEnd } = e.currentTarget;
+                  const luecke =
+                    selectionStart === selectionEnd && zeile.findLuecke(selectionStart);
+                  if (luecke) e.currentTarget.setSelectionRange(luecke.start, luecke.end);
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>

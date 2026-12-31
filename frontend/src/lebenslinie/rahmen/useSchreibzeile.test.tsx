@@ -743,7 +743,7 @@ describe('Dateien nach dem Neuladen', () => {
     expect([zeile.stand, zeile.dateien.fehlen]).toEqual(['begonnen', ['a.jpg', 'b.jpg']]);
     await fill();
     await run(() => zeile.submit());
-    expect(zeile.fehler).toMatchObject({ text: 'Nicht eingetragen: 2 Dateien fehlen' });
+    expect(zeile.fehler).toMatchObject({ text: 'Nicht eingetragen: a.jpg, b.jpg fehlen' });
     await run(() => zeile.dateien.omit());
     expect([zeile.dateien.fehlen, zeile.fehler]).toEqual([[], null]);
     zweite.unmount();

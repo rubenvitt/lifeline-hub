@@ -1691,7 +1691,17 @@ describe('Beiseite', () => {
     await press('2 beiseite');
     const liste = () => within(screen.getByRole('list', { name: 'Beiseite' }));
     expect(liste().getAllByRole('listitem')).toHaveLength(2);
-    await userEvent.click(liste().getAllByRole('button', { name: 'Verwerfen' })[0]);
+    // Die Taste sagt, was sie tut, und nennt den Eintrag; geholt ist er mit einem Druck.
+    expect(liste().getByRole('button', { name: /^\d{4} Zweiter Zurückholen$/ })).toBeVisible();
+    await userEvent.click(liste().getByRole('button', { name: /Erster Zurückholen$/ }));
+    expect(await text()).toHaveValue('Erster');
+    await press('Neuer Eintrag');
+    await press('2 beiseite');
+    await userEvent.click(
+      within(liste().getByText('Zweiter').closest('li')!).getByRole('button', {
+        name: 'Verwerfen',
+      }),
+    );
     expect(screen.getByRole('alert')).toHaveTextContent('„Zweiter“ verwerfen?');
     expect(await entwuerfeLaden(1, 7)).toHaveLength(2);
     await confirm('Verwerfen');
@@ -1774,10 +1784,15 @@ describe('Eine Datei fehlt nach dem Neuladen', () => {
       geaendert_at: '2026-05-29T09:00:00Z',
     });
     await renderRahmen();
-    expect(await screen.findByText('Nach dem Neuladen fehlt: Pegel.jpg')).toBeVisible();
+    const hinweis = await screen.findByText('Nach dem Neuladen fehlt: Pegel.jpg');
+    expect(hinweis).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Datei wählen' })).toBeVisible();
     await userEvent.click(taste());
+    // Ein Satz, an derselben Stelle. Er kommt neu dazu, sonst läse ihn nicht jeder vor.
     expect(screen.getByRole('alert')).toHaveTextContent('Nicht eingetragen: Pegel.jpg fehlt');
+    expect(screen.getAllByText(/Pegel\.jpg/)).toHaveLength(1);
+    expect(hinweis).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Datei wählen' })).toHaveFocus();
     expect(gesendet).toEqual([]);
     await press('Weglassen');

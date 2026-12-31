@@ -87,6 +87,15 @@
   --ll-reihe: calc(var(--ll-ziel) + 12px);
 }
 
+/* So hoch ist die Zeitlinie, wo sie steht. */
+.ll-rahmen-unten:has(> .ll-zeitlinie) {
+  --ll-linie: 48px;
+}
+
+.ll-rahmen-unten[data-hand='handschuh']:has(> .ll-zeitlinie) {
+  --ll-linie: 72px;
+}
+
 .ll-rahmen-unten[data-hand='handschuh'] {
   --ll-reihe: 72px;
 }

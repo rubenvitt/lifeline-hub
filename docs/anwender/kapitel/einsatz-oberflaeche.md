@@ -272,7 +272,8 @@ Für System-Admins, je Person:
    eingetragen“ mit dem Grund; „Zeigen“ holt ihn, der neue wartet so lange.
 7. Kommt etwas dazwischen, „Neuer Eintrag“ wählen, am Rechner und am Handy im Querformat unter
    „Dazu“: Der begonnene liegt beiseite, „1 beiseite“ holt ihn zurück. Liegen mehrere da, stehen sie
-   mit Uhrzeit und Anfang zur Wahl. „Verwerfen“ löscht einen begonnenen Eintrag nach einer Rückfrage.
+   mit Uhrzeit und Anfang zur Wahl, und „Zurückholen“ öffnet den gewählten. „Verwerfen“ löscht einen
+   begonnenen Eintrag nach einer Rückfrage.
 8. Stimmt etwas am eben gesendeten Eintrag nicht, neben „Nr. … eingetragen“ „Berichtigen“ wählen; das
    steht dort zehn Sekunden. „Von“, „An“, „Meldeweg“ und der Text sind schon ausgefüllt. Ändern und
    „Eintragen“ wählen: Es entsteht eine Berichtigung, der alte Eintrag bleibt. „Abbrechen“ lässt alles,
@@ -283,7 +284,7 @@ Für System-Admins, je Person:
 10. Mit „Datei wählen“ unter „Dazu“ Fotos oder Dokumente mitgeben, höchstens zehn je Eintrag und je
     25 MiB. „Entfernen“ nimmt eine wieder weg. Der Eintrag entsteht erst, wenn alle hochgeladen sind.
     Wird die Seite vorher neu geladen, steht „Nach dem Neuladen fehlt“ mit dem Namen da: die Datei neu
-    wählen oder „Weglassen“.
+    wählen oder „Weglassen“. Bis dahin trägt „Eintragen“ nichts ein und nennt die fehlende Datei.
 11. Mit „Textbaustein“ unter „Dazu“ oder „/“ im Text einen vorbereiteten Text einsetzen. Was noch
     fehlt, steht in eckigen Klammern, etwa „[Einheit]“, und ist gleich ausgewählt; die Tabulatortaste
     oder „Zeigen“ führt zur nächsten Lücke. Ist noch eine offen, fragt die Taste nach: „Trotzdem
@@ -536,8 +537,10 @@ dieselben Daten; wer die neue nutzt, arbeitet mit allen anderen zusammen.
   oder „Personen“. „Noch dran“ und „Abgeben“ stehen nur bei der eigenen Übernahme. Alle anderen
   Alarme, etwa Unwetterwarnung, Erinnerung oder Nachforderung, lassen sich nur öffnen und als gesehen
   markieren.
-- **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“ und ein Eintrag
-  der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht. Mit Dateien geht das
+- **Ohne Netz** sind „Ich übernehme das“, „Noch dran“ und „Abgeben“ gesperrt. „Gesehen“, ein Eintrag
+  und eine Berichtigung der Schreibzeile werden vorgemerkt und gesendet, sobald die Verbindung steht;
+  was beiseiteliegt, bleibt auch nach einem Neuladen da. Eine Nummer gibt es erst mit der Verbindung,
+  bis dahin fehlt „Berichtigen“. Mit Dateien geht das
   nicht: Die Schreibzeile hält an und sagt es, Text und Dateien bleiben stehen. Wer sofort eintragen
   will, entfernt die Dateien. Wird die Seite neu geladen, sind gewählte Dateien weg, der Text nicht.
 - **Ein „?“ an der Glocke** heißt, dass gerade nicht feststeht, ob es weitere Alarme gibt. Was fehlt,

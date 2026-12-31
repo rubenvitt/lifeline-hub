@@ -479,8 +479,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     nichts Neues da, kommt er zurück; sonst steht er als „Vorheriger Eintrag nicht eingetragen“ mit
     „Zeigen“ daneben. Die Schnellerfassung des ETB hält es genauso.
   - **Beiseitelegen statt Reiter** (`SchreibBeiseite.tsx`): Schließen behält den Entwurf, „Neuer
-    Eintrag“ legt ihn beiseite, „1 beiseite“ holt ihn zurück; ab zwei steht eine Liste mit Uhrzeit und
-    Anfang zur Wahl. Es ist immer nur einer offen. Der Entwurf sagt es selbst (`beiseite`, auch nach
+    Eintrag“ legt ihn beiseite, „1 beiseite“ holt ihn zurück; ab zwei steht eine Liste zur Wahl. Jede
+    Zeile ist dort eine Taste mit Uhrzeit, Anfang und „Zurückholen“, „Verwerfen“ steht ohne Rahmen
+    daneben. Es ist immer nur einer offen. Der Entwurf sagt es selbst (`beiseite`, auch nach
     dem Neuladen): Wen nur etwas anderes unterbrach (`wartet`), der kommt danach von selbst zurück, wer
     von Hand beiseiteliegt, erst auf Druck. Jedes Verwerfen fragt nach.
   - **Eine Berichtigung ist ein eigener Entwurf** (`berichtigt`) und überschreibt den begonnenen Eintrag
@@ -518,7 +519,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Nach
     einem Neuladen ist beides weg. Der Entwurf merkt sich aber die Namen der Dateien (`datei_namen`):
     Dann steht „Nach dem Neuladen fehlt: …“ da, auch zugeklappt, und „Eintragen“ hält an, bis jemand
-    sie wieder wählt oder „Weglassen“ drückt.
+    sie wieder wählt oder „Weglassen“ drückt. Der Halt (`dateien.halt`) ersetzt den Satz an seiner
+    Stelle und wird angesagt; am Text steht er nicht noch einmal.
   - **Ein Eintrag geht nie ohne seine gewählten Dateien hinaus** (`dateiSperre`, `SchreibDateien.tsx`):
     Erst laden sie hoch (`etb/anhaenge.ts`), dann geht der Eintrag mit ihren Nummern. Ohne Netz und am
     Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
@@ -540,6 +542,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Senden. Er fehlt, wo die Art keinen hat, und steht ohne Recht oder Modul aus, mit dem Grund. In der
     Zeile liegen die Felder über dem Text auf der Seite, im Blatt darunter, im flachen Fenster steht
     die Taste im Kopf: Die Sendetaste bleibt immer im Bild, und der Rand rückt nicht.
+  - **Was über der Zeile aufgeht, deckt die Zeitlinie nicht zu**: „Dazu“, die Liste der beiseitegelegten
+    und die Hinweise stehen über ihr (`.ll-schreibfeld-nah`, `--ll-linie` in `Rahmen.css`). Nur ein
+    mehrzeiliger Text wächst über sie. „Dazu“ rollt in sich, bevor es unter den Kopf käme.
+  - **Eine Liste in „Dazu“ steht im DOM und auf dem Schirm hinter ihrer Taste**, nie per `order`
+    verschoben: Tab geht den Weg, den man sieht.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).

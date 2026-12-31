@@ -289,7 +289,7 @@ export function useSchreibzeile({
   /** Nie still ohne sie: Hinaus geht der Eintrag nur mit seinen Dateien, oder jemand nimmt sie weg. */
   const dateiHalt =
     fehlen.length > 0
-      ? `Nicht eingetragen: ${fehlen.length === 1 ? `${fehlen[0]} fehlt` : `${fehlen.length} Dateien fehlen`}`
+      ? `Nicht eingetragen: ${fehlen.join(', ')} ${fehlen.length === 1 ? 'fehlt' : 'fehlen'}`
       : anhaenge.length > 0 && dateiSperre !== null
         ? `${istSpiegel(einsatz) ? 'Am Spiegel' : 'Ohne Netz'} geht der Eintrag nicht mit ${
             anhaenge.length === 1 ? 'seiner Datei' : 'seinen Dateien'
@@ -888,6 +888,8 @@ export function useSchreibzeile({
       clear: () => setDateien([], null),
       /** Die Namen der Dateien, die seit dem Neuladen fehlen. */
       fehlen,
+      /** Das Senden hielt ihretwegen an. Der Satz steht an ihrer Stelle, nicht noch einmal am Text. */
+      halt: fehlen.length > 0 && fehler?.feld === 'dateien' ? fehler.text : null,
       /** Ohne sie weiter. */
       omit: () => setDateien(anhaenge, null, []),
     },
