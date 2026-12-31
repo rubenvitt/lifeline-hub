@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../../api/queryKeys';
 import { beginUnterwegs } from '../../etb/entwuerfe/unterwegs';
@@ -12,7 +13,9 @@ import {
 } from '../../offline/queue';
 import { rollGedaechtnisRaeumen } from '../../routing/rollGedaechtnis';
 import { etbFilterPfad, etbPfad } from '../../routing/deeplinks';
+import { freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
+import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { eintrag, system } from './etbFixture';
@@ -124,6 +127,63 @@ describe('Tagebuch lesen', () => {
     await geladen();
     await user.click(screen.getByRole('button', { name: 'Druckansicht' }));
     expect(ort()).toBe('etb/druck?typ=meldung&system=aus');
+  });
+});
+
+describe('?neu=1', () => {
+  it('öffnet „Eintragen“ einmal und räumt die Adresse, der Rest bleibt', async () => {
+    renderSeite('etb?typ=meldung&neu=1');
+    await waitFor(() => expect(stand.geoeffnet).toEqual([{}]));
+    expect(ort()).toBe('etb?typ=meldung');
+  });
+
+  it('öffnet nach Filterwechsel, Weggehen und Zurück nicht noch einmal', async () => {
+    renderSeite('etb?neu=1');
+    await waitFor(() => expect(stand.geoeffnet).toHaveLength(1));
+    await geladen();
+    const user = await openFilter();
+    await user.click(screen.getByRole('radio', { name: /^Anordnung/ }));
+    await waitFor(() => expect(ort()).toContain('typ=anordnung'));
+    act(() => stand.geh('/weg'));
+    await screen.findByText('woanders');
+    act(() => stand.geh(-1));
+    await waitFor(() => expect(ort()).toContain('typ=anordnung'));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(stand.geoeffnet).toHaveLength(1);
+  });
+
+  it('öffnet auf derselben Seite bei jedem neuen Auftrag', async () => {
+    renderSeite('etb?neu=1');
+    await waitFor(() => expect(stand.geoeffnet).toHaveLength(1));
+    act(() => stand.geh('/einsaetze/7/etb?neu=1'));
+    await waitFor(() => expect(stand.geoeffnet).toHaveLength(2));
+  });
+
+  it('kommt das Recht später, geht der Auftrag nicht mit einem Filterwechsel verloren', async () => {
+    let los!: () => void;
+    const halt = new Promise<void>((r) => (los = r));
+    server.use(
+      http.get('/api/incidents/7/module-access', async () => {
+        await halt;
+        return HttpResponse.json(freigabenFixture({}));
+      }),
+    );
+    renderSeite('etb?neu=1');
+    await waitFor(() => expect(ort()).toBe('etb'));
+    expect(stand.geoeffnet).toEqual([]);
+    await geladen();
+    const user = await openFilter();
+    await user.click(screen.getByRole('radio', { name: /^Anordnung/ }));
+    los();
+    await waitFor(() => expect(stand.geoeffnet).toEqual([{}]));
+  });
+
+  it('wer nicht eintragen darf, bekommt nur die Seite', async () => {
+    stand.hasEintragen = false;
+    renderSeite('etb?neu=1');
+    await geladen();
+    await waitFor(() => expect(ort()).toBe('etb'));
+    expect(stand.geoeffnet).toEqual([]);
   });
 });
 

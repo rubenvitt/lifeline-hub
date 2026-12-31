@@ -506,3 +506,25 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
     if (!(await text(page).isVisible())) await openBlatt(page, umstaende);
     await expect(text(page)).toHaveValue('Pumpe am Hafen fällt');
   });
+
+for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
+  test(`?neu=1 öffnet „Eintragen“ einmal, mit dem Fokus im Text: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    await open(page, umstaende, 'etb?neu=1', arbeit);
+    await expect(text(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/etb$/);
+    await bild(page, umstaende, 'neu');
+    const zu = async () => {
+      await expect(suche(page)).toBeVisible();
+      await ruhe(page);
+      if (isRechner(umstaende)) await expect(text(page)).not.toBeFocused();
+      else await expect(text(page)).toHaveCount(0);
+    };
+    await page.reload();
+    await zu();
+    await page.goto(`/einsaetze/${arbeit}/etb/druck`);
+    await expect(suche(page)).toHaveCount(0);
+    await page.goBack();
+    await zu();
+  });

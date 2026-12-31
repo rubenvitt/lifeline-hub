@@ -52,6 +52,7 @@ import { EtbZeile } from './EtbZeile';
 import { buildErneutRecht, buildSchritteRecht } from './schritteRecht';
 import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
+import { useNeuAuftrag } from './useNeuAuftrag';
 import './EtbSeite.css';
 
 /** Das Einsatztagebuch: der Strom der Einträge, Suche und Filter, die Lesemarke, die Schritte am Eintrag. */
@@ -90,6 +91,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
   });
+  useNeuAuftrag(einsatzId, einsatz !== undefined);
   const isEinheitenFrei = istKeyFreigegeben('einheiten', freigaben);
   const einheitenQuery = useQuery({
     queryKey: einsatzKeys.einheiten(einsatzId),
