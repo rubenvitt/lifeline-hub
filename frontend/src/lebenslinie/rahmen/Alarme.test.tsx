@@ -1223,13 +1223,13 @@ describe('Inhalt einer Meldung bei schlechtem Netz (LLH-2686)', () => {
     await waitFor(
       () =>
         expect(screen.getByRole('alert')).toHaveTextContent(
-          'Sofortmeldung · RTW 2: Patient übergeben',
+          'Sofortmeldung, RTW 2: Patient übergeben',
         ),
       { timeout: INHALT_FRIST_MS + 2000 },
     );
     await openBlatt();
     const e = await eintrag(/Patient übergeben/);
-    expect(e.getByText(/Sofortmeldung · RTW 2/)).toBeInTheDocument();
+    expect(e.getByText(/Sofortmeldung, RTW 2/)).toBeInTheDocument();
     expect(abrufe).toEqual([22]);
   });
 

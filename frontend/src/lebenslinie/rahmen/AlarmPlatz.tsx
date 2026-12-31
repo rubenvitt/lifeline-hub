@@ -627,7 +627,7 @@ function Eingaenge({
 }
 
 function Eingang({ eingang, onOpen }: { eingang: BenachrichtigungAnzeige; onOpen: () => void }) {
-  const { titel, detail } = useHinweisText(eingang, !eingang.quittiert_at);
+  const { titel, detail } = useHinweisText(eingang, !eingang.quittiert_at, 0, ', ');
   const art = eingang.stufe !== 'alarm' ? '' : isVorbei(eingang) ? 'Alarm vorbei: ' : 'Alarm: ';
   return (
     <li>

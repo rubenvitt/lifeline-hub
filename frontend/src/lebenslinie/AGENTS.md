@@ -296,7 +296,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
     `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
   - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, quer am
-    Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
+    Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein
+    Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
     („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
   - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
     an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
@@ -646,7 +647,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
   Am Handy ist sie eine Zeile aus Wort, Zeit und dem Anfang des Texts, damit ein neuer Alarm beim
   Tippen nur um eine Zeile schiebt (Regel 12); ein Druck zeigt die Alarme im Platz, dort stehen der
-  ganze Text, „Öffnen“ und „Gesehen“ (LLH-2708).
+  ganze Text, „Öffnen“ und „Gesehen“ (LLH-2708). Titel und Angabe trennt hier ein Komma (`titelMit` mit
+  Trenner), im alten Rahmen ein Mittelpunkt.
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“, „gelesen“ und jeder eigene Schritt an den
   Kräften ändern geladene Listen nur über `api/replaceDaten.ts`, nie über `setQueryData`: Stand, Fehler
   und „neu abzurufen“ bleiben. Wer danach einen Abruf abbricht, nimmt `cancelAbruf` von dort, sonst steht

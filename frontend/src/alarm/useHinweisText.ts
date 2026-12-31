@@ -3,7 +3,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { BenachrichtigungAnzeige } from '../api/types';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import type { VerlaufInhalt } from './benachrichtigungGedaechtnis';
-import { holeHinweisInhalt, titelMit } from './hinweisInhalt';
+import { anfangMit, holeHinweisInhalt, titelMit } from './hinweisInhalt';
 import { abonniereInhalte, gemerkterInhalt } from './hinweisInhaltSpeicher';
 import { detailAmSchirm } from './useBenachrichtigungen';
 
@@ -23,11 +23,14 @@ import { detailAmSchirm } from './useBenachrichtigungen';
  * Nach der Rückkehr des Live-Stroms holt ihn das Nachreichen (`useBenachrichtigungen.ts`) für jeden
  * offenen Hinweis; der Haken zeichnet dann mit. An der Erreichbarkeit hängt er bewusst nicht: Die
  * kippt mit jedem gescheiterten Abruf, auch mit diesem, und fragte so immer wieder.
+ *
+ * `trenner` steht zwischen Titel und Absender; der neue Rahmen nimmt das Komma.
  */
 export function useHinweisText(
   a: BenachrichtigungAnzeige,
   isNeu: boolean,
   versuch = 0,
+  trenner = ' · ',
 ): VerlaufInhalt {
   const qc = useQueryClient();
   const { konventionen } = useAnzeigeKonventionen();
@@ -43,5 +46,8 @@ export function useHinweisText(
     void holeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc });
   }, [a, isNeu, isGemerkt, versuch, qc]);
   if (!inhalt) return { titel: a.titel, detail };
-  return { titel: titelMit(a.titel, inhalt), detail: inhalt.anfang ?? detail };
+  return {
+    titel: titelMit(a.titel, inhalt, trenner),
+    detail: anfangMit(inhalt, trenner) ?? detail,
+  };
 }

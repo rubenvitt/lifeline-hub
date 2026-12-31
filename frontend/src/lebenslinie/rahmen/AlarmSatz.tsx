@@ -4,11 +4,11 @@ import type { BenachrichtigungAnzeige } from '../../api/types';
 import type { Alarm, Uebernahme } from './useAlarme';
 
 function MitInhalt({ hinweis }: { hinweis: BenachrichtigungAnzeige }) {
-  const { titel, detail } = useHinweisText(hinweis, true);
+  const { titel, detail } = useHinweisText(hinweis, true, 0, ', ');
   return detail ? `${titel}: ${detail}` : titel;
 }
 
-/** Was los ist: „Sofortmeldung: Material kritisch“. */
+/** Was los ist: „Sofortmeldung, RTW 2: Material kritisch“. */
 export function AlarmText({ alarm }: { alarm: Alarm }) {
   // Ohne Hinweis ist es ein Unwetter, sein Zeitraum heißt sonst „seit 1300 · bis 1600“.
   return alarm.hinweis ? <MitInhalt hinweis={alarm.hinweis} /> : alarm.text.replace(' · ', ' ');
