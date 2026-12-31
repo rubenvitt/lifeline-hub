@@ -21,6 +21,7 @@ import { seedeVorlage } from './vorlage-kern';
 import { seedPlanung, waitForPlanung, waitForRaster } from './planung-kern';
 import { oeffneBaukasten, waehleWerkzeug } from './leisten-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { waehleAnhaenge } from './etb-kern';
 import { benutzerAnlegen, mitgliedEintragen } from './rollen-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
@@ -1555,7 +1556,8 @@ test('ETB (LLH-1386): „Nach oben“ verschwindet nie hinter dem klebenden Kopf
   // Fünf Anhänge: die Liste „Gewählte Anhänge“ hebt die Leiste. Seit der Feldzeile und dem stets
   // freien Platz unter der jüngsten Zeile (kwc2yszv, Review S11) reichen drei nicht mehr, um den
   // Knopf unter den Kopf zu schieben (gemessen: Leiste 259 px, Knopf oben 173 px, Kopf 145 px).
-  await page.locator('[data-lfh="etb-anhang-eingabe"]').setInputFiles(
+  await waehleAnhaenge(
+    page,
     ANHAENGE.map((n) => ({
       name: `Fax Leitstelle ${n}.pdf`,
       mimeType: 'application/pdf',

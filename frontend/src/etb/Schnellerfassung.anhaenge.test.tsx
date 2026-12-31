@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, AusgangUnbekannt, NetzFehler, type UploadFortschritt } from '../api/client';
 import type { NeuerEintrag } from '../api/etb';
 import { ladeEtbAnhangHoch } from '../api/etb';
 import type { Anhang, EtbBaustein, EtbEintragAnzeige } from '../api/types';
 import { server } from '../test/server';
+import { findeToast } from '../test/toast';
 import { renderMitProviders } from '../test/utils';
 import Schnellerfassung from './Schnellerfassung';
 import { einsatzFixture } from '../test/fixtures';
@@ -71,14 +73,16 @@ function anzeige(id: number, name: string): Anhang {
   };
 }
 
-function eingabe(container: HTMLElement): HTMLInputElement {
-  const el = container.querySelector<HTMLInputElement>('input[type="file"]');
+/** Öffnet die Dateiwahl und liefert ihr Eingabefeld; es liegt außerhalb der Erfassung. */
+async function openWahl(): Promise<HTMLInputElement> {
+  await userEvent.click(screen.getByRole('button', { name: 'Anhang' }));
+  const el = document.querySelector<HTMLInputElement>('input[type="file"]');
   if (!el) throw new Error('Dateieingabe fehlt');
   return el;
 }
 
-async function waehle(container: HTMLElement, ...dateien: File[]) {
-  await userEvent.upload(eingabe(container), dateien);
+async function waehle(...dateien: File[]) {
+  await userEvent.upload(await openWahl(), dateien);
 }
 
 function liste(): HTMLElement {
@@ -105,18 +109,19 @@ function setzeOnline(online: boolean) {
 
 describe('Schnellerfassung – Anhang wählen (LFH-117)', () => {
   it('bietet „Anhang" als Knopf an, der den Dateidialog öffnet', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
-    const klick = vi.spyOn(eingabe(container), 'click');
-    await userEvent.click(screen.getByRole('button', { name: 'Anhang' }));
-    expect(klick).toHaveBeenCalledTimes(1);
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    const klick = vi.spyOn(HTMLInputElement.prototype, 'click');
+    const eingabe = await openWahl();
+    expect(klick.mock.contexts).toEqual([eingabe]);
+    klick.mockRestore();
     // Der Dateidialog nimmt die Dokument-Allowlist (HEIC für iPhone-Fotos).
-    expect(eingabe(container).accept).toContain('.heic');
-    expect(eingabe(container).multiple).toBe(true);
+    expect(eingabe.accept).toContain('.heic');
+    expect(eingabe.multiple).toBe(true);
   });
 
   it('zeigt gewählte Dateien mit Name und Größe und entfernt sie einzeln', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
-    await waehle(container, datei('a.jpg'), datei('b.jpg'));
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    await waehle(datei('a.jpg'), datei('b.jpg'));
     expect(within(liste()).getByText('a.jpg · 3 B')).toBeInTheDocument();
     expect(within(liste()).getByText('b.jpg · 3 B')).toBeInTheDocument();
 
@@ -126,9 +131,9 @@ describe('Schnellerfassung – Anhang wählen (LFH-117)', () => {
   });
 
   it('weist eine Datei mit zu langem Namen schon beim Wählen ab (LLH-2188)', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
+    renderMitProviders(<Schnellerfassung {...props()} />);
     const lang = `${'n'.repeat(252)}.jpg`;
-    await waehle(container, datei(lang), datei('klein.jpg'));
+    await waehle(datei(lang), datei('klein.jpg'));
     expect(
       screen.getByText(/n{40}…: Dateiname darf höchstens 255 Zeichen lang sein/),
     ).toBeInTheDocument();
@@ -137,17 +142,17 @@ describe('Schnellerfassung – Anhang wählen (LFH-117)', () => {
   });
 
   it('weist eine Datei über 25 MiB schon beim Wählen mit Begründung ab', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
-    await waehle(container, datei('riesig.jpg', 25 * 1024 * 1024 + 1), datei('klein.jpg'));
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    await waehle(datei('riesig.jpg', 25 * 1024 * 1024 + 1), datei('klein.jpg'));
     expect(screen.getByText(/riesig\.jpg ist zu groß \(25 MiB erlaubt\)/)).toBeInTheDocument();
     expect(within(liste()).queryByText(/riesig/)).toBeNull();
     expect(within(liste()).getByText('klein.jpg · 3 B')).toBeInTheDocument();
   });
 
   it('nimmt höchstens 10 Anhänge an, sagt warum und sperrt „Anhang" an der Grenze (Zähler)', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
+    renderMitProviders(<Schnellerfassung {...props()} />);
     const elf = Array.from({ length: 11 }, (_, i) => datei(`f${i + 1}.jpg`));
-    await waehle(container, ...elf);
+    await waehle(...elf);
     expect(within(liste()).getAllByRole('listitem')).toHaveLength(10);
     expect(within(liste()).queryByText(/f11\.jpg/)).toBeNull();
     expect(screen.getByText(/f11\.jpg: höchstens 10 Anhänge je Eintrag/)).toBeInTheDocument();
@@ -164,15 +169,15 @@ describe('Schnellerfassung – Anhang wählen (LFH-117)', () => {
   });
 
   it('nimmt dieselbe Datei nur einmal — Name, Größe und Änderungszeit entscheiden', async () => {
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    await waehle(datei('a.jpg'));
     // Eine neue Wahl liefert ein NEUES File-Objekt derselben Datei.
-    await waehle(container, datei('a.jpg'));
+    await waehle(datei('a.jpg'));
     expect(within(liste()).getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText(/a\.jpg ist schon gewählt/)).toBeInTheDocument();
 
     // Gegenprobe: gleicher Name, gleiche Größe, andere Änderungszeit — eine andere Datei.
-    await waehle(container, datei('a.jpg', undefined, 1_700_000_999_000));
+    await waehle(datei('a.jpg', undefined, 1_700_000_999_000));
     expect(within(liste()).getAllByRole('listitem')).toHaveLength(2);
     // Gleichnamige Einträge sind für Vorlesende nur über die Position zu unterscheiden.
     expect(screen.getByRole('button', { name: 'Anhang 1, a.jpg entfernen' })).toBeInTheDocument();
@@ -208,10 +213,10 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
       .mockResolvedValueOnce(anzeige(12, 'a.jpg'))
       .mockResolvedValueOnce(anzeige(11, 'b.jpg'));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
+    renderMitProviders(<Schnellerfassung {...p} />);
     const a = datei('a.jpg');
     const b = datei('b.jpg');
-    await waehle(container, a, b);
+    await waehle(a, b);
     await userEvent.type(feld(), 'Foto Schadenstelle{Enter}');
 
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
@@ -233,8 +238,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
     hochladen
       .mockImplementationOnce(() => new Promise((r) => (freigeben = r)))
       .mockResolvedValueOnce(anzeige(2, 'b.jpg'));
-    const { container } = renderMitProviders(<Schnellerfassung {...props()} />);
-    await waehle(container, datei('a.jpg'), datei('b.jpg'));
+    renderMitProviders(<Schnellerfassung {...props()} />);
+    await waehle(datei('a.jpg'), datei('b.jpg'));
     await userEvent.type(feld(), 'x{Enter}');
     expect(await screen.findByText('Lädt hoch (1/2) …')).toBeInTheDocument();
     await act(async () => freigeben(anzeige(1, 'a.jpg')));
@@ -255,8 +260,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
         });
       });
       const p = props();
-      const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-      await waehle(container, datei('a.jpg'));
+      renderMitProviders(<Schnellerfassung {...p} />);
+      await waehle(datei('a.jpg'));
       await userEvent.type(feld(), 'Foto{Enter}');
       await waitFor(() => expect(hochladen).toHaveBeenCalledTimes(1));
       const fortschritt = (f: UploadFortschritt) => act(() => melde!(f));
@@ -322,8 +327,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
   it('erfasst nicht, wenn ein Upload scheitert — Wortlaut, Liste und Grund stehen', async () => {
     hochladen.mockRejectedValueOnce(new Error('Datei ist zu groß (25 MiB erlaubt)'));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
 
     expect(
@@ -342,8 +347,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
         .mockRejectedValueOnce(new ApiError(400, 'Anhang unbekannt oder nicht mehr vorhanden'))
         .mockResolvedValueOnce(undefined),
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     expect(feld()).toHaveValue('Foto');
@@ -365,10 +370,10 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
       .mockRejectedValueOnce(new Error('Zeitüberschreitung'))
       .mockResolvedValueOnce(anzeige(3, 'b.jpg'));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
+    renderMitProviders(<Schnellerfassung {...p} />);
     const a = datei('a.jpg');
     const b = datei('b.jpg');
-    await waehle(container, a, b);
+    await waehle(a, b);
     await userEvent.type(feld(), 'Foto{Enter}');
     await screen.findByText(/b\.jpg konnte nicht hochgeladen werden/);
     expect(p.erfassen).not.toHaveBeenCalled();
@@ -388,8 +393,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
     // ein Erfolg.
     hochladen.mockResolvedValueOnce(anzeige(1, 'a.jpg'));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     expect(vi.mocked(p.erfassen).mock.calls[0][0].anhang_ids).toEqual([1]);
@@ -399,8 +404,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
 
   it('weist ohne Netz ab, wenn Dateien in der Liste liegen — ohne etwas zu leeren', async () => {
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     setzeOnline(false);
     await userEvent.type(feld(), 'Foto{Enter}');
 
@@ -422,8 +427,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
 
   it('nimmt den Offline-Hinweis samt „Anhänge entfernen" zurück, sobald das Netz wieder da ist', async () => {
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     setzeOnline(false);
     await userEvent.type(feld(), 'Foto{Enter}');
     expect(await screen.findByText('Offline – Anhänge nicht sendbar')).toBeInTheDocument();
@@ -441,14 +446,31 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
       onWerteBehaltenChange: vi.fn(),
       initialWerte: { inhalt: '', typ: 'meldung', metadaten: { von: 'ELW 1' } },
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(screen.queryByRole('list', { name: 'Gewählte Anhänge' })).toBeNull(),
     );
     expect(screen.getByRole('combobox', { name: 'Von' })).toHaveValue('ELW 1');
+  });
+
+  it('kommt die Wahl erst an, wenn die Erfassung zu ist, sagt es die Seite', async () => {
+    const Seite = () => {
+      const [isOffen, setIsOffen] = useState(true);
+      return (
+        <>
+          {isOffen && <Schnellerfassung {...props()} />}
+          <button onClick={() => setIsOffen(false)}>Zu</button>
+        </>
+      );
+    };
+    renderMitProviders(<Seite />);
+    const wahl = await openWahl();
+    await userEvent.click(screen.getByRole('button', { name: 'Zu' }));
+    await userEvent.upload(wahl, [datei('a.jpg'), datei('b.jpg')]);
+    await findeToast('a.jpg, b.jpg nicht angehängt: Der Eintrag ist nicht mehr offen');
   });
 
   it('bietet „Anhang" auch im Berichtigungsmodus an', async () => {
@@ -478,8 +500,8 @@ describe('Schnellerfassung – Absenden mit Anhängen (LFH-117)', () => {
         anhaenge: [],
       },
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('richtig.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('richtig.jpg'));
     await userEvent.type(feld(), 'Richtig ist{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     expect(vi.mocked(p.erfassen).mock.calls[0][0]).toMatchObject({
@@ -498,8 +520,8 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
       let freigeben: (a: Anhang) => void = () => {};
       hochladen.mockImplementationOnce(() => new Promise((r) => (freigeben = r)));
       const p = props();
-      const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-      await waehle(container, datei('a.jpg'));
+      renderMitProviders(<Schnellerfassung {...p} />);
+      await waehle(datei('a.jpg'));
       await userEvent.type(feld(), 'Foto{Enter}');
       await screen.findByText('Lädt hoch (1/1) …');
       // Der Upload dauert fünf Minuten.
@@ -518,8 +540,8 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
     let freigeben: (a: Anhang) => void = () => {};
     hochladen.mockImplementationOnce(() => new Promise((r) => (freigeben = r)));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
 
@@ -550,7 +572,7 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
       bausteine: [{ id: 3, titel: 'Lage', inhalt: 'Text' } as unknown as EtbBaustein],
     });
     const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
     expect(screen.getByText(/Als strukturierten Lagebericht erfassen/)).toBeInTheDocument();
@@ -639,8 +661,8 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
         .mockRejectedValueOnce(new ApiError(403, 'Keine Berechtigung'))
         .mockResolvedValueOnce(undefined),
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     const knopf = screen.getByRole('button', { name: /Erfassen$/ });
@@ -663,11 +685,11 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
     renderMitProviders(<Schnellerfassung {...p} />);
     await userEvent.type(feld(), 'Text{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(konflikt)).toBeInTheDocument();
     // Genau einmal, an der Erfassung (LFH-1077): früher stand er zusätzlich im Toast.
-    expect(screen.getAllByText(konflikt)).toHaveLength(1);
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf steht schon/)).toBeVisible();
+    expect(screen.queryByText(konflikt)).toBeNull();
     expect(feld()).toHaveValue('Text');
-    const knopf = screen.getByRole('button', { name: /Erfassen$/ });
+    const knopf = screen.getByRole('button', { name: /Trotzdem erfassen$/ });
     await waitFor(() => expect(knopf).not.toHaveClass('ant-btn-loading'));
     fireEvent.click(knopf);
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(2));
@@ -688,7 +710,7 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
         .mockRejectedValueOnce(new ApiError(422, 'Meldeweg unbekannt'))
         .mockImplementationOnce(() => new Promise<void>((r) => (freigeben = r))),
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
+    renderMitProviders(<Schnellerfassung {...p} />);
     await userEvent.type(feld(), 'Text{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
     const grund = await screen.findByText('Meldeweg unbekannt');
@@ -696,7 +718,7 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
     expect(feld()).toHaveValue('Text');
     expect(document.querySelectorAll('.ant-message-notice')).toHaveLength(0);
 
-    await waehle(container, datei('a.jpg'));
+    await waehle(datei('a.jpg'));
     expect(screen.getByText('Meldeweg unbekannt')).toBeInTheDocument();
 
     hochladen.mockResolvedValueOnce(anzeige(1, 'a.jpg'));
@@ -751,8 +773,8 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
     let scheitern: (grund: Error) => void = () => {};
     hochladen.mockImplementationOnce(() => new Promise((_, r) => (scheitern = r)));
     const p = props();
-    const { container } = renderMitProviders(<Schnellerfassung {...p} />);
-    await waehle(container, datei('a.jpg'));
+    renderMitProviders(<Schnellerfassung {...p} />);
+    await waehle(datei('a.jpg'));
     await userEvent.type(feld(), 'Foto');
     // Getippt, nicht übernommen: der Klick auf „Erfassen“ verlässt das Feld, und der Wert gilt.
     const von = screen.getByRole('combobox', { name: 'Von' });
@@ -783,9 +805,8 @@ describe('Anhang am Spiegel (LLH-1492, design.md D9)', () => {
         bruchstelle: 0,
       },
     });
-    const { container } = renderMitProviders(<Schnellerfassung {...props({ einsatz: spiegel })} />);
+    renderMitProviders(<Schnellerfassung {...props({ einsatz: spiegel })} />);
     expect(screen.queryByRole('button', { name: 'Anhang' })).toBeNull();
-    expect(container.querySelector('input[type="file"]')).toBeNull();
     // Gegenprobe ohne Spiegel: der Knopf steht da.
     renderMitProviders(<Schnellerfassung {...props()} />);
     expect(screen.getByRole('button', { name: 'Anhang' })).toBeInTheDocument();

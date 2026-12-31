@@ -108,6 +108,22 @@ export function amZeilenanfang(text: string, start: number): boolean {
   return start === 0 || (start > 0 && text[start - 1] === '\n');
 }
 
+/** Welches Menü links vom Cursor aufgeht. `/` geht vor; ohne Auslöser ist `aktiv` falsch. */
+export function findTrigger(
+  text: string,
+  caret: number,
+  { isNurSlash = false }: { isNurSlash?: boolean } = {},
+): SlashTrigger & { modus: 'slash' | 'at'; isAmZeilenanfang: boolean } {
+  const slash = parseSlashTrigger(text, caret);
+  const at = slash.aktiv || isNurSlash ? INAKTIV : parseAtTrigger(text, caret);
+  if (at.aktiv) return { ...at, modus: 'at', isAmZeilenanfang: false };
+  return {
+    ...slash,
+    modus: 'slash',
+    isAmZeilenanfang: slash.aktiv && amZeilenanfang(text, slash.start),
+  };
+}
+
 export interface SlashEintrag {
   /**
    * `typ` setzt den Eintragstyp (`key` = Typ), `einheit` setzt Von oder An (`key` =

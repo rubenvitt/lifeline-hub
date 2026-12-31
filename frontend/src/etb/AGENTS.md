@@ -287,13 +287,52 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Entwurf, nie eine gemeinsame Tabelle — Tabs überschrieben sich; Quittung per `stand`);
   `entwuerfeLaden` trägt nach, jüngere Plattenfassung gewinnt.
   Nachweis `e2e/etb-entwurf-tabs.spec.ts`: ausstehend beim Reload und gespeichert getrennt.
+- **Zustand am Entwurf wird für sich geschrieben** (`patchZustand`, `ZUSTANDSFELDER` in
+  `entwurfModell.ts`): `beiseite`, `datei_namen`, `hochgeladen` ändern in einer Transaktion nur sich an
+  der Fassung auf der Platte. Der Wortlaut dort kann aus einem anderen Fenster jünger sein, und ein dort
+  gesendeter Entwurf entsteht nicht neu. Umgekehrt lässt `entwurfSpeichern` den Zustand auf der Platte
+  stehen. Eigener Vorlauf `lifeline-etb-entwuerfe-zustand:<id>`. Tippen zwei Fenster am selben Entwurf,
+  gilt weiter die letzte Fassung.
+- **Entfernt wird nur die Fassung, die jemand sah** (`entwurfEntfernen(gesehen)`; `fassung` wechselt
+  zufällig mit jeder Änderung an Wortlaut und Angaben, verglichen wird sie mit `geaendert_at` und den
+  Dateinamen). Steht auf der Platte oder im Vorlauf eine andere, aus einem zweiten Fenster, bleibt sie
+  und erscheint wieder; war die gesehene gesendet, in derselben Transaktion mit neuer id und
+  `schon_im_etb`. Im Zweifel ein Entwurf zu viel. Eigener Vorlauf `lifeline-etb-entwuerfe-entfernt:<id>`,
+  nachgetragen nach den Fassungen. Nachweis mit zwei Fenstern: `e2e/lebenslinie-schreibzeile.spec.ts`.
+- **Der Entwurf ist ein Vertrag mit älteren Versionen:** nur optionale Felder dazu, die Version der
+  IndexedDB bleibt; ohne sie verhält er sich wie zuvor. `berichtigt` und `beiseite` kennt nur die
+  Schreibzeile (`lebenslinie/AGENTS.md`). Die Reiter zeigen eine Berichtigung nicht (`mitBerichtigungen`
+  in `useEtbEntwuerfe`): Sie ginge sonst als gewöhnlicher Eintrag hinaus.
+- **Was hinausgeht, zeigt und ändert keine Fläche** (`etb/entwuerfe/unterwegs.ts`, je Tab, über Seiten-
+  und Einsatzwechsel): ab dem Druck, also schon beim Hochladen, bis zur Ablehnung. Jede Fläche, die
+  Entwürfe zeigt oder sendet, meldet es dort und fragt dort nach.
+- **Eine Antwort, die nach dem Abhängen kommt, ordnet nur den gesendeten Entwurf:** Sie wählt keinen
+  aktiven und schließt keinen anderen, denn daran schreibt inzwischen eine andere Fläche. Nach dem
+  Abmelden schreibt sie nichts mehr (`countRaeumungen`).
+- **Nach dem Absenden ruht das Senden kurz, in allen Flächen gemeinsam** (`sendeRiegel` in
+  `unterwegs.ts`): Dort steht schon der nächste Entwurf, und der zweite Druck eines Doppeldrucks trüge
+  ihn halb fertig ein. Tippen gibt es sofort frei.
+- **Dateien eines Entwurfs ändern nur über `change`** (`useEntwurfsDateien.ts`) und stehen danach am
+  Entwurf (`toZustand`): alle Namen, von den hochgeladenen auch die Nummer, gesichert, bevor der Eintrag
+  hinausgeht. Nach einem Neuladen geht er mit denselben Nummern hinaus, nur so erkennt der Server die
+  Wiederholung. Lehnt er sie ab (400/422) oder hängen sie schon am anderen Eintrag (409, nächster
+  Punkt), verfallen sie, und die Datei fehlt. Mit einer fehlenden Datei sendet keine Fläche; „Datei
+  wählen“ und „Weglassen“ stehen daneben, im schmalen ETB neben einem anderen Grund erst mit dem
+  nächsten Druck (halbe Fensterhöhe).
+- **Steht aus dem Entwurf schon ein anderer Eintrag im ETB** (409, `kennungKonflikt.ts`; der Text des
+  Servers ist der Vertrag), bekommt er eine neue id und das Feld `schon_im_etb`: Beide Flächen sagen es,
+  die Taste heißt „Trotzdem …“ und legt einen zweiten an, nie mit dem zweiten Klick eines Doppelklicks.
 - **Nach dem Absenden geht es gleich im nächsten Entwurf weiter** (LLH-2685, wie die
   Schreibzeile, `lebenslinie/AGENTS.md`): `EtbEntwurfsTabs` öffnet beim Übergeben an den Server
   einen anderen offenen oder einen neuen Entwurf (Übernahme und Typ schon jetzt), der gesendete
-  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist. Gesendet wird in Reihe
+  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist (unter einer offenen Dateiwahl
+  kehrt er nicht von selbst zurück). Gesendet wird in Reihe
   (`kette`), doppelt nie (client_id = Entwurfs-id). Abgelehnt kehrt er zurück, solange der
   offene nichts Eigenes trägt (`nichtsEigenes`), sonst steht er als Reiter mit Warnzeichen
   daneben. Während eines Uploads bleibt die Erfassung gesperrt (`readOnly={sendet}`).
+- **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (`openDateiwahl`, `dateiwahl.ts`, mit
+  eigenem Eingabefeld außerhalb der Fläche). Ist er beim Eintreffen der Dateien schon hinaus oder weg,
+  sagt die Seite „… nicht angehängt“.
 - **ETB-Entwürfe gehören der Person, die sie schreibt** (LFH-767): `benutzer_id` am Entwurf,
   gelesen nur über den Index `by-benutzer-einsatz`, Aktiv-Merker `aktivSchluessel(benutzer,
 einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsende (401) nicht
@@ -304,7 +343,8 @@ einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsen
   Kennung nie (`offline/AGENTS.md`, „Instanzbindung“). Regel und Weg hinaus: `offline/AGENTS.md`,
   „Gerätedaten“; Nachweis `auth/geraetRaeumung.integration.test.tsx`,
   `e2e/geraet-raeumung.spec.ts`.
-- **Leere Entwürfe räumt `entwuerfeLaden`** (LFH-941, D8): eigene Entwürfe ohne Inhalt, die
+- **Leere Entwürfe räumt `entwuerfeLaden`** (LFH-941, D8): eigene Entwürfe ohne Inhalt, keine
+  Berichtigung und ohne gemerkte Datei, die
   länger als 24 h unverändert sind, über alle Einsätze, mit Vorlauf-Disziplin; danach jeder
   eigene Aktiv-Merker eines Einsatzes ohne Entwurf. Entwürfe mit Inhalt bleiben unabhängig vom
   Alter (Entscheidung Ruben, 06.10.2026: keine Frist für ungesendeten Text). Herleitung:

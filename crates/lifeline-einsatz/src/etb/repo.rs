@@ -2278,6 +2278,7 @@ mod tests {
                 prioritaet: crate::auftrag::PRIO_NORMAL,
                 richtung: crate::auftrag::RICHTUNG_INTERN,
                 frist_at: None,
+                erledigungsfrist_at: None,
                 erteilt_at: "2026-05-23 10:05:00",
                 empfaenger: vec![],
             },

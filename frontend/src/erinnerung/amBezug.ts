@@ -12,6 +12,8 @@ export type BezugModul = 'meldungen' | 'auftraege' | 'abloesung';
 export const AM_BEZUG_GETRAGEN: Readonly<Record<string, BezugModul>> = {
   meldung: 'meldungen',
   auftrag: 'auftraege',
+  // Erledigungsfrist (LLH-2743) am selben Auftrag.
+  auftrag_erledigung: 'auftraege',
   abloesung: 'abloesung',
   abloesung_vorwarnung: 'abloesung',
 };

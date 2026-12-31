@@ -2,7 +2,15 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
 import type { EtbEntwurf } from './entwurfModell';
-import { entwurfLabel, istLeer, werteZuPatch, zuWerte } from './entwurfModell';
+import {
+  buildBerichtigung,
+  entwurfLabel,
+  findVermisste,
+  isUnveraendert,
+  istLeer,
+  werteZuPatch,
+  zuWerte,
+} from './entwurfModell';
 
 dayjs.extend(utc);
 
@@ -99,5 +107,63 @@ describe('„Auch in den Meldungseingang“ im Entwurf (LLH-1037, kwc2yszv D4)',
     expect(istLeer({ inhalt: '', typ: 'lage', metadaten: {}, nurProtokollieren: false })).toBe(
       true,
     );
+  });
+});
+
+describe('Berichtigung als Entwurf', () => {
+  const eintrag = {
+    id: 910,
+    lfd_nr: 184,
+    inhalt: 'Pegel 3,20 m ',
+    von: 'EA Nord',
+    an: null,
+    meldeweg: 'funk' as const,
+  };
+  const berichtigung = (over: Partial<EtbEntwurf> = {}) =>
+    entwurf({ ...buildBerichtigung(eintrag), ...over });
+
+  it('übernimmt Von, An, Weg und den Wortlaut Zeichen für Zeichen, dazu den Bezug', () => {
+    expect(buildBerichtigung(eintrag)).toMatchObject({
+      typ: 'berichtigung',
+      inhalt: 'Pegel 3,20 m ',
+      von: 'EA Nord',
+      an: undefined,
+      meldeweg: 'funk',
+      berichtigt: { id: 910, laufende_nummer: 184 },
+    });
+  });
+
+  it('ist unverändert, bis Wortlaut, Seite, Weg, Zeit oder Veranlassung anders sind', () => {
+    expect(isUnveraendert(berichtigung())).toBe(true);
+    // Der Server kürzt den Rand ohnehin.
+    expect(isUnveraendert(berichtigung({ inhalt: ' Pegel 3,20 m' }))).toBe(true);
+    for (const over of [
+      { inhalt: 'Pegel 3,40 m' },
+      { inhalt: '' },
+      { von: undefined },
+      { an: 'ELW 1' },
+      { meldeweg: 'telefon' as const },
+      { veranlassung: 'Nachfrage' },
+      { ereigniszeit: '2026-06-22T10:00:00.000Z' },
+    ])
+      expect(isUnveraendert(berichtigung(over)), JSON.stringify(over)).toBe(false);
+  });
+
+  it('ein gewöhnlicher Entwurf ist nie eine unveränderte Berichtigung', () => {
+    expect(isUnveraendert(entwurf())).toBe(false);
+    expect(isUnveraendert(entwurf({ berichtigt: null }))).toBe(false);
+  });
+});
+
+describe('Dateien, die nach dem Neuladen fehlen', () => {
+  it('sind die gemerkten Namen ohne die gewählten, gleiche Namen einzeln gezählt', () => {
+    expect(findVermisste(undefined, [])).toEqual([]);
+    expect(findVermisste(['Pegel.jpg'], [])).toEqual(['Pegel.jpg']);
+    // Fotos vom iPhone heißen alle gleich.
+    expect(findVermisste(['image.jpg', 'image.jpg', 'a.pdf'], ['image.jpg'])).toEqual([
+      'image.jpg',
+      'a.pdf',
+    ]);
+    expect(findVermisste(['a.pdf'], ['b.pdf', 'a.pdf'])).toEqual([]);
   });
 });

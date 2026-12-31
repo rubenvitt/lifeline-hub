@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
-import { describeWeitere, findSeiten, isZu, planeUnten } from './schreibzeileKern';
+import { findSeiten, getGesetztes, isZu, planeUnten } from './schreibzeileKern';
 
 dayjs.extend(utc);
 
@@ -104,14 +104,23 @@ describe('findSeiten', () => {
   });
 });
 
-describe('describeWeitere', () => {
-  it('nennt, was der Entwurf aus dem ETB mitbringt', () => {
-    expect(describeWeitere({ metadaten: {} })).toBeNull();
+describe('getGesetztes', () => {
+  it('nennt in fester Folge, was jemand gesetzt hat', () => {
+    expect(getGesetztes({ metadaten: { von: 'EA Nord' } })).toEqual([]);
+    expect(getGesetztes({ metadaten: { veranlassung: '' } })).toEqual([]);
     expect(
-      describeWeitere({
-        metadaten: { meldeweg: 'funk', veranlassung: 'EA Nord informiert' },
+      getGesetztes({
+        metadaten: { veranlassung: 'EA Nord informiert', meldeweg: 'funk' },
         nurProtokollieren: true,
+        zahlDateien: 2,
       }),
-    ).toBe('Dazu: Meldeweg Funk, Veranlassung „EA Nord informiert“, nicht im Meldungseingang');
+    ).toEqual(['meldeweg', 'veranlassung', 'eingang', 'dateien']);
+  });
+
+  it('auch von Hand an ist gesetzt; ohne Eingang für diese Art steht er nicht da', () => {
+    expect(getGesetztes({ metadaten: {}, nurProtokollieren: false })).toEqual(['eingang']);
+    expect(
+      getGesetztes({ metadaten: {}, nurProtokollieren: false, isEingangMoeglich: false }),
+    ).toEqual([]);
   });
 });

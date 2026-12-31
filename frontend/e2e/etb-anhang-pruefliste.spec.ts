@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { kontrast } from './kontrast-kern';
 import { anmeldenPerApi } from './anmelde-kern';
+import { waehleAnhaenge } from './etb-kern';
 
 /**
  * Prüfliste für den Bedienweg „Anhang" im ETB, im Browser gemessen (jsdom rechnet kein
@@ -95,9 +96,9 @@ for (const modus of ['light', 'dark'] as const) {
       .getByRole('link', { name: /Anhang zu Nr\. 1 herunterladen/ });
     await kontrastMindestens(verweis, ZIEL[modus], 'Download-Verweis');
 
-    await page
-      .locator('[data-lfh="etb-anhang-eingabe"]')
-      .setInputFiles({ name: 'Fax Leitstelle.pdf', mimeType: 'application/pdf', buffer: JPG });
+    await waehleAnhaenge(page, [
+      { name: 'Fax Leitstelle.pdf', mimeType: 'application/pdf', buffer: JPG },
+    ]);
     const zeile = page
       .getByRole('list', { name: 'Gewählte Anhänge' })
       .getByText(/^Fax Leitstelle\.pdf · /);
@@ -129,9 +130,7 @@ test('handschuh: „Anhang", Entfernen und Verweis tragen 72 px', async ({ page 
   await page.goto(`/einsaetze/${einsatz}/etb`);
   await expect(page.locator('html')).toHaveAttribute('data-dichte', 'handschuh');
 
-  await page
-    .locator('[data-lfh="etb-anhang-eingabe"]')
-    .setInputFiles({ name: 'Foto.jpg', mimeType: 'image/jpeg', buffer: JPG });
+  await waehleAnhaenge(page, [{ name: 'Foto.jpg', mimeType: 'image/jpeg', buffer: JPG }]);
 
   const messungen = {
     anhang: await hoehe(page.getByRole('button', { name: 'Anhang', exact: true })),

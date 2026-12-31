@@ -26,6 +26,8 @@ interface QuittungAngaben {
   zuruecknehmen?: () => Promise<void>;
   /** Woran es geschah: „einheit-6“. Läuft an einer davon ein Schritt, ist der Rückweg gesperrt. */
   sache?: string | readonly string[];
+  /** Der nächste Schritt daran, solange sie steht: „Berichtigen“. Nicht neben `zuruecknehmen`. */
+  handlung?: { text: string; onClick: () => void };
   /** Der Text steht noch woanders ganz: Hier genügt eine Reihe, auch am Handy. */
   isKurz?: boolean;
 }
@@ -204,8 +206,11 @@ export function useDismissQuittung(): (() => void) | null {
   return phase === 'steht' || phase === 'zurueckgenommen' ? kontext.close : null;
 }
 
-/** Die eine Stelle, an der die Quittung steht; ohne Quittung nimmt sie keinen Platz. */
-export function QuittungPlatz() {
+/**
+ * Die eine Stelle, an der die Quittung steht; ohne Quittung nimmt sie keinen Platz. `ohneHandlung`:
+ * Ihr nächster Schritt führt hier nirgends hin, die Taste dazu fehlt.
+ */
+export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean }) {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
   const { stand, isGehalten, ort, close, retract } = kontext;
@@ -239,6 +244,16 @@ export function QuittungPlatz() {
           onClick={retract}
         >
           Zurücknehmen
+        </Taste>
+      )}
+      {stand?.handlung && !ohneHandlung && (
+        <Taste
+          onClick={() => {
+            close();
+            stand.handlung!.onClick();
+          }}
+        >
+          {stand.handlung.text}
         </Taste>
       )}
       {stand?.phase === 'gescheitert' && <Taste onClick={close}>Schließen</Taste>}

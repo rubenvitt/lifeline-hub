@@ -57,6 +57,9 @@ export const druckAuftrag = (over: Partial<Auftrag> = {}): Auftrag =>
     ist_ueberfaellig: false,
     bearbeitungsstatus: 'offen',
     berichtigbar: false,
+    fristen_aenderbar: false,
+    quittierfrist_ueberschritten: false,
+    erledigungsfrist_ueberschritten: false,
     empfaenger: [
       druckEmpfaenger(1, '2. Zug', '2026-06-11 08:15:00'),
       druckEmpfaenger(2, 'Logistiktrupp', null),

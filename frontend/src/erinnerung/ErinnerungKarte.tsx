@@ -30,6 +30,7 @@ const { Text } = Typography;
  */
 const BEZUG_LINK: Record<string, { pfad: (einsatzId: number, id: number) => string }> = {
   auftrag: { pfad: (einsatzId, id) => auftraegePfad(einsatzId, { auftrag: id }) },
+  auftrag_erledigung: { pfad: (einsatzId, id) => auftraegePfad(einsatzId, { auftrag: id }) },
   meldung: { pfad: (einsatzId, id) => meldungenPfad(einsatzId, { meldung: id }) },
   etb: { pfad: (einsatzId, id) => etbPfad(einsatzId, { eintrag: id }) },
   // Auto-Fristen einer Ablösungsschicht: die Seite kennt keine Selektion per Query, der Link

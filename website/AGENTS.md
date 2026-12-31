@@ -92,7 +92,8 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   Datenschutzseite nach den Regeln der App (ADR-0101): wer an der App ändert, was sie sendet,
   prüft die Seite.
 - **Seitenaufrufe** zählt Liwan (selbst betrieben, `puls.rubeen.dev`, Skript im `Grundriss`), ohne
-  Cookies, IP-Speicherung und Wiedererkennung. Gilt nur für diese Website, nicht für die Apps.
+  Cookies und IP-Speicherung, aber mit Verweildauer, Land und einer täglich wechselnden
+  Besucher-Kennung aus der IP. Gilt nur für diese Website, nicht für die Apps.
 - **Gestaltung wie die App** (`frontend/AGENTS.md`, Gestaltungssprache): Nachtbetrieb ist
   Vorgabe, Radius 0, Fugenraster, Rot bedient nichts, Zahlen in Mono. Schriften nur lokal,
   kein CDN.

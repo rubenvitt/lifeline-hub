@@ -10,20 +10,14 @@ interface Ablehnung {
 const readInhalt = (werte: EntwurfWerte) => JSON.stringify(werteZuPatch(werte));
 
 /**
- * Was der Server nicht angenommen hat, je Entwurf. Der Rahmen hält es, nicht die Schreibzeile: Auf
- * Seiten ohne sie (ETB, Einstellungen, Druck) gibt es sie nicht, und die Antwort kann gerade dort
- * eintreffen. Nach einem Neuladen ist es weg, der Entwurf steht dann als begonnen da.
+ * Was aus den gesendeten Entwürfen wurde. Der Rahmen hält es, nicht die Schreibzeile: Auf Seiten ohne
+ * sie (ETB, Einstellungen, Druck) gibt es sie nicht, und die Antwort kann gerade dort eintreffen. Nach
+ * einem Neuladen ist es weg, der Entwurf steht dann als begonnen da. Was noch hinausgeht, führt
+ * `etb/entwuerfe/unterwegs.ts` für alle Flächen.
  */
 export function useAblehnungen() {
   const [alle, setAlle] = useState<ReadonlyMap<string, Ablehnung>>(new Map());
-  /**
-   * Der Entwurf, an dem jemand schrieb, als er einen abgelehnten hervorholte. Er kommt zurück, sobald
-   * der abgelehnte hinausgeht, und ist bis dahin über „Zeigen“ zu erreichen.
-   */
-  const [wartend, setWartend] = useState<string | null>(null);
   return {
-    wartend,
-    setWartend,
     findGrund: (id: string | null, werte: EntwurfWerte): string | null => {
       const ablehnung = id === null ? undefined : alle.get(id);
       return ablehnung?.inhalt === readInhalt(werte) ? ablehnung.grund : null;

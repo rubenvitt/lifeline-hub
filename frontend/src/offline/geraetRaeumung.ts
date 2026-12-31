@@ -81,7 +81,7 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
       'Zuletzt gelesener Zähler der Offline-Queue mit Benutzer-id, nur Zahlen (LLH-1910): die Kopfleiste zeigt „n NICHT GESENDET“ schon im ersten Bild. Die Queue bleibt und füllt ihn nach der nächsten Anmeldung wieder.',
   },
   {
-    ort: 'IndexedDB lifeline-etb-entwuerfe; localStorage lifeline-etb-entwuerfe-ausstehend:<id>',
+    ort: 'IndexedDB lifeline-etb-entwuerfe; localStorage lifeline-etb-entwuerfe-ausstehend:<id>, lifeline-etb-entwuerfe-zustand:<id>, lifeline-etb-entwuerfe-entfernt:<id>',
     datei: 'etb/entwuerfe/entwurfStore.ts',
     entscheidung: 'gebunden-befristet',
     grund:

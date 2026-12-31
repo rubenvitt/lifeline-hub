@@ -560,8 +560,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Server antwortet; das Gesendete kennt sie selbst. Weitere Drücke reihen sich dahinter ein
     (`kette`), doppelt geht nichts hinaus, die Entwurfs-id ist die `client_id`. Abgelehnt und noch
     nichts Neues da, kommt er zurück; sonst steht er als „Vorheriger Eintrag nicht eingetragen“ mit
-    „Zeigen“ daneben, und was dabei liegen bleibt, wartet in `ablehnungen.wartend`. Die Schnellerfassung
-    des ETB hält es genauso.
+    „Zeigen“ daneben. Die Schnellerfassung des ETB hält es genauso.
+  - **Beiseitelegen statt Reiter** (`SchreibBeiseite.tsx`): Schließen behält den Entwurf, „Neuer
+    Eintrag“ legt ihn beiseite, „1 beiseite“ holt ihn zurück; ab zwei steht eine Liste zur Wahl. Jede
+    Zeile ist dort eine Taste mit Uhrzeit, Anfang und „Zurückholen“, „Verwerfen“ steht ohne Rahmen
+    daneben. Es ist immer nur einer offen. Der Entwurf sagt es selbst (`beiseite`, auch nach
+    dem Neuladen): Wen nur etwas anderes unterbrach (`wartet`), der kommt danach von selbst zurück, wer
+    von Hand beiseiteliegt, erst auf Druck. Jedes Verwerfen fragt nach.
+  - **Eine Berichtigung ist ein eigener Entwurf** (`berichtigt`) und überschreibt den begonnenen Eintrag
+    nie. Sie übernimmt Von, An, Weg und den Wortlaut, kennt keine Art, keine Textbausteine, kein „@“ und
+    keinen Meldungseingang und geht nur mit Bezug hinaus. Ohne Änderung ist „Eintragen“ gesperrt und
+    sagt warum; dann entfällt sie, sobald jemand schließt oder weitergeht, sonst nähme sie den nächsten
+    Eintrag auf. Wer berichtigen darf, sagt `darfBerichtigen` (`etb/berichtigen.ts`); sonst fehlt die
+    Taste.
+  - **Seiten öffnen „Eintragen“ nur über `useEintragen()`** (`eintragenKontext.ts`): `open()` für einen
+    Eintrag, `open({ berichtigt })` für eine Berichtigung. `null` heißt, hier trägt niemand ein, und die
+    Taste der Seite fehlt. So ist es heute auch auf der Seite des ETB.
+  - **Was hinausgeht, angenommen oder verworfen ist, gehört keiner Fläche mehr**
+    (`etb/entwuerfe/unterwegs.ts`, Regel in `etb/AGENTS.md`), auch wenn der Gerätespeicher es noch kennt
+    und die Zeile inzwischen neu aufgebaut ist. Sonst stünde derselbe Eintrag zweimal im Tagebuch.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
     Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
@@ -579,12 +596,46 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     der Eintrag sich ändert, auch im ETB, oder die Zeile ihn noch einmal sendet. Die Quittung mit dem
     Grund geht nach zehn Sekunden. Der Rahmen hält sie je Entwurf (`useAblehnungen.ts`), denn auf Seiten
     ohne die Zeile gibt es diese nicht. Grenzen: Eine zweite Ablehnung im ETB ändert den genannten Grund
-    nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
-    dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
-  - **Was der Entwurf nicht speichert, hält der Rahmen:** gewählte Dateien
-    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Dateien
-    gehen nur im Tagebuch mit; die Zeile sagt es, und ihre Taste heißt dann „Ohne Dateien eintragen“.
-    Nach einem Neuladen ist beides weg, wie im ETB.
+    nicht; nach Neuladen oder dem Weg über Einsatzliste oder anderen Einsatz steht der Entwurf als
+    begonnen da. Nur dass aus ihm schon ein Eintrag im ETB steht (409), trägt er selbst. Kommt die
+    Antwort erst dort an, sagt es niemand.
+  - **Was der Entwurf nicht speichert, hält der Rahmen**, je Entwurf: gewählte Dateien
+    (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Nach
+    einem Neuladen ist beides weg. Der Entwurf merkt sich aber die Namen der Dateien (`datei_namen`) und
+    die Nummern der schon hochgeladenen (`hochgeladen`, `etb/AGENTS.md`): Diese sind weiter da. Fehlt eine,
+    steht „Nach dem Neuladen fehlt: …“ da, auch zugeklappt, und „Eintragen“ hält an, bis jemand
+    sie wieder wählt oder „Weglassen“ drückt. Der Halt (`dateien.halt`) ersetzt den Satz an seiner
+    Stelle und wird angesagt; am Text steht er nicht noch einmal.
+  - **Ein Eintrag geht nie ohne seine gewählten Dateien hinaus** (`dateiSperre`, `SchreibDateien.tsx`):
+    Erst laden sie hoch (`etb/anhaenge.ts`), dann geht der Eintrag mit ihren Nummern. Ohne Netz und am
+    Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
+    Hochladen oder wird der Eintrag abgelehnt, bleiben Text und Dateien stehen; nach einem
+    Teilausfall lädt der nächste Versuch nur den Rest.
+  - **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (Regel in `etb/AGENTS.md`), auch wenn
+    die Dateien erst ankommen, nachdem er beiseitelag. Solange sie offen ist
+    (`isDateiwahlOffen`), schließt eine Antwort das Blatt nicht, und ein abgelehnter Eintrag wartet mit
+    „Zeigen“. Ist der Entwurf schon hinaus, sagt die Quittung, dass die Datei nicht angehängt ist.
+  - **Die eigene Stelle** (`useEigeneStelle.ts`, unter „Dazu“) ist dieselbe Einstellung wie im ETB, hier
+    ein Name für Von und An. Sie kommt erst beim Senden in den Eintrag, nie in den Entwurf. Ohne sie
+    fragt die Zeile beide Felder.
+  - **Textbausteine, „/“ und „@“** benutzen die Kerne aus `etb/` (`schnellerfassungModell.ts`). Ein
+    Baustein kommt an die Schreibstelle und ersetzt nichts Getipptes. Seine Lücken stehen als `[Ort]`
+    im Text (`luecken.ts`), Tab führt zur nächsten; mit offener Lücke hält das erste Senden an, die
+    Taste heißt dann „Trotzdem eintragen“.
+  - **Seltenes steht unter „Dazu“** (`SchreibDazu.tsx`, Regel S39): Meldeweg, Veranlassung,
+    Meldungseingang, Textbaustein, Datei, eigene Stelle und „Verwerfen“, in der Zeile und im flachen
+    Fenster auch „Neuer Eintrag“. Was gesetzt ist (`getGesetztes`), steht auch
+    zugeklappt als Feld da, damit nichts ungesehen mitgeht; ein geleertes Feld bleibt, bis der Fokus es
+    verlässt. Ein neues Feld kommt in `DazuFeld`, `getGesetztes` und `SchreibDazu`. Der Meldungseingang
+    kennt an, aus und die Vorgabe; eine Wahl von Hand überdauert den Wechsel der Art und endet mit dem
+    Senden. Er fehlt, wo die Art keinen hat, und steht ohne Recht oder Modul aus, mit dem Grund. In der
+    Zeile liegen die Felder über dem Text auf der Seite, im Blatt darunter, im flachen Fenster steht
+    die Taste im Kopf: Die Sendetaste bleibt immer im Bild, und der Rand rückt nicht.
+  - **Was über der Zeile aufgeht, deckt die Zeitlinie nicht zu**: „Dazu“, die Liste der beiseitegelegten
+    und die Hinweise stehen über ihr (`.ll-schreibfeld-nah`, `--ll-linie` in `Rahmen.css`). Nur ein
+    mehrzeiliger Text wächst über sie. „Dazu“ rollt in sich, bevor es unter den Kopf käme.
+  - **Eine Liste in „Dazu“ steht im DOM und auf dem Schirm hinter ihrer Taste**, nie per `order`
+    verschoben: Tab geht den Weg, den man sieht.
   - **Öffner und Sendetaste heißen nie gleich:** „Eintragen, neuer Eintrag“ klappt auf, „Eintragen“ sendet.
   - **Mit der Bildschirmtastatur** weichen Zeitlinie und Bereiche, die Felder stehen über ihr
     (`Unten.tsx`, `--ll-tastatur`).
@@ -596,7 +647,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     steht ohne sichtbaren Namen.
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
-  es kein „Zurücknehmen“, nur „Berichtigen“.
+  es kein „Zurücknehmen“, nur „Berichtigen“ (`handlung`), solange sie steht. Es fehlt ohne Nummer
+  (vorgemerkt, beantragt) und auf Seiten, auf denen `useEintragen()` nichts öffnet.
   - Am Handy wächst sie mit ihrem Text nach oben. Steht dort eine Ablehnung, liegt sie über ihr auf der
     Seite, bei offener Akte in eigener Höhe darunter: Deren Tasten deckt sie nie zu.
   - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den

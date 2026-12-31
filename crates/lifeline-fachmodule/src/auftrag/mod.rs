@@ -15,16 +15,20 @@ pub async fn nach_erteilung(
     benutzer_id: i64,
     now: &str,
 ) -> Result<(), crate::error::AppError> {
-    let (lfd_nr, frist_at, etb_anordnung_id): (Option<i64>, Option<String>, Option<i64>) =
-        sqlx::query_as(
-            "SELECT lfd_nr, frist_at, etb_anordnung_id FROM auftrag \
-             WHERE id = ? AND einsatz_id = ?",
-        )
-        .bind(auftrag_id)
-        .bind(einsatz_id)
-        .fetch_optional(&state.pool)
-        .await?
-        .ok_or(crate::error::AppError::NotFound)?;
+    let (lfd_nr, frist_at, erledigungsfrist_at, etb_anordnung_id): (
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+    ) = sqlx::query_as(
+        "SELECT lfd_nr, frist_at, erledigungsfrist_at, etb_anordnung_id FROM auftrag \
+         WHERE id = ? AND einsatz_id = ?",
+    )
+    .bind(auftrag_id)
+    .bind(einsatz_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(crate::error::AppError::NotFound)?;
     // Nachfass/Eskalation (LFH-118): bei gesetzter Quittierfrist eine Auto-Frist-Erinnerung
     // anlegen (idempotent, quelle='auto_frist', bezug_typ='auftrag'). Der Scheduler-Tick feuert
     // bei Fristablauf `erinnerung` mit Diskriminator → In-App-Alarm; Quittieren aller Empfänger
@@ -38,6 +42,21 @@ pub async fn nach_erteilung(
             crate::kommunikation::OBJEKT_AUFTRAG,
             auftrag_id,
             &titel,
+            frist,
+            now,
+        )
+        .await?;
+    }
+    // Zweite Frist (LLH-2743): „Erledigen bis“ mahnt über einen eigenen Bezug, weil je Bezug nur
+    // eine Auto-Frist offen sein kann. Vollzug und Aufheben schließen sie.
+    if let Some(frist) = erledigungsfrist_at.as_deref() {
+        crate::erinnerung::repo::anlegen_aus_frist(
+            &state.pool,
+            einsatz_id,
+            benutzer_id,
+            crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+            auftrag_id,
+            &crate::auftrag::erledigungsfrist_titel(lfd_nr),
             frist,
             now,
         )
