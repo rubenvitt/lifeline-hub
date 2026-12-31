@@ -43,9 +43,7 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   TDM-Kennung im Kopf jeder Seite (`Grundriss.astro`), `/lizenz.txt`, `/llms.txt`,
   `/.well-known/tdmrep.json` und der Kopf `tdm-reservation` in `public/_headers`. Text und Form
   aus `../scripts/lizenz-hinweis.mjs`, die Lizenz aus `../LICENSE`, beide beim Bauen gelesen
-  (`src/daten/lizenz.ts`). Deshalb stehen auch `LICENSE` und `scripts/lizenz-hinweis.mjs` in den
-  Build-Überwachungspfaden des Pages-Projekts. Eine neue Seite nutzt `Grundriss`, sonst fehlt
-  ihr der Hinweis.
+  (`src/daten/lizenz.ts`). Eine neue Seite nutzt `Grundriss`, sonst fehlt ihr der Hinweis.
 - **Formatierung:** `.prettierrc` wie in `frontend/` (einfache Anführungszeichen, Breite 100);
   ohne sie prüfte Prettier mit seinen Vorgaben und meldete jede Datei als unformatiert.
   `scripts/check-fmt.sh` prüft ganz `website/` mit dem Prettier des Frontends (LLH-1529), also

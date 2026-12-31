@@ -61,5 +61,5 @@ Vorbehalt nach § 44b Abs. 3 UrhG aufzunehmen; ein Vorbehalt nur in Worten gilt 
 
 Ein Agent, der Lifeline Hub außerhalb des Repos liest, trifft an jeder Stelle auf die Lizenz.
 Den Nachbau der bloßen Idee verbietet das nicht; das kann keine Lizenz. Jede gebaute Datei wird
-rund 2,2 KB größer. Ändert sich `LICENSE`, baut die Website nur neu, wenn `LICENSE` und
-`scripts/lizenz-hinweis.mjs` in den Build-Überwachungspfaden des Pages-Projekts stehen.
+rund 2,2 KB größer. Ein Lizenzwechsel ändert weiter nur `LICENSE`; App und Website übernehmen
+ihn beim nächsten Bauen.
