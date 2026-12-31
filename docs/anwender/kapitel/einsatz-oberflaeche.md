@@ -269,7 +269,9 @@ Für System-Admins, je Person:
    nach Enter ist die Zeile frei für den nächsten Eintrag, auch wenn der Server noch nicht
    geantwortet hat; dauert es länger, steht „Wird gespeichert“. Wird ein Eintrag abgelehnt, während
    schon der nächste dasteht, bleibt der neue Text, und daneben steht „Vorheriger Eintrag nicht
-   eingetragen“ mit dem Grund; „Zeigen“ holt ihn, der neue wartet so lange.
+   eingetragen“ mit dem Grund; „Zeigen“ holt ihn, der neue wartet so lange. Steht dort „Aus diesem
+   Entwurf steht schon ein Eintrag im ETB“, zuerst im Einsatztagebuch nachsehen: Er kam schon einmal
+   an, mit anderem Text oder anderen Dateien. „Trotzdem eintragen“ legt einen zweiten an.
 7. Kommt etwas dazwischen, „Neuer Eintrag“ wählen, am Rechner und am Handy im Querformat unter
    „Dazu“: Der begonnene liegt beiseite, „1 beiseite“ holt ihn zurück. Liegen mehrere da, stehen sie
    mit Uhrzeit und Anfang zur Wahl, und „Zurückholen“ öffnet den gewählten. „Verwerfen“ löscht einen
@@ -284,7 +286,8 @@ Für System-Admins, je Person:
 10. Mit „Datei wählen“ unter „Dazu“ Fotos oder Dokumente mitgeben, höchstens zehn je Eintrag und je
     25 MiB. „Entfernen“ nimmt eine wieder weg. Der Eintrag entsteht erst, wenn alle hochgeladen sind.
     Wird die Seite vorher neu geladen, steht „Nach dem Neuladen fehlt“ mit dem Namen da: die Datei neu
-    wählen oder „Weglassen“. Bis dahin trägt „Eintragen“ nichts ein und nennt die fehlende Datei.
+    wählen oder „Weglassen“. Bis dahin trägt „Eintragen“ nichts ein und nennt die fehlende Datei. Was
+    schon hochgeladen war, ist noch da.
 11. Mit „Textbaustein“ unter „Dazu“ oder „/“ im Text einen vorbereiteten Text einsetzen. Was noch
     fehlt, steht in eckigen Klammern, etwa „[Einheit]“, und ist gleich ausgewählt; die Tabulatortaste
     oder „Zeigen“ führt zur nächsten Lücke. Ist noch eine offen, fragt die Taste nach: „Trotzdem
