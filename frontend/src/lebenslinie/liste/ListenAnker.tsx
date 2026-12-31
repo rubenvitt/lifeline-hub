@@ -70,13 +70,34 @@ export class ListenAnker extends Component<ListenAnkerProps> {
     if (element) this.hold(element, element.getBoundingClientRect().top - um, this.props.isZielend);
   };
 
+  /**
+   * Meldet, was über der Liste kommt, geht oder umbricht. Eine ganze Zeile, etwa „Offline“, meldet der
+   * Baum noch vor dem nächsten Bild: Danach läge die Maus neben der Liste, und nichts hielte sie mehr.
+   * Den Rest meldet die Höhe der Seite, ein Bild später wie `rahmenOben.ts`.
+   */
+  private observeRahmen(): () => void {
+    const baum = new MutationObserver(this.onRahmen);
+    for (let e = this.liste.current!.parentElement; e; e = e.parentElement)
+      baum.observe(e, { childList: true });
+    let bild = 0;
+    const hoehe = new ResizeObserver(() => {
+      cancelAnimationFrame(bild);
+      bild = requestAnimationFrame(this.onRahmen);
+    });
+    hoehe.observe(document.body);
+    const abmelden = abonniereRahmenOben(this.onRahmen);
+    return () => {
+      baum.disconnect();
+      hoehe.disconnect();
+      cancelAnimationFrame(bild);
+      abmelden();
+    };
+  }
+
   private abmelden: (() => void)[] = [];
   override componentDidMount() {
     this.beginn = this.readBeginn();
-    this.abmelden = [
-      this.props.zielen.start(() => this.liste.current),
-      abonniereRahmenOben(this.onRahmen),
-    ];
+    this.abmelden = [this.props.zielen.start(() => this.liste.current), this.observeRahmen()];
   }
   override componentWillUnmount() {
     for (const melde of this.abmelden) melde();
@@ -84,6 +105,9 @@ export class ListenAnker extends Component<ListenAnkerProps> {
 
   override getSnapshotBeforeUpdate(vorher: ListenAnkerProps): Anker | null {
     if (vorher.ansicht !== this.props.ansicht) return null;
+    // Was der Rahmen noch nicht gemeldet hat, wäre sonst verschluckt: `componentDidUpdate` liest den
+    // neuen Beginn.
+    this.onRahmen();
     const element = this.findAnker();
     if (!element) return null;
     const zeilen = this.liste.current!.querySelectorAll<HTMLElement>('.ll-zeilen-liste > li');
