@@ -1,3 +1,50 @@
+## [1.0.0-alpha.283](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.282...v1.0.0-alpha.283) (2026-12-31)
+
+### Meldungen und Lagemeldungen
+
+Meldungen und Lagemeldungen haben im neuen Rahmen eine neu entworfene Seite, die für das Handy ausgelegt ist. Im bisherigen Rahmen ändert sich nichts.
+
+- **Übersichtlich:** Was zu tun ist, steht zuerst. Eine Zeile nennt nur, was von der Regel abweicht. Gruppen sind durch Linien getrennt und lassen sich mit den Pfeiltasten durchgehen.
+- **Nächster Schritt in der Akte:** Die geöffnete Meldung zeigt ihren nächsten Schritt. „Gelesen, nächste“ und „Erledigt“ springen zur nächsten Meldung, „Ich übernehme das“ schreibt erst die Übernahme und dann den Status. Den Empfang zu bestätigen geht mit Rückfrage, auch direkt in der Zeile. Fehlen Netz oder Recht, steht der Grund statt der Tasten da.
+- **Folgen direkt in der Akte:** „In die Lage“, Weitergeben, Berichtigen, Erinnern und die unangemeldete Einheit klappen in der Akte auf. Auftrag, Patient und Verknüpfen öffnen die bekannten Fenster. Was daraus wurde, steht mit Verweis in der Akte. Vor dem Berichtigen und vor „In die Lage“ liest die Seite den aktuellen Stand neu und überschreibt fremde Änderungen nicht still.
+- **Meldung mit Auftrag:** Sie steht jetzt unter „In Arbeit“, denn es kümmert sich jemand. Der Stand nennt den Empfänger, unten steht „Erledigt“.
+- **Ungeprüfte Eingänge:** Was ein Fremdsystem schickt, steht in der Gruppe „Nicht geprüft“ und lässt sich als Akte übernehmen oder verwerfen. Eine doppelte Meldung entsteht dabei nicht. Vor „Neu“ stehen höchstens drei ungeprüfte Eingänge, der Rest liegt hinter einer Taste, die ihn zählt. „Alle verwerfen“ nimmt nur mit, was beim Nachfragen angezeigt war. Findet die Akte zu einem Eingang keine Meldung, sagt sie das und nennt bei mehr als 100 erledigten Meldungen, wo sie gesucht hat. Bleibt eine Antwort aus, behauptet die Seite kein Scheitern mehr.
+- **Sicht „Lage“:** Unter „Lagemeldungen“ steht, was noch niemand in die Lage eingearbeitet hat, mit Text und Ort für die Lage. „Eingearbeitet, nächste“ führt durch die Liste. „Bis hier eingearbeitet“ fragt nach und trägt genau das ein, was beim Fragen dastand. „Eingearbeitet“ und „gelesen“ bleiben getrennt. Text und Ort einer übernommenen Meldung lassen sich in der Akte ändern, einen fremden Stand ersetzt erst ein zweiter Druck. Wer nur Lagemeldungen lesen darf, sieht nur diese Sicht.
+- **Erfassen:** „Meldung erfassen“ öffnet das Formular neben der Liste, am Handy an deren Stelle, mit der Taste unten beim Daumen. Passt die neue Meldung nicht zum Filter, wird der Teil des Filters entfernt, der sie verbirgt.
+- **Neues schiebt nichts weg:** Zielt jemand auf die Liste, wartet Neues, und am unteren Rand steht, wie viel. Nur die Sortierung „Zuerst“ wächst sofort. Die Zeile unter dem Finger bleibt an ihrer Stelle. Ruht die Maus 10 Sekunden, kommt Wartendes herein. Quer am Handy steht „3 neue Meldungen“ im Seitenkopf statt über dem Suchfeld.
+- **Eigene Meldungen:** Was man selbst erfasst hat, zählt nicht als neu, auch wenn es ohne Netz erfasst und erst später gesendet wurde.
+- **Weitere Verbesserungen:** „Ältere laden“ erzeugt keine doppelten Zeilen mehr. Neu sind die Kürzel G, L, A, E und /. In der Sicht „Lage“ sind die Hinweise kürzer, damit die Liste höher beginnt. Die Leiste zur Eingrenzung heißt jetzt „Filter“ statt „Alle Fragen“.
+
+#### Arbeiten ohne Netz
+
+- Was ohne Netz erfasst wurde, steht über der Liste, in beiden Sichten, auch während sie lädt oder wenn sie nicht kommt. Vorher war es nur unter „Alle“ und „Neu“ sichtbar, sodass die Meldung in anderen Ansichten weg schien.
+- Lehnt der Server eine Erfassung erst später ab, geht sie nicht mehr verloren, auch wenn das Formular geschlossen oder die Seite gewechselt wurde. Die Seite nennt Absender und Grund und hält, was gesendet wurde. „Öffnen“ führt zum Formular mit allen Angaben und dem Grund, „Verwerfen“ beginnt eine leere Erfassung.
+- Der Grund einer Ablehnung steht auch über einer Sperre und in der Akte für Personen, die nur Lagemeldungen lesen dürfen.
+
+#### Korrekturen
+
+- Eine erledigte Meldung zeigt jetzt immer den neuesten Stand. Dasselbe gilt nach dem Entzug einer Freigabe für Text und Ort in der Lage und für den Empfänger eines Auftrags.
+- Angefangene Eingaben für „In die Lage“ und „Text und Ort ändern“ gehen beim Wechsel des Filters nicht mehr verloren.
+- Der Verweis „Öffnen“ aus einer Ablehnung führt unabhängig vom Filter zur Meldung.
+
+### Alarmierung
+
+- Im neuen Rahmen trennt die Alarmzeile Titel und Angabe mit einem Komma („Sofortmeldung, RTW 2: …“) statt mit einem Mittelpunkt, auch bei den Eingängen im Blatt. Von Menschen geschriebene Texte bleiben unverändert.
+
+### Bedienung am Handy
+
+- Eine Rückfrage rollt beim Aufklappen ins Bild, nur so weit wie nötig und ohne den Fokus zu nehmen. Das gilt auch quer mit Handschuh (844×390), wo sie neben „Behalten“ im Fuß der Akte steht. Liegt sie danach unter dem Finger, der eben gedrückt hat, rückt sie weiter; ein zweites Tippen an derselben Stelle zählt in den ersten 400 ms nicht.
+- Die Gegentaste einer Rückfrage kann je nach Anwendungsfall anders benannt werden, vorgegeben bleibt „Behalten“.
+- Eine abgelehnte Wahl rollt ihren Grund ins Bild. Zuvor lag er am Handy unter dem Rand, und es schien, als geschehe nach dem Antippen nichts.
+- Bei Akten mit zwei Tasten im Fuß ist „Behalten“ quer mit Handschuh wieder erreichbar. Ein zu hoher Fuß lässt sich rollen. Das gilt für jede Akte.
+- Der Fuß des Formulars klebt quer am Handy nicht mehr am Rand und nimmt dort keinen halben Bildschirm mehr ein. Über der Bildschirmtastatur wird die Taste nicht mehr doppelt gerechnet.
+- In der unteren Leiste steht das Schloss eines gesperrten Bereichs hinter dem Namen. Dadurch bleiben Namen wie „Kommunik.“ bei 390 px Breite vollständig.
+
+### Kräfte und Mittel
+
+- Der blaue Rahmen um die ganze Akte erscheint nur noch bei Tastaturbedienung. Nach einem Fingertipp lag er zuvor um den ganzen Schirm, bei Meldungen wie bei Kräften.
+- Die Kräftetafel nimmt den Rückweg einer Meldung nicht mehr mit, denn sie kennt deren Stand nicht.
+
 ## [1.0.0-alpha.282](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.281...v1.0.0-alpha.282) (2026-12-31)
 
 ### Anmeldung und Zugang
