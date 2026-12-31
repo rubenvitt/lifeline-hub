@@ -36,6 +36,12 @@
   border-block-end: 0;
 }
 
+/* Die Tasten danach gelten der Meldung, nicht dem Teil darüber. */
+.ll-meldung-akte > .ll-akte-teil + .ll-akte-reihe {
+  padding-block-start: calc(var(--ll-b) * 0.7);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
 .ll-meldung-hochstufen {
   padding-block: var(--ll-a);
 }

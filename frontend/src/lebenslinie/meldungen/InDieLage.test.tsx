@@ -33,7 +33,7 @@ describe('In die Lage', () => {
     );
     const offen = await akte('Trupp 1');
     expect(
-      await within(offen).findByRole('link', { name: 'ein Eintrag in der Lage' }),
+      await within(offen).findByRole('link', { name: 'unter Lagemeldungen zeigen' }),
     ).toHaveAttribute('href', '/einsaetze/7/lagemeldungen?meldung=1');
     expect(within(offen).queryByText('In die Lage')).toBeNull();
     expect(ort()).toBe('meldungen?meldung=1');
@@ -110,7 +110,11 @@ describe('Aus der Lage nehmen', () => {
     stand.lagemeldungen = [lageVon(stand.meldungen[0], { text: 'Deich hält', ort: 'Deich Nord' })];
     renderSeite('meldungen?meldung=1');
     const offen = await akte('Trupp 1');
-    expect(await within(offen).findByText('Deich hält, Deich Nord')).toBeInTheDocument();
+    const inDerLage = await within(offen).findByRole('region', { name: 'In der Lage' });
+    expect(
+      await within(inDerLage).findByText('Deich hält', { selector: '.ll-akte-wert > *' }),
+    ).toBeInTheDocument();
+    expect(within(inDerLage).getByText('Deich Nord')).toBeInTheDocument();
     await druecke('Aus der Lage nehmen');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Text und Ort für die Lage gehen verloren. Lässt sich nicht zurücknehmen.',

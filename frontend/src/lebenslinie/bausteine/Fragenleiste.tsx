@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { zahlText } from '../../anzeige/zahl';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
@@ -24,6 +24,8 @@ interface FragenleisteProps {
   aktiv: string | null;
   /** `null`: Die gestellte Frage wurde erneut gedrückt und gilt nicht mehr. */
   onFrage: (key: string | null) => void;
+  /** Steht hinter den Fragen in ihrer Reihe, etwa was die gestellte weiter eingrenzt. */
+  daneben?: ReactNode;
   suche: {
     /** Wonach sie sucht, im leeren Feld: „Einheit, Fahrzeug, Name“. */
     beispiel?: string;
@@ -51,6 +53,7 @@ export function Fragenleiste({
   fragen,
   aktiv,
   onFrage,
+  daneben,
   suche: { ergebnis, laedt: isSucheLadend, ...suche },
 }: FragenleisteProps) {
   const id = useId();
@@ -120,6 +123,7 @@ export function Fragenleiste({
               </span>
             );
           })}
+          {daneben && <span className="ll-fragen-daneben">{daneben}</span>}
         </div>
         {fragen.length > 3 && (
           <span className="ll-fragen-alle">

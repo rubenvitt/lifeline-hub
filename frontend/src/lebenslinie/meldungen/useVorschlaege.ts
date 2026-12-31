@@ -35,14 +35,15 @@ const GLEICHZEITIG = 4;
 
 /**
  * Die offenen Eingänge, älteste zuerst. Was nach der Uhr verfallen ist, fehlt sofort: Der Server meldet
- * den Verfall nicht. Ein gekoppeltes Gerät fragt nicht danach, es bekäme 403.
+ * den Verfall nicht. Ein gekoppeltes Gerät fragt nicht danach, es bekäme 403, ebenso wenig jemand ohne
+ * Freigabe der Meldungen (`isLesbar`).
  */
-export function useVorschlaege(einsatzId: number, jetzt: Date) {
+export function useVorschlaege(einsatzId: number, jetzt: Date, isLesbar = true) {
   const { benutzer } = useAuth();
   const query = useQuery({
     queryKey: einsatzKeys.meldungVorschlaege(einsatzId),
     queryFn: () => listeMeldungVorschlaege(einsatzId),
-    enabled: !!benutzer && benutzer.geraet == null,
+    enabled: isLesbar && !!benutzer && benutzer.geraet == null,
   });
   const daten = geladeneDaten(query);
   return {

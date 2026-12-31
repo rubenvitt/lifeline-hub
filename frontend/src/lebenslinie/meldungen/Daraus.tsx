@@ -1,17 +1,9 @@
-import type { LageMeldung } from '../../api/types';
-import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { registrierAnzeige } from '../../api/einsatzPerson';
-import {
-  auftraegePfad,
-  lagekartePfad,
-  lagemeldungenPfad,
-  personDetailPfad,
-} from '../../routing/deeplinks';
-import { Rueckfrage, scheiterText, Taste, Verweis } from '../bausteine';
+import { auftraegePfad, personDetailPfad } from '../../routing/deeplinks';
+import { Taste, Verweis } from '../bausteine';
 import { AkteTeil } from '../kraefte/AkteTeil';
 import { useHandlung } from '../kraefte/useHandlung';
 import { meldungWeg } from '../kraefte/useRueckwege';
-import { ENDGUELTIG } from '../kraefte/zuordnen';
 import type { FolgenRecht } from './folgenRecht';
 import type { TeilLage } from './teilLage';
 import type { MeldungFolgen } from './useMeldungFolgen';
@@ -20,27 +12,21 @@ interface DarausProps {
   lage: TeilLage;
   recht: FolgenRecht;
   folgen: MeldungFolgen;
-  /** Dieselbe Meldung in der Sicht der Lage, wenn sie dort zu lesen ist. */
-  eintrag: LageMeldung | undefined;
 }
 
-/** Was aus der Meldung geworden ist, mit dem Weg dorthin. Ist nichts geworden, steht nichts da. */
-export function Daraus({ lage, recht, folgen, eintrag }: DarausProps) {
+/**
+ * Der Auftrag und die Patienten aus der Meldung, mit dem Weg dorthin. Ist nichts geworden, steht nichts
+ * da. Wie sie in der Lage steht, sagt `LageAkteTeil`.
+ */
+export function Daraus({ lage, recht, folgen }: DarausProps) {
   const { einsatzId, meldung: m, gesperrt, laeuft, wege, senden } = lage;
-  const { formatKoordinate } = useAnzeigeKonventionen();
   const { run, grundVon } = useHandlung(wege, senden);
   const grund = grundVon('loesen');
   const patienten = m.patienten ?? [];
   const { auftrag_id: auftragId } = m;
-  if (auftragId == null && !m.lagerelevant && patienten.length === 0) return null;
+  if (auftragId == null && patienten.length === 0) return null;
 
   const sachen = [meldungWeg(m.id)];
-  const lat = m.lat ?? null;
-  const lon = m.lon ?? null;
-  // Gleich dem Wortlaut stünde derselbe Satz zweimal da.
-  const lageText = [eintrag?.text !== m.inhalt && eintrag?.text, eintrag?.ort]
-    .filter(Boolean)
-    .join(', ');
   const link = (isOffen: boolean, ziel: string, text: string) =>
     isOffen ? <Verweis ziel={ziel}>{text}</Verweis> : <span>{text}</span>;
 
@@ -87,42 +73,6 @@ export function Daraus({ lage, recht, folgen, eintrag }: DarausProps) {
             )}
           </li>
         ))}
-        {m.lagerelevant && (
-          <li>
-            {link(
-              recht.isOffen('lagemeldungen'),
-              lagemeldungenPfad(einsatzId, { meldung: m.id }),
-              'ein Eintrag in der Lage',
-            )}
-            {lat !== null &&
-              lon !== null &&
-              link(
-                recht.isOffen('lagekarte'),
-                lagekartePfad(einsatzId, { zentrum: { lat, lon } }),
-                formatKoordinate(lat, lon),
-              )}
-            {/* Eine Lagemeldung steht immer in der Lage. */}
-            {recht.darf && m.meldungsart !== 'lagemeldung' && (
-              <Rueckfrage
-                taste="Aus der Lage nehmen"
-                frage={`Nr. ${m.lfd_nr} aus der Lage nehmen?`}
-                folge={`Text und Ort für die Lage gehen verloren. ${ENDGUELTIG}`}
-                gesperrt={gesperrt}
-                wartet={laeuft}
-                onJa={() =>
-                  senden({
-                    vorgang: 'aus-der-lage',
-                    send: () => wege.track(sachen, () => folgen.ausDerLage(m)),
-                    ablehnung: (grund, e) =>
-                      scheiterText(`Nr. ${m.lfd_nr} nicht aus der Lage genommen`, e, grund),
-                    betrifft: () => sachen,
-                  })
-                }
-              />
-            )}
-            {lageText && <p className="ll-akte-satz">{lageText}</p>}
-          </li>
-        )}
       </ul>
       {grund && (
         <p role="alert" className="ll-akte-satz ll-akte-ablehnung">

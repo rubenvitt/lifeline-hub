@@ -7,7 +7,7 @@ interface MeldungVerlaufProps {
   meldung: Meldung;
   bearbeiter: Bearbeiter | null;
   /** Dieselbe Meldung in der Sicht der Lage, wenn sie dort steht und zu lesen ist. */
-  lage?: Pick<LageMeldung, 'erstellt_at'>;
+  lage?: Pick<LageMeldung, 'erstellt_at' | 'gesehen_at' | 'gesehen_von_name'>;
   /** Schreibt einen Zeitpunkt vom Server kurz. */
   zeit: (utc: string) => string;
 }
@@ -42,6 +42,10 @@ function buildVerlauf({
     {
       at: m.meldungsart === 'lagemeldung' ? null : lage?.erstellt_at,
       was: 'In die Lage übernommen',
+    },
+    {
+      at: lage?.gesehen_at,
+      was: ['In die Lage eingearbeitet', lage?.gesehen_von_name].filter(Boolean).join(', '),
     },
     {
       at: bearbeiter?.seit,

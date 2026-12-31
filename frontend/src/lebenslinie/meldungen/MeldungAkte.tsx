@@ -25,14 +25,16 @@ import { ENDGUELTIG } from '../kraefte/zuordnen';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { EmpfangBestaetigen } from './EmpfangBestaetigen';
 import { MeldungDialoge, type OffenerDialog } from './MeldungDialoge';
+import { MeldungInDerLage } from './MeldungInDerLage';
 import { MeldungTeile } from './MeldungTeile';
 import { MeldungVerlauf } from './MeldungVerlauf';
 import { MeldungStand, type AuftragStand } from './MeldungZeile';
-import type { Bearbeiter, Schritt, SchrittKey } from './naechsterSchritt';
+import { addEinarbeiten, type Bearbeiter, type Schritt, type SchrittKey } from './naechsterSchritt';
 import type { TeilLage } from './teilLage';
 import type { Ziel } from './ziel';
 import { useMeldungFolgen } from './useMeldungFolgen';
 import { NurUebernommen, type MeldungSchritte } from './useMeldungSchritte';
+import type { Sicht } from './useMeldungenAdresse';
 import { useMeldungUmfeld } from './useMeldungUmfeld';
 import '../kraefte/KraefteSeite.css';
 import '../kraefte/Schritte.css';
@@ -57,8 +59,12 @@ interface MeldungAkteProps {
   /** Der Satz, der statt der Schritte dasteht (`sperre.ts`). */
   getSperre: (m: Meldung) => string | null;
   schritte: MeldungSchritte;
+  /** Dieselbe Meldung, wie sie in der Lage steht, wenn sie dort zu lesen ist. */
   lage: LageMeldung | undefined;
-  /** Wohin „Gelesen, nächste“ führt; `null`: Es ist die letzte. */
+  sicht: Sicht;
+  /** Trägt sie als eingearbeitet ein; fehlt ohne das Recht dazu. */
+  onEinarbeiten: ((l: LageMeldung) => Promise<void>) | undefined;
+  /** Wohin „Gelesen, nächste“ oder „Eingearbeitet, nächste“ führt; `null`: Es ist die letzte. */
   naechste: Ziel | null;
   onNaechste: (ziel: Ziel, von: number) => void;
   /** Von welcher „Gelesen, nächste“ hierher führte. */
@@ -66,19 +72,34 @@ interface MeldungAkteProps {
 }
 
 /** Schritte mit einem Druck. Was dahinter kommt, steht je Schritt an der Taste. */
-type Druck = 'lesen' | 'uebernehmen' | 'erledigen' | 'oeffnen';
+type Druck = 'einarbeiten' | 'lesen' | 'uebernehmen' | 'erledigen' | 'oeffnen';
 const DRUCK: Record<
   Druck,
-  { text: string; tu: keyof Omit<MeldungSchritte, 'uebernimmVon'>; scheitert: string }
+  {
+    text: string;
+    /** `null`: ein Schritt an der Lage, nicht an der Meldung. */
+    tu: keyof Omit<MeldungSchritte, 'uebernimmVon'> | null;
+    scheitert: string;
+  }
 > = {
+  einarbeiten: {
+    text: 'Eingearbeitet',
+    tu: null,
+    scheitert: 'nicht als eingearbeitet eingetragen',
+  },
   lesen: { text: 'Gelesen', tu: 'lies', scheitert: 'nicht als gelesen eingetragen' },
   uebernehmen: { text: 'Ich übernehme das', tu: 'uebernimm', scheitert: 'nicht übernommen' },
   erledigen: { text: 'Erledigt', tu: 'erledige', scheitert: 'nicht als erledigt eingetragen' },
   oeffnen: { text: 'Wieder öffnen', tu: 'oeffneWieder', scheitert: 'nicht wieder geöffnet' },
 };
 const isDruck = (key: SchrittKey): key is Druck => key in DRUCK;
-/** Womit die Meldung getan ist: Danach steht die nächste da. */
-const FUEHRT_WEITER: readonly Druck[] = ['lesen', 'erledigen'];
+/** Womit sie in dieser Sicht getan ist: Danach steht die nächste da. */
+const FUEHRT_WEITER: Record<Sicht, readonly Druck[]> = {
+  meldungen: ['lesen', 'erledigen'],
+  lage: ['einarbeiten'],
+};
+/** Was es im Namen sagt: Wer „nächste“ liest, weiß, dass gleich eine andere dasteht. */
+const NENNT_NAECHSTE: Record<Sicht, Druck> = { meldungen: 'lesen', lage: 'einarbeiten' };
 
 /** Eine Meldung ganz: von wem, wann, der Wortlaut, wie er kam, ihr Weg und was als Nächstes zu tun ist. */
 export function MeldungAkte(props: MeldungAkteProps) {
@@ -120,6 +141,8 @@ function Geladen({
   getSperre,
   schritte,
   lage,
+  sicht,
+  onEinarbeiten,
   naechste,
   onNaechste,
   vorige,
@@ -140,7 +163,10 @@ function Geladen({
   const sachen = [meldungWeg(m.id)];
   const laeuft = laeuftAn(sachen);
   const bearbeiter = getBearbeiter(m);
-  const { fuss, mehr, hasHaupt } = getSchritt(m);
+  const isLage = sicht === 'lage';
+  const einarbeiten = isLage && lage?.is_neu ? onEinarbeiten : undefined;
+  const schritt = getSchritt(m);
+  const { fuss, mehr, hasHaupt } = einarbeiten ? addEinarbeiten(schritt) : schritt;
   const sperre = getSperre(m);
   const umfeld = useMeldungUmfeld(einsatzId, m);
   const { recht } = umfeld;
@@ -221,14 +247,15 @@ function Geladen({
     const { tu, scheitert } = DRUCK[key];
     // Vor dem Schreiben: Was inzwischen dazukommt, schiebt sich niemandem unter den Finger.
     const ziel = naechste;
-    if (!(await send(key, scheitert, () => schritte[tu](m)))) return;
-    if (!FUEHRT_WEITER.includes(key)) return;
+    const execute = () => (tu ? schritte[tu](m) : einarbeiten!(lage!));
+    if (!(await send(key, scheitert, execute))) return;
+    if (!FUEHRT_WEITER[sicht].includes(key)) return;
     if (ziel === null) verwerfen();
     else verwerfen(() => onNaechste(ziel, m.id));
   };
 
   const textVon = (key: Druck) =>
-    key === 'lesen' && naechste !== null ? 'Gelesen, nächste' : DRUCK[key].text;
+    `${DRUCK[key].text}${key === NENNT_NAECHSTE[sicht] && naechste !== null ? ', nächste' : ''}`;
   const renderTaste = (key: SchrittKey, isErste: boolean): ReactNode => {
     const haupt = hasHaupt && isErste;
     if (key === 'bestaetigen')
@@ -283,7 +310,14 @@ function Geladen({
     .filter(isDruck)
     .map((key) => ({ text: textVon(key), onWahl: () => void press(key), gesperrt: wartet }));
   const renderFuss = (): ReactNode => {
-    if (sperre) return <p className="ll-akte-folge">{sperre}</p>;
+    if (sperre)
+      return (
+        <>
+          <p className="ll-akte-folge">{sperre}</p>
+          {/* Hängt am Recht in den Lagemeldungen, nicht in den Meldungen. */}
+          {einarbeiten && !isOhneNetz && renderTaste('einarbeiten', true)}
+        </>
+      );
     if (isUnbekannt && zustand === 'fehler')
       return (
         <>
@@ -320,6 +354,17 @@ function Geladen({
     />
   );
 
+  const inDerLage = (
+    <MeldungInDerLage
+      lage={teilLage}
+      recht={recht}
+      folgen={folgen}
+      adresse={adresse}
+      eintrag={lage}
+      isLage={isLage}
+    />
+  );
+
   return (
     <Akte
       titel={m.absender}
@@ -335,7 +380,8 @@ function Geladen({
         {/* Am Handy verdeckt die Akte die Quittung: Was eben geschah, stünde sonst nirgends. */}
         {isHandy && vorige !== null && rueckweg(vorige)}
         {rueckweg(m.id)}
-        <p className="ll-meldung-wortlaut">{m.inhalt}</p>
+        <p className="ll-meldung-wortlaut">{(isLage && lage?.text) || m.inhalt}</p>
+        {isLage && inDerLage}
         <MeldungStand
           meldung={m}
           bearbeiter={bearbeiter}
@@ -343,13 +389,13 @@ function Geladen({
           jetzt={jetzt}
           zeit={zeit}
         />
+        {!isLage && inDerLage}
         <MeldungTeile
           lage={teilLage}
           umfeld={umfeld}
           folgen={folgen}
           adresse={adresse}
           zeit={zeit}
-          eintrag={lage}
           isAuftragImFuss={isAuftragImFuss}
           onDialog={openDialog}
         />

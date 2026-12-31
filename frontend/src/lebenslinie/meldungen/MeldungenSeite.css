@@ -37,3 +37,21 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+
+/* Was die Sicht „Lage“ weiter eingrenzt, aufgeklappt über der Liste. */
+.ll-meldungen-eingrenzen {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.6);
+  padding-block: calc(var(--ll-a) / 2) var(--ll-a);
+}
+
+.ll-meldungen-zeitraum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ll-a);
+}
+
+.ll-meldungen-zeitraum > .ll-feld {
+  flex: 0 1 8em;
+}

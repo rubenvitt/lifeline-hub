@@ -34,14 +34,16 @@ interface Stand {
   /** Alle Meldungen des Einsatzes, auch die erledigten. */
   meldungen: Meldung[];
   freigaben: Parameters<typeof freigabenFixture>[0];
-  /** Antwortet statt des Stands, je Abruf (`offen`, `abgeschlossen`, `zahlen`, `einzeln`). */
+  /** Antwortet statt des Stands, je Abruf (`offen`, `abgeschlossen`, `zahlen`, `einzeln`, `lage`). */
   stoerung: Partial<
-    Record<'offen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'vorschlaege', number>
+    Record<'offen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'vorschlaege' | 'lage', number>
   >;
   abrufe: string[];
   einsatz: EinsatzAnzeige;
   uebernahmen: UebernahmeAnzeige[];
   lagemeldungen: LageMeldung[];
+  /** Ende der letzten Lagebesprechung, wie vom Server; `null`: Es gab keine. */
+  letzteLb: string | null;
   /** Was geschrieben wurde, in der Folge: „status 1 gesichtet“, „takeovers 1“, „return 90“. */
   schritte: string[];
   /** Lehnt den Schritt mit diesem Text ab; der Status richtet sich nach ihm. */
@@ -62,7 +64,9 @@ interface Stand {
       | 'abweisen'
       | 'uebernimm'
       | 'verwirf'
-      | 'erfasse',
+      | 'erfasse'
+      | 'eingearbeitet'
+      | 'alleEingearbeitet',
       string
     >
   >;
@@ -99,7 +103,7 @@ const isPflichtUeberfaellig = (m: Meldung) =>
   m.bestaetigung_pflicht && !m.ist_bestaetigt && (m.ist_ueberfaellig || m.eskaliert);
 
 function antworte(art: keyof Stand['stoerung'], url: string, daten: () => unknown) {
-  stand.abrufe.push(url.slice(url.indexOf('/report')));
+  stand.abrufe.push(url.slice(url.indexOf(API) + API.length));
   const status = stand.stoerung[art];
   return status
     ? HttpResponse.json({ error: 'Störung am Server' }, { status })
@@ -130,17 +134,38 @@ export const auftrag = (id: number, teil: Partial<Auftrag> = {}): Auftrag =>
     ...teil,
   }) as Auftrag;
 /** Der Eintrag in der Lage, den der Server zu einer übernommenen Meldung zeigt. */
-export const lageVon = (m: Meldung, teil: Partial<LageMeldung> = {}): LageMeldung =>
-  ({
-    id: 500 + m.id,
-    einsatz_id: 7,
-    meldung_id: m.id,
-    meldung_lfd_nr: m.lfd_nr,
-    text: m.inhalt,
-    ort: null,
-    erstellt_at: '2026-01-01 11:00:00',
-    ...teil,
-  }) as LageMeldung;
+export const lageVon = (m: Meldung, teil: Partial<LageMeldung> = {}): LageMeldung => ({
+  id: m.id,
+  einsatz_id: 7,
+  meldung_id: m.id,
+  meldung_lfd_nr: m.lfd_nr,
+  meldung_absender: m.absender,
+  meldung_status: m.status,
+  meldungsart: m.meldungsart,
+  prioritaet: m.prioritaet,
+  richtung: m.richtung,
+  is_von_geraet: false,
+  text: m.inhalt,
+  ort: null,
+  lat: null,
+  lon: null,
+  ereigniszeit: m.ereigniszeit,
+  erstellt_at: '2026-01-01 11:00:00',
+  erstellt_von_id: 1,
+  is_neu: true,
+  ...teil,
+});
+export const EINGEARBEITET = {
+  is_neu: false,
+  gesehen_at: '2026-01-01 11:50:00',
+  gesehen_von_id: 3,
+  gesehen_von_name: 'M. Beispiel',
+} as const;
+/** Trägt eine als eingearbeitet ein; die erste Kenntnisnahme gewinnt. */
+const arbeiteEin = (l: LageMeldung): LageMeldung =>
+  l.is_neu
+    ? { ...l, ...EINGEARBEITET, gesehen_at: '2026-01-01 12:00:00', gesehen_von_name: 'Nutzer' }
+    : l;
 const aendere = (id: number, teil: (m: Meldung) => Partial<Meldung>): Meldung => {
   stand.meldungen = stand.meldungen.map((m) => (m.id === id ? { ...m, ...teil(m) } : m));
   return stand.meldungen.find((m) => m.id === id)!;
@@ -197,6 +222,7 @@ export const resetStand = () => {
   stand.einsatz = EINSATZ;
   stand.uebernahmen = [];
   stand.lagemeldungen = [];
+  stand.letzteLb = null;
   stand.schritte = [];
   stand.ablehnung = {};
   stand.halt = undefined;
@@ -214,7 +240,35 @@ export const resetStand = () => {
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get(API, () => HttpResponse.json(stand.einsatz)),
     http.get(`${API}/takeovers`, () => HttpResponse.json(stand.uebernahmen)),
-    http.get(`${API}/situation/reports`, () => HttpResponse.json(stand.lagemeldungen)),
+    http.get(`${API}/situation/reports`, ({ request }) =>
+      antworte('lage', request.url, () => stand.lagemeldungen),
+    ),
+    http.post(`${API}/reports/:id/situation-seen`, ({ params }) =>
+      schreibe('eingearbeitet', `${params.id}`, () => {
+        const id = Number(params.id);
+        if (!stand.lagemeldungen.some((l) => l.meldung_id === id))
+          return HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+        stand.lagemeldungen = stand.lagemeldungen.map((l) =>
+          l.meldung_id === id ? arbeiteEin(l) : l,
+        );
+        return stand.lagemeldungen.find((l) => l.meldung_id === id)!;
+      }),
+    ),
+    http.post(`${API}/situation/seen`, async ({ request }) => {
+      const { meldung_ids: ids } = (await request.json()) as { meldung_ids: number[] };
+      return schreibe('alleEingearbeitet', ids.join(' '), () => {
+        const neue = stand.lagemeldungen.filter((l) => l.is_neu && ids.includes(l.meldung_id));
+        stand.lagemeldungen = stand.lagemeldungen.map((l) =>
+          neue.includes(l) ? arbeiteEin(l) : l,
+        );
+        return { gesehen: neue.length };
+      });
+    }),
+    http.get(`${API}/briefing`, () =>
+      HttpResponse.json({
+        letzte_lagebesprechung: stand.letzteLb ? { abgehalten_at: stand.letzteLb } : null,
+      }),
+    ),
     http.post(`${API}/takeovers`, async ({ request }) => {
       const { reference_id: id } = (await request.json()) as { reference_id: number };
       return schreibe('takeovers', `${id}`, () => {
@@ -307,13 +361,27 @@ export const resetStand = () => {
     http.patch(`${API}/reports/:id`, async ({ request, params }) => {
       const { lage_text, lage_ort, ...teil } = (await request.json()) as Partial<Meldung> & {
         lage_text?: string;
-        lage_ort?: string;
+        lage_ort?: string | null;
       };
       const rumpf = { ...teil, lage_text, lage_ort };
       return schreibe('aendere', `${params.id} ${JSON.stringify(rumpf)}`, () => {
-        if (teil.lagerelevant === false) stand.lagemeldungen = [];
-        if (lage_text !== undefined)
-          stand.lagemeldungen = stand.lagemeldungen.map((l) => ({ ...l, text: lage_text }));
+        const id = Number(params.id);
+        const { inhalt } = stand.meldungen.find((m) => m.id === id)!;
+        if (teil.lagerelevant === false)
+          stand.lagemeldungen = stand.lagemeldungen.filter((l) => l.meldung_id !== id);
+        stand.lagemeldungen = stand.lagemeldungen.map((l) => {
+          if (l.meldung_id !== id) return l;
+          const text = lage_text === undefined ? l.text : lage_text || inhalt;
+          // Ein anderer Text ist für die Lage wieder neu, ein anderer Ort nicht.
+          const wiederNeu = { is_neu: true, gesehen_at: null, gesehen_von_name: null };
+          return {
+            ...l,
+            text,
+            ...(text !== l.text && wiederNeu),
+            ...(lage_ort !== undefined && { ort: lage_ort }),
+            ...('lat' in teil && { lat: teil.lat, lon: teil.lon }),
+          };
+        });
         return aendere(Number(params.id), () => teil);
       });
     }),
@@ -321,7 +389,10 @@ export const resetStand = () => {
       const rumpf = (await request.json()) as { text?: string; ort?: string };
       return schreibe('lage', `${params.id} ${JSON.stringify(rumpf)}`, () => {
         const neu = aendere(Number(params.id), () => ({ lagerelevant: true }));
-        stand.lagemeldungen = [lageVon(neu, { text: rumpf.text, ort: rumpf.ort })];
+        stand.lagemeldungen = [
+          ...stand.lagemeldungen,
+          lageVon(neu, { text: rumpf.text ?? neu.inhalt, ort: rumpf.ort ?? null }),
+        ];
         return neu;
       });
     }),

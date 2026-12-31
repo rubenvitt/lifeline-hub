@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
+import { ApiError } from '../../api/client';
 import { legeErinnerungAn } from '../../api/erinnerungen';
 import {
   erteileAuftragAusMeldung,
@@ -12,11 +13,13 @@ import {
   verknuepfeAuftrag,
 } from '../../api/meldungen';
 import type { Meldung, MeldungKorrekturPatch, NeuerAuftrag } from '../../api/types';
+import { lageAenderung } from '../../meldungen/meldungKorrekturKern';
 import { bezugKennung } from '../../erinnerung/bezugWort';
 import { serverJetzt } from '../../offline/serveruhr';
 import { AngabeKonflikt, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
+import { describeLageKonflikt, type LageAngaben } from './lageSicht';
 import { ohneInArbeitText } from './useMeldungSchritte';
 import { useMeldungSpeicher } from './useMeldungSpeicher';
 
@@ -33,6 +36,16 @@ export class LageKonflikt extends Error {
     super(text ? `Steht inzwischen in der Lage: ${text}` : 'Steht inzwischen in der Lage.');
     this.name = 'LageKonflikt';
     this.text = text ?? '';
+  }
+}
+
+/** Text oder Ort für die Lage sind nicht mehr, was die Person beim Ändern vor Augen hatte. */
+export class LageGeaendert extends Error {
+  readonly frisch: LageAngaben;
+  constructor(was: string, frisch: LageAngaben) {
+    super(`Inzwischen geändert: ${was}`);
+    this.name = 'LageGeaendert';
+    this.frisch = frisch;
   }
 }
 
@@ -91,6 +104,16 @@ export function useMeldungFolgen(einsatzId: number) {
           );
         }
         end(meldungWeg(m.id), `Nr. ${m.lfd_nr} in die Lage übernommen`);
+      }),
+      /** `gesehen`: Text und Ort, wie sie dastanden, als die Person zu ändern begann. */
+      aendereLage: thenReload(async (m: Meldung, neu: LageEingabe, gesehen: LageAngaben) => {
+        const patch = lageAenderung(gesehen, neu);
+        const frisch = (await listeLageMeldungen(einsatzId)).find((l) => l.meldung_id === m.id);
+        if (!frisch) throw new ApiError(404, 'Steht nicht mehr in der Lage.');
+        const konflikt = describeLageKonflikt(gesehen, frisch, patch);
+        if (konflikt !== null) throw new LageGeaendert(konflikt, frisch);
+        await change(m, patch);
+        melde({ text: `Nr. ${m.lfd_nr} in der Lage geändert` });
       }),
       ausDerLage: thenReload(async (m: Meldung) => {
         await change(m, { lagerelevant: false });

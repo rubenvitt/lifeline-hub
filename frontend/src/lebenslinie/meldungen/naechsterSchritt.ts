@@ -8,7 +8,14 @@ import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import type { Gruppe } from './gruppen';
 
 export type SchrittKey =
-  'bestaetigen' | 'lesen' | 'uebernehmen' | 'uebernehmenVon' | 'erledigen' | 'oeffnen' | 'auftrag';
+  | 'bestaetigen'
+  | 'einarbeiten'
+  | 'lesen'
+  | 'uebernehmen'
+  | 'uebernehmenVon'
+  | 'erledigen'
+  | 'oeffnen'
+  | 'auftrag';
 
 export interface Schritt {
   /** Was unten steht, höchstens zwei, der nächste Schritt zuerst. */
@@ -93,6 +100,23 @@ export function getNaechsterSchritt(
   return {
     fuss: ['uebernehmen', isAuftragOffen ? 'auftrag' : 'erledigen'],
     mehr: isAuftragOffen ? ['erledigen'] : [],
+    hasHaupt: true,
+  };
+}
+
+/** Diese Tasten fragen nach und passen deshalb nicht in „Mehr“. */
+const NUR_IM_FUSS: ReadonlySet<SchrittKey> = new Set(['bestaetigen', 'uebernehmenVon']);
+
+/**
+ * In der Sicht „Lage“ geht es darum, sie einzuarbeiten; was an der Meldung selbst zu tun ist, kommt
+ * danach. Nur die Bestätigung bleibt davor: Auf sie wartet, wer gemeldet hat.
+ */
+export function addEinarbeiten({ fuss, mehr }: Schritt): Schritt {
+  const alle = [...fuss, ...mehr];
+  const unten = alle.filter((key) => NUR_IM_FUSS.has(key));
+  return {
+    fuss: unten.includes('bestaetigen') ? [...unten, 'einarbeiten'] : ['einarbeiten', ...unten],
+    mehr: alle.filter((key) => !NUR_IM_FUSS.has(key)),
     hasHaupt: true,
   };
 }

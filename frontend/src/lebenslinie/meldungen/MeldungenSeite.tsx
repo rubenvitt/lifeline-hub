@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -13,9 +14,7 @@ import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { abrufZustand, geladeneDaten, isStandVeraltet } from '../../api/abrufZustand';
-import { fehlerText } from '../../api/client';
 import { ladeEinsatz } from '../../api/einsaetze';
-import { listeLageMeldungen } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useServerStand } from '../../api/serverStand';
 import type { Meldung } from '../../api/types';
@@ -23,10 +22,13 @@ import { loadUebernahmen } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
-import { useSprungSperre } from '../../einsatz/useSprungSperre';
+import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { useModulFreigabenStand, useSprungSperre } from '../../einsatz/useSprungSperre';
+import { useGeraetDarf } from '../../geraet/geraetSicht';
+import { LEERER_FILTER } from '../../lagemeldungen/zeitachse';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
-import { useOhneVerbindung } from '../../offline/verbindung';
-import { Fragenleiste, Seite, Taste, Zeilen, Zustandszeile } from '../bausteine';
+import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
+import { Aufklapper, Fragenleiste, Seite, Taste, Zeilen, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { ZeileBestaetigen } from './EmpfangBestaetigen';
 import {
@@ -36,13 +38,19 @@ import {
   findMeldungen,
   passtZurFrage,
   type FrageKey,
+  type Gezaehlt,
 } from './fragen';
 import { buildGruppen, GRUPPE_TITEL, sortGruppen, type GruppenKey } from './gruppen';
+import { LageAkte } from './LageAkte';
+import { LageListe } from './LageListe';
+import { buildLageGruppen, filterLage, findLage, getNaechsteEinzuarbeiten } from './lageSicht';
+import { AlterStand, OhneListe } from './ListenStand';
 import { MeldungAkte } from './MeldungAkte';
 import { meldungenAngaben, SUCHE } from './MeldungenGerippe';
 import { MeldungZeile } from './MeldungZeile';
 import { findNaechste, getBearbeiter, getNaechsterSchritt } from './naechsterSchritt';
 import { getSperre, UEBER_FUNK } from './sperre';
+import { useLagemeldungen, useLageSchritte } from './useLage';
 import { useAuftragStand, useMeldungen, useOffeneMeldung } from './useMeldungen';
 import { useMeldungenAdresse, type Sicht } from './useMeldungenAdresse';
 import { useMeldungSchritte } from './useMeldungSchritte';
@@ -58,13 +66,15 @@ import './MeldungenSeite.css';
 const OHNE_BESTAETIGUNG = { bestaetigung_pflicht: false, ist_bestaetigt: false };
 
 /** Was unter einer Frage steht, die niemanden trifft. */
-const LEER: Record<FrageKey, string> = {
+const LEER: Record<Exclude<FrageKey, 'lage'>, string> = {
   neu: 'Alles gelesen.',
   ohne_bearbeiter: 'Keine gelesene Meldung ohne Bearbeiter.',
   in_arbeit: 'Nichts in Arbeit.',
-  lage: 'Keine offene Lagemeldung.',
   erledigt: 'Noch nichts erledigt.',
 };
+
+/** Womit sich die Sicht „Lage“ weiter eingrenzen lässt. */
+const EINGRENZEN = 'Zeit, Ort, Quelle';
 
 /**
  * Der Eingang der Meldungen: was zu tun ist, zuerst. Dieselbe Seite steht an zwei Adressen; unter
@@ -76,7 +86,15 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   const uhr = useUhr();
   const jetzt = useMemo(() => uhr.toDate(), [uhr]);
   const zeit = useCallback((utc: string) => zeitKurz(utc, konventionen, uhr), [konventionen, uhr]);
+  const isLage = sicht === 'lage';
   const isGesperrt = useSprungSperre(einsatzId);
+  const freigaben = useModulFreigabenStand(einsatzId);
+  const darfFremdeModule = useGeraetDarf()('fremde-module');
+  /** Fragt die Seite dieses Modul ab? Das eigene immer, das andere erst, wenn es frei ist. */
+  const isLesbar = (modul: 'meldungen' | 'lagemeldungen') =>
+    (modul === 'lagemeldungen') === isLage ||
+    freigaben.gescheitert ||
+    (freigaben.freigaben !== undefined && !isGesperrt(modul));
   const ohneNetz = useOhneVerbindung();
   const [suchtext, setSuchtext] = useState('');
 
@@ -86,15 +104,25 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
     einsatzId,
     frage,
     eingrenzung,
+    isLesbar('meldungen'),
   );
+  const lagemeldungen = useLagemeldungen(einsatzId, isLesbar('lagemeldungen'));
+  /** Wer die Meldungen nicht lesen darf, bekommt in der Sicht „Lage“ nur, was dort steht. */
+  const isNurLage = isLage && isGesperrt('meldungen');
   const offeneZustand = abrufZustand(offene.query);
   const offen = useOffeneMeldung(
     einsatzId,
-    meldungId,
+    isNurLage ? null : meldungId,
     [offene.liste, erledigte.liste, ueberfaellige.liste],
     offeneZustand === 'laden',
   );
-  const isNichtGefunden = adresse.hasMeldung && (meldungId === null || offen.isNichtGefunden);
+  const isNichtGefunden =
+    adresse.hasMeldung &&
+    (meldungId === null ||
+      (isNurLage
+        ? lagemeldungen.zustand === 'daten' &&
+          !lagemeldungen.liste.some((l) => l.meldung_id === meldungId)
+        : offen.isNichtGefunden));
 
   // Was die Frage trifft, dann, was der Link eingrenzt, zuletzt die Suche.
   const isErledigt = frage === 'erledigt';
@@ -105,7 +133,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
     ? erledigte.liste
     : [...offene.liste, ...ueberfaellige.liste].filter(
         // Die erledigten darunter bringt nur der Link; keine Frage nach offenen träfe sie.
-        (m) => !m.ist_offen || passtZurFrage(frage, m),
+        (m) => !m.ist_offen || (frage !== 'lage' && passtZurFrage(frage, m)),
       );
   const eingegrenzt = filterMeldungen(getroffen, eingrenzung);
   const gezeigt = findMeldungen(eingegrenzt, suchtext);
@@ -138,14 +166,18 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
     einsatzId,
     offen.meldung ? [...offene.liste, offen.meldung] : offene.liste,
   );
-  const lagemeldungen = useQuery({
-    queryKey: einsatzKeys.lagemeldungen(einsatzId),
-    queryFn: () => listeLageMeldungen(einsatzId),
-    // Text und Ort, wie sie in der Lage stehen, und seit wann.
-    enabled: !!offen.meldung?.lagerelevant && !isGesperrt('lagemeldungen'),
-  });
   const schritte = useMeldungSchritte(einsatzId);
   const gruppen = buildGruppen(gezeigt, jetzt);
+
+  const lageSchritte = useLageSchritte(einsatzId);
+  const darfEinarbeiten = !!einsatz && darfImEinsatzSchreiben(einsatz, 'lagemeldungen');
+  const lageEingegrenzt = filterLage(lagemeldungen.liste, adresse.lageFilter, eingrenzung.richtung);
+  const lageGezeigt = findLage(lageEingegrenzt, suchtext);
+  const lageGruppen = buildLageGruppen(lageGezeigt);
+  const [isEingrenzenOffen, setIsEingrenzenOffen] = useState(false);
+  const eingrenzenId = useId();
+  const eingrenzenTaste = useRef<HTMLButtonElement>(null);
+
   const [vorige, setVorige] = useState<{ id: number; fuer: Ziel } | null>(null);
   const voriger = vorige && vorige.fuer === adresse.offen ? vorige.id : null;
   const openNaechste = (ziel: Ziel, von: number) => {
@@ -154,7 +186,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   };
 
   // Ungeprüfte Eingänge sind keine Meldungen: Keine Frage und kein Link meint sie, keine Zahl zählt sie.
-  const vorschlaege = useVorschlaege(einsatzId, jetzt);
+  const vorschlaege = useVorschlaege(einsatzId, jetzt, isLesbar('meldungen'));
   const vorschlagSchritte = useVorschlagSchritte(einsatzId, zeit);
   const hasVorschlaege = frage === null && !hinweis;
   const gezeigteVorschlaege = hasVorschlaege ? findVorschlaege(vorschlaege.liste, suchtext) : [];
@@ -180,6 +212,10 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   /** Die Meldung, die eben aus einem Eingang wurde: Nach ihr kommt der nächste Eingang. */
   const [ausEingang, setAusEingang] = useState<number | null>(null);
   const getNaechste = (id: number): Ziel | null => {
+    if (isLage) {
+      const naechste = getNaechsteEinzuarbeiten(lageGruppen, id);
+      return naechste === null ? null : meldungZiel(naechste);
+    }
     if (ausEingang === id && vorschlaege.liste.length > 0)
       return eingangZiel(vorschlaege.liste[0].id);
     const naechste = findNaechste(gruppen, id);
@@ -200,7 +236,11 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       offeneZustand === 'daten'
         ? filterMeldungen(offene.liste, { richtung: eingrenzung.richtung })
         : offeneZustand,
-    erledigt: erledigtZahl === null ? toUnbekannt(abrufZustand(zahlen)) : { zahl: erledigtZahl },
+    lage:
+      lagemeldungen.zustand === 'daten'
+        ? { zahl: filterLage(lagemeldungen.liste, LEERER_FILTER, eingrenzung.richtung).length }
+        : lagemeldungen.zustand,
+    erledigt: toGezaehlt(erledigtZahl, abrufZustand(zahlen)),
     gesperrt: (key) =>
       isGesperrt(key === 'lage' ? 'lagemeldungen' : 'meldungen') ? KEINE_BERECHTIGUNG : undefined,
   });
@@ -223,7 +263,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
 
   const renderLeer = (): ReactNode => {
     if (isSuchend || hinweis) return <Zustandszeile zustand="gefiltertLeer" text="Meldungen" />;
-    if (frage) return <p>{LEER[frage]}</p>;
+    if (frage && frage !== 'lage') return <p>{LEER[frage]}</p>;
     if (erledigtZahl === null) return <p>Nichts offen.</p>;
     if (erledigtZahl === 0) return <p>Noch keine Meldung.</p>;
     const zuletzt = erledigte.liste[0]?.erledigt_at;
@@ -235,15 +275,11 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
     );
   };
 
-  const erneut = (
-    <Taste
-      laeuft={quelle.query.isFetching}
-      laeuftText="Lädt"
-      onClick={() => void Promise.all([quelle.query.refetch(), zahlen.refetch()])}
-    >
-      Erneut laden
-    </Taste>
-  );
+  const erneut = {
+    query: quelle.query,
+    isOhneNetz: ohneNetz,
+    onErneut: () => void Promise.all([quelle.query.refetch(), zahlen.refetch()]),
+  };
   const standText = (query: { dataUpdatedAt: number }) =>
     `Stand ${zeitKurz(datenstandAufServeruhr(query.dataUpdatedAt), konventionen)}${ohneNetz ? ', ohne Netz' : ''}`;
   const hasUngeprueft =
@@ -339,58 +375,16 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       );
     return (
       <>
-        {zustand === 'gesperrt' ? (
-          <Zustandszeile zustand="keineFreigabe" text="Meldungen" />
-        ) : (
-          <div className="ll-meldungen-zeile">
-            <Zustandszeile zustand="nichtGeladen" text="Meldungen" />
-            {quelle.query.error && <p>{fehlerText(quelle.query.error)}</p>}
-            {!ohneNetz && erneut}
-          </div>
-        )}
+        <OhneListe zustand={zustand} was="Meldungen" {...erneut} />
         {liste}
       </>
     );
   };
 
-  const isAlt = isStandVeraltet(quelle.query);
-  const inhalt = (
-    <div className="ll-meldungen">
-      <Fragenleiste
-        fragen={fragen}
-        aktiv={frage}
-        onFrage={(key) => adresse.setFrage(key as FrageKey | null)}
-        suche={{
-          beispiel: SUCHE,
-          wert: suchtext,
-          onWert: setSuchtext,
-          laedt: zustand === 'laden',
-          ergebnis: !isSuchend
-            ? ''
-            : gezeigt.length + gezeigteVorschlaege.length === 0
-              ? 'kein Treffer'
-              : [
-                  `${gezeigt.length} von ${eingegrenzt.length}`,
-                  gezeigteVorschlaege.length > 0 && `${gezeigteVorschlaege.length} nicht geprüft`,
-                ]
-                  .filter(Boolean)
-                  .join(', '),
-        }}
-      />
-      {isNichtGefunden && (
-        <div className="ll-meldungen-zeile">
-          {/* An der Stelle der Zeile, die es nicht gibt: Geht die Akte zu, landet der Fokus hier. */}
-          <p role="status" id={adresse.offen ?? undefined} tabIndex={-1}>
-            Diese Meldung gibt es in diesem Einsatz nicht.
-          </p>
-          <Taste onClick={platz.close}>Hinweis schließen</Taste>
-        </div>
-      )}
-      {zustand === 'daten' && (isAlt || ohneNetz) && (
-        <div className="ll-meldungen-zeile">
-          <Zustandszeile zustand="alt" text={standText(quelle.query)} />
-          {!ohneNetz && erneut}
-        </div>
+  const renderMeldungen = (): ReactNode => (
+    <>
+      {zustand === 'daten' && (isStandVeraltet(quelle.query) || ohneNetz) && (
+        <AlterStand stand={standText(quelle.query)} {...erneut} />
       )}
       {hinweis && (
         <div className="ll-meldungen-zeile">
@@ -404,6 +398,84 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
         </p>
       )}
       {renderListe()}
+    </>
+  );
+  const eintrag = lagemeldungen.liste.find((l) => l.meldung_id === meldungId);
+  const treffer = isLage ? lageGezeigt.length : gezeigt.length;
+  const inhalt = (
+    <div className="ll-meldungen">
+      <Fragenleiste
+        fragen={fragen}
+        aktiv={frage}
+        // Ohne Freigabe der Meldungen gibt es hinter der weggenommenen „Lage“ nichts zu sehen.
+        onFrage={(key) => {
+          if (key !== null || !isNurLage) adresse.setFrage(key as FrageKey | null);
+        }}
+        daneben={
+          isLage && (
+            <Aufklapper
+              ref={eingrenzenTaste}
+              offen={isEingrenzenOffen}
+              flaeche={eingrenzenId}
+              onUmschalten={() => setIsEingrenzenOffen(!isEingrenzenOffen)}
+            >
+              {EINGRENZEN}
+            </Aufklapper>
+          )
+        }
+        suche={{
+          beispiel: SUCHE,
+          wert: suchtext,
+          onWert: setSuchtext,
+          laedt: (isLage ? lagemeldungen.zustand : zustand) === 'laden',
+          ergebnis: !isSuchend
+            ? ''
+            : treffer + gezeigteVorschlaege.length === 0
+              ? 'kein Treffer'
+              : [
+                  `${treffer} von ${(isLage ? lageEingegrenzt : eingegrenzt).length}`,
+                  gezeigteVorschlaege.length > 0 && `${gezeigteVorschlaege.length} nicht geprüft`,
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+        }}
+      />
+      {isNichtGefunden && (
+        <div className="ll-meldungen-zeile">
+          {/* An der Stelle der Zeile, die es nicht gibt: Geht die Akte zu, landet der Fokus hier. */}
+          <p role="status" id={adresse.offen ?? undefined} tabIndex={-1}>
+            {isNurLage
+              ? 'Diese Meldung steht nicht in der Lage.'
+              : 'Diese Meldung gibt es in diesem Einsatz nicht.'}
+          </p>
+          <Taste onClick={platz.close}>Hinweis schließen</Taste>
+        </div>
+      )}
+      {isLage ? (
+        <LageListe
+          einsatzId={einsatzId}
+          lagemeldungen={lagemeldungen}
+          eingegrenzt={lageEingegrenzt.length}
+          gruppen={lageGruppen}
+          isSuchend={isSuchend}
+          isOhneNetz={ohneNetz}
+          adresse={adresse}
+          richtung={eingrenzung.richtung}
+          eingrenzen={isEingrenzenOffen ? eingrenzenId : null}
+          onEingegrenzt={() => {
+            setIsEingrenzenOffen(false);
+            eingrenzenTaste.current?.focus({ preventScroll: true });
+          }}
+          darf={darfEinarbeiten}
+          hasMeldungen={!isNurLage}
+          zeit={zeit}
+          standText={standText}
+          aktiv={isNichtGefunden ? null : adresse.offen}
+          arbeiteAlleEin={lageSchritte.arbeiteAlleEin}
+        />
+      ) : (
+        renderMeldungen()
+      )}
     </div>
   );
 
@@ -435,7 +507,29 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
             }}
             vorige={voriger}
           />
-        ) : meldungId === null || isNichtGefunden ? null : (
+        ) : meldungId === null || isNichtGefunden ? null : isNurLage ? (
+          <LageAkte
+            key={meldungId}
+            einsatzId={einsatzId}
+            eintrag={eintrag}
+            zustand={lagemeldungen.zustand}
+            fehler={lagemeldungen.query.error}
+            onErneut={() => void lagemeldungen.query.refetch()}
+            zeit={zeit}
+            adresse={adresseVon(meldungZiel(meldungId))}
+            isOffen={(modul) => darfFremdeModule && !isGesperrt(modul)}
+            sperre={
+              einsatz && !darfEinarbeiten
+                ? `Nur lesen, ${einsatzRechteGrund(einsatz, 'lagemeldungen')}.`
+                : ohneNetz
+                  ? `${OHNE_VERBINDUNG_NICHT_AENDERBAR}.`
+                  : null
+            }
+            arbeiteEin={lageSchritte.arbeiteEin}
+            naechste={getNaechste(meldungId)}
+            onNaechste={openNaechste}
+          />
+        ) : (
           <MeldungAkte
             key={meldungId}
             einsatzId={einsatzId}
@@ -452,7 +546,9 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
             getSchritt={(m) => getNaechsterSchritt(m, uebernahmeVon(m), { darf, benutzerId })}
             getSperre={(m) => (einsatz ? getSperre(einsatz, ohneNetz, m) : null)}
             schritte={schritte}
-            lage={geladeneDaten(lagemeldungen)?.find((l) => l.meldung_id === meldungId)}
+            lage={eintrag}
+            sicht={sicht}
+            onEinarbeiten={darfEinarbeiten ? lageSchritte.arbeiteEin : undefined}
             naechste={getNaechste(meldungId)}
             onNaechste={openNaechste}
             vorige={voriger}
@@ -464,4 +560,5 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
 }
 
 /** Eine Zahl, die fehlt, obwohl ihr Abruf nicht scheiterte, gibt es nicht; dann gilt sie als ladend. */
-const toUnbekannt = (z: ReturnType<typeof abrufZustand>) => (z === 'daten' ? 'laden' : z);
+const toGezaehlt = (zahl: number | null, zustand: ReturnType<typeof abrufZustand>): Gezaehlt =>
+  zahl !== null ? { zahl } : zustand === 'daten' ? 'laden' : zustand;

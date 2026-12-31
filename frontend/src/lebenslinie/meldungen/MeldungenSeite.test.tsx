@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setzeOnline } from '../../test/utils';
 import { erledigt, IN_ARBEIT, meldung, SOFORT } from './meldungFixture';
-import { akte, gruppen, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
+import { akte, gruppen, lageVon, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
 
 beforeEach(() => {
   localStorage.clear();
@@ -57,12 +57,13 @@ describe('Liste', () => {
 
   it('hat für „Lage“ die eigene Adresse und bleibt dabei dieselbe Seite', async () => {
     stand.meldungen = [meldung(1), meldung(2, { lagerelevant: true })];
+    stand.lagemeldungen = [lageVon(stand.meldungen[1])];
     renderSeite();
     await userEvent.type(await screen.findByRole('textbox', { name: /Suche/ }), 'Trupp');
     await userEvent.click(await frage('Lage 1'));
     expect(ort()).toBe('lagemeldungen');
     expect(screen.getByTestId('titel')).toHaveTextContent('Lagemeldungen');
-    expect(gruppen()).toEqual(['Neu 1: Trupp 2']);
+    await waitFor(() => expect(gruppen()).toEqual(['Noch einarbeiten 1: Trupp 2']));
     await userEvent.click(await frage('neu 2'));
     expect(ort()).toBe('meldungen?frage=neu');
     act(() => stand.geh('/einsaetze/7/lagemeldungen'));
@@ -215,7 +216,7 @@ describe('Zustände', () => {
     ['meldungen?frage=ohne_bearbeiter', 'Keine gelesene Meldung ohne Bearbeiter.'],
     ['meldungen?frage=in_arbeit', 'Nichts in Arbeit.'],
     ['meldungen?frage=erledigt', 'Noch nichts erledigt.'],
-    ['lagemeldungen', 'Keine offene Lagemeldung.'],
+    ['lagemeldungen', 'Noch keine Meldung in der Lage. In einer Meldung „In die Lage“ wählen.'],
   ])('nennt an %s, was leer ist', async (ziel, text) => {
     stand.meldungen = [];
     renderSeite(ziel);

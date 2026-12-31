@@ -197,6 +197,24 @@ describe('Fragenleiste', () => {
     expect(frage('Filter')).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('was daneben steht, gehört zur Reihe der Fragen und schaltet keine', async () => {
+    const onFrage = vi.fn();
+    const onDaneben = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv="frei"
+        onFrage={onFrage}
+        daneben={<button onClick={onDaneben}>Zeit, Ort</button>}
+        suche={{ beispiel: 'Name', wert: '', onWert: () => undefined }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'Filter' })).toContainElement(frage('Zeit, Ort'));
+    await userEvent.click(frage('Zeit, Ort'));
+    expect(onDaneben).toHaveBeenCalledOnce();
+    expect(onFrage).not.toHaveBeenCalled();
+  });
+
   test('das Wort „Fragen“ steht nirgends, auch nicht im Vorgelesenen', async () => {
     const { container } = render(<Probe />);
     await userEvent.click(frage(/^frei/));

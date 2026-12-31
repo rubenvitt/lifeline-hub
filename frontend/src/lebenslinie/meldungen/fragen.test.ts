@@ -24,7 +24,6 @@ describe('passtZurFrage', () => {
     ['neu', [1, 2]],
     ['ohne_bearbeiter', [3, 4]],
     ['in_arbeit', [5]],
-    ['lage', [2, 5]],
     ['erledigt', []],
     [null, [1, 2, 3, 4, 5]],
   ] as const)('%s', (frage, erwartet) => {
@@ -42,7 +41,10 @@ describe('passtZurFrage', () => {
       ['arbeit', [1]],
     ]);
     const zahl = Object.fromEntries(
-      buildFragen({ offene: liste, erledigt: { zahl: 0 } }).map((f) => [f.key, f.zahl]),
+      buildFragen({ offene: liste, lage: { zahl: 0 }, erledigt: { zahl: 0 } }).map((f) => [
+        f.key,
+        f.zahl,
+      ]),
     );
     expect(zahl).toMatchObject({ in_arbeit: 1, ohne_bearbeiter: 1 });
   });
@@ -50,7 +52,7 @@ describe('passtZurFrage', () => {
   it('nimmt Erledigtes nur unter „erledigt“ und ohne Frage', () => {
     const fertig = meldung(9, { ...erledigt('11:00'), lagerelevant: true });
     expect(
-      (['neu', 'ohne_bearbeiter', 'in_arbeit', 'lage', 'erledigt', null] as const).filter((f) =>
+      (['neu', 'ohne_bearbeiter', 'in_arbeit', 'erledigt', null] as const).filter((f) =>
         passtZurFrage(f, fertig),
       ),
     ).toEqual(['erledigt', null]);
@@ -60,30 +62,26 @@ describe('passtZurFrage', () => {
 describe('buildFragen', () => {
   const zahlen = (f: ReturnType<typeof buildFragen>) => f.map((x) => `${x.text} ${x.zahl ?? '—'}`);
 
-  it('zählt die offenen und nimmt „erledigt“ vom Server', () => {
-    expect(zahlen(buildFragen({ offene: OFFENE, erledigt: { zahl: 340 } }))).toEqual([
-      'neu 2',
-      'ohne Bearbeiter 2',
-      'in Arbeit 1',
-      'Lage 2',
-      'erledigt 340',
-    ]);
+  it('zählt die offenen und nimmt „Lage“ und „erledigt“, wie sie kommen', () => {
+    expect(
+      zahlen(buildFragen({ offene: OFFENE, lage: { zahl: 12 }, erledigt: { zahl: 340 } })),
+    ).toEqual(['neu 2', 'ohne Bearbeiter 2', 'in Arbeit 1', 'Lage 12', 'erledigt 340']);
   });
 
   it('zeigt eine Zahl, die niemand kennt, nie als 0', () => {
-    const laden = buildFragen({ offene: 'laden', erledigt: 'laden' });
+    const laden = buildFragen({ offene: 'laden', lage: 'laden', erledigt: 'laden' });
     expect(laden.map((f) => [f.zahl, f.laedt])).toEqual(Array(5).fill([null, true]));
-    const fehlt = buildFragen({ offene: 'fehler', erledigt: { zahl: 3 } });
+    const fehlt = buildFragen({ offene: 'fehler', lage: 'fehler', erledigt: { zahl: 3 } });
     expect(fehlt.map((f) => f.gesperrt ?? f.zahl)).toEqual([...Array(4).fill('nicht geladen'), 3]);
-    expect(buildFragen({ offene: [], erledigt: 'gesperrt' })[4]).toMatchObject({
-      zahl: null,
-      gesperrt: 'keine Freigabe',
-    });
+    const abgelehnt = buildFragen({ offene: [], lage: 'gesperrt', erledigt: 'gesperrt' });
+    for (const i of [3, 4])
+      expect(abgelehnt[i]).toMatchObject({ zahl: null, gesperrt: 'keine Freigabe' });
   });
 
   it('sperrt eine Frage, deren Seite nicht freigegeben ist', () => {
     const fragen = buildFragen({
       offene: OFFENE,
+      lage: { zahl: 2 },
       erledigt: { zahl: 3 },
       gesperrt: (f) => (f === 'lage' ? 'keine Freigabe' : undefined),
     });

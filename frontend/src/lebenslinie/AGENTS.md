@@ -275,17 +275,29 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `meldungen/meldungKennzahlen.ts`), in Gruppe, Frage, Zahl und Zeichen. Der Auftrag zählt, bis er
     aufgehoben oder gelöst ist; nach dem Vollzug bleibt sie dort, bis jemand „Erledigt“ drückt. An wen er
     ging, kommt aus einer Liste für alle Zeilen (`useAuftragStand`), nur mit Freigabe der Aufträge.
-  - **Was daraus wurde**, nennt `Daraus.tsx` mit Verweis; zurücknehmen lässt sich nur das Verknüpfen und
-    das Lösen eines Auftrags. „Aus der Lage nehmen“ fragt und ist endgültig.
+  - **Was daraus wurde**, nennt `Daraus.tsx` mit Verweis, wie sie in der Lage steht `LageAkteTeil.tsx`;
+    zurücknehmen lässt sich nur das Verknüpfen und das Lösen eines Auftrags. „Aus der Lage nehmen“ fragt
+    und ist endgültig.
   - **Der Server prüft beim Berichtigen und bei „In die Lage“ keinen gesehenen Stand:** Vor jedem
     solchen Schreiben liest `useMeldungFolgen.ts` die Meldung frisch und hält an, wenn dieselbe Angabe
-    inzwischen anders ist (`AngabeKonflikt`, `LageKonflikt`). Neue Schreibwege gehen denselben Weg.
+    inzwischen anders ist (`AngabeKonflikt`, `LageKonflikt`, `LageGeaendert`). Neue Schreibwege gehen denselben Weg.
   - **Nach „Auftrag erteilen“ geht der Status nur vorwärts:** auf `in_bearbeitung`, wenn die Antwort des
     Servers weder `in_bearbeitung` noch `erledigt` nennt.
   - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
     `Rueckfrage`, die den Alarm nennt.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Die Sicht „Lage“** (`/lagemeldungen`, dieselbe Seite; `lageSicht.ts`, `LageListe.tsx`):
+  - **„Eingearbeitet“ ist nicht „gelesen“:** Es hängt an der Lagemeldung und am Recht in den
+    Lagemeldungen, „Gelesen“ an der Meldung und am Recht dort. Keins setzt das andere. In dieser Sicht
+    führt nur „Eingearbeitet“ zur nächsten.
+  - **Es gilt für alle und hat keinen Rückweg.** In der offenen Meldung ist es ein Druck, „Bis hier
+    eingearbeitet“ fragt und schickt genau die Kennungen, die beim Fragen dastanden, höchstens
+    `LAGE_GESEHEN_MAX`.
+  - **Wer die Meldungen nicht lesen darf, bekommt `LageAkte.tsx`**: Die Seite fragt für ihn nichts ab, was
+    zu den Meldungen gehört, auch keine Eingänge. Die übrigen Fragen sind gesperrt und sagen warum.
+  - **Nachträge fehlen nicht still:** Unter „Seit letzter Lagebesprechung“ steht, was davor geschah und erst
+    danach in die Lage kam.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt

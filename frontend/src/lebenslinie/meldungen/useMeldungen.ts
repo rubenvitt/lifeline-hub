@@ -42,15 +42,19 @@ export function useMeldungen(
   einsatzId: number,
   frage: FrageKey | null,
   { nur, richtung }: Eingrenzung,
+  /** Ohne die Freigabe des Moduls fragt niemand danach: Wer nur die Lage sieht, bekäme lauter Absagen. */
+  isLesbar = true,
 ) {
   const richtungFilter = richtung === 'alle' ? undefined : richtung;
   const offene = useQuery({
     queryKey: einsatzKeys.meldungenPhase(einsatzId, 'offen', 'alle'),
     queryFn: () => listeOffeneMeldungen(einsatzId),
+    enabled: isLesbar,
   });
   const zahlen = useQuery({
     queryKey: einsatzKeys.meldungKennzahlen(einsatzId, richtung),
     queryFn: () => ladeMeldungKennzahlen(einsatzId, richtungFilter),
+    enabled: isLesbar,
   });
   /** Wie viele es ohne den Filter der Richtung sind. */
   const zahlenAlle = useQuery({

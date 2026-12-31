@@ -27,7 +27,7 @@ export interface FolgenRecht {
   einheiten: 'schreiben' | 'lesen' | null;
   darfAbweisen: boolean;
   /** Module, in die ein Verweis führen darf. */
-  isOffen: (modul: 'auftraege' | 'lagemeldungen' | 'personen' | 'lagekarte') => boolean;
+  isOffen: (modul: 'auftraege' | 'etb' | 'lagemeldungen' | 'personen' | 'lagekarte') => boolean;
 }
 
 export function buildFolgenRecht(

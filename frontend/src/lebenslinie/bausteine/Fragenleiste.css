@@ -30,7 +30,7 @@
 }
 
 .ll[data-hand='maus'] .ll-fragen-gruppe {
-  gap: calc(var(--ll-b) * 0.25) 0;
+  gap: var(--ll-a) 0;
 }
 
 .ll-fragen-platz {
@@ -43,6 +43,10 @@
 
 .ll[data-hand='maus'] .ll-fragen-platz + .ll-fragen-platz:not([data-gesperrt]) {
   margin-inline-start: -1px;
+}
+
+.ll[data-hand='maus'] .ll-fragen-daneben {
+  margin-inline-start: 0.6em;
 }
 
 .ll-fragen-frage {

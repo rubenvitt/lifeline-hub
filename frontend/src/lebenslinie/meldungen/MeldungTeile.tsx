@@ -1,4 +1,3 @@
-import type { LageMeldung } from '../../api/types';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { Taste } from '../bausteine';
 import { Daraus } from './Daraus';
@@ -18,7 +17,6 @@ interface MeldungTeileProps {
   folgen: MeldungFolgen;
   adresse: string;
   zeit: (utc: string) => string;
-  eintrag: LageMeldung | undefined;
   /** Steht „Auftrag erteilen“ schon unten, steht es nicht noch einmal hier. */
   isAuftragImFuss: boolean;
   onDialog: (art: OffenerDialog['art']) => void;
@@ -34,7 +32,6 @@ export function MeldungTeile({
   folgen,
   adresse,
   zeit,
-  eintrag,
   isAuftragImFuss,
   onDialog,
 }: MeldungTeileProps) {
@@ -46,7 +43,7 @@ export function MeldungTeile({
   return (
     <>
       {neueEinheit && <NeueEinheit lage={lage} einheit={neueEinheit} recht={recht} />}
-      <Daraus lage={lage} recht={recht} folgen={folgen} eintrag={eintrag} />
+      <Daraus lage={lage} recht={recht} folgen={folgen} />
       {recht.darf && (
         <div className="ll-akte-reihe">
           {isOhneAuftrag && !isAuftragImFuss && (

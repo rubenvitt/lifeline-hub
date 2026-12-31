@@ -101,6 +101,8 @@ test.beforeAll(async ({ browser }) => {
   await melde(einsatzId, 5, 'Abschnitt Hafen', 'Kaimauer gibt nach, ziehen alle Kräfte zurück.', {
     meldungsart: 'sofortmeldung',
     prioritaet: 'sofort',
+    // Länger als der Lauf: Danach käme ein Alarm ins Bild und nähme jeder Messung 72 px.
+    bestaetigung_frist_min: 240,
   });
   ruhig = await addUebung('Übung alles erledigt');
   await setze(ruhig, await melde(ruhig, 30, 'Trupp Süd', 'Pumpe steht.'), 'erledigt');
@@ -111,7 +113,6 @@ test.beforeAll(async ({ browser }) => {
   await addZustand('bestaetigung', 5, 'Kaimauer gibt nach, ziehen alle Kräfte zurück.', {
     meldungsart: 'sofortmeldung',
     prioritaet: 'sofort',
-    // Länger als der Lauf: Danach käme ein Alarm ins Bild und nähme jeder Messung 72 px.
     bestaetigung_frist_min: 240,
   });
   await addZustand('neu', 42, LANG);
@@ -401,8 +402,9 @@ for (const breite of [360, 390, 844])
     await page.getByRole('button', { name: new RegExp(`Trupp ${breite}`) }).click();
     await expect(text).toHaveValue('Zufahrt nur über die Nordseite');
     await taste.click();
-    await expect(akte.getByRole('link', { name: 'ein Eintrag in der Lage' })).toBeVisible();
-    await expect(akte).toContainText('Zufahrt nur über die Nordseite, Hafenstraße 5');
+    const inDerLage = akte.getByRole('region', { name: 'In der Lage' });
+    await expect(inDerLage).toContainText('Zufahrt nur über die Nordseite');
+    await expect(inDerLage).toContainText('Hafenstraße 5');
     await messe();
 
     // Die Fenster von heute gehen aus der Akte auf und führen zu ihr zurück.

@@ -11,7 +11,7 @@ export const meldungenAngaben = (sicht: Sicht): SeitenAngaben => ({
   form: 'handlung',
 });
 
-const LADEND = buildFragen({ offene: 'laden', erledigt: 'laden' });
+const LADEND = buildFragen({ offene: 'laden', lage: 'laden', erledigt: 'laden' });
 const nichts = () => undefined;
 
 /** Die Seite, bevor ihr Code da ist, so hoch wie danach. */

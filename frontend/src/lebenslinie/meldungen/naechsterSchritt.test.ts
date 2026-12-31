@@ -10,7 +10,12 @@ import {
   MIT_AUFTRAG,
   SOFORT,
 } from './meldungFixture';
-import { findNaechste, getBearbeiter, getNaechsterSchritt } from './naechsterSchritt';
+import {
+  addEinarbeiten,
+  findNaechste,
+  getBearbeiter,
+  getNaechsterSchritt,
+} from './naechsterSchritt';
 
 const JETZT = new Date('2026-01-01T12:00:00Z');
 const ICH = 1;
@@ -157,5 +162,35 @@ describe('findNaechste', () => {
 
   it('fehlt, wenn alles gelesen ist', () => {
     expect(next(1, [meldung(1), meldung(3, GELESEN)])).toBeNull();
+  });
+});
+
+describe('in der Sicht „Lage“', () => {
+  const schritt = (teil: Parameters<typeof meldung>[1]) => {
+    const m = meldung(1, teil);
+    return addEinarbeiten(getNaechsterSchritt(m, undefined, { darf: true, benutzerId: ICH }));
+  };
+
+  it('kommt „Eingearbeitet“ zuerst, die Schritte an der Meldung danach', () => {
+    const { fuss, mehr, hasHaupt } = schritt({});
+    expect(fuss).toEqual(['einarbeiten']);
+    expect(mehr).toContain('lesen');
+    expect(hasHaupt).toBe(true);
+  });
+
+  it('bleibt eine offene Bestätigung davor', () => {
+    expect(schritt({ ...SOFORT, ...PFLICHT }).fuss).toEqual(['bestaetigen', 'einarbeiten']);
+  });
+
+  it('steht „Von … übernehmen“ daneben, denn es fragt nach und passt nicht in „Mehr“', () => {
+    expect(schritt(IN_ARBEIT).fuss).toEqual(['einarbeiten', 'uebernehmenVon']);
+  });
+
+  it('ist es auch an einer erledigten die erste Taste', () => {
+    expect(schritt(erledigt('11:00'))).toEqual({
+      fuss: ['einarbeiten'],
+      mehr: ['oeffnen'],
+      hasHaupt: true,
+    });
   });
 });

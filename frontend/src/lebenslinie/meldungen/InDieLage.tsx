@@ -7,7 +7,7 @@ import { EntwurfZeile } from '../kraefte/EntwurfZeile';
 import { useEntwurf, useHasEntwurf } from '../kraefte/useEntwurf';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { OrtFeld } from './OrtFeld';
-import type { TeilLage } from './teilLage';
+import { inDieLageZiel, type TeilLage } from './teilLage';
 import { LageKonflikt, type MeldungFolgen } from './useMeldungFolgen';
 
 interface InDieLageProps {
@@ -24,15 +24,13 @@ interface Eingaben {
   fremd: string | null;
 }
 
-const entwurfZiel = (adresse: string) => `${adresse}#in-die-lage`;
-
 /**
  * Die Meldung in die Lage übernehmen, mit eigenem Text und Ort. Steht sie dort, gibt es nichts mehr zu
  * tun; hat jemand hier noch Text stehen, bleibt er, bis die Person ihn sendet oder verwirft.
  */
 export function InDieLage(props: InDieLageProps) {
   const { meldung: m } = props.lage;
-  const hasEntwurf = useHasEntwurf(entwurfZiel(props.adresse));
+  const hasEntwurf = useHasEntwurf(inDieLageZiel(props.adresse));
   if (m.lagerelevant && !hasEntwurf) return null;
   return <Formular {...props} hasEntwurf={hasEntwurf} />;
 }
@@ -44,7 +42,7 @@ function Formular({
   hasEntwurf,
 }: InDieLageProps & { hasEntwurf: boolean }) {
   const { werte, grund, seitVorher, change, reject, verwerfen } = useEntwurf<Eingaben>(
-    entwurfZiel(adresse),
+    inDieLageZiel(adresse),
     { text: m.inhalt, ort: { text: '', koordinate: null }, fremd: null },
   );
   const { text, ort, fremd } = werte;

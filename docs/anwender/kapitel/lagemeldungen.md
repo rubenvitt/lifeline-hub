@@ -2,7 +2,7 @@
 titel: Lagemeldungen
 gruppen: [fuehrung]
 reihenfolge: 450
-quellen: [frontend/src/pages/LagemeldungenPage.tsx, crates/lifeline-fachmodule/src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/pages/LagemeldungenPage.tsx, crates/lifeline-fachmodule/src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/meldungen/LageListe.tsx, frontend/src/lebenslinie/meldungen/LageZeile.tsx, frontend/src/lebenslinie/meldungen/LageEingrenzen.tsx, frontend/src/lebenslinie/meldungen/BisHierEingearbeitet.tsx, frontend/src/lebenslinie/meldungen/LageAkte.tsx, frontend/src/lebenslinie/meldungen/LageAkteTeil.tsx, frontend/src/lebenslinie/meldungen/LageAendern.tsx, frontend/src/lebenslinie/meldungen/lageSicht.ts, frontend/src/lebenslinie/meldungen/useLage.ts]
 ---
 
 ## Überblick
@@ -103,6 +103,32 @@ Für Einsatzverwaltung und Führungspersonal, wenn das Modul Meldungen im Einsat
 4. „Speichern“ wählen. Die App meldet „Lage-Angaben zu Meldung #… gespeichert“.
 
 Mit Koordinate steht die Lagemeldung danach auf der Lagekarte, ohne nicht mehr.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Einarbeiten geht mit Schreibrecht in den
+Lagemeldungen, Text und Ort ändern mit Schreibrecht in den Meldungen:
+
+1. Unter „Lage“ „Lagemeldungen“ öffnen oder in den Meldungen „Lage“ wählen. Unter „Noch einarbeiten“
+   steht, was noch niemand in die Lage eingearbeitet hat, das Älteste zuerst; unter „In der Lage“ der
+   Rest, das Neueste zuerst. Jede Zeile zeigt Uhrzeit, Ort und den Text für die Lage; ohne Ort steht vorn,
+   wer gemeldet hat.
+2. Eine Lagemeldung wählen, in die Lage übernehmen und „Eingearbeitet, nächste“ wählen: Es gilt für alle,
+   und die nächste steht da. Bei der letzten heißt es „Eingearbeitet“, danach steht wieder die Liste da.
+3. Sind alle gezeigten eingearbeitet, unter der Gruppe „Bis hier eingearbeitet“ wählen und noch einmal
+   bestätigen. Eingetragen wird nur, was beim Fragen dastand. Es lässt sich nicht zurücknehmen.
+4. Zum Eingrenzen „Zeit, Ort, Quelle“ aufklappen und wählen, etwa „Seit letzter Lagebesprechung“ oder
+   „Mit Punkt auf der Karte“. Unter „Von, bis“ zwei Zeiten tippen, etwa „1330“, und „Übernehmen“ wählen.
+   Mit der Wahl klappt die Fläche zu, und über der Liste steht, wie viele von allen zu sehen sind;
+   „aufheben“ zeigt wieder alle.
+5. Fehlt unter „Seit letzter Lagebesprechung“ etwas, das davor geschah und erst danach in die Lage kam,
+   steht das über der Liste; „Nachtrag zeigen“ nimmt es dazu.
+6. „Text und Ort ändern“ aufklappen, ändern und „Ändern“ wählen. Hat jemand anderes dieselbe Angabe
+   inzwischen geändert, nennt die Seite sie und ersetzt sie erst mit „Trotzdem ändern“.
+
+„Gelesen“ und „Eingearbeitet“ sind zweierlei: Das eine gilt für die Meldung, das andere für die Lage. Wer
+nur die Lagemeldungen lesen darf, sieht hier Text und Ort für die Lage, nicht den Wortlaut der Meldung.
 
 ## Hintergrund
 

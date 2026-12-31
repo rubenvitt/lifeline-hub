@@ -1,9 +1,11 @@
 import { createPath, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { HERKUNFT_ERLAUBT, ORT_ERLAUBT, type LageFilter } from '../../lagemeldungen/zeitachse';
 import {
   lagemeldungenPfad,
   MELDUNGEN_NUR_ERLAUBT,
   meldungenPfad,
   OFFEN_ABGESCHLOSSEN_ERLAUBT,
+  parseLageZeitraum,
   parseRouteId,
   RICHTUNG_ERLAUBT,
 } from '../../routing/deeplinks';
@@ -22,6 +24,9 @@ const FRAGE_ERLAUBT: Record<Exclude<FrageKey, 'lage'>, true> = {
   in_arbeit: true,
   erledigt: true,
 };
+
+/** Grenzt nur die Sicht „Lage“ ein und geht mit ihr. */
+const LAGE_ANGABEN = ['von', 'bis', 'ort', 'herkunft'] as const;
 
 /**
  * Was die Seite aus ihrer Adresse liest: die Frage, was ein Link eingrenzt, und die offene Meldung
@@ -43,6 +48,15 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
   // `?nur=` meint, was jetzt zu tun ist, und war schon auf der alten Seite ohne Wirkung auf Erledigtes.
   const eingrenzung: Eingrenzung = { nur: frage === 'erledigt' ? undefined : nur, richtung };
 
+  const [lageOrt] = useAdressWert('ort', ORT_ERLAUBT, 'alle');
+  const [herkunft] = useAdressWert('herkunft', HERKUNFT_ERLAUBT, 'alle');
+  const lageFilter: LageFilter = {
+    ...parseLageZeitraum(suche),
+    ort: lageOrt,
+    herkunft,
+    suche: '',
+  };
+
   const ohneAkte = new URLSearchParams(suche);
   for (const name of ['meldung', 'eingang']) ohneAkte.delete(name);
   const grund = createPath({ pathname: location.pathname, search: `${ohneAkte}` });
@@ -53,7 +67,7 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
 
   const setFrage = (neu: FrageKey | null) => {
     const naechste = new URLSearchParams(suche);
-    for (const name of ['frage', 'sicht', 'nur']) naechste.delete(name);
+    for (const name of ['frage', 'sicht', 'nur', ...LAGE_ANGABEN]) naechste.delete(name);
     if (neu !== null && neu !== 'lage') naechste.set('frage', neu);
     const pathname = neu === 'lage' ? lagemeldungenPfad(einsatzId) : meldungenPfad(einsatzId);
     // Wie jeder Filter ersetzt sie den Eintrag: „Zurück“ führt von der Seite, nicht durch die Fragen.
@@ -69,8 +83,18 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
     eingrenzung,
     clearEingrenzung: () =>
       aendere((p) => {
-        p.delete('nur');
-        p.delete('richtung');
+        for (const name of ['nur', 'richtung', ...LAGE_ANGABEN]) p.delete(name);
+      }),
+    lageFilter,
+    /** Ändert die genannten Angaben, die übrigen bleiben. */
+    setLageFilter: (neu: Partial<Record<(typeof LAGE_ANGABEN)[number], string | undefined>>) =>
+      aendere((p) => {
+        for (const name of LAGE_ANGABEN) {
+          if (!(name in neu)) continue;
+          const wert = neu[name];
+          if (wert && wert !== 'alle') p.set(name, wert);
+          else p.delete(name);
+        }
       }),
     platz,
     /** Die Seite ohne Akte, mit ihren Filtern. */
@@ -93,3 +117,5 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
           : null,
   };
 }
+
+export type MeldungenAdresse = ReturnType<typeof useMeldungenAdresse>;

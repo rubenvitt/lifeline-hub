@@ -2,6 +2,12 @@ import type { Meldung } from '../../api/types';
 import type { Senden } from '../kraefte/useFormular';
 import type { Rueckwege } from '../kraefte/useRueckwege';
 
+/** Unter welcher Adresse „In die Lage“ hält, was jemand begonnen hat. */
+export const inDieLageZiel = (adresse: string): string => `${adresse}#in-die-lage`;
+
+/** Ebenso „Text und Ort ändern“. */
+export const lageAendernZiel = (adresse: string): string => `${adresse}#lage-aendern`;
+
 /** Was alle Teile einer Akte gemeinsam haben, die an der Meldung etwas ändern. */
 export interface TeilLage {
   einsatzId: number;
