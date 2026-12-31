@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   liesRolle,
+  liesStelle,
   merkeRolle,
+  merkeStelle,
   ROLL_HOECHSTENS,
   rollGedaechtnisRaeumen,
   traegtZiel,
@@ -47,6 +49,30 @@ describe('rollGedaechtnis (LLH-1826)', () => {
     rollGedaechtnisRaeumen();
     expect(liesRolle('a')).toBe(undefined);
     expect(sessionStorage.getItem('lfh:rolle')).toBe(null);
+  });
+
+  it('merkt daneben die gelesene Zeile, mit derselben Lebensdauer', () => {
+    merkeStelle('a', { zeile: '184', oben: 212 });
+    merkeStelle('b', 'ende');
+    expect(liesStelle('a')).toEqual({ zeile: '184', oben: 212 });
+    expect(liesStelle('b')).toBe('ende');
+    expect(liesRolle('a')).toBe(undefined);
+    expect(sessionStorage.getItem('lfh:rolle-stelle')).toContain('184');
+    rollGedaechtnisRaeumen();
+    expect(liesStelle('a')).toBe(undefined);
+    expect(sessionStorage.getItem('lfh:rolle-stelle')).toBe(null);
+  });
+
+  it('überliest eine kaputte Stelle', () => {
+    sessionStorage.setItem(
+      'lfh:rolle-stelle',
+      JSON.stringify([
+        ['a', { zeile: 3 }],
+        ['b', 'ende'],
+      ]),
+    );
+    expect(liesStelle('a')).toBe(undefined);
+    expect(liesStelle('b')).toBe('ende');
   });
 
   it('traegtZiel erkennt Deeplink-Parameter', () => {

@@ -142,12 +142,12 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
       'Stehende Quittung nach einem Gerätestatus-Wechsel am UHS-Gerät (LLH-2536): Gerätename, Status und Rücknahme-Beleg; die nächste Person im Tab soll den Wechsel nicht zurücknehmen können.',
   },
   {
-    ort: 'sessionStorage lfh:rolle',
+    ort: 'sessionStorage lfh:rolle, lfh:rolle-stelle',
     datei: 'routing/rollGedaechtnis.ts',
     entscheidung: 'jeder-ausgang',
     schritt: 'rollGedaechtnis',
     grund:
-      'Rollposition je Verlaufseintrag für das Zurück (LLH-1826): nur Schlüssel und Pixelwerte, ohne Einsatzinhalt; ein Ausgang braucht sie nicht.',
+      'Rollposition je Verlaufseintrag für das Zurück (LLH-1826): nur Schlüssel, Pixelwerte und die Kennung der gelesenen Zeile, ohne Einsatzinhalt; ein Ausgang braucht sie nicht.',
   },
   {
     ort: 'localStorage lfh:klappband:<seite>',
