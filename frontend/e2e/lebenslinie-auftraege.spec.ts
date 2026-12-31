@@ -1,0 +1,480 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  bereiteMessungVor,
+  expectGanzImBild,
+  ladeInUmstaenden,
+  messeSeite,
+  sammle,
+  type Umstaende,
+} from './lebenslinie-kern';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+
+// Aufträge und Befehle des neuen Rahmens (`src/lebenslinie/auftraege/`) im echten Browser: Maße in jeder
+// Hand, erste Zeile hoch im Bild, die Akte aus der Adresse, eine Liste, die unter dem Finger stillhält.
+// Was in welcher Gruppe steht und wie jeder Zustand heißt, prüft Vitest.
+
+/** Die erste Zeile steht höchstens so weit unter dem oberen Rand (Handy, Finger, ohne Alarm). */
+const HOECHSTENS = 300;
+/** `BILDER=<Ordner>` legt von jedem gemessenen Stand ein Bild ab. */
+const BILDER = process.env.BILDER;
+
+const LANG =
+  'Zufahrt zur Verletztensammelstelle über die Nordseite freiräumen und offen halten, zwei liegengebliebene Fahrzeuge bergen, danach Einweiser an der Hafenstraße stellen.';
+
+interface Gesaet {
+  id: number;
+  empfaenger: { id: number }[];
+}
+let konto: { benutzername: string; passwort: string };
+/** Alle Gruppen besetzt, keine Frist überschritten: kein Alarm über der Liste. */
+let einsatzId: string;
+/** Beide Fristen überschritten. */
+let ueberfaellig: string;
+/** Nur Abgeschlossenes. */
+let ruhig: string;
+let live: string;
+/** Mehr Aufträge, als ins Bild passen. */
+const rollen = {} as Record<390 | 844, string>;
+let lang: number;
+let aufgehoben: number;
+let quittierfrist: number;
+let befehl: number;
+
+const wireVor = (minuten: number) =>
+  new Date(Date.now() - minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+
+const sende = async <T extends { id: number } = Gesaet>(
+  page: Page,
+  pfad: string,
+  data: object = {},
+  method: 'POST' | 'PATCH' = 'POST',
+): Promise<T> => {
+  const r = await page.request.fetch(pfad, { method, data });
+  expect(r.ok(), `${pfad}: ${r.status()} ${await r.text()}`).toBe(true);
+  return (await r.json()) as T;
+};
+/** Erteilt vor so vielen Minuten; `quittiert` die ersten so vielen Empfänger. */
+const erteile = async (
+  page: Page,
+  einsatz: string,
+  vor: number,
+  auftrag_text: string,
+  { an, quittiert = 0, ...mehr }: { an: string[]; quittiert?: number } & Record<string, unknown>,
+) => {
+  const auftrag = await sende(page, `/api/incidents/${einsatz}/tasks`, {
+    auftrag_text,
+    erteilt_at: wireVor(vor),
+    empfaenger: an.map((extern_bezeichnung) => ({
+      empfaenger_typ: 'extern',
+      extern_kategorie: 'andere_bos',
+      extern_bezeichnung,
+    })),
+    ...mehr,
+  });
+  for (const e of auftrag.empfaenger.slice(0, quittiert))
+    await sende(
+      page,
+      `/api/incidents/${einsatz}/tasks/${auftrag.id}/recipients/${e.id}/acknowledge`,
+    );
+  return auftrag.id;
+};
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const neu = await benutzerAnlegen(page, 'fuehrungskraft');
+  await sende(page, `/api/users/${neu.id}`, { neue_oberflaeche: true }, 'PATCH');
+  const addUebung = async (bezeichnung: string) => {
+    const { id } = await sende(page, '/api/incidents', { bezeichnung, einsatzart: 'uebung' });
+    await mitgliedEintragen(page, String(id), neu.id, 'fuehrungspersonal');
+    return String(id);
+  };
+  const setze = (einsatz: string, id: number, schritt: string, data?: object) =>
+    sende(page, `/api/incidents/${einsatz}/tasks/${id}/${schritt}`, data);
+  const schliesse = async (einsatz: string, id: number) => {
+    await setze(einsatz, id, 'execution', { status: 'vollzogen', vollzugsmeldung: 'Steht.' });
+    await setze(einsatz, id, 'accept');
+  };
+  /** Alle Gruppen der Liste. */
+  const fuelle = async (einsatz: string) => {
+    lang = await erteile(page, einsatz, 12, LANG, {
+      an: ['Florian Nord 41-1', 'Florian Nord 41-2', 'Polizei Hafenwache'],
+      quittiert: 1,
+      prioritaet: 'dringend',
+      frist_at: wireVor(-240),
+      erledigungsfrist_at: wireVor(-300),
+      lage: 'Wasser steht 40 cm in der Unterführung.',
+      mittel: '2 Kettensägen, Seilwinde',
+      sicherheit: 'Einsturzgefahr an der Kaimauer.',
+    });
+    await erteile(page, einsatz, 3, 'Kaimauer räumen, alle Kräfte zurück bis zur Bahnlinie.', {
+      an: ['Abschnitt Hafen'],
+      prioritaet: 'sofort',
+      frist_at: wireVor(-240),
+    });
+    await erteile(page, einsatz, 50, 'Sandsäcke an der Brückenstraße auffüllen.', {
+      an: ['Bauhof'],
+      quittiert: 1,
+      richtung: 'extern',
+    });
+    const vollzogen = await erteile(page, einsatz, 70, 'Notstrom für die Turnhalle stellen.', {
+      an: ['Logistiktrupp'],
+      quittiert: 1,
+    });
+    await setze(einsatz, vollzogen, 'execution', {
+      status: 'vollzogen',
+      vollzugsmeldung: 'Aggregat läuft, Tank reicht bis 2200.',
+    });
+    const alt = await erteile(page, einsatz, 90, 'Halle beheizen.', {
+      an: ['Bauhof'],
+      quittiert: 1,
+    });
+    await schliesse(einsatz, alt);
+    aufgehoben = await erteile(page, einsatz, 80, 'Sammelstelle am Markt einrichten.', {
+      an: ['San-Zug 6'],
+    });
+    await setze(einsatz, aufgehoben, 'void', { grund: 'Markt ist überflutet, neuer Ort folgt.' });
+    const legeAn = (titel: string) =>
+      sende(page, `/api/incidents/${einsatz}/orders`, {
+        vorlage: 'befehl_lad',
+        titel,
+        abschnitte: [{ schluessel: 'auftrag', text: 'Deich sichern' }],
+      });
+    await legeAn('Einsatzbefehl Nr. 2, Entwurf für die Nacht');
+    befehl = (await legeAn('Einsatzbefehl Nr. 1')).id;
+    const verteiler = [
+      {
+        empfaenger_typ: 'extern',
+        extern_kategorie: 'andere_bos',
+        extern_bezeichnung: 'Polizei Hafenwache',
+      },
+    ];
+    await sende(page, `/api/incidents/${einsatz}/orders/${befehl}`, { verteiler }, 'PATCH');
+    await sende(page, `/api/incidents/${einsatz}/orders/${befehl}/release`);
+    await sende(page, `/api/incidents/${einsatz}/reports`, {
+      absender: 'Trupp Süd',
+      inhalt: 'Person im Wasser an der Nordmole.',
+      meldeweg: 'funk',
+      ereigniszeit: wireVor(2),
+      meldungsart: 'sofortmeldung',
+      prioritaet: 'sofort',
+      // Länger als der Lauf: Danach käme ein Alarm ins Bild und nähme jeder Messung 72 px.
+      bestaetigung_frist_min: 240,
+    });
+  };
+
+  einsatzId = await addUebung('Übung Aufträge');
+  await fuelle(einsatzId);
+  const links = { lang, aufgehoben, befehl };
+  ueberfaellig = await addUebung('Übung überfällig');
+  await fuelle(ueberfaellig);
+  ({ lang, aufgehoben, befehl } = links);
+  quittierfrist = await erteile(
+    page,
+    ueberfaellig,
+    40,
+    'Pumpen am Umspannwerk in Betrieb nehmen.',
+    {
+      an: ['Florian Nord 41-1', 'Florian Nord 41-2'],
+      frist_at: wireVor(20),
+      erledigungsfrist_at: wireVor(-120),
+    },
+  );
+  await erteile(page, ueberfaellig, 60, 'Straßensperre Hafenstraße aufbauen.', {
+    an: ['Polizei Hafenwache'],
+    quittiert: 1,
+    frist_at: wireVor(50),
+    erledigungsfrist_at: wireVor(15),
+  });
+  await erteile(page, ueberfaellig, 35, 'Lautsprecherdurchsage in der Unterstadt.', {
+    an: ['Ordnungsamt'],
+  });
+  ruhig = await addUebung('Übung alles abgeschlossen');
+  await schliesse(
+    ruhig,
+    await erteile(page, ruhig, 30, 'Halle beheizen.', { an: ['Bauhof'], quittiert: 1 }),
+  );
+  live = await addUebung('Übung läuft');
+  await erteile(page, live, 20, 'Erster Auftrag.', { an: ['Trupp Eins'] });
+  await erteile(page, live, 10, 'Zweiter Auftrag.', { an: ['Trupp Zwei'] });
+  for (const breite of [390, 844] as const) {
+    rollen[breite] = await addUebung(`Übung Rollen ${breite}`);
+    for (let n = 1; n <= 12; n++)
+      await erteile(page, rollen[breite], 60 - n, `Auftrag an Trupp ${n}.`, { an: [`Trupp ${n}`] });
+  }
+
+  // Gemessen wird ohne Alarmzeile: Sie gehört dem Rahmen und kommt nach dem ersten Bild
+  // (`lebenslinie-messung.spec.ts`).
+  await benachrichtigungenQuittieren(neu);
+  konto = neu;
+  await page.close();
+  if (BILDER) mkdirSync(BILDER, { recursive: true });
+});
+
+test.beforeEach(async ({ page }) => {
+  await bereiteMessungVor(page);
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+});
+
+const seite = (ziel = '', id = einsatzId) => `/einsaetze/${id}/auftraege${ziel}`;
+const zeilen = (page: Page) => page.locator('.ll-zeilen-zeile');
+const bild = async (page: Page, name: string) => {
+  if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
+};
+const messeZeile = (page: Page) =>
+  page.evaluate(() => ({
+    oben: Math.round(
+      document.querySelector('.ll-zeilen-zeile')?.getBoundingClientRect().top ?? Infinity,
+    ),
+    ueber: document.documentElement.scrollWidth - innerWidth,
+  }));
+
+for (const { hand, licht, breite } of [
+  { hand: 'hand', licht: 'tag', breite: 390 },
+  { hand: 'hand', licht: 'nacht', breite: 390 },
+  { hand: 'handschuh', licht: 'daemmerung', breite: 390 },
+  { hand: 'handschuh', licht: 'tag', breite: 844 },
+  { hand: 'hand', licht: 'tag', breite: 820 },
+  { hand: 'maus', licht: 'tag', breite: 1440 },
+  { hand: 'maus', licht: 'nacht', breite: 1440 },
+] satisfies Umstaende[])
+  test(`Maße der Liste und der Akte: ${breite}, ${hand}, ${licht}`, async ({ page }) => {
+    const umstaende = { hand, licht, breite } as const;
+    await ladeInUmstaenden(page, seite(), umstaende);
+    await expect(zeilen(page)).toHaveCount(7);
+    await bild(page, `liste-${breite}-${hand}-${licht}`);
+    await messeSeite(page, umstaende, 'Aufträge');
+    await ladeInUmstaenden(page, seite(`?auftrag=${lang}`), umstaende);
+    const akte = page.getByRole('complementary', { name: 'Auftrag 1' });
+    await expect(akte).toContainText(LANG);
+    await expect(akte.getByRole('list', { name: 'Verlauf' })).toBeAttached();
+    await bild(page, `akte-${breite}-${hand}-${licht}`);
+    await messeSeite(page, umstaende, 'Akte');
+  });
+
+test('die erste Zeile steht hoch im Bild, und nichts rollt seitwärts', async ({ page }) => {
+  for (const [breite, hoehe] of [
+    [390, 844],
+    [360, 800],
+  ])
+    for (const ziel of [
+      '',
+      '?frage=abgeschlossen',
+      '?reiter=befehle',
+      '?nur=ueberfaellig',
+      `?auftrag=${lang}`,
+    ])
+      await test.step(`${breite}, ${ziel}`, async () => {
+        await ladeInUmstaenden(page, seite(ziel, ziel.includes('nur') ? ueberfaellig : einsatzId), {
+          hand: 'hand',
+          licht: 'tag',
+          breite: 390,
+        });
+        await page.setViewportSize({ width: breite, height: hoehe });
+        const isAkte = ziel.includes('auftrag=');
+        await expect(
+          isAkte ? page.getByRole('complementary', { name: 'Auftrag 1' }) : zeilen(page).first(),
+        ).toBeVisible();
+        const { oben, ueber } = await messeZeile(page);
+        const wo = `${breite} auftraege${ziel}`;
+        if (BILDER) console.log(`${wo}: erste Zeile ${oben} px, seitwärts ${ueber} px`);
+        expect.soft(ueber, `${wo} rollt seitwärts`).toBeLessThanOrEqual(0);
+        // Der Alarm über der überfälligen Liste gehört dem Rahmen.
+        if (!isAkte && !ziel.includes('nur')) expect.soft(oben, wo).toBeLessThanOrEqual(HOECHSTENS);
+        await bild(page, `erste-${breite}-${ziel.replace(/\W/g, '-')}`);
+      });
+});
+
+test('mit Handschuh sind Zeilen 72 px hoch, auch am queren Handy', async ({ page }) => {
+  for (const breite of [390, 844]) {
+    await ladeInUmstaenden(page, seite(), { hand: 'handschuh', licht: 'tag', breite });
+    await expect(zeilen(page)).toHaveCount(7);
+    const { oben, ueber } = await messeZeile(page);
+    if (BILDER) console.log(`Handschuh ${breite}: erste Zeile ${oben} px`);
+    expect(ueber).toBeLessThanOrEqual(0);
+    for (const hoehe of await zeilen(page).evaluateAll((alle) =>
+      alle.map((z) => z.getBoundingClientRect().height),
+    ))
+      expect(hoehe).toBeGreaterThanOrEqual(71.5);
+  }
+});
+
+test('was ein Link eingrenzt, steht über der Liste und hebt sich mit einem Griff auf', async ({
+  page,
+}) => {
+  for (const [breite, hand] of [
+    [390, 'hand'],
+    [390, 'handschuh'],
+    [844, 'handschuh'],
+    [1440, 'maus'],
+  ] as const)
+    for (const [ziel, text, zahl] of [
+      ['?reiter=befehle', /^2 von \d+, nur Befehle$/, 2],
+      ['?richtung=extern', /^1 von \d+, nur nach außen$/, 1],
+    ] as const)
+      await test.step(`${breite}, ${hand}, ${ziel}`, async () => {
+        const umstaende = { hand, licht: 'tag', breite } as const;
+        await ladeInUmstaenden(page, seite(ziel), umstaende);
+        await expect(page.getByText(text)).toBeVisible();
+        await expect(zeilen(page)).toHaveCount(zahl);
+        const checkMasse = () =>
+          expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
+        await checkMasse();
+        const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
+        if (breite < 1440) {
+          await filter.click();
+          await expect(page.getByRole('button', { name: /^Abnahme fehlt/ })).toBeVisible();
+          await checkMasse();
+          await bild(page, `eingegrenzt-${breite}-${hand}-${zahl}`);
+        }
+        await page.getByRole('button', { name: 'aufheben' }).click();
+        await expect(zeilen(page)).toHaveCount(7);
+        await expect(page).toHaveURL(/\/auftraege$/);
+      });
+});
+
+test('rot steht nur an dem, was über der Frist und noch offen ist', async ({ page }) => {
+  for (const [breite, hand, licht] of [
+    [390, 'hand', 'tag'],
+    [390, 'hand', 'nacht'],
+    [360, 'hand', 'tag'],
+    [844, 'handschuh', 'tag'],
+    [820, 'hand', 'tag'],
+    [1440, 'maus', 'tag'],
+    [1440, 'maus', 'nacht'],
+  ] as const) {
+    await ladeInUmstaenden(page, seite('', ueberfaellig), {
+      hand,
+      licht,
+      breite: breite === 360 ? 390 : breite,
+    });
+    if (breite === 360) await page.setViewportSize({ width: 360, height: 800 });
+    await expect(zeilen(page)).toHaveCount(10);
+    // Die Sofortmeldung ist es aus eigenem Grund.
+    const rot = page.locator('.ll-auftrag:has(.ll-stand[data-art="handeln"])');
+    await expect(rot).toHaveCount(2);
+    await expect(rot.nth(0)).toContainText(
+      'Quittung fehlt, Florian Nord 41-1 und Florian Nord 41-2',
+    );
+    await expect(rot.nth(1)).toContainText('Vollzug fehlt');
+    expect((await messeZeile(page)).ueber).toBeLessThanOrEqual(0);
+    const name = `${breite}-${hand}-${licht}`;
+    await bild(page, `ueberfaellig-${name}`);
+    await page.goto(seite(`?auftrag=${quittierfrist}`, ueberfaellig));
+    await expect(page.getByRole('complementary', { name: /^Auftrag \d+$/ })).toContainText(
+      'Pumpen am Umspannwerk',
+    );
+    await bild(page, `ueberfaellig-akte-${name}`);
+  }
+});
+
+test('eine Akte geht auf und zu, die Liste bleibt, wo sie war', async ({ page }) => {
+  await ladeInUmstaenden(page, seite(), { hand: 'hand', licht: 'tag', breite: 390 });
+  const zeile = page.getByRole('button', { name: /Notstrom für die Turnhalle/ });
+  await zeile.scrollIntoViewIfNeeded();
+  const vorher = (await zeile.boundingBox())!.y;
+  await zeile.click();
+  await expect(page.getByRole('complementary', { name: /^Auftrag \d+$/ })).toContainText(
+    'Aggregat läuft, Tank reicht bis 2200.',
+  );
+  await expect(page).toHaveURL(/auftrag=\d+$/);
+  await page.getByRole('button', { name: 'zurück' }).click();
+  await expect(zeile).toBeFocused();
+  expect(Math.abs((await zeile.boundingBox())!.y - vorher)).toBeLessThanOrEqual(1);
+});
+
+test('Links: aufgehobener Auftrag, Befehl, einer ins Leere', async ({ page }) => {
+  await ladeInUmstaenden(page, seite(`?auftrag=${aufgehoben}`), {
+    hand: 'maus',
+    licht: 'tag',
+    breite: 1440,
+  });
+  await expect(page.getByRole('region', { name: 'Aufgehoben' })).toContainText(
+    'Markt ist überflutet, neuer Ort folgt.',
+  );
+  await bild(page, 'aufgehoben');
+  await page.goto(seite(`?reiter=befehle&befehl=${befehl}`));
+  const zeile = page.getByRole('button', { name: /Einsatzbefehl Nr\. 1/ });
+  await expect(zeile).toHaveAttribute('aria-current', 'true');
+  await bild(page, 'befehl-markiert');
+  await zeile.click();
+  // Die Seite eines Befehls bleibt die bisherige, samt ihrem Licht.
+  await expect(page).toHaveURL(new RegExp(`/auftraege/befehle/${befehl}$`));
+  await expect(page.getByText('Deich sichern').first()).toBeVisible();
+  await bild(page, 'befehl-seite');
+  await page.goto(seite('?auftrag=999999'));
+  await expect(page.getByText('Diesen Auftrag gibt es in diesem Einsatz nicht.')).toBeVisible();
+  await expect(page.getByRole('complementary')).toHaveCount(0);
+  await expect(zeilen(page)).toHaveCount(7);
+  await bild(page, 'nicht-gefunden');
+});
+
+test('ist nichts offen, steht das da', async ({ page }) => {
+  await ladeInUmstaenden(page, seite('', ruhig), { hand: 'hand', licht: 'tag', breite: 390 });
+  await expect(page.getByText('Hier steht nichts offen.')).toBeVisible();
+  await bild(page, 'nichts-offen');
+  await page.getByRole('button', { name: 'Abgeschlossene zeigen' }).click();
+  await expect(zeilen(page)).toHaveCount(1);
+});
+
+test('unter dem Zeiger bleibt die Liste stehen, und Neues kommt danach', async ({
+  page,
+  browser,
+}) => {
+  const admin = await browser.newPage();
+  await anmeldenAlsAdmin(admin, { startseite: false });
+  await ladeInUmstaenden(page, seite('', live), { hand: 'maus', licht: 'tag', breite: 1440 });
+  const zeile = page.getByRole('button', { name: /Zweiter Auftrag/ });
+  await zeile.hover();
+  const vorher = (await zeile.boundingBox())!.y;
+  await erteile(admin, live, 5, 'Dritter Auftrag.', { an: ['Trupp Drei'], prioritaet: 'sofort' });
+  await expect(page.getByRole('button', { name: /^Quittung fehlt 3$/ })).toBeVisible();
+  expect((await zeile.boundingBox())!.y).toBe(vorher);
+  await expect(zeilen(page)).toHaveCount(2);
+  await page.mouse.move(5, 300);
+  await expect(zeilen(page).first()).toContainText('Dritter Auftrag.');
+  await admin.close();
+});
+
+for (const [breite, hoehe, hand] of [
+  [390, 844, 'hand'],
+  [844, 390, 'handschuh'],
+] as const)
+  test(`Neues außerhalb des Bilds meldet sich, selbst Erteiltes nicht: ${breite}×${hoehe}, ${hand}`, async ({
+    page,
+    browser,
+  }) => {
+    const admin = await browser.newPage();
+    await anmeldenAlsAdmin(admin, { startseite: false });
+    const id = rollen[breite];
+    const umstaende = { hand, licht: 'tag', breite } as const;
+    await ladeInUmstaenden(page, seite('', id), umstaende);
+    await expect(zeilen(page)).toHaveCount(12);
+    // Gleich dringend steht das Älteste vorn, das Neue also unter dem Bild.
+    await erteile(page, id, 3, 'Von mir erteilt.', { an: ['Bauhof'] });
+    await expect(zeilen(page)).toHaveCount(13);
+    const neues = page.locator('.ll-listenseite-neues button, .ll-ort-hinweis button');
+    await expect(neues).toHaveCount(0);
+    for (const n of [1, 2]) await erteile(admin, id, 2, `Neuer Auftrag ${n}.`, { an: ['Bauhof'] });
+    await expect(neues).toHaveText('2 neue Aufträge');
+    await expectGanzImBild(neues);
+    // Quer ist die Höhe knapp: Dort steht sie neben dem Titel und deckt nichts zu.
+    if (hoehe === 390) await expect(page.locator('.ll-ort-hinweis button')).toHaveCount(1);
+    await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
+    await bild(page, `neue-${breite}-${hand}`);
+    // Gleich nach dem Erscheinen gilt ein Druck noch der Zeile, die dort stand.
+    // oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
+    await page.waitForTimeout(600);
+    await neues.click();
+    const erster = page.getByRole('button', { name: /Neuer Auftrag 1/ });
+    await expect(erster).toBeInViewport();
+    await expect(erster).toBeFocused();
+    await admin.close();
+  });
