@@ -161,6 +161,7 @@ async fn einsatz_mit_auftraegen(pool: &SqlitePool, benutzer: i64, n: usize) -> i
                 prioritaet: "normal",
                 richtung: "intern",
                 frist_at: None,
+                erledigungsfrist_at: None,
                 erteilt_at: "2026-06-11 09:00:00",
                 empfaenger: vec![funktion("S3"), funktion("EA Nord")],
             },

@@ -81,6 +81,15 @@ pub fn quittierfrist_titel(lfd_nr: Option<i64>) -> String {
     }
 }
 
+/// Titel der Auto-Frist-Erinnerung zur Erledigungsfrist (LLH-2743), beim Erteilen und beim
+/// Berichtigen gleich.
+pub fn erledigungsfrist_titel(lfd_nr: Option<i64>) -> String {
+    match lfd_nr {
+        Some(nr) => format!("Auftrag #{nr} Erledigungsfrist"),
+        None => "Auftrag Erledigungsfrist".to_string(),
+    }
+}
+
 /// Priorität eines Auftrags (TEXT in der DB, im Code validiert).
 pub const PRIO_SOFORT: &str = Prioritaet::Sofort.as_str();
 pub const PRIO_DRINGEND: &str = Prioritaet::Dringend.as_str();
@@ -205,7 +214,10 @@ pub struct AuftragAnzeige {
     /// Richtung intern/extern (LFH-87).
     #[sqlx(try_from = "String")]
     pub richtung: Richtung,
+    /// Quittierfrist: bis wann alle Empfänger quittiert haben sollen.
     pub frist_at: Option<String>,
+    /// Erledigungsfrist (LLH-2743): bis wann der Auftrag vollzogen sein soll.
+    pub erledigungsfrist_at: Option<String>,
     pub erteilt_at: String,
     pub in_arbeit_at: Option<String>,
     pub vollzugsmeldung: Option<String>,
@@ -231,7 +243,11 @@ pub struct AuftragAnzeige {
     // Quittungs-Aggregat aus auftrag_empfaenger.
     pub empfaenger_anzahl: i64,
     pub quittiert_anzahl: i64,
-    // Abgeleitet: Frist überschritten UND noch nicht alle Empfänger quittiert.
+    /// Abgeleitet: Quittierfrist abgelaufen und noch nicht alle Empfänger quittiert.
+    pub quittierfrist_ueberschritten: bool,
+    /// Abgeleitet (LLH-2743): Erledigungsfrist abgelaufen und weder vollzogen noch abgenommen.
+    pub erledigungsfrist_ueberschritten: bool,
+    /// Abgeleitet: eine der beiden Fristen ist überschritten (nie am aufgehobenen Auftrag).
     pub ist_ueberfaellig: bool,
     // Abgeleitet: 'aufgehoben' wenn aufgehoben_at gesetzt, sonst 'abgenommen' wenn
     // abgenommen_at gesetzt, sonst vollzug_status.
@@ -251,6 +267,10 @@ pub struct AuftragAnzeige {
     /// Abgeleitet: der Auftrag ist offen, nicht aufgehoben, und kein Empfänger hat quittiert —
     /// nur dann nimmt `PATCH …/tasks/{aid}` eine Berichtigung an (LLH-1098).
     pub berichtigbar: bool,
+    /// Abgeleitet (LLH-2743): Quittier- und Erledigungsfrist lassen sich noch ändern, auch nach
+    /// der ersten Quittung — solange der Auftrag offen oder in Bearbeitung ist. Dann nimmt
+    /// `PATCH …/tasks/{aid}` einen Patch an, der nur Fristen nennt.
+    pub fristen_aenderbar: bool,
     /// Marke „gespielt“ (LLH-2720): die Rolle der gespielten Stelle, die den Vollzug gemeldet
     /// hat. Fehlt, wenn ein Mensch ihn gemeldet hat oder der Auftrag noch nicht vollzogen ist.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -341,9 +341,9 @@ nicht ausgeschaltet ist. Der gemeldete Vollzug schreibt immer eine „Meldung“
 
 Berichtigen und Aufheben schreiben immer eine „Anordnung“, auch bei ausgeschalteten
 automatischen Einträgen: „Auftrag #4 aufgehoben: Lage hat sich erledigt“ bzw. „Auftrag #4
-geändert: …“ mit neuem und vorherigem Wert, etwa „Frist 121600okt26 (vorher 121500okt26)“.
-Die Felder des Befehlsschemas erscheinen dort nur mit ihrem Namen. Die ursprüngliche Anordnung
-bleibt unverändert stehen.
+geändert: …“ mit neuem und vorherigem Wert, etwa „Quittierfrist 121600okt26 (vorher
+121500okt26)“. Die Felder des Befehlsschemas erscheinen dort nur mit ihrem Namen. Die
+ursprüngliche Anordnung bleibt unverändert stehen.
 
 Der Filter nach Einheit im ETB zeigt einen Eintrag zum Auftrag bei den Einheiten, an die er sich
 beim Schreiben richtete. Werden die Empfänger berichtigt, bleibt die ursprüngliche Anordnung bei

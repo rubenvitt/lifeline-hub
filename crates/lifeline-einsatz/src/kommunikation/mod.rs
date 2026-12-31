@@ -27,6 +27,9 @@ pub const OBJEKT_ABLOESUNG_VORWARNUNG: &str = "abloesung_vorwarnung";
 /// vor der Fälligkeit, nur ohne geplante ablösende Einheit. Eigener Bezugstyp aus demselben
 /// Grund wie die Vorwarnung.
 pub const OBJEKT_ABLOESUNG_PLANUNG: &str = "abloesung_planung";
+/// Zweite Auto-Frist eines Auftrags (LLH-2743): die Erledigungsfrist neben der Quittierfrist
+/// (`auftrag`). Eigener Bezugstyp aus demselben Grund wie die Vorwarnung der Ablösung.
+pub const OBJEKT_AUFTRAG_ERLEDIGUNG: &str = "auftrag_erledigung";
 
 /// Vollzug-Achse (Achse 2): Bearbeitungszustand eines Objekts.
 pub const VOLLZUG_OFFEN: &str = "offen";

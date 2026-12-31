@@ -157,6 +157,12 @@ pub const AM_BEZUG_GETRAGEN: &[AmBezug] = &[
         modul: "auftraege",
         offen_sql: crate::auftrag::repo::BEZUG_OFFEN_SQL,
     },
+    // Erledigungsfrist (LLH-2743): steht am selben Auftrag, offen wie er.
+    AmBezug {
+        typ: crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+        modul: "auftraege",
+        offen_sql: crate::auftrag::repo::BEZUG_OFFEN_SQL,
+    },
     AmBezug {
         typ: crate::kommunikation::OBJEKT_ABLOESUNG,
         modul: "abloesung",

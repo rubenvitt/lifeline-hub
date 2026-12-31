@@ -9,6 +9,9 @@
 //!   Meldungen, auch den Erfasser, wenn dieser Tick sie eskaliert hat; sonst nichts.
 //! - Quittierfrist eines Auftrags (Auto-Frist): `auftrag_ueberfaellig` an den Auftraggeber und an
 //!   die Funktionen und Personen, die noch nicht quittiert haben; nur, solange er überfällig ist.
+//! - Erledigungsfrist eines Auftrags (Auto-Frist, Bezug `auftrag_erledigung`, LLH-2743):
+//!   dieselbe Art an den Auftraggeber und an alle Empfänger, die weder abgelehnt noch erledigt
+//!   haben; nur, solange er weder vollzogen noch abgenommen ist.
 //! - Fristen einer Ablösungsschicht: `abloesung_vorwarnung` bzw. `abloesung_faellig` an alle mit
 //!   dem Modul Ablösung. Keine zweite Benachrichtigung als Erinnerung. Ist die Schicht laut Plan
 //!   fällig (LLH-1555 Welle 3), meldet sich ihr Zeitpunkt (`schichtplan_wechsel`) statt ihrer,
@@ -30,7 +33,7 @@ use crate::error::AppError;
 use crate::fuehrung::Fuehrungsfunktion;
 use crate::kommunikation::{
     OBJEKT_ABLOESUNG, OBJEKT_ABLOESUNG_PLANUNG, OBJEKT_ABLOESUNG_VORWARNUNG, OBJEKT_AUFTRAG,
-    OBJEKT_MELDUNG,
+    OBJEKT_AUFTRAG_ERLEDIGUNG, OBJEKT_MELDUNG,
 };
 use crate::live::LiveHub;
 use sqlx::SqlitePool;
@@ -75,6 +78,9 @@ pub async fn anlass(pool: &SqlitePool, f: &FaelligeErinnerung) -> Result<Option<
         Some((OBJEKT_MELDUNG, _)) if auto_frist => None,
         Some((OBJEKT_AUFTRAG, id)) if auto_frist => {
             auftrag_ueberfaellig(pool, f.einsatz_id, id).await?
+        }
+        Some((OBJEKT_AUFTRAG_ERLEDIGUNG, id)) if auto_frist => {
+            auftrag_unerledigt(pool, f.einsatz_id, id).await?
         }
         Some((OBJEKT_ABLOESUNG_PLANUNG, id)) => {
             planung_offen(pool, f.einsatz_id, id).await?.then(|| {
@@ -227,6 +233,69 @@ pub async fn auftrag_ueberfaellig(
     let Some(auftraggeber) = auftraggeber else {
         return Ok(None);
     };
+    anlass_an_zeilen(
+        pool,
+        einsatz_id,
+        auftrag_id,
+        auftraggeber,
+        "quittiert_at IS NULL",
+    )
+    .await
+}
+
+/// Der Anlass einer abgelaufenen Erledigungsfrist (LLH-2743): Auftraggeber und jeder Empfänger,
+/// dessen Zeile weder abgelehnt noch erledigt ist, nach derselben Regel wie
+/// [`auftrag_ueberfaellig`]. `None`, wenn der Auftrag aufgehoben, fremd, gelöscht, vollzogen oder
+/// abgenommen ist, wie `erledigungsfrist_ueberschritten_sql!` ohne die Frist.
+pub async fn auftrag_unerledigt(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    auftrag_id: i64,
+) -> Result<Option<Anlass>, AppError> {
+    let auftraggeber: Option<i64> = sqlx::query_scalar(
+        "SELECT a.erstellt_von_id FROM auftrag a \
+         LEFT JOIN kommunikation_status ks ON ks.objekt_typ = 'auftrag' AND ks.objekt_id = a.id \
+         WHERE a.id = ? AND a.einsatz_id = ? AND a.aufgehoben_at IS NULL \
+           AND a.abgenommen_at IS NULL \
+           AND COALESCE(ks.vollzug_status, 'offen') IN ('offen', 'in_arbeit')",
+    )
+    .bind(auftrag_id)
+    .bind(einsatz_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(auftraggeber) = auftraggeber else {
+        return Ok(None);
+    };
+    anlass_an_zeilen(
+        pool,
+        einsatz_id,
+        auftrag_id,
+        auftraggeber,
+        "abgelehnt_at IS NULL AND erledigt_at IS NULL",
+    )
+    .await
+    .map(|a| a.or_else(|| Some(auftrag_alarm(einsatz_id, auftrag_id, auftraggeber))))
+}
+
+/// „Auftrag überfällig“ an den Auftraggeber, ohne Empfänger.
+fn auftrag_alarm(einsatz_id: i64, auftrag_id: i64, auftraggeber: i64) -> Anlass {
+    Anlass::neu(
+        einsatz_id,
+        BenachrichtigungArt::AuftragUeberfaellig,
+        Bezug::neu(BenachrichtigungBezugTyp::Auftrag, auftrag_id),
+    )
+    .an(Adressat::Nutzer(auftraggeber))
+}
+
+/// „Auftrag überfällig“ an den Auftraggeber und die Empfänger der Zeilen, die `zeilen` erfüllen
+/// (fester SQL-Ausdruck über `auftrag_empfaenger`, nie Eingabe). `None` ohne solche Zeile.
+async fn anlass_an_zeilen(
+    pool: &SqlitePool,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    auftraggeber: i64,
+    zeilen: &'static str,
+) -> Result<Option<Anlass>, AppError> {
     #[allow(clippy::type_complexity)]
     let offen = sqlx::query_as::<
         _,
@@ -238,22 +307,17 @@ pub async fn auftrag_ueberfaellig(
             Option<i64>,
             Option<i64>,
         ),
-    >(
+    >(sqlx::AssertSqlSafe(format!(
         "SELECT empfaenger_typ, funktion, person_id, einheit_id, abschnitt_id, fahrzeug_id \
-         FROM auftrag_empfaenger WHERE auftrag_id = ? AND quittiert_at IS NULL ORDER BY id",
-    )
+         FROM auftrag_empfaenger WHERE auftrag_id = ? AND {zeilen} ORDER BY id"
+    )))
     .bind(auftrag_id)
     .fetch_all(pool)
     .await?;
     if offen.is_empty() {
         return Ok(None);
     }
-    let mut anlass = Anlass::neu(
-        einsatz_id,
-        BenachrichtigungArt::AuftragUeberfaellig,
-        Bezug::neu(BenachrichtigungBezugTyp::Auftrag, auftrag_id),
-    )
-    .an(Adressat::Nutzer(auftraggeber));
+    let mut anlass = auftrag_alarm(einsatz_id, auftrag_id, auftraggeber);
     for (typ, funktion, person_id, einheit_id, abschnitt_id, fahrzeug_id) in offen {
         // Dieselbe Regel wie „Neuer Auftrag“ (LLH-2277): Einheit, Abschnitt und Fahrzeug über
         // ihre Führung; extern und eine Funktion ohne Katalogcode (Freitext, wird nicht erraten,

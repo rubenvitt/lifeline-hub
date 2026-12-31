@@ -1,5 +1,6 @@
 //! Wortlaut der ETB-Anordnungen beim Aufheben und Berichtigen eines Auftrags (LLH-1098, Spec
-//! `auftrag-aufheben-berichtigen`, design.md D5). Rein, damit der Wortlaut ohne Datenbank
+//! `auftrag-aufheben-berichtigen`, design.md D5) und der Vermerke beim Zurücknehmen von
+//! Quittung, Vollzug und Abnahme (LLH-2743). Rein, damit der Wortlaut ohne Datenbank
 //! prüfbar ist. Die Felder des Befehlsschemas erscheinen nur mit Namen: nach dem
 //! Schwärzungs-Register gelangen sie nie ins ETB (`einsatz/schwaerzung_registry.rs`).
 
@@ -25,8 +26,14 @@ pub enum Aenderung {
     Empfaenger { neu: String, vorher: String },
     /// Priorität nachher und vorher (Drahtwert, wie ihn die Anordnung sonst nennt).
     Prioritaet { neu: String, vorher: String },
-    /// Frist nachher und vorher, schon in Zone und Darstellung des Einsatzes formatiert; `None` = keine.
+    /// Quittierfrist nachher und vorher, schon in Zone und Darstellung des Einsatzes formatiert;
+    /// `None` = keine.
     Frist {
+        neu: Option<String>,
+        vorher: Option<String>,
+    },
+    /// Erledigungsfrist nachher und vorher (LLH-2743), formatiert wie [`Aenderung::Frist`].
+    Erledigungsfrist {
         neu: Option<String>,
         vorher: Option<String>,
     },
@@ -38,8 +45,8 @@ fn oder_keine(w: &Option<String>) -> &str {
     w.as_deref().unwrap_or("keine")
 }
 
-/// „Auftrag #4 geändert: Priorität sofort (vorher normal), Frist 121600okt26 (vorher
-/// 121500okt26).“ Leere Liste gibt es nicht: ohne Änderung entsteht kein Eintrag.
+/// „Auftrag #4 geändert: Priorität sofort (vorher normal), Quittierfrist 121600okt26 (vorher
+/// 121500okt26).“ Seit es zwei Fristen gibt (LLH-2743), heißt `frist_at` hier „Quittierfrist“. Leere Liste gibt es nicht: ohne Änderung entsteht kein Eintrag.
 pub fn geaendert(lfd_nr: Option<i64>, aenderungen: &[Aenderung]) -> String {
     let teile: Vec<String> = aenderungen
         .iter()
@@ -48,12 +55,45 @@ pub fn geaendert(lfd_nr: Option<i64>, aenderungen: &[Aenderung]) -> String {
             Aenderung::Empfaenger { neu, vorher } => format!("Empfänger {neu} (vorher {vorher})"),
             Aenderung::Prioritaet { neu, vorher } => format!("Priorität {neu} (vorher {vorher})"),
             Aenderung::Frist { neu, vorher } => {
-                format!("Frist {} (vorher {})", oder_keine(neu), oder_keine(vorher))
+                format!(
+                    "Quittierfrist {} (vorher {})",
+                    oder_keine(neu),
+                    oder_keine(vorher)
+                )
             }
+            Aenderung::Erledigungsfrist { neu, vorher } => format!(
+                "Erledigungsfrist {} (vorher {})",
+                oder_keine(neu),
+                oder_keine(vorher)
+            ),
             Aenderung::Schemafeld(name) => (*name).to_string(),
         })
         .collect();
     format!("{} geändert: {}.", kopf(lfd_nr), teile.join(", "))
+}
+
+/// „Quittung zu Auftrag #4 zurückgenommen: Rettungstrupp 1, quittiert 121405dez26.“ (LLH-2743).
+pub fn quittung_zurueckgenommen(lfd_nr: Option<i64>, empfaenger: &str, quittiert: &str) -> String {
+    format!(
+        "Quittung zu {} zurückgenommen: {empfaenger}, quittiert {quittiert}.",
+        kopf(lfd_nr)
+    )
+}
+
+/// „Vollzugsmeldung zu Auftrag #4 zurückgenommen (gemeldet 121530dez26).“ (LLH-2743).
+pub fn vollzug_zurueckgenommen(lfd_nr: Option<i64>, gemeldet: &str) -> String {
+    format!(
+        "Vollzugsmeldung zu {} zurückgenommen (gemeldet {gemeldet}).",
+        kopf(lfd_nr)
+    )
+}
+
+/// „Abnahme von Auftrag #4 zurückgenommen (abgenommen 121545dez26).“ (LLH-2743).
+pub fn abnahme_zurueckgenommen(lfd_nr: Option<i64>, abgenommen: &str) -> String {
+    format!(
+        "Abnahme von {} zurückgenommen (abgenommen {abgenommen}).",
+        kopf(lfd_nr)
+    )
 }
 
 #[cfg(test)]
@@ -86,7 +126,7 @@ mod tests {
         );
         assert_eq!(
             text,
-            "Auftrag #4 geändert: Priorität sofort (vorher normal), Frist 121600okt26 (vorher 121500okt26)."
+            "Auftrag #4 geändert: Priorität sofort (vorher normal), Quittierfrist 121600okt26 (vorher 121500okt26)."
         );
     }
 
@@ -104,7 +144,44 @@ mod tests {
                     vorher: Some("121500okt26".into())
                 }]
             ),
-            "Auftrag geändert: Frist keine (vorher 121500okt26)."
+            "Auftrag geändert: Quittierfrist keine (vorher 121500okt26)."
+        );
+    }
+
+    #[test]
+    fn geaendert_erledigungsfrist_neben_quittierfrist() {
+        assert_eq!(
+            geaendert(
+                Some(4),
+                &[
+                    Aenderung::Frist {
+                        neu: Some("121430dez26".into()),
+                        vorher: Some("121415dez26".into())
+                    },
+                    Aenderung::Erledigungsfrist {
+                        neu: Some("121600dez26".into()),
+                        vorher: None
+                    }
+                ]
+            ),
+            "Auftrag #4 geändert: Quittierfrist 121430dez26 (vorher 121415dez26), \
+             Erledigungsfrist 121600dez26 (vorher keine)."
+        );
+    }
+
+    #[test]
+    fn ruecknahmen_nennen_schritt_und_zeit() {
+        assert_eq!(
+            quittung_zurueckgenommen(Some(4), "Rettungstrupp 1", "121405dez26"),
+            "Quittung zu Auftrag #4 zurückgenommen: Rettungstrupp 1, quittiert 121405dez26."
+        );
+        assert_eq!(
+            vollzug_zurueckgenommen(Some(4), "121530dez26"),
+            "Vollzugsmeldung zu Auftrag #4 zurückgenommen (gemeldet 121530dez26)."
+        );
+        assert_eq!(
+            abnahme_zurueckgenommen(None, "121545dez26"),
+            "Abnahme von Auftrag zurückgenommen (abgenommen 121545dez26)."
         );
     }
 

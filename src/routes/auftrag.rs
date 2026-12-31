@@ -559,6 +559,140 @@ pub async fn berichtigen(
     Ok(Json(d))
 }
 
+/// Welche Rücknahme ein Handler ausführt (LLH-2743).
+#[derive(Clone, Copy)]
+enum Ruecknahme {
+    Quittung(i64),
+    Vollzug,
+    Abnahme,
+}
+
+/// Gemeinsamer Rumpf der drei Rücknahmen (LLH-2743): Zugehörigkeit, Bereich eines
+/// Abschnittsgeräts, Schreibweg in einer Transaktion samt ETB-Vermerk, danach ETB-Live, Live
+/// `auftrag` und die Helfer-App. Die Zustandsregeln prüfen die Schreibwege (422).
+async fn zuruecknehmen(
+    state: &AppState,
+    ctx: &EinsatzKontext,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    was: Ruecknahme,
+) -> Result<Json<AuftragDetail>, AppError> {
+    gehoert_pruefen(state, ctx, auftrag_id).await?;
+    let empfaenger = repo::empfaenger_von(&state.pool, auftrag_id).await?;
+    match was {
+        // Ein Abschnittsgerät nimmt nur die Quittung seiner eigenen Zeilen zurück (LFH-1043),
+        // wie es nur sie quittiert.
+        Ruecknahme::Quittung(empfaenger_id) => {
+            let zeile: Vec<_> = empfaenger
+                .into_iter()
+                .filter(|e| e.id == empfaenger_id)
+                .collect();
+            if zeile.is_empty() {
+                return Err(AppError::NotFound);
+            }
+            fordere_im_bereich(state, ctx, &zeile).await?;
+        }
+        Ruecknahme::Vollzug | Ruecknahme::Abnahme => {
+            fordere_im_bereich(state, ctx, &empfaenger).await?;
+        }
+    }
+    let etb_startwert = einstellungen::etb_startwert(&state.pool, einsatz_id).await?;
+    let stil = crate::zeitdarstellung::zeitstil_laden(&state.pool, einsatz_id).await?;
+    let now = jetzt();
+    let von_id = ctx.benutzer.id;
+    let etb_id = crate::write_retry!(&state.pool, |conn| {
+        match was {
+            Ruecknahme::Quittung(empfaenger_id) => {
+                repo::quittung_zuruecknehmen_tx(
+                    conn,
+                    einsatz_id,
+                    auftrag_id,
+                    empfaenger_id,
+                    von_id,
+                    etb_startwert,
+                    stil,
+                    &now,
+                )
+                .await
+            }
+            Ruecknahme::Vollzug => {
+                repo::vollzug_zuruecknehmen_tx(
+                    conn,
+                    einsatz_id,
+                    auftrag_id,
+                    von_id,
+                    etb_startwert,
+                    stil,
+                    &now,
+                )
+                .await
+            }
+            Ruecknahme::Abnahme => {
+                repo::abnahme_zuruecknehmen_tx(
+                    conn,
+                    einsatz_id,
+                    auftrag_id,
+                    von_id,
+                    etb_startwert,
+                    stil,
+                    &now,
+                )
+                .await
+            }
+        }
+    })?;
+    state.live.publiziere(einsatz_id, etb_id);
+    let mut d = repo::laden(&state.pool, auftrag_id, &now).await?;
+    anreichern_alle(
+        &state.pool,
+        einsatz_id,
+        ctx.geraet.as_ref(),
+        std::slice::from_mut(&mut d),
+    )
+    .await?;
+    sse(state, einsatz_id);
+    crate::helfer::pager::notify_changed(&state.pool, &state.live, einsatz_id, auftrag_id).await;
+    Ok(Json(d))
+}
+
+/// POST /api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo — Quittung einer Zeile
+/// zurücknehmen (LLH-2743), mit Vermerk im ETB. Nicht am aufgehobenen Auftrag und nicht an einer
+/// Zeile, die die Helfer-App beantwortet hat (422).
+pub async fn quittung_zuruecknehmen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((einsatz_id, auftrag_id, empfaenger_id)): PfadParam<(i64, i64, i64)>,
+) -> Result<Json<AuftragDetail>, AppError> {
+    zuruecknehmen(
+        &state,
+        &ctx,
+        einsatz_id,
+        auftrag_id,
+        Ruecknahme::Quittung(empfaenger_id),
+    )
+    .await
+}
+
+/// POST /api/incidents/{id}/tasks/{aid}/execution/undo — Vollzugsmeldung zurücknehmen
+/// (LLH-2743), mit Vermerk im ETB. Nur am vollzogenen, nicht abgenommenen Auftrag (sonst 422).
+pub async fn vollzug_zuruecknehmen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((einsatz_id, auftrag_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<AuftragDetail>, AppError> {
+    zuruecknehmen(&state, &ctx, einsatz_id, auftrag_id, Ruecknahme::Vollzug).await
+}
+
+/// POST /api/incidents/{id}/tasks/{aid}/accept/undo — Abnahme zurücknehmen (LLH-2743), mit
+/// Vermerk im ETB. Nur am abgenommenen Auftrag (sonst 422).
+pub async fn abnahme_zuruecknehmen(
+    State(state): State<AppState>,
+    ctx: EinsatzSchreibzugriff<Auftraege>,
+    PfadParam((einsatz_id, auftrag_id)): PfadParam<(i64, i64)>,
+) -> Result<Json<AuftragDetail>, AppError> {
+    zuruecknehmen(&state, &ctx, einsatz_id, auftrag_id, Ruecknahme::Abnahme).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
