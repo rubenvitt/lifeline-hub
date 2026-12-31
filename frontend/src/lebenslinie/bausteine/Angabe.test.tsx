@@ -69,7 +69,7 @@ describe('Angabe', () => {
       await userEvent.click(wert('Abschnitt Nord'));
       await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
       const grund = await screen.findByRole('alert');
-      expect(gerollt.at(-1)).toBe(grund.textContent);
+      expect(gerollt[gerollt.length - 1]).toBe(grund.textContent);
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
