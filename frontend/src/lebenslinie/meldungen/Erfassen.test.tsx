@@ -228,6 +228,137 @@ describe('Speichern', () => {
   });
 });
 
+describe('Lehnt der Server erst ab, wenn das Formular zu ist', () => {
+  const GRUND = 'Meldung von Florian 1 nicht erfasst: Einsatz ist beendet';
+  const wortlaut = () => screen.findByRole('textbox', { name: 'Inhalt / Wortlaut' });
+  const imRahmen = () => document.querySelector('.ll-rahmen-ablehnung');
+  /** Sendet und hält die Antwort auf, bis das Ergebnis gerufen wird. */
+  const sendAndHold = async (ziel = 'meldungen?frage=neu&erfassen=meldung') => {
+    let weiter = () => {};
+    stand.halt = new Promise((los) => (weiter = los));
+    stand.ablehnung = { erfasse: 'Einsatz ist beendet' };
+    renderSeite(ziel);
+    await tippe('Deich hält');
+    await erfasse();
+    await waitFor(() => expect(stand.schritte).toHaveLength(1));
+    return () => act(async () => weiter());
+  };
+  const verlasse = async () => {
+    act(() => stand.geh('/weg'));
+    await screen.findByText('woanders');
+  };
+
+  it('sagt es der Rahmen, und „Öffnen“ führt zum Text mit dem Grund', async () => {
+    const antworte = await sendAndHold();
+    await userEvent.click(within(await formular()).getByRole('button', { name: 'Schließen' }));
+    await waitFor(keinFormular);
+    await antworte();
+    expect(await screen.findByText(GRUND)).toBeVisible();
+    await userEvent.click(await taste('Öffnen'));
+    const offen = await formular();
+    expect(await wortlaut()).toHaveValue('Deich hält');
+    expect(within(offen).getByRole('alert')).toHaveTextContent('Einsatz ist beendet');
+    expect(imRahmen()).toBeNull();
+  });
+
+  it('auch von einer anderen Seite aus; danach geht sie hinaus und nichts bleibt zurück', async () => {
+    const antworte = await sendAndHold();
+    await verlasse();
+    await antworte();
+    await screen.findByText(GRUND);
+    await userEvent.click(await taste('Öffnen'));
+    expect(ort()).toBe('meldungen?erfassen=meldung');
+    const offen = await formular();
+    expect(await wortlaut()).toHaveValue('Deich hält');
+    expect(screen.getByRole('combobox', { name: 'Absender' })).toHaveValue('Florian 1');
+    expect(within(offen).getByRole('alert')).toHaveTextContent('Einsatz ist beendet');
+    stand.ablehnung = {};
+    await erfasse();
+    await screen.findByText('Nr. 111 erfasst');
+    expect(gesendet()[1]).toMatchObject({ absender: 'Florian 1', inhalt: 'Deich hält' });
+    await waitFor(async () => expect(await wortlaut()).toHaveValue(''));
+    expect(within(await formular()).queryByRole('alert')).toBeNull();
+    await verlasse();
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await wortlaut()).toHaveValue('');
+  });
+
+  it('bringt alles mit, was gewählt war', async () => {
+    stand.ablehnung = { erfasse: 'Einsatz ist beendet' };
+    renderSeite('meldungen?erfassen=meldung');
+    await tippe('Deich hält');
+    await userEvent.click(screen.getByRole('button', { name: 'Sofortmeldung' }));
+    await erfasse();
+    await screen.findByText(/Einsatz ist beendet/);
+    await verlasse();
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await wortlaut()).toHaveValue('Deich hält');
+    await erfasse();
+    await waitFor(() => expect(gesendet()).toHaveLength(2));
+    const [erste, zweite] = gesendet().map((d) => ({ ...d, client_id: undefined }));
+    expect(erste).toMatchObject({ meldungsart: 'sofortmeldung', bestaetigung_pflicht: true });
+    expect(zweite).toEqual(erste);
+  });
+
+  it('wer vor der Antwort zurückkommt, sieht, dass sie noch unterwegs ist, dann den Text', async () => {
+    const antworte = await sendAndHold();
+    await verlasse();
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await screen.findByText('Die vorige wird noch gesendet.')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Inhalt / Wortlaut' })).toBeNull();
+    await antworte();
+    expect(await wortlaut()).toHaveValue('Deich hält');
+  });
+
+  it('„Verwerfen“ beginnt eine leere', async () => {
+    const antworte = await sendAndHold();
+    await verlasse();
+    await antworte();
+    await screen.findByText(GRUND);
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await wortlaut()).toHaveValue('Deich hält');
+    await userEvent.click(await taste('Verwerfen'));
+    await waitFor(async () => expect(await wortlaut()).toHaveValue(''));
+    expect(within(await formular()).queryByRole('alert')).toBeNull();
+    await verlasse();
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await wortlaut()).toHaveValue('');
+  });
+
+  it('eine Lagemeldung kommt in ihrer Sicht wieder, mit dem Ort', async () => {
+    let weiter = () => {};
+    stand.halt = new Promise((los) => (weiter = los));
+    stand.ablehnung = { erfasse: 'Einsatz ist beendet' };
+    renderSeite('lagemeldungen?erfassen=lagemeldung');
+    await tippe('Deich hält');
+    await userEvent.click(screen.getByText('Weitere Angaben'));
+    await userEvent.type(await screen.findByLabelText('Ort (optional)'), 'Deich Nord');
+    await erfasse();
+    await waitFor(() => expect(stand.schritte).toHaveLength(1));
+    await verlasse();
+    await act(async () => weiter());
+    await screen.findByText('Lagemeldung von Florian 1 nicht erfasst: Einsatz ist beendet');
+    await userEvent.click(await taste('Öffnen'));
+    expect(ort()).toBe('lagemeldungen?erfassen=lagemeldung');
+    expect(await wortlaut()).toHaveValue('Deich hält');
+    stand.ablehnung = {};
+    await erfasse();
+    await waitFor(() => expect(gesendet()).toHaveLength(2));
+    expect(gesendet()[1]).toMatchObject({ meldungsart: 'lagemeldung', lage_ort: 'Deich Nord' });
+  });
+
+  it('kommt sie an, bleibt auch nach dem Weggehen nichts zurück', async () => {
+    const antworte = await sendAndHold();
+    stand.ablehnung = {};
+    await verlasse();
+    await antworte();
+    await screen.findByText('Nr. 111 erfasst');
+    expect(imRahmen()).toBeNull();
+    act(() => stand.geh('/einsaetze/7/meldungen?erfassen=meldung'));
+    expect(await wortlaut()).toHaveValue('');
+  });
+});
+
 describe('Nicht gesendet', () => {
   it('steht über „Neu“ und zählt nicht', async () => {
     renderSeite('meldungen?erfassen=meldung');

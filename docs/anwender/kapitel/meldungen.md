@@ -273,7 +273,9 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
 10. Zum Erfassen „Meldung erfassen“ wählen, am Handy unten. Das bekannte Formular steht neben der Liste, am
     Handy an deren Stelle. Nach „Erfassen“ steht es leer für die nächste da; „zurück“ oder „Schließen“
     führt zur Liste. Angefangenes bleibt stehen, bis die Seite verlassen wird. Zeigt der Filter die
-    neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt.
+    neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt. Lehnt der Server eine Meldung ab,
+    während das Formular schon zu ist, steht das auf jeder Seite des Einsatzes, etwa „Meldung von … nicht
+    erfasst“ mit dem Grund. „Öffnen“ führt zum Formular mit allen Angaben, „Verwerfen“ darin leert es.
 11. Trifft etwas ein, während sich der Zeiger auf der Liste bewegt, ein Finger aufliegt oder gerollt wird,
     bleibt die Liste stehen. Unten, am quer gehaltenen Handy oben neben „Meldungen“, steht dann etwa
     „3 neue Meldungen“: Ein Druck darauf zeigt sie, sonst kommen sie gleich danach von selbst, bei ruhender

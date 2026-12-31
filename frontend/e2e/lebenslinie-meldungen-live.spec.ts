@@ -388,6 +388,18 @@ test('?neu=1 öffnet das Formular; zurück führt zur Liste', async ({ page }) =
   await expect(zeilen(page)).toHaveCount(1);
 });
 
+test('schon die erste Eingabe steht da, ob Text oder Häkchen', async ({ page }) => {
+  const id = await anlegen('Übung erste Eingabe');
+  const umstaende = { hand: 'maus', licht: 'tag', breite: 1440 } as const;
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+  await wortlaut(page).pressSequentially('Deich hält');
+  await expect(wortlaut(page)).toHaveValue('Deich hält');
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+  const behalten = formular(page).getByRole('checkbox', { name: 'Werte behalten' });
+  await behalten.click();
+  await expect(behalten).toBeChecked();
+});
+
 test('ohne Netz erfasst steht es über „Neu“, bis es gesendet ist', async ({ page }) => {
   const id = await anlegen('Übung ohne Netz');
   await melde(id, 40, 'Trupp A');

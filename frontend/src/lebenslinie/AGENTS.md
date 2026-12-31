@@ -314,6 +314,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
   hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends. Der Fuß des Formulars
   klebt unten im Platz; quer am Handy steht er unter den Feldern, denn dort nähme er den halben Platz.
+  - **Was der Server ablehnt, hält der Rahmen** (`useEntwurf`, `meldungen/toFormWerte.ts`): Die Antwort kommt oft
+    erst, wenn das Formular zu oder die Seite verlassen ist. Es beginnt dann damit, nie als
+    `vorbelegung`: Die käme nach dem Erfassen wieder. Ein neues Feld im Formular kommt auch in
+    `toFormWerte`. Was noch nicht abgeschickt ist, hält nur die Seite.
+  - **`begin()` hängt an `onInput` und `onClick`, nie am Einfangen** (`…Capture`): Der Browser zeichnet
+    zwischen Einfangen und Feld neu, und der erste Buchstabe wäre weg. jsdom zeigt das nicht.
 - **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
   Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
   sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
