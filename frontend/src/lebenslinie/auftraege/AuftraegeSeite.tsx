@@ -102,7 +102,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
   const offen = useOffenerAuftrag(
     einsatzId,
     auftragId,
-    [laufende, abgeschlossene.liste],
+    daten.auftragQuellen,
     quellen.auftraege === 'laden',
   );
   const isOhneAuftrag = adresse.hasAuftrag && (auftragId === null || offen.isNichtGefunden);

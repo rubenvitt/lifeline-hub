@@ -25,7 +25,7 @@ import type { SprungSperreStand } from '../../einsatz/useSprungSperre';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import { vereine } from '../liste/seiten';
-import { useEinzeln } from '../liste/useEinzeln';
+import { useEinzeln, type EinzelnQuelle } from '../liste/useEinzeln';
 import type { Eingrenzung, Quellen } from './fragen';
 import { findOhneAuftrag } from './gruppen';
 
@@ -164,6 +164,12 @@ export function useAuftraege(
     queries: { auftraege: offene, vollzogene, befehle, meldungen },
     quellen,
     laufende,
+    /** Jede Liste mit ihrer Abfrage, für den offenen Auftrag. */
+    auftragQuellen: [
+      { liste: geladen.offene, query: offene },
+      { liste: geladen.vollzogene, query: vollzogene },
+      { liste: abgeschlosseneListe, query: abgeschlossene },
+    ],
     befehle: geladeneDaten(befehle) ?? KEINE_BEFEHLE,
     sofortmeldungen,
     abgeschlossene: {
@@ -195,12 +201,12 @@ export type AuftraegeDaten = ReturnType<typeof useAuftraege>;
 export function useOffenerAuftrag(
   einsatzId: number,
   id: number | null,
-  listen: readonly (readonly Auftrag[])[],
+  quellen: readonly EinzelnQuelle<Auftrag>[],
   isListeLadend: boolean,
 ) {
   const { ding: auftrag, ...stand } = useEinzeln({
     id,
-    listen,
+    quellen,
     isListeLadend,
     queryKey: einsatzKeys.auftragEinzeln(einsatzId, id ?? 0),
     load: (nr) => ladeAuftrag(einsatzId, nr),

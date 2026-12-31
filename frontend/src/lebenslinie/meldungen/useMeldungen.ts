@@ -24,7 +24,7 @@ import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { vereine } from '../liste/seiten';
-import { useEinzeln } from '../liste/useEinzeln';
+import { useEinzeln, type EinzelnQuelle } from '../liste/useEinzeln';
 import type { Eingrenzung, FrageKey } from './fragen';
 import type { AuftragStand } from './MeldungZeile';
 
@@ -123,12 +123,12 @@ export function useMeldungen(
 export function useOffeneMeldung(
   einsatzId: number,
   id: number | null,
-  listen: readonly (readonly Meldung[])[],
+  quellen: readonly EinzelnQuelle<Meldung>[],
   isListeLadend: boolean,
 ) {
   const { ding: meldung, ...stand } = useEinzeln({
     id,
-    listen,
+    quellen,
     isListeLadend,
     queryKey: einsatzKeys.meldungEinzeln(einsatzId, id ?? 0),
     load: (nr) => ladeMeldung(einsatzId, nr),
