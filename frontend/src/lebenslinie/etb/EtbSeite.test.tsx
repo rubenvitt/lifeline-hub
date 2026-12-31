@@ -609,25 +609,32 @@ describe('Nachträge vor der Lagebesprechung', () => {
     await waitFor(() => expect(texte()).toContain('Spät notiert'));
   });
 
-  it('am Handy stehen höchstens zwei Hinweise über dem Strom, der Rest in der Fläche', async () => {
-    stand.lb = { abgehalten_at: '2026-01-01 12:00:00', etb_eintrag_id: 4 };
-    stand.marke = {
-      neue_anzahl: 1,
-      hoechste_lfd_nr: 5,
-      gesichtet_lfd_nr: 4,
-      gesichtet_at: '2026-01-01 12:00:00',
-    };
-    const nach = '2026-01-01 12:40:00';
-    stand.buch.push(
-      eintrag(5, { inhalt: 'Spät notiert', received_at: '2026-01-01 12:30:00' }),
-      eintrag(6, { inhalt: 'Danach', ereigniszeit: nach, received_at: nach }),
-    );
-    renderSeite(ziel(etbPfad(7, { von: '2026-01-01 12:00:00' })));
-    await geladen();
-    await screen.findByText(/^1 Nachtrag vor/);
-    expect(screen.getByRole('button', { name: 'Filter aufheben' })).toBeInTheDocument();
-    expect(screen.queryByText(/^Neu seit/)).toBeNull();
-    await openFilter();
-    expect(screen.getByText(/^Neu seit/)).toBeInTheDocument();
-  });
+  it.each([
+    ['hand', 2],
+    ['handschuh', 1],
+  ])(
+    'am Handy, %s: höchstens %i Hinweise über dem Strom, der Rest in der Fläche',
+    async (hand, n) => {
+      localStorage.setItem('lifeline-hub.dichte', hand === 'hand' ? 'komfortabel' : 'handschuh');
+      stand.lb = { abgehalten_at: '2026-01-01 12:00:00', etb_eintrag_id: 4 };
+      stand.marke = {
+        neue_anzahl: 1,
+        hoechste_lfd_nr: 5,
+        gesichtet_lfd_nr: 4,
+        gesichtet_at: '2026-01-01 12:00:00',
+      };
+      const nach = '2026-01-01 12:40:00';
+      stand.buch.push(
+        eintrag(5, { inhalt: 'Spät notiert', received_at: '2026-01-01 12:30:00' }),
+        eintrag(6, { inhalt: 'Danach', ereigniszeit: nach, received_at: nach }),
+      );
+      renderSeite(ziel(etbPfad(7, { von: '2026-01-01 12:00:00' })));
+      await geladen();
+      const hinweise = () => document.querySelectorAll('.ll-etb-hinweis');
+      await waitFor(() => expect(hinweise()).toHaveLength(n));
+      expect(screen.getByRole('button', { name: 'Filter aufheben' })).toBeInTheDocument();
+      await openFilter();
+      await waitFor(() => expect(hinweise()).toHaveLength(3));
+    },
+  );
 });

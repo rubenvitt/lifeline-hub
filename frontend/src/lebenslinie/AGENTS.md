@@ -313,8 +313,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `src/etb/`, dieselben wie auf der alten Seite: Eine neue Regel gehört dorthin.
   - **Suche und Filter kleben über dem Strom** (`EtbLeiste.tsx`): Er beginnt am Ende, eine Leiste an
     seinem Anfang sähe niemand. Der erste Eintrag steht am Handy höchstens bei 300 px, auch bei 360x800
-    ohne Netz. Darum stehen dort höchstens zwei Hinweise mit Taste, neben einem Satz einer; der Rest
-    steht in der Fläche. Quer am Handy steht die Leiste in der Ortszeile, alle Hinweise in der Fläche.
+    ohne Netz. Darum stehen dort höchstens zwei Hinweise mit Taste, neben einem Satz oder mit
+    Handschuh einer weniger; der Rest steht in der Fläche. Mit Handschuh reicht das für 330 px. Quer am
+    Handy steht die Leiste in der Ortszeile, alle Hinweise in der Fläche.
   - **Die Fläche liegt über dem Strom und schiebt ihn nicht.** Solange sie offen ist, ist er `inert`:
     Ein Druck daneben schließt sie und trifft keine Zeile.
   - **Ein Sprung (`?eintrag=`) auf einen Eintrag außerhalb des Filters hebt den Filter auf**, sagt es und

@@ -15,6 +15,7 @@ import { useViewport } from '../../components/useViewport';
 import { Aufklapper, Feld } from '../bausteine';
 import { useHinweisOrt } from '../rahmen/PlatzContext';
 import { AnsichtWahl, Eingrenzen } from './EtbFilter';
+import { useUmstaende } from '../rahmen/useUmstaende';
 import type { EtbAdresse } from './useEtbAdresse';
 import './EtbLeiste.css';
 
@@ -45,6 +46,7 @@ interface EtbLeisteProps
  * Rahmens. Quer am Handy steht sie in dessen Zeile neben dem Titel, sonst bliebe keine Zeile im Bild;
  * die Hinweise stehen dort in der Fläche. Wo Platz ist, stehen Art und Reihenfolge ohne Umweg da,
  * sonst höchstens zwei Hinweise und der Rest in der Fläche: Der Strom beginnt höchstens bei 300 px.
+ * Mit Handschuh ist jede Taste höher, dort ist es einer.
  */
 export function EtbLeiste({
   adresse: { suche, change },
@@ -63,6 +65,7 @@ export function EtbLeiste({
   const id = useId();
   const taste = useRef<HTMLButtonElement>(null);
   const wurzel = useRef<HTMLDivElement | null>(null);
+  const { hand } = useUmstaende();
   const isBreit = useViewport().abBreite('xl');
   const ort = useHinweisOrt(isOffen);
   const messe = useRahmenObenQuelle<HTMLDivElement>(ort === null, 'seitenkopf');
@@ -118,9 +121,7 @@ export function EtbLeiste({
     ? 0
     : isBreit
       ? zeilen.length
-      : Children.toArray(saetze).length > 0
-        ? 1
-        : 2;
+      : (hand === 'handschuh' ? 1 : 2) - (Children.toArray(saetze).length > 0 ? 1 : 0);
   const oben = (
     <div className="ll-etb-hinweise">
       {saetze}
