@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetzFehler } from '../../api/client';
 import type { Einheit } from '../../api/types';
-import { RUECKWEG_MS, useRueckwege, type GezeigterStand } from './useRueckwege';
+import { auftragWeg, RUECKWEG_MS, useRueckwege, type GezeigterStand } from './useRueckwege';
 
 const auth = vi.hoisted(() => ({ benutzer: { id: 1 } as { id: number } | null }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }));
@@ -416,5 +416,26 @@ describe('useRueckwege', () => {
       result.current.checkMeldungen({ geladenAt: Date.now() + 1, offene: () => undefined }),
     );
     expect(result.current.get('meldung-1')).toBeUndefined();
+  });
+
+  it('kennt Aufträge als eigenen Bereich', () => {
+    const { result } = renderHook(() => useRueckwege());
+    act(() =>
+      result.current.add(auftragWeg(1), {
+        bereich: 'auftraege',
+        text: 'C',
+        gilt: ({ auftrag }) => auftrag(1) !== undefined,
+        zuruecknehmen: vi.fn(),
+      }),
+    );
+    act(() => {
+      result.current.check(neu());
+      result.current.checkMeldungen({ geladenAt: Date.now() + 1, offene: () => undefined });
+    });
+    expect(result.current.get(auftragWeg(1))?.text).toBe('C');
+    act(() =>
+      result.current.checkAuftraege({ geladenAt: Date.now() + 1, auftrag: () => undefined }),
+    );
+    expect(result.current.get(auftragWeg(1))).toBeUndefined();
   });
 });
