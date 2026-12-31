@@ -262,6 +262,8 @@ for (const [hand, breite, licht] of [
     await formular(page).getByRole('button', { name: 'Erfassen', exact: true }).click();
     const quittung = page.locator('.ll-rahmen-quittung').getByText(/^Nr\. \d+ erfasst$/);
     await expect(quittung).toBeVisible();
+    // Die nächste beginnt beim Wortlaut.
+    await expect(wortlaut(page)).toBeInViewport({ ratio: 1 });
     if (breite !== 1440) {
       const speichern = formular(page).getByRole('button', { name: 'Erfassen', exact: true });
       // Quer klebt der Fuß nicht: Die Quittung kürzt die Akte, und die Taste rollt darunter mit.

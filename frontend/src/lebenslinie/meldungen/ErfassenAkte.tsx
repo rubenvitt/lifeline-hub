@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { listeEinheiten } from '../../api/einheiten';
 import { listeAbschnitte } from '../../api/einsatzabschnitte';
 import { einsatzKeys } from '../../api/queryKeys';
@@ -36,6 +37,7 @@ export function ErfassenAkte({ einsatz, art, onErfasst }: ErfassenAkteProps) {
   const melde = useQuittung();
   const { begin, verwerfen } = useAkteEntwurf();
   const { show, thenReload } = useMeldungSpeicher(einsatzId);
+  const platz = useRef<HTMLDivElement>(null);
 
   const { data: einheiten } = useQuery({
     queryKey: einsatzKeys.einheiten(einsatzId),
@@ -73,12 +75,20 @@ export function ErfassenAkte({ einsatz, art, onErfasst }: ErfassenAkteProps) {
       }
       // Eine Meldung ist erledigt, das Formular bleibt; es leert sich selbst und behält, was es soll.
       verwerfen(isLagemeldung ? undefined : () => undefined);
+      // Die nächste beginnt oben beim Wortlaut; „Erfassen“ steht am Handy weit darunter.
+      if (!isLagemeldung)
+        platz.current?.querySelector('textarea')?.scrollIntoView?.({ block: 'nearest' });
     },
   });
 
   return (
     <Akte titel={ERFASSEN[art]} kopf={null} fuss={null} ersetztHaupt>
-      <div className="ll-meldung-erfassen" onInputCapture={begin} onClickCapture={begin}>
+      <div
+        ref={platz}
+        className="ll-meldung-erfassen"
+        onInputCapture={begin}
+        onClickCapture={begin}
+      >
         <MeldungFormular
           einsatzId={einsatzId}
           card={false}
