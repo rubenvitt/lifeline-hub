@@ -8,6 +8,7 @@ import {
   empfaenger,
   ENTWURF,
   LAEUFT,
+  QUITTIERT,
   VOLLZOGEN,
 } from './auftragFixture';
 import { buildGruppen, findOhneAuftrag, keepBis, toZiel } from './gruppen';
@@ -62,6 +63,31 @@ describe('buildGruppen', () => {
         befehle: [befehl(7, { freigegeben_at: um('10:07') })],
       }),
     ).toEqual(['quittung auftrag-6 auftrag-5 auftrag-4 auftrag-3 auftrag-2 befehl-7 auftrag-1']);
+  });
+
+  it('stellt voran, was der Server überfällig nennt, solange das Gemeinte noch fehlt', () => {
+    const spaet = { frist_at: '2026-01-01 11:00:00', quittierfrist_ueberschritten: true };
+    const quittiert = [empfaenger(1, QUITTIERT)];
+    expect(
+      gruppen({
+        auftraege: [
+          auftrag(1, { prioritaet: 'sofort' }),
+          auftrag(2, spaet),
+          auftrag(3, { ...spaet, prioritaet: 'dringend' }),
+          auftrag(4, { erledigungsfrist_ueberschritten: true }),
+          auftrag(5, { empfaenger: quittiert, prioritaet: 'sofort' }),
+          // Die Quittung kam zu spät; der Merker sagt über das, was noch fehlt, nichts.
+          auftrag(6, { ...spaet, empfaenger: quittiert }),
+          auftrag(7, { empfaenger: quittiert, erledigungsfrist_ueberschritten: true }),
+          auftrag(8, { ...VOLLZOGEN, prioritaet: 'dringend' }),
+          auftrag(9, { ...VOLLZOGEN, ...spaet }),
+        ],
+      }),
+    ).toEqual([
+      'quittung auftrag-3 auftrag-2 auftrag-4 auftrag-1',
+      'abnahme auftrag-8 auftrag-9',
+      'laeuft auftrag-7 auftrag-5 auftrag-6',
+    ]);
   });
 
   it('nimmt für die Folge die Frist des Schritts, der fehlt', () => {

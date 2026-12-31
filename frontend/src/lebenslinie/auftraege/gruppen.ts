@@ -3,7 +3,13 @@ import type { Auftrag, BefehlKopf, Meldung } from '../../api/types';
 import { prioRang } from '../../kommunikation';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
-import { getBefehlSchritt, getSchritt, type Schritt } from './schritt';
+import {
+  getBefehlSchritt,
+  getSchritt,
+  isQuittungUeberfaellig,
+  isVollzugUeberfaellig,
+  type Schritt,
+} from './schritt';
 
 export type GruppenKey =
   'auftrag_fehlt' | 'quittung' | 'abnahme' | 'laeuft' | 'entwurf' | 'abgeschlossen';
@@ -75,6 +81,8 @@ function gruppeVon(e: Eintrag): GruppenKey {
 }
 
 interface Rang {
+  /** Der Server nennt überfällig, was noch fehlt; eine Meldung und ein Befehl haben keine Frist. */
+  isSpaet?: boolean;
   prio: number;
   /** Bis wann der Schritt fällig ist, der fehlt. */
   frist: string | null;
@@ -96,17 +104,27 @@ function rangVon(e: Eintrag): Rang {
   }
   const a = e.auftrag;
   const frist = getSchritt(a) === 'quittung' ? a.frist_at : a.erledigungsfrist_at;
-  return { prio: prioRang(a.prioritaet), frist: frist ?? null, seit: a.erteilt_at, id: a.id };
+  return {
+    isSpaet: isQuittungUeberfaellig(a) || isVollzugUeberfaellig(a),
+    prio: prioRang(a.prioritaet),
+    frist: frist ?? null,
+    seit: a.erteilt_at,
+    id: a.id,
+  };
 }
 
 /** Was keine Frist hat, kommt nach allem, was eine hat. */
 const vergleicheFrist = (a: string | null, b: string | null): number =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b);
 
-/** Dringendes zuerst, dann die Frist, sonst das Älteste: Es wartet am längsten. */
+/**
+ * Zuerst das Überfällige, auch vor „sofort“: Rot steht oben. Dann Dringendes, dann die Frist, sonst das
+ * Älteste: Es wartet am längsten.
+ */
 function vergleicheOffene(x: Eintrag, y: Eintrag): number {
   const [a, b] = [rangVon(x), rangVon(y)];
   return (
+    Number(b.isSpaet ?? false) - Number(a.isSpaet ?? false) ||
     a.prio - b.prio ||
     vergleicheFrist(a.frist, b.frist) ||
     a.seit.localeCompare(b.seit) ||
