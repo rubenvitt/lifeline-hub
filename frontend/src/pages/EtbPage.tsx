@@ -60,7 +60,7 @@ import {
   ETB_KOPF_UNTERKANTE_WERT,
   useEtbKopfKleben,
 } from '../etb/etbKopfKleben';
-import EtbLesemarkeBanner, { useEtbLesemarke } from '../etb/EtbLesemarkeBanner';
+import EtbLesemarkeBanner from '../etb/EtbLesemarkeBanner';
 import { istUngelesen, lesemarkeImFenster } from '../etb/lesemarkeModell';
 import { Select } from '../components/Select';
 import EtbFilterleiste, { EtbVolltext, type LeistenFilter } from '../etb/EtbFilterleiste';
@@ -91,6 +91,7 @@ import EtbOrdnungWahl from '../etb/EtbOrdnungWahl';
 import { useEtbOrdnung } from '../etb/ordnungStore';
 import { eigeneZeileZiel } from '../etb/ordnungSprung';
 import { useEtbDokumente } from '../etb/useEtbDokumente';
+import { useEtbLesemarke } from '../etb/useEtbLesemarke';
 import { useEtbListe, wechsleEtbOrdnung } from '../etb/useEtbListe';
 import { anfangDerNachtraege, useEtbNachtraege } from '../etb/useEtbNachtraege';
 import { useEtbSprung } from '../etb/useEtbSprung';
