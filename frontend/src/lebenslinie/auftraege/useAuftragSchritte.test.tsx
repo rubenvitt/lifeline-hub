@@ -161,6 +161,16 @@ describe('Mehrere Quittungen', () => {
     await waitFor(() => expect(within(a).queryByRole('alert')).toBeNull());
   });
 
+  it('nimmt nach halbem Gelingen zurück, was gelungen ist', async () => {
+    await open(VIELE);
+    stand.ablehnung = { 'quittiere 1/2': 'Störung am Funk' };
+    await druecke('Alle Quittungen eintragen');
+    await waitFor(() => expect(quittung()).toContain('Auftrag 1, 2 Quittungen eingetragen'));
+    stand.schritte = [];
+    await nimmZurueck();
+    await waitFor(() => expect(stand.schritte).toEqual(['undoQuittung 1/1', 'undoQuittung 1/3']));
+  });
+
   it('nimmt halb zurückgenommen nur noch die übrigen zurück', async () => {
     await open({ empfaenger: [empfaenger(1), empfaenger(2)] });
     await druecke('Alle Quittungen eintragen');

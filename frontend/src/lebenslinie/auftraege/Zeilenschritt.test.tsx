@@ -26,6 +26,8 @@ const zeile = (id: number) =>
   });
 const tasten = async (id: number) =>
   [...(await zeile(id)).querySelectorAll('.ll-zeilen-neben button')].map((b) => b.textContent);
+/** So lange, dass ein Aufruf, den der zweite Tipp auslöst, am Server angekommen wäre. */
+const warteAufAufrufe = () => act(() => new Promise((r) => setTimeout(r, 150)));
 const druecke = async (id: number, name: RegExp) =>
   userEvent.click(await within(await zeile(id)).findByRole('button', { name }));
 
@@ -73,10 +75,33 @@ describe('Schritt an der Zeile', () => {
         (document.querySelector('#auftrag-2 ~ .ll-zeilen-neben button') as HTMLElement).click(),
       );
       act(() => document.getElementById('auftrag-2')!.click());
+      await warteAufAufrufe();
       expect(stand.schritte).toEqual([expect.stringContaining(schritt)]);
       expect(ort()).toBe('auftraege');
     },
   );
+
+  it('auch dann nicht, wenn die Liste erst nach langem Warten nachrückt', async () => {
+    const sperre = 700;
+    setzeUngewoehnlichSperre(sperre);
+    let weiter = () => {};
+    stand.halt = new Promise((r) => (weiter = r));
+    stand.auftraege = [auftrag(1, VOLLZOGEN), auftrag(2, VOLLZOGEN)];
+    renderSeite();
+    await druecke(1, /^Abnehmen/);
+    await waitFor(() => expect(stand.schritte).toHaveLength(1));
+    // Der Riegel vom Druck selbst ist abgelaufen, bevor der Server antwortet.
+    await act(() => new Promise((r) => setTimeout(r, sperre + 50)));
+    weiter();
+    await waitFor(() => expect(quittung()).toContain('Auftrag 1 abgenommen'));
+    act(() =>
+      (document.querySelector('#auftrag-2 ~ .ll-zeilen-neben button') as HTMLElement).click(),
+    );
+    act(() => document.getElementById('auftrag-2')!.click());
+    await warteAufAufrufe();
+    expect(stand.schritte).toEqual(['nimmAb 1']);
+    expect(ort()).toBe('auftraege');
+  });
 
   it('nennt eine Ablehnung im Rahmen und in der Akte, bis es gelingt', async () => {
     stand.auftraege = [auftrag(1, VOLLZOGEN)];

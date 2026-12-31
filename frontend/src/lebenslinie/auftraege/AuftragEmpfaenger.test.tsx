@@ -68,8 +68,12 @@ describe('Empfänger', () => {
     await waitFor(() => expect(zurueck(an)).toHaveLength(erwartet));
   });
 
-  it('nimmt auch nach dem Vollzug noch eine späte Quittung an', async () => {
-    const an = await open(VOLLZOGEN);
+  // Sonst käme eine Quittung, die jemand dort versehentlich zurücknimmt, nicht wieder hinein.
+  it.each([
+    ['Vollzug', VOLLZOGEN],
+    ['Abnahme', ABGENOMMEN],
+  ])('nimmt auch nach %s noch eine späte Quittung an', async (_, teil) => {
+    const an = await open(teil);
     await userEvent.click(
       await within(an).findByRole('button', { name: 'Quittung eintragen für Trupp 1' }),
     );

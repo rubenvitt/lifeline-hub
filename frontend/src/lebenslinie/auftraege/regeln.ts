@@ -8,9 +8,9 @@ type Stand = Pick<Auftrag, 'bearbeitungsstatus'>;
  */
 export const isAufgehoben = (a: Stand): boolean => a.bearbeitungsstatus === 'aufgehoben';
 
-/** Auch noch nach Vollzug: Die Quittung ist nur spät. */
+/** Auch noch nach Vollzug und Abnahme: Die Quittung ist nur spät. */
 export const isQuittierbar = (a: Stand, e: Pick<AuftragEmpfaenger, 'quittiert_at'>): boolean =>
-  !isAufgehoben(a) && a.bearbeitungsstatus !== 'abgenommen' && !e.quittiert_at;
+  !isAufgehoben(a) && !e.quittiert_at;
 
 /** Was jemand in der Helfer-App geantwortet hat, nimmt nur die Person selbst zurück. */
 export const isQuittungZuruecknehmbar = (

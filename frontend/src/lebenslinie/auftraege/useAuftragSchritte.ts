@@ -19,7 +19,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { AngabeKonflikt, isUngewiss, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { auftragWeg } from '../kraefte/useRueckwege';
-import { isQuittierbar, isQuittungZuruecknehmbar } from './regeln';
+import { isQuittungZuruecknehmbar } from './regeln';
 import { useAuftragSpeicher } from './useAuftragSpeicher';
 import { auftragName } from './zeilenText';
 
@@ -145,13 +145,11 @@ export function useAuftragSchritte(einsatzId: number) {
 
     return {
       /**
-       * Trägt die Quittungen ein, eine nach der anderen; was schon quittiert ist, bleibt aus. Scheitert
-       * eine, gehen die anderen trotzdem hinaus, außer der Server antwortet gar nicht.
+       * Trägt die Quittungen ein, eine nach der anderen. Scheitert eine, gehen die anderen trotzdem
+       * hinaus, außer der Server antwortet gar nicht.
        */
       quittiere: thenReload(async (a: Auftrag, empfaengerIds: readonly number[]) => {
-        const offene = a.empfaenger.filter(
-          (e) => empfaengerIds.includes(e.id) && isQuittierbar(a, e),
-        );
+        const offene = a.empfaenger.filter((e) => empfaengerIds.includes(e.id));
         const gelungen: number[] = [];
         const fehler = new Map<number, unknown>();
         for (const { id } of offene) {
