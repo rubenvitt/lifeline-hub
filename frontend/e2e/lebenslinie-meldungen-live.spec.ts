@@ -264,6 +264,8 @@ for (const [hand, breite, licht] of [
     await expect(quittung).toBeVisible();
     if (breite !== 1440) {
       const speichern = formular(page).getByRole('button', { name: 'Erfassen', exact: true });
+      // Quer klebt der Fuß nicht: Die Quittung kürzt die Akte, und die Taste rollt darunter mit.
+      await speichern.scrollIntoViewIfNeeded();
       const { y, height } = (await speichern.boundingBox())!;
       expect(await obenVon(page.locator('.ll-rahmen-quittung'))).toBeGreaterThanOrEqual(y + height);
     }
