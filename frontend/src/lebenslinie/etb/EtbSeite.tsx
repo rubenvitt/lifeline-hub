@@ -52,6 +52,7 @@ import { EtbZeile } from './EtbZeile';
 import { buildErneutRecht, buildSchritteRecht } from './schritteRecht';
 import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
+import { useEtbSicht } from './useEtbSicht';
 import { useNeuAuftrag } from './useNeuAuftrag';
 import './EtbSeite.css';
 
@@ -81,7 +82,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const isGefiltert = istGefiltert(filter);
   const ordnung = useEtbOrdnung();
   const liste = useEtbListe(einsatzId, filter, ordnung);
-  const { query, eintraege, zumKopf } = liste;
+  const { query, eintraege } = liste;
 
   const { data: einsatz } = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
@@ -127,25 +128,17 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
 
   // Ein Verweis hierher steht für sich, auch in einer Folge von Systemeinträgen.
   const [einzeln, setEinzeln] = useState<ReadonlySet<number>>(() => new Set());
-  const {
-    posten,
-    vorgemerkt,
-    grundeintrag,
-    eigene,
-    unterwegs,
-    benutzerId,
-    erfassen,
-    abgelehntVerwerfen,
-  } = useEtbStrom({
-    einsatzId,
-    filter,
-    ordnung,
-    konventionen,
-    liste,
-    dokumente,
-    marke: isLinieMoeglich ? (marke?.gesichtet_lfd_nr ?? null) : null,
-    einzeln,
-  });
+  const { posten, vorgemerkt, grundeintrag, eigene, benutzerId, erfassen, abgelehntVerwerfen } =
+    useEtbStrom({
+      einsatzId,
+      filter,
+      ordnung,
+      konventionen,
+      liste,
+      dokumente,
+      marke: isLinieMoeglich ? (marke?.gesichtet_lfd_nr ?? null) : null,
+      einzeln,
+    });
 
   const ort = rollSchluessel(useLocation());
   const [offen, setOffen] = useState<string | null>(() => offenJeOrt.get(ort) ?? null);
@@ -199,22 +192,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const [isFlaecheOffen, setIsFlaecheOffen] = useState(false);
   const zielEintrag = ziel === null ? undefined : eintraege.find((e) => e.id === ziel);
 
-  // Eingetragen wird am Ende des Buchs. Liegt das nicht im Fenster, holt die Seite es, sobald der
-  // Eintrag angenommen ist.
-  const zuletztUnterwegs = useRef(unterwegs);
-  const [wartetSeit, setWartetSeit] = useState<number | null>(null);
-  useEffect(() => {
-    const isNeu = [...unterwegs].some((id) => !zuletztUnterwegs.current.has(id));
-    zuletztUnterwegs.current = unterwegs;
-    if (isNeu) setWartetSeit(query.dataUpdatedAt);
-  }, [unterwegs, query.dataUpdatedAt]);
-  const hasNeuere = query.hasPreviousPage;
-  useEffect(() => {
-    if (wartetSeit === null || query.dataUpdatedAt === wartetSeit) return;
-    setWartetSeit(null);
-    if (hasNeuere) void zumKopf();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [wartetSeit, query.dataUpdatedAt]);
+  useEtbSicht(einsatzId, filter, ordnung, liste);
 
   const istNeu = useCallback(
     (e: EtbEintragAnzeige) =>
@@ -546,7 +524,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                     : undefined
                 }
                 onNeuere={
-                  zustand === 'daten' && hasNeuere
+                  zustand === 'daten' && query.hasPreviousPage
                     ? () => void query.fetchPreviousPage()
                     : undefined
                 }

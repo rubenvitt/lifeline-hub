@@ -13,6 +13,7 @@ import {
 import { neueClientId } from '../../offline/clientId';
 import type { AbgelehnterEintrag } from '../../offline/queue';
 import { Rueckfrage, Taste, useQuittung } from '../bausteine';
+import { useEintragQuittung } from '../rahmen/etbSicht';
 import { eingetragenText, ohneNummerText } from '../rahmen/eintragText';
 import './EtbSchritte.css';
 
@@ -47,6 +48,7 @@ export function EtbAbgelehnt({
   onVerwerfen,
 }: EtbAbgelehntProps) {
   const melde = useQuittung();
+  const bestaetige = useEintragQuittung();
   // Auf Modulebene: Wer die Seite verlässt und zurückkommt, sendet denselben nicht noch einmal.
   const marke = `abgelehnt-${puffer.id}`;
   const laeuft = useUnterwegs().has(marke);
@@ -79,11 +81,8 @@ export function EtbAbgelehnt({
     }
     // Ließe es sich nicht entfernen, bliebe die Marke: Noch einmal gesendet stünde es doppelt im Buch.
     await onVerwerfen(puffer.id!);
-    melde({
-      text: eintrag
-        ? eingetragenText(eintrag, konventionen)
-        : await ohneNummerText(einsatz, puffer.benutzer_id, client_id),
-    });
+    if (eintrag) bestaetige(einsatz.id, eintrag, eingetragenText(eintrag, konventionen));
+    else melde({ text: await ohneNummerText(einsatz, puffer.benutzer_id, client_id) });
   };
 
   return (

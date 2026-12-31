@@ -31,6 +31,7 @@ import {
   useEntwurfsDateien,
 } from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEintragen } from './eintragenKontext';
+import { registerEtbSicht } from './etbSicht';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -256,6 +257,22 @@ describe('Schreibzeile am Rechner', () => {
     expect(await text()).toHaveValue('');
     expect(await von()).toHaveValue('');
     expect(await text()).toHaveFocus();
+  });
+
+  it('sieht man den Eintrag im offenen Tagebuch nicht, sagt die Quittung wo und führt hin', async () => {
+    let sage!: (ausser: { wo: string; show: () => void }) => void;
+    const show = vi.fn();
+    onTestFinished(registerEtbSicht(7, () => new Promise((r) => (sage = r))));
+    await renderRahmen('material');
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft{Enter}');
+    await waitFor(() => expect(steht()).toHaveTextContent(/^Nr\. 168 eingetragen, \d{4}$/));
+    // Noch keine Taste: Sie würde unter dem Finger zu einer anderen.
+    expect(screen.queryByRole('button', { name: 'Berichtigen' })).toBeNull();
+    act(() => sage({ wo: 'außerhalb des Filters', show }));
+    await waitFor(() => expect(steht()).toHaveTextContent(/, außerhalb des Filters$/));
+    await userEvent.click(screen.getByRole('button', { name: 'Ansehen' }));
+    expect(show).toHaveBeenCalledOnce();
   });
 
   it('mit Text ist „Eintragen“ blau und jede Taste der Seite ruhig, nie zwei zugleich', async () => {

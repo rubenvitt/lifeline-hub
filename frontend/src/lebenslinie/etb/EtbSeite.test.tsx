@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { einsatzKeys } from '../../api/queryKeys';
-import { beginUnterwegs } from '../../etb/entwuerfe/unterwegs';
 import { setzeEtbOrdnung } from '../../etb/ordnungStore';
 import {
   queueAblehnen,
@@ -109,17 +108,6 @@ describe('Tagebuch lesen', () => {
     act(() => stand.geh(-1));
     await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
   });
-
-  it('steht der eigene Eintrag hinter dem Fenster, holt sie das Ende', async () => {
-    stand.buch = langesBuch(700);
-    const { client } = renderSeite('etb?eintrag=20');
-    await waitFor(() => expect(offene()).toEqual(['Nr 20']), { timeout: 8000 });
-    expect(texte()).not.toContain('Nr 700');
-    stand.buch.push(eintrag(701, { inhalt: 'Von mir', client_id: 'eigen-1' }));
-    act(() => beginUnterwegs('eigen-1'));
-    await act(() => client.refetchQueries({ queryKey: ['etb'] }));
-    await waitFor(() => expect(texte()).toContain('Von mir'), { timeout: 5000 });
-  }, 20_000);
 
   it('führt unter „Mehr“ zum Druck, mit dem Filter der Seite', async () => {
     const user = userEvent.setup();

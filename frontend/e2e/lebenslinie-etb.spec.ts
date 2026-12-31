@@ -40,6 +40,8 @@ const STELLEN = [
 let einsatzId: string;
 let leer: string;
 let konto: { benutzername: string; passwort: string };
+/** Erfasst nur; berichtigen darf es nur Eigenes. */
+let mitarbeit: { benutzername: string; passwort: string };
 /** Drei Einträge sind darin neu. */
 let halbGelesen: string;
 let lebend: string;
@@ -56,10 +58,13 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await anmeldenAlsAdmin(page, { startseite: false });
   const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
-  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
-    data: { neue_oberflaeche: true },
-  });
-  expect(schalter.ok(), await schalter.text()).toBe(true);
+  const helfer = await benutzerAnlegen(page, 'mitarbeit');
+  for (const { id } of [neu, helfer]) {
+    const schalter = await page.request.patch(`/api/users/${id}`, {
+      data: { neue_oberflaeche: true },
+    });
+    expect(schalter.ok(), await schalter.text()).toBe(true);
+  }
   const post = async <T>(pfad: string, data: object): Promise<T> => {
     const r = await page.request.post(pfad, { data });
     expect(r.ok(), `${pfad}: ${await r.text()}`).toBe(true);
@@ -103,6 +108,7 @@ test.beforeAll(async ({ browser }) => {
   lebend = await addUebung('Übung, in der Neues kommt');
   for (let i = 0; i < 40; i++) await addEintrag(lebend, i);
   arbeit = await addUebung('Übung mit Arbeit');
+  await mitgliedEintragen(page, arbeit, helfer.id, 'mitarbeit');
   for (let i = 0; i < 30; i++) await addEintrag(arbeit, i);
   mitBericht = await addUebung('Übung mit Lagebericht');
   for (let i = 0; i < 4; i++) await addEintrag(mitBericht, i);
@@ -119,7 +125,9 @@ test.beforeAll(async ({ browser }) => {
   });
   await post(`${berichte}/${bericht.id}/release`, {});
   konto = neu;
+  mitarbeit = helfer;
   await benachrichtigungenQuittieren(konto);
+  await benachrichtigungenQuittieren(mitarbeit);
   await page.close();
 });
 
@@ -286,7 +294,7 @@ const zeile = (page: Page, nr: number) =>
     .getByRole('button')
     .first();
 
-for (const umstaende of [HANDY, RECHNER])
+for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
   for (const [fall, ziel] of [
     ['', 'etb'],
     [', gefiltert', 'etb?typ=anordnung'],
@@ -396,7 +404,7 @@ const trageEin = async (page: Page, umstaende: Umstaende, inhalt: string) => {
   await text(page).fill(inhalt);
   await text(page).press('Control+Enter');
   // Was fehlt, sagt die Zeile, und der Fokus steht dann schon dort.
-  const da = page.locator('[data-zeile]', { hasText: inhalt });
+  const da = quittung(page).filter({ hasText: /eingetragen|Vorgemerkt/ });
   for (const [seite, wer] of [
     ['Von', 'EA Hafen'],
     ['An', 'ELW 1'],
@@ -561,3 +569,32 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER, { ...HANDY, licht: 'nac
     await bild(page, umstaende, 'bericht-offen');
     await messe(page, umstaende, 'offener Lagebericht');
   });
+
+for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER]) {
+  test(`der eigene Eintrag außerhalb des Filters: „Ansehen“ führt hin: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    const inhalt = `Pumpe drei läuft, ${umstaende.breite}`;
+    await open(page, umstaende, 'etb?typ=lage', arbeit);
+    await trageEin(page, umstaende, inhalt);
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen, .+, außerhalb des Filters$/);
+    await bild(page, umstaende, 'ausserhalb');
+    await taste(page, 'Ansehen').click();
+    const eigene = page.locator('[data-zeile]', { hasText: inhalt }).getByRole('button').first();
+    await expect(eigene).toHaveAttribute('aria-expanded', 'true');
+    await expect(eigene).toBeInViewport();
+  });
+
+  test(`Mitarbeit sieht an fremden Einträgen keine Tasten: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    await anmeldenAls(page, mitarbeit.benutzername, mitarbeit.passwort, { startseite: false });
+    await open(page, umstaende, 'etb', arbeit);
+    await zeile(page, 29).scrollIntoViewIfNeeded();
+    await zeile(page, 29).click();
+    await expect(page.getByText(/^Eingetragen von/)).toBeVisible();
+    await ruhe(page);
+    await bild(page, umstaende, 'mitarbeit');
+    await expect(page.getByRole('group', { name: /^Schritte an/ })).toHaveCount(0);
+  });
+}

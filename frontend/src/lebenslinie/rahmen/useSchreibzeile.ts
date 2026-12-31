@@ -88,6 +88,7 @@ import { useOnline } from '../../offline/useOnline';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { scheiterText, useDismissQuittung, useQuittung } from '../bausteine';
 import { useEintragen, type EintragenVorgabe } from './eintragenKontext';
+import { useEintragQuittung } from './etbSicht';
 import { eingetragenText, ohneNummerText } from './eintragText';
 import { fillBaustein, findLuecken, getLueckenNamen, insertText, type Luecke } from './luecken';
 import type { Ablehnungen } from './useAblehnungen';
@@ -208,6 +209,7 @@ export function useSchreibzeile({
   const isModulGesperrt = useSprungSperre(einsatz.id, FRAME_QUERY);
   const { konventionen } = useAnzeigeKonventionen();
   const melde = useQuittung();
+  const bestaetige = useEintragQuittung();
   const dismissQuittung = useDismissQuittung();
   const eintragen = useEintragen();
 
@@ -730,17 +732,18 @@ export function useSchreibzeile({
         );
         setFortschritt(null);
         const eintrag = await erfassen(anhang_ids.length > 0 ? { ...neu, anhang_ids } : neu);
-        melde({
-          text: !eintrag
-            ? await ohneNummerText(einsatz, benutzerId, id)
-            : berichtigt
+        if (eintrag)
+          bestaetige(
+            einsatz.id,
+            eintrag,
+            berichtigt
               ? `Nr. ${eintrag.lfd_nr} berichtigt Nr. ${berichtigt.laufende_nummer}`
               : eingetragenText(eintrag, konventionen),
-          handlung:
-            eintrag && eintragen && darfBerichtigen(einsatz, eintrag, benutzerId)
+            eintragen && darfBerichtigen(einsatz, eintrag, benutzerId)
               ? { text: 'Berichtigen', onClick: () => eintragen.open({ berichtigt: eintrag }) }
               : undefined,
-        });
+          );
+        else melde({ text: await ohneNummerText(einsatz, benutzerId, id) });
         close(id, true);
         dateien.verwerfen(id);
         // Unter einer offenen Dateiwahl schlösse sonst das Blatt, für dessen Entwurf jemand wählt.
