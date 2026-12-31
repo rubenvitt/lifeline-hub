@@ -2,6 +2,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { ortEingabe } from '../../anzeige/ortsfeldFormular';
 import type { OrtsfeldWert } from '../../anzeige/ortsfeldWert';
+import { dauer } from '../../anzeige/dauer';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { SCHNELLWAHL_TERMIN } from '../../anzeige/zeitSchnellwahl';
@@ -190,8 +191,8 @@ export const buildErledigenOptionen = (): FristOption[] => [
  * bliebe wirkungslos. `null` heißt keine, `undefined` nicht bekannt.
  */
 export const buildQuittierenOptionen = (vorgabe: number | null | undefined): FristOption[] => [
-  ...(vorgabe ? [{ wert: 'vorgabe' as const, text: `Vorgabe, ${vorgabe} min` }] : []),
-  ...[5, 15, 30].map((n): FristOption => ({ wert: `${n}`, text: `${n} min` })),
+  ...(vorgabe ? [{ wert: 'vorgabe' as const, text: `Vorgabe, ${dauer(vorgabe)}` }] : []),
+  ...[5, 15, 30].map((n): FristOption => ({ wert: `${n}`, text: dauer(n) })),
   UHRZEIT,
   ...(vorgabe === null ? [OHNE] : []),
 ];
@@ -230,7 +231,7 @@ function readErteiltAm({ erteiltAm }: Eingaben, { zone, jetzt }: ZeitLage) {
 }
 
 /** Alle drei Zeiten zusammen: Die Fristen zählen ab dem Erteilen. */
-function readZeiten(e: Eingaben, lage: ZeitLage) {
+export function readZeiten(e: Eingaben, lage: ZeitLage) {
   const erteilt = readErteiltAm(e, lage);
   return {
     erteilt,

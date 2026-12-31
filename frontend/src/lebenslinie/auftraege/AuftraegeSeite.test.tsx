@@ -157,12 +157,6 @@ describe('Links anderer Seiten', () => {
     await userEvent.click(await taste('Hinweis schließen'));
     expect(ort()).toBe('auftraege?art=befehle');
   });
-
-  it('räumt `?neu=1`', async () => {
-    renderSeite('auftraege?neu=1');
-    await zeigt('Quittung fehlt 1: auftrag-1');
-    await waitFor(() => expect(ort()).toBe('auftraege'));
-  });
 });
 
 describe('Suche', () => {

@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { auftragAbschlussCursor } from '../../api/auftraege';
 import type {
   Auftrag,
@@ -10,10 +11,12 @@ import type {
   BefehlKopf,
   EinsatzAnzeige,
   Meldung,
+  NeuerAuftrag,
   NeueErinnerung,
   UebernahmeAnzeige,
 } from '../../api/types';
 import { matchesEmpfaenger } from '../../auftraege/empfaengerFilterKern';
+import { serverJetzt } from '../../offline/serveruhr';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { TEST_VORSCHLAEGE } from '../../test/fuehrungsfunktionen';
 import { rechteFuer } from '../../test/rechte';
@@ -21,11 +24,11 @@ import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
-import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider, Taste } from '../bausteine';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import AuftraegeSeite from './AuftraegeSeite';
-import { AUFGEHOBEN, auftrag } from './auftragFixture';
+import { AUFGEHOBEN, auftrag, empfaenger } from './auftragFixture';
 
 /**
  * Die Seite der Aufträge mit einem kleinen Stand hinter msw. Wer sie nutzt, leert den Browserspeicher
@@ -49,13 +52,19 @@ interface Stand {
   ablehnung: Record<string, string>;
   /** Dieser Schritt bekommt keine Antwort: Ob er geschah, weiß nur der Server. */
   ohneAntwort?: Schritt;
+  /** Dieser Schritt geschieht, nur die Antwort geht verloren. */
+  antwortVerloren?: Schritt;
+  /** Was mit dem letzten neuen Auftrag hinausging. */
+  erteilt?: NeuerAuftrag;
+  /** Die Vorgabe der Quittierfrist in Minuten. */
+  vorgabe: number | null;
   /** Hält jeden Schritt auf, bis sie erfüllt ist. */
   halt?: Promise<void>;
   client: QueryClient;
   geh: (ziel: string | number) => void;
 }
 type Abruf =
-  'offen' | 'vollzogen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'befehle' | 'meldungen';
+  'alle' | 'offen' | 'vollzogen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'befehle' | 'meldungen';
 type Schritt =
   | 'quittiere'
   | 'undoQuittung'
@@ -67,7 +76,9 @@ type Schritt =
   | 'undoAbnahme'
   | 'hebeAuf'
   | 'berichtige'
-  | 'erinnere';
+  | 'erinnere'
+  | 'erteile'
+  | 'erteileAusMeldung';
 export const stand = {} as Stand;
 
 const API = '/api/incidents/7';
@@ -118,8 +129,28 @@ async function schreibe(
   const grund = stand.ablehnung[`${was} ${ziel}`] ?? stand.ablehnung[was];
   if (grund) return HttpResponse.json({ error: grund }, { status: 422 });
   const antwort = tu();
+  if (stand.antwortVerloren === was) return HttpResponse.error();
   return antwort instanceof Response ? antwort : HttpResponse.json(antwort);
 }
+/** Legt ihn an wie der Server, erteilt von der angemeldeten Person. */
+export const erteile = (neu: NeuerAuftrag): Auftrag => {
+  stand.erteilt = neu;
+  const id = Math.max(0, ...stand.auftraege.map((a) => a.id)) + 1;
+  const { empfaenger: an, ...rest } = neu as Partial<Auftrag>;
+  const angelegt = auftrag(id, {
+    ...rest,
+    erstellt_at: alsBackendZeit(serverJetzt()),
+    erstellt_von_id: benutzerFixture().id,
+    empfaenger: an!.map((e, i) => ({
+      ...empfaenger(e.einheit_id ?? 0, { snap_anzeige: NAMEN[e.einheit_id ?? 0] ?? 'Nord' }),
+      ...e,
+      id: 100 + i,
+    })),
+  });
+  stand.auftraege = [...stand.auftraege, angelegt];
+  return angelegt;
+};
+const NAMEN: Record<number, string> = { 1: 'Trupp 1', 4: 'Trupp 4' };
 const nichtDa = () => HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
 
 /** Ändert einen Auftrag am Server, auch wenn es jemand anders tut. */
@@ -164,9 +195,33 @@ export const resetStand = () => {
   stand.ablehnung = {};
   stand.ohneAntwort = undefined;
   stand.halt = undefined;
+  stand.antwortVerloren = undefined;
+  stand.erteilt = undefined;
+  stand.vorgabe = null;
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get(API, () => HttpResponse.json(stand.einsatz)),
+    http.get(`${API}/sectors`, () => HttpResponse.json([{ id: 5, name: 'Nord' }])),
+    http.get(`${API}/units`, () =>
+      HttpResponse.json(Object.entries(NAMEN).map(([id, name]) => ({ id: Number(id), name }))),
+    ),
+    http.get(`${API}/settings`, () =>
+      HttpResponse.json({ auftrag_quittierung_frist_min: stand.vorgabe }),
+    ),
+    http.post(`${API}/tasks`, async ({ request }) => {
+      const neu = (await request.json()) as NeuerAuftrag;
+      return schreibe('erteile', neu.auftrag_text, () => erteile(neu));
+    }),
+    http.post(`${API}/reports/:id/task`, async ({ request, params }) => {
+      const neu = (await request.json()) as NeuerAuftrag;
+      return schreibe('erteileAusMeldung', `${params.id}`, () => {
+        const { id } = erteile(neu);
+        stand.meldungen = stand.meldungen.map((m) =>
+          m.id === Number(params.id) ? { ...m, auftrag_id: id } : m,
+        );
+        return stand.meldungen.find((m) => m.id === Number(params.id))!;
+      });
+    }),
     http.post(`${API}/tasks/:id/recipients/:e/acknowledge`, ({ params }) =>
       schreibe('quittiere', `${params.id}/${params.e}`, () =>
         aendereEmpfaenger(params, { quittiert_at: '2026-01-01 11:00:00' }),
@@ -258,6 +313,7 @@ export const resetStand = () => {
       const { titel, bezug_typ, bezug_id } = (await request.json()) as NeueErinnerung;
       return schreibe('erinnere', `${bezug_typ} ${bezug_id}`, () => ({ id: 60 }), titel);
     }),
+    http.get('/api/user-settings', () => HttpResponse.json({})),
     http.get('/api/command-roles', () => HttpResponse.json(TEST_VORSCHLAEGE.katalog)),
     http.get(`${API}/reports/:id`, ({ params }) => {
       const gefunden = stand.meldungen.find((m) => m.id === Number(params.id));
@@ -294,6 +350,7 @@ export const resetStand = () => {
         return antworte('vollzogen', request.url, () =>
           alle.filter((a) => a.bearbeitungsstatus === 'vollzogen'),
         );
+      if (!suche.has('phase')) return antworte('alle', request.url, () => alle);
       return antworte('abgeschlossen', request.url, () => {
         const vor = suche.get('vor_id');
         const at = (a: Auftrag) => auftragAbschlussCursor(a).zeit;
@@ -317,6 +374,16 @@ function Umgebung() {
     <>
       <p data-testid="adresse">{decodeURIComponent(pathname + search)}</p>
       <p data-testid="titel">{seite?.titel}</p>
+      {seite?.haupt && (
+        <Taste
+          haupt={!seite.haupt.ruhig}
+          gesperrt={seite.haupt.gesperrt}
+          laeuft={seite.haupt.laeuft}
+          onClick={seite.haupt.onClick}
+        >
+          {seite.haupt.text}
+        </Taste>
+      )}
       <QuittungPlatz />
       <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>

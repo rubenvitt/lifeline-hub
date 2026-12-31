@@ -31,6 +31,6 @@ export function toNeueAngaben(p: URLSearchParams): void {
     }
     if (liesErlaubt(p, 'befehle_sicht', ALTE_BEFEHLE_SICHT) === 'entwurf') setFrage('entwurf');
   } else if (liesErlaubt(p, 'sicht', ALTE_SICHT) === 'abgeschlossen') setFrage('abgeschlossen');
-  for (const name of ['reiter', 'sicht', 'befehle_q', 'befehle_empf', 'befehle_sicht', 'neu'])
+  for (const name of ['reiter', 'sicht', 'befehle_q', 'befehle_empf', 'befehle_sicht'])
     p.delete(name);
 }

@@ -19,24 +19,26 @@ import {
   type AbrufZustand,
 } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
+import { ladeMeldung } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useServerStand } from '../../api/serverStand';
 import type { Auftrag } from '../../api/types';
 import { loadUebernahmen } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
+import { darfZielmodulSchreiben } from '../../einsatz/schreibrecht';
 import { useModulFreigaben, useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
-import { Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
+import { Akte, Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe, ZuDenNeuesten } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
 import { MeldungZeile } from '../meldungen/MeldungZeile';
 import { toBearbeiter } from '../meldungen/naechsterSchritt';
-import { AUFTRAEGE_ANGABEN, SUCHE } from './AuftraegeGerippe';
+import { auftraegeAngaben, SUCHE } from './AuftraegeGerippe';
 import { AuftragAkte } from './AuftragAkte';
 import { buildAuftragRecht } from './auftragRecht';
 import { AuftragZeile, BefehlZeile, ZeilenTaste } from './AuftragZeile';
@@ -51,9 +53,13 @@ import {
   type GruppenKey,
   type Ziel,
 } from './gruppen';
+import type { Eingaben } from './neuerAuftragKern';
+import { NeuerAuftrag } from './NeuerAuftrag';
 import { useAuftraege, useOffenerAuftrag } from './useAuftraege';
 import { useAuftraegeAdresse } from './useAuftraegeAdresse';
 import { useAuftragSchritte } from './useAuftragSchritte';
+import { useErteilen } from './useErteilen';
+import { useErteilte } from './useErteilte';
 import { getZeilenSchritt, useZeilenSchritte } from './useZeilenSchritte';
 import { nenntNeues } from './zeilenText';
 import '../liste/Listenseite.css';
@@ -106,11 +112,12 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
   const adresse = useAuftraegeAdresse(einsatzId);
   const { frage, eingrenzung, platz, auftragId, befehlId } = adresse;
   const isAbgeschlossen = frage === 'abgeschlossen';
+  const meldungenStand = darfFremdeModule ? sperreStand('meldungen') : 'gesperrt';
   const daten = useAuftraege(einsatzId, {
     isAbgeschlossen,
     eingrenzung,
     suche: adresse.begriff,
-    meldungenStand: darfFremdeModule ? sperreStand('meldungen') : 'gesperrt',
+    meldungenStand,
   });
   const { quellen, queries, laufende, abgeschlossene, zahlen } = daten;
   const offen = useOffenerAuftrag(
@@ -140,14 +147,38 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     return bearbeiter && (bearbeiter.isIch ? 'mir' : bearbeiter.wer);
   };
 
-  const { data: einsatz } = useQuery({
+  const einsatzQuery = useQuery({
     queryKey: einsatzKeys.einsatz(einsatzId),
     queryFn: () => ladeEinsatz(einsatzId),
   });
+  const { data: einsatz } = einsatzQuery;
   const freigaben = useModulFreigaben(einsatzId);
   const recht = buildAuftragRecht(einsatz, freigaben, ohneNetz, darfFremdeModule);
   const schritte = useAuftragSchritte(einsatzId);
   const zeilenSchritte = useZeilenSchritte(einsatzId);
+
+  const erteilen = useErteilen(einsatzQuery, meldungenStand, adresse);
+  const meldungId = typeof erteilen.offen === 'number' ? erteilen.offen : null;
+  const meldungQuery = useQuery({
+    queryKey: einsatzKeys.meldungEinzeln(einsatzId, meldungId ?? 0),
+    queryFn: () => ladeMeldung(einsatzId, meldungId!),
+    enabled: meldungId !== null,
+  });
+  /** Steht schon in der Liste, was der Abruf noch holt, beginnt das Formular gleich damit. */
+  const quellmeldung =
+    geladeneDaten(meldungQuery) ??
+    [...daten.sofortmeldungen.ohneAuftrag, ...daten.sofortmeldungen.mitAuftrag].find(
+      (m) => m.id === meldungId,
+    );
+  /** Jede Runde beginnt das Formular neu, mit dem, was „Werte behalten“ hielt. Es gilt, bis es zugeht. */
+  const [start, setStart] = useState<{ runde: number; werte: Eingaben | null }>({
+    runde: 0,
+    werte: null,
+  });
+  const beginRunde = (werte: Eingaben | null) =>
+    setStart((alt) => ({ runde: alt.runde + 1, werte }));
+  if (start.werte && adresse.erteilen === null) beginRunde(null);
+  const erteilte = useErteilte(adresse, () => adresse.setSuchtext(''));
 
   // Ändert jemand anders etwas, geht der Rückweg, der darauf beruhte. Geprüft wird erst mit beiden
   // Listen: Ein Auftrag wechselt mit seinem Vollzug von der einen in die andere.
@@ -219,6 +250,11 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
         key,
         id: key,
         inhalt: <MeldungZeile meldung={e.meldung} jetzt={jetzt} zeit={zeit} />,
+        neben: erteilen.darfAusMeldung && (
+          <Taste onClick={() => !zeilenSchritte.isRuhe() && adresse.openErteilen(e.meldung.id)}>
+            Auftrag erteilen <span className="ll-nur-vorlesen">aus Nr. {e.meldung.lfd_nr}</span>
+          </Taste>
+        ),
         danach: (
           <MeldungZeile
             meldung={{ ...e.meldung, ist_offen: false, status: 'erledigt' }}
@@ -371,7 +407,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
           alle={alle.map(toZiel)}
           bekannte={bekannte}
           ansicht={liste.ansicht}
-          schritt={`${runde}`}
+          schritt={`${runde}, ${erteilte.zahl}`}
           nennt={nenntNeues}
           aktiv={isOhneAuftrag || isOhneBefehl ? null : adresse.offen}
           onWahl={openZeile}
@@ -391,11 +427,17 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
       <Fragenleiste
         fragen={liste.fragen}
         aktiv={frage}
-        onFrage={(key) => adresse.setFrage(key as FrageKey | null)}
+        onFrage={(key) => {
+          erteilte.forget();
+          adresse.setFrage(key as FrageKey | null);
+        }}
         suche={{
           beispiel: SUCHE,
           wert: adresse.suchtext,
-          onWert: adresse.setSuchtext,
+          onWert: (neu) => {
+            erteilte.forget();
+            adresse.setSuchtext(neu);
+          },
           laedt: quellen.auftraege === 'laden',
           ergebnis: !isSuchend
             ? ''
@@ -427,14 +469,47 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     </div>
   );
 
+  const renderErteilen = () => {
+    if (erteilen.offen === null) return null;
+    if (meldungId !== null && !quellmeldung)
+      return (
+        <Akte key={`laedt-${meldungId}`} titel="Neuer Auftrag" kopf={null} fuss={null} ersetztHaupt>
+          <Zustandszeile zustand={meldungQuery.isError ? 'nichtGeladen' : 'laedt'} text="Meldung" />
+        </Akte>
+      );
+    return (
+      <NeuerAuftrag
+        key={`erteilen-${erteilen.offen}-${start.runde}`}
+        einsatzId={einsatzId}
+        meldung={quellmeldung}
+        behalten={start.werte}
+        onNeu={beginRunde}
+        auftraege={quellen.auftraege === 'laden' ? undefined : laufende}
+        jetzt={uhr}
+        isOhneNetz={ohneNetz}
+        darfVormerken={
+          darfFremdeModule && !!einsatz && darfZielmodulSchreiben(einsatz, 'etb', freigaben)
+        }
+        openAuftrag={adresse.openAuftrag}
+        onErteilt={erteilte.addErteilten}
+      />
+    );
+  };
+
   return (
     <Seite
-      {...AUFTRAEGE_ANGABEN}
+      {...auftraegeAngaben({
+        onClick: () => adresse.openErteilen('frei'),
+        gesperrt: erteilen.gesperrt,
+        laeuft: erteilen.isLadend,
+        ruhig: adresse.offen !== null || erteilen.offen !== null,
+      })}
       inhalt={inhalt}
       adresse={platz}
       zeile={(auftragId !== null && adresse.offen) || undefined}
       platz={
-        auftragId === null || isOhneAuftrag ? null : (
+        renderErteilen() ??
+        (auftragId === null || isOhneAuftrag ? null : (
           <AuftragAkte
             key={auftragId}
             einsatzId={einsatzId}
@@ -448,7 +523,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
             schritte={schritte}
             grundVonZeile={zeilenSchritte.grundVon(auftragId)}
           />
-        )
+        ))
       }
     />
   );

@@ -11,7 +11,7 @@ import { keepPlatzStand, usePlatzAdresse } from '../../routing/platzAdresse';
 import { liesErlaubt, useAdressSuche } from '../../routing/useAdressWert';
 import { useAdressAenderung } from '../../routing/useLinkAuftrag';
 import { toNeueAngaben } from './auftraegeWeiche';
-import type { Eingrenzung, FrageKey } from './fragen';
+import type { Eingrenzung, FrageKey, Verbirgt } from './fragen';
 import { auftragZiel, befehlZiel, type Ziel } from './gruppen';
 
 const FRAGE_ERLAUBT: Record<FrageKey, true> = {
@@ -24,8 +24,23 @@ const FRAGE_ERLAUBT: Record<FrageKey, true> = {
 };
 const ART_ERLAUBT = { befehle: true } as const;
 
-/** Was eine Zeile meint: ein Auftrag im Platz oder ein Befehl, der nur in der Liste markiert ist. */
-const PLATZ_ANGABEN = ['auftrag', 'befehl'] as const;
+/** „Neuer Auftrag“: frei oder aus einer Sofortmeldung. */
+export type Erteilen = 'frei' | number;
+
+/**
+ * Was offen ist: das Formular, ein Auftrag im Platz oder ein Befehl, der nur in der Liste markiert ist. Steht
+ * mehr als eins in der Adresse, gilt das erste.
+ */
+export const PLATZ_ANGABEN = ['erteilen', 'auftrag', 'befehl'] as const;
+
+/** Unter welchen Namen ein Teil des Filters in der Adresse steht. */
+const FILTER_ANGABE: Record<Exclude<Verbirgt, 'suche'>, string> = {
+  frage: 'frage',
+  nur: 'nur',
+  empf: 'empf',
+  richtung: 'richtung',
+  art: 'art',
+};
 
 /**
  * Was die Seite aus ihrer Adresse liest: die Frage, die Suche, was ein Link eingrenzt und was offen
@@ -62,9 +77,10 @@ export function useAuftraegeAdresse(einsatzId: number) {
   const platz = usePlatzAdresse(grund);
   const readId = (name: (typeof PLATZ_ANGABEN)[number]) =>
     parseRouteId(suche.get(name) ?? undefined) ?? null;
-  const hasAuftrag = suche.has('auftrag');
-  const hasBefehl = !hasAuftrag && suche.has('befehl');
-  const auftragId = readId('auftrag');
+  const erteilen: Erteilen | null = suche.get('erteilen') === 'frei' ? 'frei' : readId('erteilen');
+  const hasAuftrag = erteilen === null && suche.has('auftrag');
+  const hasBefehl = erteilen === null && !hasAuftrag && suche.has('befehl');
+  const auftragId = hasAuftrag ? readId('auftrag') : null;
   const befehlId = hasBefehl ? readId('befehl') : null;
 
   return {
@@ -89,9 +105,19 @@ export function useAuftraegeAdresse(einsatzId: number) {
       aendere((p) => {
         for (const name of ['nur', 'empf', 'richtung', 'art']) p.delete(name);
       }),
+    /** Hebt auf, was einen neuen Auftrag verbirgt. */
+    clearFilter: (was: readonly Exclude<Verbirgt, 'suche'>[]) =>
+      aendere((p) => {
+        for (const teil of was) p.delete(FILTER_ANGABE[teil]);
+      }),
     platz,
     /** Öffnet ihn im Platz. */
-    openAuftrag: (id: number) => platz.open(`?auftrag=${id}`),
+    openAuftrag: (id: number, wie?: Parameters<typeof platz.open>[1]) =>
+      platz.open(`?auftrag=${id}`, wie),
+    erteilen,
+    /** Öffnet das Formular, statt dessen, was offen ist: „Zurück“ führt dann zur Liste. */
+    openErteilen: (woraus: Erteilen) =>
+      platz.open(`?erteilen=${woraus}`, { ersetzt: erteilen !== null || hasAuftrag }),
     /** `id` aus `?auftrag=`; `null` auch, wenn dort keine Nummer steht. */
     auftragId,
     hasAuftrag,

@@ -22,13 +22,13 @@ describe('toNeueAngaben', () => {
     ['nur=ueberfaellig', 'nur=ueberfaellig'],
     ['empf=einheit:3&richtung=extern&q=Deich', 'empf=einheit:3&richtung=extern&q=Deich'],
     ['frage=quittung', 'frage=quittung'],
+    // Das Formular öffnet `useErteilen`, sobald das Recht feststeht.
+    ['neu=1&empf=einheit:3', 'neu=1&empf=einheit:3'],
     // Die Sichten der alten Seite.
     ['sicht=offen', ''],
     ['sicht=verlauf', ''],
     ['sicht=abgeschlossen&q=Deich', 'q=Deich&frage=abgeschlossen'],
     ['reiter=auftraege', ''],
-    ['neu=1', ''],
-    ['neu=1&empf=einheit:3', 'empf=einheit:3'],
     // Der Reiter der Befehle mit seinen eigenen Filtern; die der Aufträge galten dort nicht.
     ['reiter=befehle', 'art=befehle'],
     ['reiter=befehle&befehl=7', 'befehl=7&art=befehle'],
