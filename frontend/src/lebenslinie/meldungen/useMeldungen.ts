@@ -70,12 +70,14 @@ export function useMeldungen(
   const erledigteKey = einsatzKeys.meldungenPhase(einsatzId, 'abgeschlossen', richtung);
   const loadErledigte = (vor?: AbschlussCursor) =>
     listeAbgeschlosseneMeldungen(einsatzId, richtungFilter, vor);
+  // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
+  const hasErledigte =
+    isLesbar && (frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt));
   const erledigte = useInfiniteQuery({
     ...SEITEN,
     queryKey: erledigteKey,
     queryFn: ({ pageParam }) => loadErledigte(pageParam),
-    // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
-    enabled: frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt),
+    enabled: hasErledigte,
   });
   // Der Zähler „Bestätigung überfällig“ zählt auch erledigte, also zeigt sein Link sie.
   const hasUeberfaellige = nur === 'bestaetigung';
@@ -91,7 +93,11 @@ export function useMeldungen(
   useKopfBeimVerlassen(erledigteKey, frage === 'erledigt');
   useKopfBeimVerlassen(ueberfaelligeKey, hasUeberfaellige);
 
-  const erledigteListe = useMemo(() => vereine(erledigte.data?.pages), [erledigte.data]);
+  // Eine ruhende Abfrage hält ihre Daten, erfährt aber keine Änderung mehr: Sie ist keine Quelle.
+  const erledigteListe = useMemo(
+    () => (hasErledigte ? vereine(erledigte.data?.pages) : []),
+    [hasErledigte, erledigte.data],
+  );
   const ueberfaelligeListe = useMemo(
     () => (hasUeberfaellige ? vereine(ueberfaellige.data?.pages) : []),
     [hasUeberfaellige, ueberfaellige.data],
@@ -119,7 +125,11 @@ export function useMeldungen(
   };
 }
 
-/** Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. */
+/**
+ * Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. Kennen sie Liste
+ * und Einzelabruf, gilt der jüngere Stand; verlässt sie die Liste, zählt ein älterer Einzelstand nicht,
+ * bis der neue da ist (die Akte hält so lange, was sie zeigt).
+ */
 export function useOffeneMeldung(
   einsatzId: number,
   id: number | null,
@@ -143,11 +153,13 @@ export function useOffeneMeldung(
 export function useAuftragStand(einsatzId: number, meldungen: readonly Meldung[]) {
   const isFrei = useSprungSperreStand(einsatzId)('auftraege') === 'frei';
   const darfFremdeModule = useGeraetDarf()('fremde-module');
-  const { data } = useQuery({
+  const isGefragt = isFrei && darfFremdeModule && meldungen.some(hasGeltendenAuftrag);
+  const query = useQuery({
     queryKey: einsatzKeys.auftraege(einsatzId),
     queryFn: () => listeAuftraege(einsatzId),
-    enabled: isFrei && darfFremdeModule && meldungen.some(hasGeltendenAuftrag),
+    enabled: isGefragt,
   });
+  const data = isGefragt ? query.data : undefined;
   const je = useMemo(
     () =>
       new Map<number, AuftragStand>(

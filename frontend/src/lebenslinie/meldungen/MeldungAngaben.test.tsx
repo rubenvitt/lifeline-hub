@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Einheit } from '../../api/types';
 import { meldung, SOFORT } from './meldungFixture';
-import { akte, renderSeite, resetStand, stand } from './meldungenUmgebung';
+import { akte, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
 
 const ANFRAGE = { meldungsart: 'anfrage' } as const;
 const NUR_ERFASSEN = ['module:meldungen:record'];
@@ -46,6 +46,18 @@ describe('Berichtigen', () => {
     await userEvent.clear(await screen.findByRole('textbox', { name: 'Empfänger' }));
     await druecke('Übernehmen');
     await waitFor(() => expect(stand.schritte).toEqual(['aendere 1 {"empfaenger":null}']));
+  });
+
+  it('das angefangene Feld bleibt stehen, wenn jemand die Frage wechselt', async () => {
+    renderSeite('meldungen?meldung=1');
+    await klappe();
+    await druecke(/^Empfänger/);
+    const feld = await screen.findByRole('textbox', { name: 'Empfänger' });
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'S4');
+    await druecke(/^neu/i);
+    await waitFor(() => expect(ort()).toBe('meldungen?meldung=1&frage=neu'));
+    expect(await screen.findByRole('textbox', { name: 'Empfänger' })).toHaveValue('S4');
   });
 
   it('Hochstufen auf Sofort steht für sich und sagt vorher, dass es alarmiert', async () => {

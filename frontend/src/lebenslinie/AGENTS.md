@@ -285,6 +285,13 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Servers weder `in_bearbeitung` noch `erledigt` nennt.
   - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
     `Rueckfrage`, die den Alarm nennt.
+  - **Eine ruhende Abfrage ist keine Quelle** (`useMeldungen.ts`, `useLage.ts`): Sie hält ihre Daten,
+    erfährt aber keine Änderung mehr. Ihre Liste ist dann leer, und die offene Meldung kommt einzeln.
+    Kennen sie mehrere, gilt der jüngste Stand; bis der neue da ist, hält die Akte, was sie zeigt.
+  - **Angefangenes hängt an der Meldung, nie an der Adresse der Akte** (`inDieLageZiel` und
+    `lageAendernZiel` in `teilLage.ts`): In der Adresse stehen Frage und Eingrenzung, und ein Wechsel
+    schlösse die Akte über dem Getippten. Auch die Adresse einer Ablehnung (`adresseVon`) trägt keine
+    Filter.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
 - **Die Liste der Meldungen rutscht niemandem weg** (`liste/GehalteneZeilen.tsx`,
@@ -306,8 +313,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
-  hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends. Der Fuß des Formulars
+  hat, steht als „Nicht gesendet“ oder „Beantragt“ über der Liste (`Ausstehend.tsx`), gleich was sie zeigt
+  und ob sie da ist, in „Lage“ nur die Lagemeldungen; es zählt nirgends. Der Fuß des Formulars
   klebt unten im Platz; quer am Handy steht er unter den Feldern, denn dort nähme er den halben Platz.
+  - **Was der Server ablehnt, hält der Rahmen** (`useEntwurf`, `meldungen/toFormWerte.ts`): Die Antwort kommt oft
+    erst, wenn das Formular zu oder die Seite verlassen ist. Es beginnt dann damit, nie als
+    `vorbelegung`: Die käme nach dem Erfassen wieder. Ein neues Feld im Formular kommt auch in
+    `toFormWerte`. Was noch nicht abgeschickt ist, hält nur die Seite.
+  - **`begin()` hängt an `onInput` und `onClick`, nie am Einfangen** (`…Capture`): Der Browser zeichnet
+    zwischen Einfangen und Feld neu, und der erste Buchstabe wäre weg. jsdom zeigt das nicht.
 - **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
   Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
   sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.

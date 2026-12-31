@@ -267,6 +267,35 @@ describe('Eingearbeitet, nächste', () => {
     expect(ort()).toBe('lagemeldungen?meldung=1');
   });
 
+  const GRUND = 'Nr. 101 nicht als eingearbeitet eingetragen: Störung am Server';
+
+  it('nennt den Grund auch, wer die Meldungen nur erfassen darf', async () => {
+    setLage([1]);
+    stand.einsatz = {
+      ...stand.einsatz,
+      meine_rechte: rechteFuer('einsatzleitung').filter((r) => r !== 'module:meldungen:write'),
+    } as typeof stand.einsatz;
+    stand.ablehnung = { eingearbeitet: 'Störung am Server' };
+    renderSeite('lagemeldungen?meldung=1');
+    await druecke('Eingearbeitet');
+    expect(await screen.findByRole('alert')).toHaveTextContent(GRUND);
+    expect(await akte('Trupp 1')).toHaveTextContent('bearbeiten nicht.');
+    // Dieselbe Taste steht noch da, mit dem Fokus.
+    expect(await taste('Eingearbeitet')).toHaveFocus();
+  });
+
+  it('der Grund bleibt stehen, wenn danach das Netz geht, auch wer nur die Lage liest', async () => {
+    setLage([1]);
+    setNurLage();
+    stand.ablehnung = { eingearbeitet: 'Störung am Server' };
+    renderSeite('lagemeldungen?meldung=1');
+    await druecke('Eingearbeitet');
+    await screen.findByRole('alert');
+    act(() => setzeOnline(false));
+    await screen.findByText('Ohne Verbindung nicht änderbar.');
+    expect(screen.getByRole('alert')).toHaveTextContent(GRUND);
+  });
+
   it('in den Meldungen steht der Stand, nicht die Taste', async () => {
     setLage([1]);
     renderSeite('meldungen?meldung=1');

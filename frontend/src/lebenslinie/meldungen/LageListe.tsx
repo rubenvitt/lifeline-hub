@@ -6,10 +6,8 @@ import { useLetzteLagebesprechung } from '../../lagebesprechung/useLetzteLagebes
 import { serverJetzt } from '../../offline/serveruhr';
 import type { RichtungFilter } from '../../routing/deeplinks';
 import { Taste, Zustandszeile } from '../bausteine';
-import { Ausstehend, type AusstehendeGruppe } from './Ausstehend';
 import { BisHierEingearbeitet } from './BisHierEingearbeitet';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
-import { GRUPPE_TITEL } from './gruppen';
 import { LageEingrenzen } from './LageEingrenzen';
 import {
   describeLageFilter,
@@ -48,8 +46,8 @@ interface LageListeProps {
   standText: (query: { dataUpdatedAt: number }) => string;
   aktiv: Ziel | null;
   arbeiteAlleEin: LageSchritte['arbeiteAlleEin'];
-  /** Was hier erfasst ist und der Server noch nicht hat. */
-  ausstehende: readonly AusstehendeGruppe[];
+  /** Was über der Liste steht, was immer sie zeigt (`Ausstehend`). */
+  oben: ReactNode;
   /** Siehe `GehalteneZeilen`. */
   bekannte: ReadonlySet<Ziel>;
   ansicht: string;
@@ -74,7 +72,7 @@ export function LageListe({
   standText,
   aktiv,
   arbeiteAlleEin,
-  ausstehende,
+  oben,
   bekannte,
   ansicht,
   schritt,
@@ -99,37 +97,29 @@ export function LageListe({
 
   const renderListe = (): ReactNode => {
     if (zustand !== 'daten') return <OhneListe zustand={zustand} was="Lagemeldungen" {...erneut} />;
-    const zeilen: HalteGruppe<Ziel>[] = [
-      ...(isSuchend || hinweis ? [] : ausstehende).map((gruppe) => ({
-        key: gruppe.key,
-        titel: GRUPPE_TITEL[gruppe.key],
-        zeilen: [],
-        unten: <Ausstehend gruppe={gruppe} zeit={zeit} />,
+    const zeilen: HalteGruppe<Ziel>[] = gruppen.map(({ key, titel, eintraege }) => ({
+      key,
+      titel,
+      zahl: eintraege.length,
+      zeilen: eintraege.map((l) => ({
+        key: meldungZiel(l.meldung_id),
+        id: meldungZiel(l.meldung_id),
+        inhalt: <LageZeile eintrag={l} zeit={zeit} />,
       })),
-      ...gruppen.map(({ key, titel, eintraege }) => ({
-        key,
-        titel,
-        zahl: eintraege.length,
-        zeilen: eintraege.map((l) => ({
-          key: meldungZiel(l.meldung_id),
-          id: meldungZiel(l.meldung_id),
-          inhalt: <LageZeile eintrag={l} zeit={zeit} />,
-        })),
-        unten: (wartend: ReadonlySet<Ziel>) => {
-          const stehen = eintraege.filter((l) => !wartend.has(meldungZiel(l.meldung_id)));
-          // Eine allein ist in ihrer Akte mit einem Druck eingearbeitet.
-          if (key !== 'einarbeiten' || !darf || stehen.length < 2) return null;
-          return (
-            <BisHierEingearbeitet
-              {...toEinarbeiten([{ key, titel, eintraege: stehen }])}
-              gesperrt={isOhneNetz ? 'ohne Netz' : undefined}
-              adresse={adresse.grund}
-              arbeiteAlleEin={arbeiteAlleEin}
-            />
-          );
-        },
-      })),
-    ];
+      unten: (wartend: ReadonlySet<Ziel>) => {
+        const stehen = eintraege.filter((l) => !wartend.has(meldungZiel(l.meldung_id)));
+        // Eine allein ist in ihrer Akte mit einem Druck eingearbeitet.
+        if (key !== 'einarbeiten' || !darf || stehen.length < 2) return null;
+        return (
+          <BisHierEingearbeitet
+            {...toEinarbeiten([{ key, titel, eintraege: stehen }])}
+            gesperrt={isOhneNetz ? 'ohne Netz' : undefined}
+            adresse={adresse.grund}
+            arbeiteAlleEin={arbeiteAlleEin}
+          />
+        );
+      },
+    }));
     return (
       <GehalteneZeilen<Ziel>
         gruppen={zeilen}
@@ -173,6 +163,7 @@ export function LageListe({
           }}
         />
       )}
+      {oben}
       {isDa && (isStandVeraltet(query) || isOhneNetz) && (
         <AlterStand stand={standText(query)} {...erneut} />
       )}

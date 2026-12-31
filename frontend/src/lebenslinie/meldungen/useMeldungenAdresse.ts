@@ -125,8 +125,11 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
     /** Öffnet es im Platz. `ersetzt`: an der Stelle dessen, was offen ist, auch im Verlauf. */
     open: (ziel: Ziel, optionen?: { ersetzt: boolean }) =>
       platz.open(`?${toAngabe(ziel)}`, optionen),
-    /** Die Adresse, unter der es mit den Filtern von jetzt aufgeht. */
-    adresseVon: (ziel: Ziel) => `${grund}${ohneAkte.size > 0 ? '&' : '?'}${toAngabe(ziel)}`,
+    /**
+     * Woran der Rahmen eine Ablehnung hängt und wohin ihr „Öffnen“ führt. Ohne Filter: Sonst fände sie nach
+     * einem Wechsel nicht mehr zu ihrer Akte. Steht die Seite noch, behält sie ihre Filter (`akteAuf`).
+     */
+    adresseVon: (ziel: Ziel) => `${location.pathname}?${toAngabe(ziel)}`,
     /** Das offene Formular. */
     erfassen,
     /** Öffnet es, statt dessen, was offen ist: „Zurück“ führt dann zur Liste. */

@@ -273,7 +273,9 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
 10. Zum Erfassen „Meldung erfassen“ wählen, am Handy unten. Das bekannte Formular steht neben der Liste, am
     Handy an deren Stelle. Nach „Erfassen“ steht es leer für die nächste da; „zurück“ oder „Schließen“
     führt zur Liste. Angefangenes bleibt stehen, bis die Seite verlassen wird. Zeigt der Filter die
-    neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt.
+    neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt. Lehnt der Server eine Meldung ab,
+    während das Formular schon zu ist, steht das auf jeder Seite des Einsatzes, etwa „Meldung von … nicht
+    erfasst“ mit dem Grund. „Öffnen“ führt zum Formular mit allen Angaben, „Verwerfen“ darin leert es.
 11. Trifft etwas ein, während sich der Zeiger auf der Liste bewegt, ein Finger aufliegt oder gerollt wird,
     bleibt die Liste stehen. Unten, am quer gehaltenen Handy oben neben „Meldungen“, steht dann etwa
     „3 neue Meldungen“: Ein Druck darauf zeigt sie, sonst kommen sie gleich danach von selbst, bei ruhender
@@ -282,8 +284,8 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
 12. Mit Tastatur in der Liste oder der offenen Meldung: G gelesen, L in die Lage, A Auftrag erteilen,
     E erledigt, / Suche; der Tooltip der Taste nennt ihr Kürzel. Wartet eine Meldung auf „Empfang bestätigen“, führen die Kürzel nur dorthin.
 
-Was ohne Netz erfasst wurde, steht über „Neu“ unter „Nicht gesendet“, bis es gesendet ist; es zählt noch
-nicht als Meldung. Unter „erledigt“ holt „Ältere laden“ die nächsten 100. Mehr als 500 behält die Liste
+Was ohne Netz erfasst wurde, steht über der Liste unter „Nicht gesendet“, bis es gesendet ist, gleich
+welcher Filter oder welche Suche gilt; es zählt noch nicht als Meldung. Unter „erledigt“ holt „Ältere laden“ die nächsten 100. Mehr als 500 behält die Liste
 nicht; „Zu den neuesten“ führt an ihren Anfang zurück.
 
 Hat unten nicht jeder Schritt Platz, steht der Rest unter „Mehr“. Unter „Daraus wurde“ steht der Auftrag

@@ -3,15 +3,20 @@ import {
   useVorgemerkteSchreibaktionen,
   type VorgemerkteSchreibaktion,
 } from '../../offline/useVorgemerkteSchreibaktionen';
+import { Zeilen } from '../bausteine';
 import './MeldungZeile.css';
 import './VorschlagZeile.css';
 
-type Ausstehende = VorgemerkteSchreibaktion<'meldung'>;
+type AusstehendeMeldung = VorgemerkteSchreibaktion<'meldung'>;
 
-export interface AusstehendeGruppe {
+interface AusstehendeGruppe {
   key: 'nichtGesendet' | 'beantragt';
-  liste: readonly Ausstehende[];
+  liste: readonly AusstehendeMeldung[];
 }
+const TITEL: Record<AusstehendeGruppe['key'], string> = {
+  nichtGesendet: 'Nicht gesendet',
+  beantragt: 'Beantragt',
+};
 
 /**
  * Was auf diesem Gerät erfasst ist und der Server noch nicht hat: vorgemerkt ohne Netz, oder am Spiegel
@@ -28,8 +33,33 @@ export function useAusstehende(einsatzId: number, isNurLage: boolean): Ausstehen
   return gruppen.filter((g) => g.liste.length > 0);
 }
 
-/** Ihre Zeilen. Zu tun ist daran nichts: Gesendet wird von selbst, sobald es geht. */
+/**
+ * Sie stehen über der Liste und nicht in ihr: Was noch hier liegt, muss jemand sehen, gleich was die
+ * Liste zeigt und ob sie da ist. Zu tun ist daran nichts: Gesendet wird von selbst, sobald es geht.
+ */
 export function Ausstehend({
+  gruppen,
+  zeit,
+}: {
+  gruppen: readonly AusstehendeGruppe[];
+  zeit: (utc: string) => string;
+}) {
+  if (gruppen.length === 0) return null;
+  return (
+    <Zeilen<string>
+      gruppen={gruppen.map((gruppe) => ({
+        key: gruppe.key,
+        titel: TITEL[gruppe.key],
+        zeilen: [],
+        unten: <Ausstehende gruppe={gruppe} zeit={zeit} />,
+      }))}
+      aktiv={null}
+      onWahl={() => undefined}
+    />
+  );
+}
+
+function Ausstehende({
   gruppe: { key, liste },
   zeit,
 }: {

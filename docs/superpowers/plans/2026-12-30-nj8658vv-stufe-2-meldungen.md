@@ -115,4 +115,4 @@
 - [x] **Step 2:** Bestehende Browsertests des neuen Rahmens umstellen (`handy-seiten-kern`, `lebenslinie-handy-seiten`, `-zahlen`, `-filter`, `-ein-kopf`), Grenze 300 px nicht heben.
 - [x] **Step 3:** In der App ansehen (Skill `verify`): hell und dunkel, Handy, Handschuh, quer, Tablet, Rechner. Griffe je Aufgabe zählen und gegen heute stellen.
 - [x] **Step 4:** Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku nach Mitänderungsregel, Bilder vorher/nachher.
-- [ ] **Step 5:** `./scripts/check-all.sh --geaendert --ohne-e2e`, ein Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
+- [x] **Step 5:** `./scripts/check-all.sh --geaendert --ohne-e2e`, ein Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.

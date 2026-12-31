@@ -13,27 +13,19 @@ interface MeldungInDerLageProps {
   lage: TeilLage;
   recht: FolgenRecht;
   folgen: MeldungFolgen;
-  adresse: string;
   eintrag: LageMeldung | undefined;
   isLage: boolean;
 }
 
 /** Wie die Meldung in der Lage steht, mit allem, was sich daran ändern lässt; sonst nichts. */
-export function MeldungInDerLage({
-  lage,
-  recht,
-  folgen,
-  adresse,
-  eintrag,
-  isLage,
-}: MeldungInDerLageProps) {
+export function MeldungInDerLage({ lage, recht, folgen, eintrag, isLage }: MeldungInDerLageProps) {
   const { einsatzId, meldung: m, gesperrt, laeuft, wege, senden } = lage;
   const sachen = [meldungWeg(m.id)];
   /** Mitten in „In die Lage“ kam jemand zuvor: Dort steht das Getippte, ein zweites Formular nähme es nicht mit. */
-  const isUebernahmeOffen = useHasEntwurf(inDieLageZiel(adresse));
-  const isAendernOffen = useHasEntwurf(lageAendernZiel(adresse));
+  const isUebernahmeOffen = useHasEntwurf(inDieLageZiel(lage));
+  const isAendernOffen = useHasEntwurf(lageAendernZiel(lage));
   const aendern = recht.darf && !isUebernahmeOffen && (eintrag || isAendernOffen) && (
-    <LageAendern lage={lage} eintrag={eintrag} adresse={adresse} aendereLage={folgen.aendereLage} />
+    <LageAendern lage={lage} eintrag={eintrag} aendereLage={folgen.aendereLage} />
   );
   // Nahm sie jemand heraus, während die Person tippte, bleibt ihr Text mit dem Grund stehen.
   if (!m.lagerelevant) return isAendernOffen && aendern;

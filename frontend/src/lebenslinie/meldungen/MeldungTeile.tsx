@@ -15,7 +15,6 @@ interface MeldungTeileProps {
   lage: TeilLage;
   umfeld: MeldungUmfeld;
   folgen: MeldungFolgen;
-  adresse: string;
   zeit: (utc: string) => string;
   /** Steht „Auftrag erteilen“ schon unten, steht es nicht noch einmal hier. */
   isAuftragImFuss: boolean;
@@ -32,7 +31,6 @@ export function MeldungTeile({
   lage,
   umfeld: { recht, einheiten, abschnitte, stellen },
   folgen,
-  adresse,
   zeit,
   isAuftragImFuss,
   onDialog,
@@ -74,14 +72,7 @@ export function MeldungTeile({
         </div>
       )}
       <div className="ll-meldung-teile">
-        {recht.darf && (
-          <InDieLage
-            lage={lage}
-            adresse={adresse}
-            inDieLage={folgen.inDieLage}
-            stelle={lageStelle}
-          />
-        )}
+        {recht.darf && <InDieLage lage={lage} inDieLage={folgen.inDieLage} stelle={lageStelle} />}
         {recht.darfBerichtigen && (stellen.length > 0 || m.empfaenger_funktion != null) && (
           <Weitergeben lage={lage} berichtige={folgen.berichtige} stellen={stellen} />
         )}

@@ -10,6 +10,7 @@ import { useHandlung } from '../kraefte/useHandlung';
 import { useLetzterStand } from '../kraefte/useLetzterStand';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import type { FolgenRecht } from './folgenRecht';
+import { GruendeUeber } from './GruendeUeber';
 import { LageAkteTeil } from './LageAkteTeil';
 import { LageStand } from './LageZeile';
 import type { Ziel } from './ziel';
@@ -106,7 +107,7 @@ function Geladen({
     else verwerfen(() => onNaechste(ziel, l.meldung_id));
   };
 
-  const renderFuss = () => {
+  const renderSchritt = () => {
     if (isWeg)
       return (
         <p className="ll-akte-folge">
@@ -118,18 +119,13 @@ function Geladen({
     if (!l.is_neu) return null;
     if (sperre) return <p className="ll-akte-folge">{sperre}</p>;
     return (
-      <>
-        {gruende.map((grund) => (
-          <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
-            {grund}
-          </p>
-        ))}
-        <Taste haupt laeuft={laeuftAn(sachen)} onClick={() => void press()}>
-          {naechste === null ? 'Eingearbeitet' : 'Eingearbeitet, nächste'}
-        </Taste>
-      </>
+      <Taste haupt laeuft={laeuftAn(sachen)} onClick={() => void press()}>
+        {naechste === null ? 'Eingearbeitet' : 'Eingearbeitet, nächste'}
+      </Taste>
     );
   };
+  // Hat sie inzwischen jemand eingearbeitet, ist auch der Grund überholt.
+  const unten = renderSchritt();
 
   return (
     <Akte
@@ -139,7 +135,7 @@ function Geladen({
           Nr. {l.meldung_lfd_nr}, {zeit(l.ereigniszeit)}
         </span>
       }
-      fuss={renderFuss()}
+      fuss={unten && <GruendeUeber gruende={gruende}>{unten}</GruendeUeber>}
     >
       <div ref={flaeche} className="ll-meldung-akte">
         <p className="ll-akte-wortlaut">{l.text}</p>

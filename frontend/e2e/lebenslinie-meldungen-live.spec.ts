@@ -388,7 +388,19 @@ test('?neu=1 öffnet das Formular; zurück führt zur Liste', async ({ page }) =
   await expect(zeilen(page)).toHaveCount(1);
 });
 
-test('ohne Netz erfasst steht es über „Neu“, bis es gesendet ist', async ({ page }) => {
+test('schon die erste Eingabe steht da, ob Text oder Häkchen', async ({ page }) => {
+  const id = await anlegen('Übung erste Eingabe');
+  const umstaende = { hand: 'maus', licht: 'tag', breite: 1440 } as const;
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+  await wortlaut(page).pressSequentially('Deich hält');
+  await expect(wortlaut(page)).toHaveValue('Deich hält');
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+  const behalten = formular(page).getByRole('checkbox', { name: 'Werte behalten' });
+  await behalten.click();
+  await expect(behalten).toBeChecked();
+});
+
+test('ohne Netz erfasst steht es über der Liste, bis es gesendet ist', async ({ page }) => {
   const id = await anlegen('Übung ohne Netz');
   await melde(id, 40, 'Trupp A');
   const umstaende = { hand: 'hand', licht: 'tag', breite: 390 } as const;
@@ -406,6 +418,40 @@ test('ohne Netz erfasst steht es über „Neu“, bis es gesendet ist', async ({
   await page.context().setOffline(false);
   await expect(page.getByRole('heading', { name: 'Neu 2' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nicht gesendet' })).toHaveCount(0);
+});
+
+test('geht etwas nicht Gesendetes hinaus, rutscht der Liste nichts unter dem Zeiger weg', async ({
+  page,
+}) => {
+  const id = await anlegen('Übung Nachreichen');
+  for (const [i, name] of ['A', 'B', 'C', 'D', 'E', 'F'].entries())
+    await melde(id, 40 - i, `Trupp ${name}`);
+  // Die zweite bleibt liegen: Sonst ginge zugleich die Zeile des Rahmens weg.
+  let haelt = /Erste|Zweite/;
+  await page.route(`**/api/incidents/${id}/reports`, (route) =>
+    haelt.test(route.request().postData() ?? '') ? route.abort() : route.fallback(),
+  );
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), {
+    hand: 'maus',
+    licht: 'tag',
+    breite: 1440,
+  });
+  const nichtGesendet = page
+    .getByRole('region', { name: 'Nicht gesendet' })
+    .locator('.ll-ausstehend > li');
+  for (const [i, inhalt] of ['Erste Meldung', 'Zweite Meldung'].entries()) {
+    await wortlaut(page).fill(inhalt);
+    await formular(page).getByRole('combobox', { name: 'Absender' }).fill('Florian Nord 11-1');
+    await formular(page).getByRole('button', { name: 'Erfassen', exact: true }).click();
+    await expect(nichtGesendet).toHaveCount(i + 1);
+  }
+  const ziel = page.getByRole('button', { name: /Trupp C/ });
+  await ziel.hover();
+  const vorher = await obenVon(ziel);
+  haelt = /Zweite/;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(nichtGesendet).toHaveCount(1);
+  expect(Math.abs((await obenVon(ziel)) - vorher), 'Trupp C').toBeLessThanOrEqual(1);
 });
 
 test('unter „erledigt“ bleibt beim Nachladen stehen, was im Bild war', async ({ page }) => {

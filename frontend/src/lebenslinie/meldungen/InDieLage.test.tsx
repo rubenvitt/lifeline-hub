@@ -104,6 +104,64 @@ describe('In die Lage', () => {
   });
 });
 
+describe('Das Angefangene in „In die Lage“', () => {
+  const NEU = { name: /^neu/i };
+  const begin = async (ziel: string) => {
+    renderSeite(ziel);
+    await akte('Trupp 1');
+    await klappe();
+    await userEvent.type(await feld('Text für die Lage'), ', Pumpe nötig');
+  };
+  const BEGONNEN = 'Wortlaut 1, Pumpe nötig';
+
+  it('bleibt mit der Akte stehen, wenn jemand die Frage wechselt', async () => {
+    await begin('meldungen?meldung=1');
+    await userEvent.click(screen.getByRole('button', NEU));
+    await waitFor(() => expect(ort()).toBe('meldungen?meldung=1&frage=neu'));
+    await akte('Trupp 1');
+    expect(await feld('Text für die Lage')).toHaveValue(BEGONNEN);
+  });
+
+  it('steht nach Schließen und Verlassen unter jeder Frage und Eingrenzung wieder da', async () => {
+    await begin('meldungen?meldung=1');
+    act(() => stand.geh('/weg'));
+    await screen.findByText('woanders');
+    act(() => stand.geh('/einsaetze/7/meldungen?frage=ohne_bearbeiter&meldung=1'));
+    expect(await feld('Text für die Lage')).toHaveValue(BEGONNEN);
+    act(() => stand.geh('/einsaetze/7/meldungen?nur=unbearbeitet&richtung=intern'));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    act(() => stand.geh('/einsaetze/7/meldungen?richtung=intern&meldung=1'));
+    expect(await feld('Text für die Lage')).toHaveValue(BEGONNEN);
+  });
+
+  it('gehört zu seiner Meldung, nicht zur nächsten', async () => {
+    await begin('meldungen?meldung=1');
+    act(() => stand.geh('/einsaetze/7/meldungen?frage=in_arbeit&meldung=2'));
+    const zweite = await akte('Trupp 2');
+    await userEvent.click(within(zweite).getByText('In die Lage'));
+    expect(await feld('Text für die Lage')).toHaveValue('Wortlaut 2');
+  });
+
+  it('„Öffnen“ aus der Ablehnung führt auch nach einem Wechsel der Frage zu ihr', async () => {
+    stand.ablehnung = { lage: 'Störung am Server' };
+    let weiter = () => {};
+    stand.halt = new Promise((los) => (weiter = los));
+    await begin('meldungen?nur=sofort&meldung=1');
+    await druecke('In die Lage übernehmen');
+    await waitFor(() => expect(stand.schritte).toHaveLength(1));
+    act(() => stand.geh('/einsaetze/7/meldungen?frage=neu'));
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    weiter();
+    expect(
+      await screen.findByText(/^Nr\. 101 nicht in die Lage übernommen: Störung am Server/),
+    ).toBeInTheDocument();
+    await druecke('Öffnen');
+    await akte('Trupp 1');
+    expect(ort()).toBe('meldungen?meldung=1');
+    expect(await feld('Text für die Lage')).toHaveValue(BEGONNEN);
+  });
+});
+
 describe('Aus der Lage nehmen', () => {
   it('fragt nach und nennt, was verloren geht', async () => {
     stand.meldungen = [meldung(1, IN_DER_LAGE)];

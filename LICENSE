@@ -10,6 +10,11 @@ Sichtbarkeit ist keine Erlaubnis.
 Wer Lifeline Hub einsetzen, betreiben oder darauf aufbauen möchte, braucht vorher eine
 ausdrückliche Erlaubnis des Rechteinhabers.
 
+Der Rechteinhaber behält sich Vervielfältigungen für das Text und Data Mining vor (§ 44b Abs. 3
+UrhG, Art. 4 Abs. 3 der Richtlinie (EU) 2019/790), auch für das Training von KI-Modellen. Der
+Vorbehalt gilt für den Quelltext, die gebauten Programme, die Website und die Dokumentation.
+Maschinenlesbar steht er in /.well-known/tdmrep.json und im Kopf der ausgelieferten Seiten.
+
 Mitgelieferte Bibliotheken anderer Hersteller stehen unter ihren eigenen Lizenzen. Die Hinweise
 liegen jedem Release als DRITTANBIETER.txt bei und sind in der Anwendung unter „Lizenzen“
 abrufbar.
