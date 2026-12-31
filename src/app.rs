@@ -1712,6 +1712,15 @@ pub fn build_router_mit(state: AppState, opt: RouterOptionen) -> Router {
             "/api/incidents/{id}/personnel/timeline/limits",
             get(routes::zeitachse::personal_grenzwerte),
         )
+        // LLH-2115: Helferstunden des abgeschlossenen Einsatzes, unter dem Personal-Präfix.
+        .route(
+            "/api/incidents/{id}/personnel/volunteer-hours",
+            get(routes::helferstunden::liste),
+        )
+        .route(
+            "/api/incidents/{id}/personnel/volunteer-hours/export",
+            get(routes::helferstunden::export),
+        )
         .route(
             "/api/incidents/{id}/personnel/{ep_id}/timeline",
             get(routes::zeitachse::person_laden).post(routes::zeitachse::person_nachtragen),

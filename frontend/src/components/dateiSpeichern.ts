@@ -14,7 +14,13 @@ const FREIGABE_NACH_MS = 10_000;
 
 /** Was exportiert wird — der erste Teil des Dateinamens. */
 export type ExportInhalt =
-  'personen' | 'tiere' | 'schaeden' | 'lagekarte' | 'lagebesprechung' | 'pass-liste';
+  | 'personen'
+  | 'tiere'
+  | 'schaeden'
+  | 'lagekarte'
+  | 'lagebesprechung'
+  | 'pass-liste'
+  | 'helferstunden';
 
 const zweistellig = (n: number) => String(n).padStart(2, '0');
 

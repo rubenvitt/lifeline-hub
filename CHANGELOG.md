@@ -1,3 +1,54 @@
+## [1.0.0-alpha.278](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.277...v1.0.0-alpha.278) (2026-12-31)
+
+### Kräfte und Mittel
+
+- In der Akte einer Einheit lässt sich der Status aller Fahrzeuge in einem Schritt setzen („Alle setzen“, ab zwei Fahrzeugen). Jedes Fahrzeug zeigt „alt → neu“ und lässt sich an- oder abwählen. Fahrzeuge, die schon auf dem Status stehen oder außer Dienst sind, sind nicht wählbar. Danach gibt es eine Quittung mit „Zurücknehmen“ für alle. Übersprungene Fahrzeuge stehen darunter mit ihrem Stand.
+- Fünf Verbesserungen an der neuen Kräfteseite:
+  - In der Suche wandert man mit Pfeil hoch und runter durch die Treffer, Enter öffnet den gezeigten. In jeder Akte springt „Zu den Tasten“ per Tastatur ans Ende.
+  - Mit Handschuh ist das Wortlautfeld drei Zeilen hoch und wächst mit dem Text.
+  - Am Handy ist die Alarmzeile eine Zeile; ein Druck öffnet die Alarme.
+  - Am Handy klappen die Fragen auf, wo etwas passt, und zu, wo „0 passen“ steht. „Alle zeigen“ stellt den alten Zustand wieder her.
+  - „— vor Ort“ nennt jetzt den Grund: lädt, nicht geladen (mit „Noch einmal laden“), ohne Zeitachse oder Personal ohne Freigabe.
+
+### Personal
+
+- Nach dem Einsatzabschluss gibt es in den Einsatzdaten ein Paneel „Helferstunden“ mit Vorschau und CSV-Export. Es zeigt die Summe und eine Zeile je Periode. Gerechnet wird je Person aus den Perioden der Kräfte-Zeitachse, ab Alarmierung und einschließlich Pausen. Offene Perioden zählen bis zum Abschluss und sind mit „bis Abschluss“ markiert, fehlende Kennungen mit „ohne Kennung“. Die Auswertung steht erst an einem abgeschlossenen Einsatz zur Verfügung.
+
+### Lagekarte
+
+- Flächen, Zeichen und Orte werden nicht mehr still überschrieben, wenn zwei Fenster dasselbe ändern. Das betrifft Lagezonen, freie Zeichen, Planung und Skizze sowie den Ort von Unfallhilfsstelle, Schaden, Tier, Bereitstellungsraum, Betroffenen und Sammelstelle. Das Löschen einer Verortung ist ebenfalls abgedeckt. Weicht der Stand ab, fragt die Karte „Zwischenzeitlich geändert“, und die Eingabe bleibt stehen, bis man übernimmt oder verwirft.
+
+### Betroffene
+
+- Transportangaben („Transport festlegen“ in der Akte, „Ziel eintragen“ in der Anmeldung) werden nicht mehr still überschrieben. Hat jemand anderes dieselbe Angabe inzwischen geändert, erscheint „Zwischenzeitlich geändert“, und die Eingabe bleibt erhalten. Vorgemerkte und nachgetragene ältere Stände bleiben davon unberührt.
+
+### Einsatztagebuch und Meldungen
+
+- Bleibt die Antwort auf einen Schreibvorgang aus, meldet die Oberfläche nicht mehr fälschlich „nicht eingetragen“. Sie nennt nur den Grund, etwa „Keine Antwort – ob die Aktion angekommen ist, ist unklar“. Das gilt für Rückmeldung, Eintreffen, Schreibzeile, Verschieben, Zeitachse sowie Zuordnen, Umsetzen, Lösen, Material, Sprechgruppen und Übernahme. Ohne Netz und bei Ablehnung durch den Server bleibt der Text unverändert.
+- Am Handy steht die Suche im Einsatztagebuch immer sichtbar in einer Zeile mit „Filter“, hochkant wie quer. Gesetzte Filter lassen sich einzeln aufheben.
+
+### Bedienung am Handy und Tablet
+
+- **Haupttaste unten:** Die wichtigste Aktion jeder Seite liegt am Handy im unteren Rand beim Daumen. Mit Handschuh steht sie in einer Reihe mit „Eintragen“ und „Bereiche“. Ist sie dauerhaft gesperrt (kein Schreibrecht, Modul fehlt), bleibt sie samt Grund im Kopf. Der Überblick ist mit Handschuh in zwei Griffen erreichbar.
+- **Ein Kopf statt zwei:** Die Ortszeile nennt Bereich und Seite, der Seitenkopf braucht höchstens eine Zeile. Seltener Gebrauchtes liegt hinter „Weitere“.
+- **Taste „Filter“:** Die Suche bleibt sichtbar, Statusreiter, Sortierung und Ansicht liegen hinter „Filter“. Gesetztes steht als Text mit Taste zum Aufheben darunter. Die Zahl „Filter (n)“ zählt nur, was die Liste wirklich einschränkt. Das gilt für Lagemeldungen, Meldungen, Nachforderungen, Material, Schäden, Tiere, Aufträge und Befehle. In den Nachforderungen erscheint keine Stufe mehr als Filter, die niemand gewählt hat.
+- **Mehr Platz für Listen:** Kennzahlen über einer Liste stehen als eine Zeile. Köpfe und Abstände sind flacher, sodass der erste Eintrag auf jeder Listenseite in den Messungen innerhalb der ersten 300 px beginnt (Ausnahmen: Kräfte in „Personen“ und der Überblick). Beispiele bei 390 px: Meldungen 368 → 271, Betreuung 679 → 362.
+- **Gefahren:** Am Handy gibt es eine Zeile je Gefahr mit den betroffenen Schutzgütern. Ein Blatt von unten setzt die Stufe. Raster, Auszug und Druck bleiben unverändert.
+- **Betreuung:** Betreuungsstellen und Bezirke erscheinen am Handy als Karten statt als Tabelle. Gedruckt wird weiter die Tabelle.
+- **Weniger Überlauf:** Bereitstellungsräume, Meldungen, Chat und Einsatzabschnitte laufen nicht mehr über den rechten Rand. Aktionen von Zeitachseneinträgen stehen unter dem Text, kurze Aktionen daneben. Breite Druckansichten (Schäden, Tiere, Personen) rollen in sich, statt die Seite zu weiten.
+- **Handschuhbetrieb:** Auf dem schmalsten Handy (360 px) passen alle Tasten, nichts überlappt und nichts zerfällt mitten im Wort.
+- **Bessere Sichtbarkeit:** Blätter von unten bleiben auf niedrigen Schirmen im Bild. Am Tablet quer baut sich die Seite beim Tippen mit Bildschirmtastatur nicht mehr um, das Feld behält Text und Fokus. Kräfte und die geöffnete Einheit tragen eine Seitenüberschrift für Vorleseprogramme.
+
+### Gestaltung des neuen Einsatzrahmens
+
+- Der neue Rahmen verzichtet auf farbige Randbalken, Großbuchstaben und Mittelpunkt-Ketten. Dringendes sagt er mit Zeichen (▲ oder ◆), Wort und getönter Fläche. Kennzahlen lesen sich als Satz („13 unbearbeitet“), Angaben trennen mit Komma. Einzelne Zahlen stehen in Lesegröße.
+- Das betrifft Tagebuch, Meldungen, Eingänge, Kräfte, Ablösung, Verpflegung, Lage, Betroffene, Überblick, Einstellungen, Betreuung, Unfallhilfsstelle, Bereitstellungsraum, Infotelefon, Aufträge, Regie, Auswertung und Dokumente. Von Menschen geschriebener Freitext bleibt unverändert, auch mit Mittelpunkt.
+- Großbild und Druckansicht behalten ihre bisherige Darstellung.
+
+### Einsatzverwaltung
+
+- Das Einsatzmenü klappt nach einem Einsatzwechsel nicht mehr von selbst zu.
+
 ## [1.0.0-alpha.277](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.276...v1.0.0-alpha.277) (2026-12-30)
 
 ### Wichtige Änderungen

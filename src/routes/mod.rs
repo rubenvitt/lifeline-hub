@@ -69,6 +69,7 @@ pub mod health;
 pub mod helfer;
 pub mod helfer_alarm;
 pub mod helfer_geraet;
+pub mod helferstunden;
 pub mod infotelefon;
 pub mod instanz;
 pub mod ios_push;

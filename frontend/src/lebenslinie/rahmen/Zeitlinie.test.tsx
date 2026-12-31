@@ -356,7 +356,10 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({
-      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      // Auch `performance`: Die Leitung misst ihre Abstände damit (`liveVerbindung.ts`). Liefe es
+      // echt weiter, stünde der letzte Versuch nach drei gestellten Stunden noch „gerade eben“, und
+      // der nächste käme erst nach dem Mindestabstand von 5 s statt sofort mit dem Netz (LLH-2752).
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
       now: JETZT,
       shouldAdvanceTime: true,
     });

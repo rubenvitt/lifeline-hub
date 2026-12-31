@@ -173,6 +173,9 @@ export const EINSATZ_KEYS = {
   // Offene Punkte vor dem Einsatzabschluss (LLH-1814): ein Abruf beim Öffnen des Dialogs. Nicht
   // im Lagebild offline: ohne Netz schließt niemand ab.
   abschlussPruefung: 'einsatz-abschluss-pruefung',
+  // Helferstunden nach dem Abschluss (LLH-2115): Namen und Zeiten je Person, nicht live, nicht
+  // im Lagebild offline. Der Key trägt den Abschlusszeitpunkt.
+  helferstunden: 'einsatz-helferstunden',
   // Gerätekopplungen der Einsatzleitung (LFH-892).
   geraete: 'einsatz-geraete',
   // Helfer-Übersicht der Einsatzleitung (Helfer-App): Einladung und Helfer-Kopplungen, live über
@@ -657,6 +660,8 @@ export const EINSATZ_STREAM_ZIELE: Partial<
  *
  * - `einstellungen`: selten geändert, kein Live-Event. Der Einsatzkopf
  *   `einsatz` ist seit LFH-555 live, die Mitglieder sind es seit i6k6mzed (`mitglieder`).
+ * - `helferstunden` (LLH-2115): steht erst nach dem Abschluss fest und ändert sich danach nicht;
+ *   der Key trägt den Abschlusszeitpunkt, ein erneuter Abschluss lädt also neu.
  * - `mitgliedAuswahl` (LFH-1141): die eigene Aufnahme oder Entfernung invalidiert sie, eine neu
  *   angelegte Person erscheint beim nächsten Abruf.
  * - `einsatzleitungKandidaten` (LLH-2283): geladen, wenn der Notweg sich öffnet; der eigene Notweg
@@ -739,6 +744,7 @@ export const NICHT_LIVE_KEYS = [
   EINSATZ_KEYS.modulOverrides,
   EINSATZ_KEYS.modulVorgaben,
   EINSATZ_KEYS.abschlussPruefung,
+  EINSATZ_KEYS.helferstunden,
   EINSATZ_KEYS.geraete,
   // Erreichbarkeit vor dem Helfer-Alarm (LLH-2567): ein Abruf je Öffnen des Dialogs; die Live-
   // Verbindung eines Geräts meldet kein Ereignis.
@@ -896,6 +902,12 @@ export const einsatzKeys = {
   modulVorgabenAlle: () => [EINSATZ_KEYS.modulVorgaben] as const,
   /** Offene Punkte vor dem Einsatzabschluss (LLH-1814), nur die Einsatzleitung, nicht live. */
   abschlussPruefung: (einsatzId: number) => [EINSATZ_KEYS.abschlussPruefung, einsatzId] as const,
+  /**
+   * Helferstunden eines abgeschlossenen Einsatzes (LLH-2115), nicht live: nach dem Abschluss
+   * ändert sich nichts mehr. Ein neuer Abschluss nach dem Wiederöffnen ist ein neuer Key.
+   */
+  helferstunden: (einsatzId: number, abgeschlossenAt: string) =>
+    [EINSATZ_KEYS.helferstunden, einsatzId, abgeschlossenAt] as const,
   /** Kopplungen und Modulsperren je Ansicht (LFH-892), nicht live. */
   geraete: (einsatzId: number) => [EINSATZ_KEYS.geraete, einsatzId] as const,
   /** Helfer-Übersicht (Einladung und Helfer), live über `helfer`. */

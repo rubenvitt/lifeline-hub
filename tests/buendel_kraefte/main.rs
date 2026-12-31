@@ -40,6 +40,8 @@ mod helfer_pager;
 mod helfer_review_zugang;
 #[path = "../helfer_sichtung.rs"]
 mod helfer_sichtung;
+#[path = "../helferstunden.rs"]
+mod helferstunden;
 #[path = "../infotelefon_zaehler.rs"]
 mod infotelefon_zaehler;
 #[path = "../kraefte_disposition.rs"]
