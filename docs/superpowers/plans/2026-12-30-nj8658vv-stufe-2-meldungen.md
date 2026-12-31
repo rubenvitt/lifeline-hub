@@ -58,11 +58,11 @@
 - Produces: `buildGruppen(meldungen: Meldung[], jetzt: Date): Gruppe[]` mit `key: 'zuerst' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt'`; Baustein `Zeilen({ gruppen, aktiv, onWahl, unten })` mit Pfeiltasten, Eingabetaste und `aria-current`; `MeldungenSeite({ sicht })` mit `sicht: 'meldungen' | 'lage'`; offene Meldung aus `?meldung=` über `usePlatzAdresse`.
 - Die Zeile: Uhrzeit, Absender, Wortlaut (am Handy zwei Zeilen, dann gekürzt), Abweichungen. Ungelesen ist fett.
 
-- [ ] **Step 1:** Tests für `buildGruppen`: bestätigte Sofortmeldung bleibt in „Zuerst“, bis sie erledigt ist; überfällige Bestätigung in „Zuerst“; „in Bearbeitung“ ohne Bearbeiter steht in „Gelesen, ohne Bearbeiter“; dringende vor älteren, sonst älteste zuerst.
-- [ ] **Step 2:** Tests für die Weiche (alter Rahmen: alte Seite; neuer Rahmen: neue; beide Routen behalten das Bauteil) und für `Zeilen` (Pfeile, Eingabetaste, `aria-current`, 48/72 px).
-- [ ] **Step 3:** Tests rot sehen, dann bauen. Fragen: neu, ohne Bearbeiter, in Arbeit, Lage, erledigt; `?sicht=`, `?richtung=`, `?nur=` weiter lesen und als „3 von 13, aufheben“ zeigen. Suche über Absender, Text, Nummer in den geladenen Meldungen; unter „erledigt“ sagt sie, dass sie nur Geladenes trifft.
-- [ ] **Step 4:** Zustände: lädt, Fehler, leer, alles erledigt, ohne Netz, kein Recht, Meldung nicht gefunden, Einzelabruf einer erledigten.
-- [ ] **Step 5:** Browsertest: erster Eintrag ≤ 300 px, kein Seitwärtsrollen bei 360, beide Hände. Commit.
+- [x] **Step 1:** Tests für `buildGruppen`: bestätigte Sofortmeldung bleibt in „Zuerst“, bis sie erledigt ist; überfällige Bestätigung in „Zuerst“; „in Bearbeitung“ ohne Bearbeiter steht in „Gelesen, ohne Bearbeiter“; dringende vor älteren, sonst älteste zuerst.
+- [x] **Step 2:** Tests für die Weiche (alter Rahmen: alte Seite; neuer Rahmen: neue; beide Routen behalten das Bauteil) und für `Zeilen` (Pfeile, Eingabetaste, `aria-current`, 48/72 px).
+- [x] **Step 3:** Tests rot sehen, dann bauen. Fragen: neu, ohne Bearbeiter, in Arbeit, Lage, erledigt; `?sicht=`, `?richtung=`, `?nur=` weiter lesen und als „3 von 13, aufheben“ zeigen. Suche über Absender, Text, Nummer in den geladenen Meldungen; unter „erledigt“ sagt sie, dass sie nur Geladenes trifft.
+- [x] **Step 4:** Zustände: lädt, Fehler, leer, alles erledigt, ohne Netz, kein Recht, Meldung nicht gefunden, Einzelabruf einer erledigten.
+- [x] **Step 5:** Browsertest: erster Eintrag ≤ 300 px, kein Seitwärtsrollen bei 360, beide Hände. Commit.
 
 ### Task 2: Akte und nächster Schritt
 
@@ -72,47 +72,47 @@
 - Consumes: `buildGruppen`, `usePlatzAdresse`.
 - Produces: `getNaechsterSchritt(meldung, uebernahme, recht): Schritt` nach der Tabelle in `12-kommunikation.md` Abschnitt 1; `useMeldungSchritte(einsatzId)` mit `bestaetige, lies, uebernimm, erledige, oeffneWieder`.
 
-- [ ] **Step 1:** Tabellentest für `getNaechsterSchritt`: Bestätigung offen → „Empfang bestätigen“; neu → „Gelesen, nächste“ und „Erledigt“; gelesen → „Ich übernehme das“; Sofort dazu „Auftrag daraus erteilen“; bei mir → „Erledigt“; bei anderen → „Von S2 übernehmen“; erledigt → „Wieder öffnen“.
-- [ ] **Step 2:** Tests: die nächste Meldung wird vor dem Schreiben festgelegt; zweiter Druck innerhalb der Riegelzeit wirkt nicht; 409 beim Übernehmen zeigt den Text des Servers in der Akte; zweiter Aufruf scheitert → Ablehnung nennt es, Übernahme bleibt.
-- [ ] **Step 3:** Bauen. Am Handy stehen höchstens zwei Tasten im Fuß, der Rest unter „Mehr“. Empfang bestätigen und „Von S2 übernehmen“ über `Rueckfrage`. Quittung mit „Zurücknehmen“ für gelesen, übernommen, erledigt; nicht für bestätigt.
-- [ ] **Step 4:** Bestätigen-Taste in der Zeile unter „Zuerst“ (Entschieden 7), Trefffläche getrennt von der Zeile.
-- [ ] **Step 5:** Ohne Netz gesperrt mit Grund, fremde Änderung an der offenen Meldung, kein Recht. Commit.
+- [x] **Step 1:** Tabellentest für `getNaechsterSchritt`: Bestätigung offen → „Empfang bestätigen“; neu → „Gelesen, nächste“ und „Erledigt“; gelesen → „Ich übernehme das“; Sofort dazu „Auftrag daraus erteilen“; bei mir → „Erledigt“; bei anderen → „Von S2 übernehmen“; erledigt → „Wieder öffnen“.
+- [x] **Step 2:** Tests: die nächste Meldung wird vor dem Schreiben festgelegt; zweiter Druck innerhalb der Riegelzeit wirkt nicht; 409 beim Übernehmen zeigt den Text des Servers in der Akte; zweiter Aufruf scheitert → Ablehnung nennt es, Übernahme bleibt.
+- [x] **Step 3:** Bauen. Am Handy stehen höchstens zwei Tasten im Fuß, der Rest unter „Mehr“. Empfang bestätigen und „Von S2 übernehmen“ über `Rueckfrage`. Quittung mit „Zurücknehmen“ für gelesen, übernommen, erledigt; nicht für bestätigt.
+- [x] **Step 4:** Bestätigen-Taste in der Zeile unter „Zuerst“ (Entschieden 7), Trefffläche getrennt von der Zeile.
+- [x] **Step 5:** Ohne Netz gesperrt mit Grund, fremde Änderung an der offenen Meldung, kein Recht. Commit.
 
 ### Task 3: Folgen aus der Meldung
 
 **Files:** Create: `lebenslinie/meldungen/{InDieLage,Weitergeben,MeldungAngaben}.tsx`, je mit Test. Modify: `MeldungAkte.tsx`, `lebenslinie/grenze.guard.test.ts` (Dialoge aus Entschieden 6, mit Grund).
 
-- [ ] **Step 1:** Tests: „In die Lage“ klappt in der Akte auf (Text vorbelegt, Ort), Eingabe überlebt Schließen; „Weitergeben an“ setzt `empfaenger_funktion`; Berichtigen nur mit `darfMeldungKorrigieren`; Heraufstufen auf Sofort nennt vorher, dass es alarmiert.
-- [ ] **Step 2:** Bauen, dazu Erinnerung mit 15, 30, 60 Minuten, Auftrag, Patient, Verknüpfen, Lösen, Aus der Lage nehmen, unbekannte Einheit. Folgen stehen als „Daraus wurde …“ mit Link.
-- [ ] **Step 3:** Zweiter Aufruf nach „Auftrag erteilen“ behält den Riegel auf den Ausgangsstatus. Commit.
+- [x] **Step 1:** Tests: „In die Lage“ klappt in der Akte auf (Text vorbelegt, Ort), Eingabe überlebt Schließen; „Weitergeben an“ setzt `empfaenger_funktion`; Berichtigen nur mit `darfMeldungKorrigieren`; Heraufstufen auf Sofort nennt vorher, dass es alarmiert.
+- [x] **Step 2:** Bauen, dazu Erinnerung mit 15, 30, 60 Minuten, Auftrag, Patient, Verknüpfen, Lösen, Aus der Lage nehmen, unbekannte Einheit. Folgen stehen als „Daraus wurde …“ mit Link.
+- [x] **Step 3:** Zweiter Aufruf nach „Auftrag erteilen“ behält den Riegel auf den Ausgangsstatus. Commit.
 
 ### Task 4: Ungeprüfte Eingänge
 
 **Files:** Create: `lebenslinie/meldungen/VorschlagAkte.tsx` mit Test. Modify: `gruppen.ts`, `MeldungenSeite.tsx`.
 
-- [ ] **Step 1:** Tests: Gruppe „Nicht geprüft“ nennt die Quelle; Fehler beim Laden ist sichtbar; Haupttaste „Als Meldung übernehmen“, daneben „Verwerfen“; verfällt der Vorschlag unter der offenen Akte, bleibt der Text und lässt sich als neue Meldung erfassen; „Alle … verwerfen“ fragt nach; nichts davon zählt in den Zahlen.
-- [ ] **Step 2:** Bauen (`api/meldungen.ts:129-166`). Commit.
+- [x] **Step 1:** Tests: Gruppe „Nicht geprüft“ nennt die Quelle; Fehler beim Laden ist sichtbar; Haupttaste „Als Meldung übernehmen“, daneben „Verwerfen“; verfällt der Vorschlag unter der offenen Akte, bleibt der Text und lässt sich als neue Meldung erfassen; „Alle … verwerfen“ fragt nach; nichts davon zählt in den Zahlen.
+- [x] **Step 2:** Bauen (`api/meldungen.ts:129-166`). Commit.
 
 ### Task 5: Sicht „Lage“
 
 **Files:** Create: `lebenslinie/meldungen/{LageZeile,LageAkteTeil}.tsx`, `lebenslinie/meldungen/lageSicht.ts`, je mit Test. Modify: `MeldungenSeite.tsx`, `App.tsx`, `navigation.ts`.
 
-- [ ] **Step 1:** Tests: Zeile zeigt Lage-Text und Ort statt Wortlaut; `?von=`, `?bis=`, `?ort=`, `?herkunft=` bleiben gültig; Hinweis auf Nachträge außerhalb des Zeitraums bleibt; „gelesen“ setzt nicht „eingearbeitet“ und umgekehrt.
-- [ ] **Step 2:** Rechte: „Eingearbeitet“ hängt an Lagemeldungen, Text und Ort an Meldungen. Wer nur Lagemeldungen darf, sieht nur diese Sicht, die übrigen Fragen sind gesperrt mit Grund.
-- [ ] **Step 3:** Bauen. „Eingearbeitet, nächste“ und „Bis hier eingearbeitet“ (nur angezeigte Kennungen, höchstens 500, mit Rückfrage). Commit.
+- [x] **Step 1:** Tests: Zeile zeigt Lage-Text und Ort statt Wortlaut; `?von=`, `?bis=`, `?ort=`, `?herkunft=` bleiben gültig; Hinweis auf Nachträge außerhalb des Zeitraums bleibt; „gelesen“ setzt nicht „eingearbeitet“ und umgekehrt.
+- [x] **Step 2:** Rechte: „Eingearbeitet“ hängt an Lagemeldungen, Text und Ort an Meldungen. Wer nur Lagemeldungen darf, sieht nur diese Sicht, die übrigen Fragen sind gesperrt mit Grund.
+- [x] **Step 3:** Bauen. „Eingearbeitet, nächste“ und „Bis hier eingearbeitet“ (nur angezeigte Kennungen, höchstens 500, mit Rückfrage). Commit.
 
 ### Task 6: Erfassen, Nachladen, Live
 
 **Files:** Create: `lebenslinie/meldungen/{ErfassenAkte,useGehalteneZeilen}.tsx|ts` mit Test. Modify: `MeldungenSeite.tsx`, `Zeilen.tsx`.
 
-- [ ] **Step 1:** Tests: „Meldung erfassen“ und `?neu=1` öffnen das Formular im Platz; Vorgemerktes und Beantragtes steht über „Neu“ und zählt nicht; passt die neue Meldung nicht zum Filter, wird er aufgehoben.
-- [ ] **Step 2:** Neues schiebt nichts weg: außerhalb des Bilds steht „3 neue Meldungen“ am unteren Rand und führt hin. Beim Zielen hält die Liste still. „Erledigt“ lädt nach, doppelte Kennungen aussortiert, Seitenfenster aus `components/listenFenster.ts`.
-- [ ] **Step 3:** Kürzel G, L, A, E und `/` nur mit Fokus auf Liste oder Akte, nie in Feldern. Commit.
+- [x] **Step 1:** Tests: „Meldung erfassen“ und `?neu=1` öffnen das Formular im Platz; Vorgemerktes und Beantragtes steht über „Neu“ und zählt nicht; passt die neue Meldung nicht zum Filter, wird er aufgehoben.
+- [x] **Step 2:** Neues schiebt nichts weg: außerhalb des Bilds steht „3 neue Meldungen“ am unteren Rand und führt hin. Beim Zielen hält die Liste still. „Erledigt“ lädt nach, doppelte Kennungen aussortiert, Seitenfenster aus `components/listenFenster.ts`.
+- [x] **Step 3:** Kürzel G, L, A, E und `/` nur mit Fokus auf Liste oder Akte, nie in Feldern. Commit.
 
 ### Task 7: Nachweise
 
-- [ ] **Step 1:** e2e `lebenslinie-meldungen.spec.ts`: Sofortmeldung bestätigen, übernehmen, Auftrag erteilen; zwölf neue Meldungen in dreizehn Griffen lesen; Zurück, Neuladen, Link; zwei Fenster gleichzeitig. Handy, Tablet, Rechner, beide Hände, quer.
-- [ ] **Step 2:** Bestehende Browsertests des neuen Rahmens umstellen (`handy-seiten-kern`, `lebenslinie-handy-seiten`, `-zahlen`, `-filter`, `-ein-kopf`), Grenze 300 px nicht heben.
-- [ ] **Step 3:** In der App ansehen (Skill `verify`): hell und dunkel, Handy, Handschuh, quer, Tablet, Rechner. Griffe je Aufgabe zählen und gegen heute stellen.
-- [ ] **Step 4:** Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku nach Mitänderungsregel, Bilder vorher/nachher.
+- [x] **Step 1:** e2e `lebenslinie-meldungen.spec.ts`: Sofortmeldung bestätigen, übernehmen, Auftrag erteilen; zwölf neue Meldungen in dreizehn Griffen lesen; Zurück, Neuladen, Link; zwei Fenster gleichzeitig. Handy, Tablet, Rechner, beide Hände, quer.
+- [x] **Step 2:** Bestehende Browsertests des neuen Rahmens umstellen (`handy-seiten-kern`, `lebenslinie-handy-seiten`, `-zahlen`, `-filter`, `-ein-kopf`), Grenze 300 px nicht heben.
+- [x] **Step 3:** In der App ansehen (Skill `verify`): hell und dunkel, Handy, Handschuh, quer, Tablet, Rechner. Griffe je Aufgabe zählen und gegen heute stellen.
+- [x] **Step 4:** Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku nach Mitänderungsregel, Bilder vorher/nachher.
 - [ ] **Step 5:** `./scripts/check-all.sh --geaendert --ohne-e2e`, ein Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
