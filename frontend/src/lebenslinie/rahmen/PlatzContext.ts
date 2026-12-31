@@ -139,9 +139,10 @@ export function useHinweisOrt(isDa: boolean): HTMLElement | null {
  * ersten Zeichnen wahr, zusammen mit der Seite, die dafür Platz macht; vorher ginge der Fokus in
  * eine noch verborgene Fläche.
  */
-export function useBelegung(onSchliessen: () => void): Stand {
+export function useBelegung(onSchliessen: () => void) {
   const speicher = useSpeicher();
   const raeume = useEffectEvent(onSchliessen);
   useLayoutEffect(() => speicher.belege(() => raeume()), [speicher]);
-  return useSyncExternalStore(speicher.subscribe, speicher.getStand);
+  const stand = useSyncExternalStore(speicher.subscribe, speicher.getStand);
+  return { ...stand, subscribe: speicher.subscribe };
 }

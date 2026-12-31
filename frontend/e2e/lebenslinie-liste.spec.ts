@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
-import { bereiteMessungVor, ladeInUmstaenden } from './lebenslinie-kern';
+import { bereiteMessungVor, ladeInUmstaenden, stelleAlarme } from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -72,6 +72,7 @@ const pfad = (ziel: string) => `/einsaetze/${einsatzId}/${ziel}`;
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
+const ersteSache = (page: Page) => page.locator('.ll-zeilen-liste > li').first();
 const kasten = async (ziel: Locator) => {
   const { x, y, width, height } = (await ziel.boundingBox())!;
   return { links: x, oben: y, rechts: x + width, unten: y + height };
@@ -171,3 +172,44 @@ test.describe('verschwindet oben im Rahmen eine Zeile, bleibt stehen, was unter 
     });
   });
 });
+
+for (const [ziel, modul] of [
+  ['auftraege', 'AuftraegeSeite'],
+  ['meldungen', 'MeldungenSeite'],
+])
+  test(`Alarme bleiben, wie sie sind, wenn die Seite dahinter fertig lädt: ${ziel}`, async ({
+    page,
+  }) => {
+    await stelleAlarme(page, einsatzId, () => [1, 2, 3]);
+    let gibFrei = () => {};
+    const promise = new Promise<void>((resolve) => (gibFrei = resolve));
+    await page.route(new RegExp(`/${modul}\\b`), async (route) => {
+      await promise;
+      await route.continue();
+    });
+    await ladeInUmstaenden(page, pfad(ziel), { hand: 'handschuh', licht: 'tag', breite: 820 });
+    // Niedrig, damit die Alarme rollen.
+    await page.setViewportSize({ width: 820, height: 720 });
+    await page
+      .locator('[data-lfh="ll-rahmen-kopf"]')
+      .getByRole('button', { name: /^Alarme/ })
+      .click();
+    const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+    const inhalt = platz.locator('.ll-akte-inhalt');
+    const taste = platz.getByRole('listitem').nth(2).getByRole('button', { name: 'Gesehen' });
+    await taste.scrollIntoViewIfNeeded();
+    await taste.focus();
+    const rolle = await inhalt.evaluate((e) => e.scrollTop);
+    expect(rolle, 'gerollt').toBeGreaterThan(100);
+    const vorher = await kasten(taste);
+    const knoten = await taste.elementHandle();
+    await expect(page.locator('.ll-listenseite[aria-busy="true"]')).toHaveCount(1);
+    gibFrei();
+    await expect(page.locator('.ll-listenseite[aria-busy="true"]')).toHaveCount(0);
+    await expect(ersteSache(page)).toBeAttached();
+    await expect(taste).toBeFocused();
+    expect(await knoten!.evaluate((e) => e.isConnected), 'nicht neu gebaut').toBe(true);
+    expect(await inhalt.evaluate((e) => e.scrollTop)).toBe(rolle);
+    expect(await kasten(taste)).toEqual(vorher);
+    await bild(page, `alarme-geladen-820-${ziel}`);
+  });
