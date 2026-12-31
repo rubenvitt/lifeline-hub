@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
 import { expectGanzImBild, measureFestes } from './lebenslinie-kern';
@@ -45,6 +45,9 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • … mit, aber ohne `pointer-events` → derselbe (die Zeitlinie nimmt keinen Druck an)
 //  • „Dazu“ ohne `max-height` → „niedriger Rechner: „Dazu“ mit Textbausteinen“ (unter dem Kopf)
 //  • `order: 1` an der Liste der Textbausteine → „nur mit der Tastatur“ (Tab springt zurück)
+//  • `useUnterwegs` in `EtbEntwurfsTabs.tsx` immer leer → „mit Datei unterwegs, währenddessen ins ETB“
+//  • `uploadAnhaenge` ohne `onHochgeladen` → „neu geladen, bevor die Antwort da war“
+//  • `isDateiwahlOffen` immer falsch → „am Handy die Dateiwahl offen“
 //  • die Dateien gehen hoch, der Eintrag aber ohne ihre Nummern → „Meldeweg, Datei und Veranlassung“
 
 interface Fall {
@@ -518,16 +521,133 @@ test('abgelehnt, während das ETB offen ist: Danach steht es an der Taste', asyn
   await isGefragt;
   const module = page.locator('.ll-ort');
   await module.getByRole('link', { name: 'ETB', exact: true }).click();
-  // Dort steht derselbe Entwurf in der Erfassung des Tagebuchs.
-  await expect(page.locator('.etb-erfassung-sticky textarea').first()).toHaveValue('Zu spät');
+  // Solange er unterwegs ist, steht er dort nicht: Von da ginge er ein zweites Mal hinaus.
+  const inhalt = page.locator('.etb-erfassung-sticky textarea').first();
+  await expect(inhalt).toHaveValue('');
   release();
   await expect(quittung(page)).toHaveText('Nicht eingetragen: Der Einsatz ist abgeschlossen');
+  await expect(page.getByRole('tab', { name: 'Zu spät' })).toBeVisible();
   await module.getByRole('link', { name: 'Einsatzdaten', exact: true }).click();
   await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
   await oeffner(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
   await expect(text(page)).toHaveValue('Zu spät');
 });
+
+/** Schreibt einen Eintrag mit einer Datei, ohne ihn zu senden. */
+async function writeMitDatei(page: Page, inhalt: string) {
+  await von(page).fill('EA Nord');
+  await text(page).fill(inhalt);
+  await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+  const auswahl = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Datei wählen' }).click();
+  await (await auswahl).setFiles([jpg('Pegel.jpg')]);
+  await expect(page.getByRole('list', { name: 'Dateien' })).toContainText('Pegel.jpg');
+}
+/**
+ * Bis zum Neuladen: Der Server nimmt den Eintrag an, die Seite erfährt es nicht. In der Seite statt mit
+ * `route.fetch()`, dessen Anfrage der Server als fremd abweist (`src/AGENTS.md`, Herkunftsprüfung).
+ */
+const dropAntwort = (page: Page) =>
+  page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (ziel, init) => {
+      const antwort = await send(ziel, init);
+      const isEintrag = init?.method === 'POST' && /\/incidents\/\d+\/etb$/.test(antwort.url);
+      return isEintrag ? new Promise(() => {}) : antwort;
+    };
+  });
+/** Hält Anfragen an `pfad` am Einsatz fest: `vor` läuft, bevor der Browser eine Antwort bekommt. */
+const holdAnfrage = (page: Page, pfad: string, vor: (route: Route) => Promise<void>) =>
+  page.route(`**/api/incidents/${einsatzId}/${pfad}`, (route) =>
+    route.request().method() === 'POST' ? vor(route) : route.fallback(),
+  );
+
+test('mit Datei unterwegs, währenddessen ins ETB: Er steht einmal im Tagebuch, mit seiner Datei', async ({
+  page,
+}) => {
+  const inhalt = 'Pegel unterwegs zum Tagebuch';
+  await open(page, 'einsatzdaten', RECHNER);
+  await writeMitDatei(page, inhalt);
+  let release = () => {};
+  const warten = new Promise<void>((r) => (release = r));
+  await holdAnfrage(page, 'etb/attachments', async (route) => {
+    await warten;
+    await route.continue();
+  });
+  const upload = page.waitForRequest((r) => r.url().endsWith('/etb/attachments'));
+  await senden(page).click();
+  await upload;
+  await page.locator('.ll-ort').getByRole('link', { name: 'ETB', exact: true }).click();
+  const feld = page.locator('.etb-erfassung-sticky textarea').first();
+  await expect(feld).toHaveValue('');
+  await expect(page.getByRole('tab', { name: inhalt })).toHaveCount(0);
+  release();
+  await expect.poll(() => readEintraege(page, inhalt)).toBe(1);
+  await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+  expect(await readDateinamen(page, inhalt)).toEqual(['Pegel.jpg']);
+  await page.reload();
+  await expect(feld).toHaveValue('');
+  expect(await readEintraege(page, inhalt)).toBe(1);
+});
+
+test('eingetragen, aber neu geladen, bevor die Antwort da war: noch einmal gesendet bleibt es einer', async ({
+  page,
+}) => {
+  const inhalt = 'Pegel vor dem Neuladen';
+  await open(page, 'einsatzdaten', RECHNER);
+  await writeMitDatei(page, inhalt);
+  await dropAntwort(page);
+  await senden(page).click();
+  await expect.poll(() => readEintraege(page, inhalt)).toBe(1);
+  await page.reload();
+  await expect(text(page)).toHaveValue(inhalt);
+  await expect(page.getByRole('list', { name: 'Dateien' })).toContainText('Pegel.jpg');
+  await expect(page.getByText(/fehlt/)).toHaveCount(0);
+  await senden(page).click();
+  await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+  await expect(text(page)).toHaveValue('');
+  expect(await readEintraege(page, inhalt)).toBe(1);
+  expect(await readDateinamen(page, inhalt)).toEqual(['Pegel.jpg']);
+});
+
+for (const antwort of ['angenommen', 'abgelehnt'] as const)
+  test(`am Handy die Dateiwahl offen, während der vorige ${antwort} wird: Die Datei bleibt bei ihrem Eintrag`, async ({
+    page,
+  }) => {
+    const [erster, zweiter] = [`Damm Nord ${antwort}`, `Damm Süd ${antwort}`];
+    await open(page, 'einsatzdaten', HANDY);
+    await openFelder(page, HANDY);
+    await von(page).fill('EA Nord');
+    await text(page).fill(erster);
+    let release = () => {};
+    const warten = new Promise<void>((r) => (release = r));
+    await holdAnfrage(page, 'etb', async (route) => {
+      await warten;
+      if (antwort === 'angenommen') await route.continue();
+      else await route.fulfill({ status: 422, json: { error: 'Meldeweg unbekannt' } });
+    });
+    await senden(page).click();
+    await expect(text(page)).toHaveValue('');
+    await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+    const auswahl = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Datei wählen' }).click();
+    const wahl = await auswahl;
+    release();
+    await (antwort === 'angenommen'
+      ? expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/)
+      : expect(page.getByText(/^Vorheriger Eintrag nicht eingetragen/)).toBeVisible());
+    await expect(text(page)).toBeVisible();
+    await wahl.setFiles([jpg('Süd.jpg')]);
+    await expect(text(page)).toHaveValue('');
+    await expect(page.getByRole('list', { name: 'Dateien' })).toContainText('Süd.jpg');
+    await page.unroute(`**/api/incidents/${einsatzId}/etb`);
+    await von(page).fill('EA Süd');
+    await text(page).fill(zweiter);
+    await senden(page).click();
+    await expect.poll(() => readDateinamen(page, zweiter)).toEqual(['Süd.jpg']);
+    expect(await readDateinamen(page, erster)).toEqual(antwort === 'angenommen' ? [] : undefined);
+  });
 
 test('ohne Netz vorgemerkt, nach der Rückkehr einmal im ETB', async ({ page, context }) => {
   const inhalt = 'Damm hält ohne Netz';
