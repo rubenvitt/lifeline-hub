@@ -240,6 +240,11 @@
   display: none;
 }
 
+/* Zwei Tasten verschiedener Sache stoßen nicht aneinander. */
+.ll-ort-hinweis:not(:empty) + .ll-ort-tasten {
+  margin-inline-start: var(--ll-a);
+}
+
 .ll-ort[data-klebt] > .ll-ort-tasten {
   flex-wrap: nowrap;
   min-width: 0;
