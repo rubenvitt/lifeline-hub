@@ -37,6 +37,10 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • `SchreibDazu.css` ohne den Teil für das flache Fenster → „„Dazu“ geht auf: Handy quer“ (eine Zeile Text)
 //  • der Halt mit Dateien ohne Netz fehlt (`useSchreibzeile.ts`) → „mit Dateien, ohne Netz hält es an“
 //  • der Halt bei offener Lücke fehlt → „ein Textbaustein geht nicht mit offener Lücke hinaus“
+//  • der Halt bei fehlender Datei fehlt → „nach dem Neuladen fehlt die Datei“
+//  • die Liste „beiseite“ fehlt im flachen Fenster in `SchreibDazu.css` → „mehrere beiseite“ (liegt auf dem Text)
+//  • `.ll-quittung` am Handy mit ganzem Abstand → „Handy“ (drei Zeilen neben „Berichtigen“)
+//  • „Neuer Eintrag“ schließt den Entwurf, statt ihn beiseitezulegen → „von der Quittung aus berichtigt“
 
 interface Fall {
   name: string;
@@ -406,6 +410,11 @@ for (const fall of FAELLE)
     expect(await readLage(page)).toEqual(vorher);
     // Sie liegt über Feldern oder Linie. Wo beides fehlt, kommt genau eine Reihe dazu.
     const isEigen = !fall.linie && fall.form !== 'zeile';
+    // Mit zweistelliger Nummer: Mit einer Ziffer bräche der Text am Handy anders um.
+    await quittung(page).evaluate((ziel) => {
+      const text = ziel.querySelector('.ll-quittung-text') ?? ziel;
+      text.textContent = text.textContent!.replace(/^Nr\. \d+/, 'Nr. 48');
+    });
     expect
       .soft(await measureFestes(page), 'Festes mit Quittung')
       .toBe(ruhig + (isEigen ? ZIEL[fall.dichte] : 0));
@@ -833,6 +842,188 @@ for (const fall of [
     ]);
     await open(page, 'etb', fall);
     await expect(page.getByText(inhalt)).toBeVisible();
+  });
+
+/** Drückt eine Rückfrage durch: Ihre ausführende Taste nimmt 400 ms lang nichts an. */
+const confirm = async (page: Page, name: string) => {
+  const ja = page.locator('.ll-rueckfrage-frage').getByRole('button', { name, exact: true });
+  // Handy quer mit Handschuh: Neben „Behalten“ passt sie nicht ganz ins Bild, das Blatt rollt.
+  await ja.scrollIntoViewIfNeeded();
+  await expectGanzImBild(ja);
+  await expect(async () => {
+    if (await ja.isVisible()) await ja.click();
+    await expect(ja).toHaveCount(0, { timeout: 200 });
+  }).toPass({ intervals: [150] });
+};
+
+for (const fall of [
+  RECHNER,
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+  { ...HANDY, name: 'Handy quer', width: 844, height: 390 },
+  { ...HANDY, name: 'Handy quer, Handschuh', width: 844, height: 390, dichte: 'handschuh' },
+] satisfies Fall[])
+  test(`von der Quittung aus berichtigt, der begonnene Eintrag wartet: ${fall.name}`, async ({
+    page,
+  }) => {
+    const wert = `${fall.width}x${fall.height}${fall.dichte}`;
+    const taste = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+    const checkZiel = async (ziel: Locator) => {
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+      await expectGanzImBild(ziel);
+    };
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await text(page).fill(`Pegel falsch ${wert}`);
+    await senden(page).click();
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+    const nr = (await quittung(page).textContent())!.match(/Nr\. (\d+)/)![1];
+    await checkZiel(taste('Berichtigen'));
+    await taste('Berichtigen').click();
+
+    await expect(page.getByText(`Berichtigt Nr. ${nr}`).first()).toBeVisible();
+    await expect(text(page)).toHaveValue(`Pegel falsch ${wert}`);
+    await expect(text(page)).toBeFocused();
+    await expect(von(page)).toHaveValue('EA Nord');
+    await expect(page.getByText('Noch nichts geändert').first()).toBeVisible();
+    expect.soft(await countZeilen(page), 'Zeilen Text').toBeGreaterThanOrEqual(0.99);
+    await text(page).fill(`Pegel richtig ${wert}`);
+    await checkZiel(taste('Abbrechen'));
+
+    // Ein eigener Eintrag dazwischen: Beide bleiben, auch über das Neuladen.
+    if (!(await taste('Neuer Eintrag').isVisible())) await taste('Dazu').click();
+    // Unter „Dazu“ rollt das Blatt; dort ist er zu erreichen.
+    await taste('Neuer Eintrag').click({ trial: true });
+    await checkZiel(taste('Neuer Eintrag'));
+    await taste('Neuer Eintrag').click();
+    await expect(text(page)).toHaveValue('');
+    await von(page).fill('EA Süd');
+    await text(page).fill(`Damm hält ${wert}`);
+    await page.reload();
+    if (fall.form !== 'zeile') await oeffner(page).click();
+    await expect(text(page)).toHaveValue(`Damm hält ${wert}`);
+    await checkZiel(taste('1 beiseite'));
+    await taste('1 beiseite').click();
+    await expect(text(page)).toHaveValue(`Pegel richtig ${wert}`);
+    await expectGanzImBild(senden(page));
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+      'rollt quer',
+    ).toBeLessThanOrEqual(0);
+    const anfrage = page.waitForRequest(
+      (r) => r.method() === 'POST' && /\/incidents\/\d+\/etb$/.test(r.url()),
+    );
+    await senden(page).click();
+    expect((await anfrage).postDataJSON()).toMatchObject({ typ: 'berichtigung', von: 'EA Nord' });
+    await expect(quittung(page)).toHaveText(new RegExp(`^Nr\\. \\d+ berichtigt Nr\\. ${nr}`));
+
+    // Der unterbrochene steht wieder da. Verwerfen fragt nach.
+    await expect(text(page)).toHaveValue(`Damm hält ${wert}`);
+    if (!(await taste('Verwerfen').isVisible())) await taste('Dazu').click();
+    await taste('Verwerfen').click();
+    await expect(text(page)).toHaveValue(`Damm hält ${wert}`);
+    await confirm(page, 'Verwerfen');
+    await expect(text(page)).toHaveValue('');
+    expect(await readEintraege(page, `Damm hält ${wert}`)).toBe(0);
+  });
+
+for (const fall of [
+  RECHNER,
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+  { ...HANDY, name: 'Handy quer', width: 844, height: 390 },
+] satisfies Fall[])
+  test(`mehrere beiseite stehen zur Wahl, frei vom Text; Verwerfen fragt nach: ${fall.name}`, async ({
+    page,
+  }) => {
+    const taste = (name: string) => page.getByRole('button', { name, exact: true });
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    for (const inhalt of [
+      'Straße nach Weiler gesperrt, Umleitung über Berg',
+      'Keller Hauptstraße 4 voll',
+      'Pumpe 2 läuft',
+    ]) {
+      await text(page).fill(inhalt);
+      if (!(await taste('Neuer Eintrag').isVisible())) await taste('Dazu').click();
+      await taste('Neuer Eintrag').click();
+      await expect(text(page)).toHaveValue('');
+    }
+    if (await page.getByRole('combobox', { name: 'Meldeweg' }).isVisible())
+      await taste('Dazu').click();
+    await taste('3 beiseite').click();
+    const liste = page.getByRole('list', { name: 'Beiseite' });
+    const zeilen = liste.getByRole('listitem');
+    await expect(zeilen).toHaveText([
+      /^\d{4}Pumpe 2 läuft/,
+      /^\d{4}Keller Hauptstraße/,
+      /^\d{4}Straße nach Weiler/,
+    ]);
+    expect((await box(liste)).y).toBeGreaterThanOrEqual(
+      fall.form === 'zeile' ? 0 : (await box(text(page))).unten - SUBPIXEL,
+    );
+    for (const ziel of await liste.getByRole('button').all()) {
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+      await ziel.click({ trial: true });
+      expect.soft((await box(ziel)).rechts, 'rechts im Bild').toBeLessThanOrEqual(fall.width);
+    }
+    await zeilen.first().getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(page.getByRole('alert')).toContainText('„Pumpe 2 läuft“ verwerfen?');
+    await confirm(page, 'Verwerfen');
+    await expect(zeilen).toHaveCount(2);
+    await zeilen
+      .last()
+      .getByRole('button', { name: /Straße nach Weiler/ })
+      .click();
+    await expect(text(page)).toHaveValue(/^Straße nach Weiler/);
+    await expect(taste('1 beiseite')).toBeVisible();
+  });
+
+for (const fall of [
+  RECHNER,
+  HANDY,
+  { ...HANDY, name: 'Handy, Handschuh', width: 360, height: 800, dichte: 'handschuh' },
+  { ...HANDY, name: 'Handy quer', width: 844, height: 390 },
+] satisfies Fall[])
+  test(`nach dem Neuladen fehlt die Datei, sichtbar, und ohne sie geht nichts still hinaus: ${fall.name}`, async ({
+    page,
+  }) => {
+    const inhalt = `Pegel mit Bild ${fall.width}x${fall.height}${fall.dichte}`;
+    await open(page, 'einsatzdaten', fall);
+    await openFelder(page, fall);
+    await von(page).fill('EA Nord');
+    await text(page).fill(inhalt);
+    await page.getByRole('button', { name: 'Dazu', exact: true }).click();
+    const wahl = page.getByRole('button', { name: 'Datei wählen' });
+    const choose = async () => {
+      const auswahl = page.waitForEvent('filechooser');
+      await wahl.click();
+      await (await auswahl).setFiles([jpg('Pegel.jpg')]);
+      await expect(page.getByRole('list', { name: 'Dateien' })).toContainText('Pegel.jpg');
+    };
+    await choose();
+    await page.reload();
+    if (fall.form !== 'zeile') await oeffner(page).click();
+    const fehlt = page.getByText('Nach dem Neuladen fehlt: Pegel.jpg');
+    await expect(fehlt).toBeVisible();
+    await senden(page).click();
+    await expect(page.getByRole('alert')).toHaveText('Nicht eingetragen: Pegel.jpg fehlt');
+    await expect(wahl).toBeFocused();
+    await expectGanzImBild(fehlt);
+    const weg = page.getByRole('button', { name: 'Weglassen' });
+    for (const ziel of [wahl, weg]) {
+      expect.soft((await box(ziel)).height, 'Ziel').toBeGreaterThanOrEqual(ZIEL[fall.dichte] - 0.5);
+      await ziel.click({ trial: true });
+    }
+    expect(await readEintraege(page, inhalt)).toBe(0);
+    await choose();
+    await expect(fehlt).toHaveCount(0);
+    await pressErneut(page);
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+    expect(await readDateinamen(page, inhalt)).toEqual(['Pegel.jpg']);
   });
 
 for (const fall of [HANDY, RECHNER])

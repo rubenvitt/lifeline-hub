@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { istLeer, zuWerte, type EtbEntwurf } from './entwurfModell';
+import { isBegonnen, type EtbEntwurf } from './entwurfModell';
 import { neueClientId } from '../../offline/clientId';
 import { aktuelleSpeicherKennung, vorDemKonto, wirksameKennung } from '../../auth/identitaet';
 import {
@@ -185,7 +185,8 @@ async function leereAufraeumen(
     const zuletzt = Date.parse(e.geaendert_at ?? e.erstellt_at);
     // Ein offener Vorlauf heißt: ein anderer Tab schreibt gerade an diesem Entwurf. Er gewinnt,
     // `vormerken(id, null)` überschriebe sonst seinen Auftrag (LFH-521).
-    if (istLeer(zuWerte(e)) && zuletzt < grenze && !vorlaufLesen(e.id)) {
+    const isLeer = !isBegonnen(e) && !e.datei_namen?.length;
+    if (isLeer && zuletzt < grenze && !vorlaufLesen(e.id)) {
       gemerkt.push({ id: e.id, stand: vormerken(e.id, null) });
       await cursor.delete();
     } else {
@@ -372,6 +373,9 @@ export async function entwuerfeLeerenFuerTests(): Promise<void> {
   const d = await db();
   await d.clear('entwuerfe');
 }
+
+/** Ein Entwurf hat eine neue id (`detail`: die alte und der Entwurf), für jede offene Erfassung. */
+export const ENTWURF_ERSETZT_EREIGNIS = 'lfh:etb-entwurf-ersetzt';
 
 /** Ein von außen angelegter Entwurf (`detail`: der Entwurf), für die offene Erfassung. */
 export const ENTWURF_ANGELEGT_EREIGNIS = 'lfh:etb-entwurf-angelegt';

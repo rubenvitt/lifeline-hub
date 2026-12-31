@@ -287,6 +287,10 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Entwurf, nie eine gemeinsame Tabelle — Tabs überschrieben sich; Quittung per `stand`);
   `entwuerfeLaden` trägt nach, jüngere Plattenfassung gewinnt.
   Nachweis `e2e/etb-entwurf-tabs.spec.ts`: ausstehend beim Reload und gespeichert getrennt.
+- **Drei Felder am Entwurf kennt nur die Schreibzeile** (`lebenslinie/AGENTS.md`): `berichtigt`,
+  `beiseite` und `datei_namen`; ältere Entwürfe ohne sie gelten als `null` und keine. Die Reiter hier
+  erhalten sie beim Speichern. Eine Berichtigung zeigen sie nicht (`mitBerichtigungen` in
+  `useEtbEntwuerfe`): Sie ginge sonst als gewöhnlicher Eintrag hinaus.
 - **Nach dem Absenden geht es gleich im nächsten Entwurf weiter** (LLH-2685, wie die
   Schreibzeile, `lebenslinie/AGENTS.md`): `EtbEntwurfsTabs` öffnet beim Übergeben an den Server
   einen anderen offenen oder einen neuen Entwurf (Übernahme und Typ schon jetzt), der gesendete
@@ -304,7 +308,8 @@ einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsen
   Kennung nie (`offline/AGENTS.md`, „Instanzbindung“). Regel und Weg hinaus: `offline/AGENTS.md`,
   „Gerätedaten“; Nachweis `auth/geraetRaeumung.integration.test.tsx`,
   `e2e/geraet-raeumung.spec.ts`.
-- **Leere Entwürfe räumt `entwuerfeLaden`** (LFH-941, D8): eigene Entwürfe ohne Inhalt, die
+- **Leere Entwürfe räumt `entwuerfeLaden`** (LFH-941, D8): eigene Entwürfe ohne Inhalt, keine
+  Berichtigung und ohne gemerkte Datei, die
   länger als 24 h unverändert sind, über alle Einsätze, mit Vorlauf-Disziplin; danach jeder
   eigene Aktiv-Merker eines Einsatzes ohne Entwurf. Entwürfe mit Inhalt bleiben unabhängig vom
   Alter (Entscheidung Ruben, 06.10.2026: keine Frist für ungesendeten Text). Herleitung:

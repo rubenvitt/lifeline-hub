@@ -43,6 +43,10 @@ interface SchreibDazuProps {
   /** `id` der Vorschläge für Von, An und die eigene Stelle. */
   vorschlaege: string;
   istBeruehrung: boolean;
+  /** Eine Berichtigung nimmt keine Textbausteine: Sie ändert einen Wortlaut, der schon dasteht. */
+  isBerichtigung: boolean;
+  /** Seltenes am Entwurf selbst, nur offen: „Verwerfen“. */
+  zusatz: ReactNode;
   /** Im Blatt die Taste „Dazu“ unter den Feldern: Es wächst nach oben, sie bleibt unter dem Finger. */
   taste?: ReactNode;
 }
@@ -61,6 +65,8 @@ export function SchreibDazu({
   feld,
   vorschlaege,
   istBeruehrung,
+  isBerichtigung,
+  zusatz,
   taste,
 }: SchreibDazuProps) {
   const { meldeweg, veranlassung, eingang, gesetzt } = zeile.dazu;
@@ -122,7 +128,7 @@ export function SchreibDazu({
           )}
           {(steht('dateien') || isOffen) && (
             <div className="ll-schreibdazu-tasten">
-              {isOffen && (
+              {isOffen && !isBerichtigung && (
                 <SchreibBausteine
                   bausteine={zeile.bausteine}
                   isFehler={zeile.isBausteinFehler}
@@ -147,6 +153,7 @@ export function SchreibDazu({
               onUebernommen={() => zeile.focus('text')}
             />
           )}
+          {isOffen && zusatz && <div className="ll-schreibdazu-tasten">{zusatz}</div>}
         </div>
       )}
       {taste}

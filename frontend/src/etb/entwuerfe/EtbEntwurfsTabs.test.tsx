@@ -8,7 +8,13 @@ import type { NeuerEintrag } from '../../api/etb';
 import type { EtbBaustein } from '../../api/types';
 import { meHandler, server } from '../../test/server';
 import { renderMitProviders } from '../../test/utils';
-import { entwuerfeLaden, entwuerfeLeerenFuerTests, entwurfEntfernen } from './entwurfStore';
+import {
+  aktivSchluessel,
+  entwuerfeLaden,
+  entwuerfeLeerenFuerTests,
+  entwurfEntfernen,
+  entwurfSpeichern,
+} from './entwurfStore';
 import EtbEntwurfsTabs, { entfernenStil } from './EtbEntwurfsTabs';
 import { benutzerFixture, einsatzFixture } from '../../test/fixtures';
 import { rufnameZugriff } from '../../test/standardRufname';
@@ -95,6 +101,38 @@ async function weitererEntwurf() {
 }
 
 describe('EtbEntwurfsTabs', () => {
+  it('eine Berichtigung aus der Schreibzeile steht hier nicht und geht von hier nie hinaus', async () => {
+    const jetzt = new Date().toISOString();
+    await entwurfSpeichern({
+      id: 'berichtigung',
+      benutzer_id: ich.id,
+      einsatz_id: 7,
+      inhalt: 'Pegel 3,40 m',
+      typ: 'berichtigung',
+      von: 'EA Nord',
+      berichtigt: { id: 910, laufende_nummer: 184, original: { inhalt: 'Pegel 3,20 m' } },
+      erstellt_at: jetzt,
+      geaendert_at: jetzt,
+    });
+    // Zuletzt stand sie in der Schreibzeile.
+    localStorage.setItem(aktivSchluessel(ich.id, 7), 'berichtigung');
+    const p = props();
+    renderMitProviders(<EtbEntwurfsTabs {...p} />);
+    expect(await screen.findByPlaceholderText(/Inhalt/)).toHaveValue('');
+    expect(screen.queryByText(/Pegel/)).toBeNull();
+    await setzeVon();
+    await waitFor(() => expect(screen.getByPlaceholderText(/Inhalt/)).toHaveFocus());
+    await userEvent.paste('Pumpe läuft');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
+    expect(p.erfassen).toHaveBeenCalledWith(
+      expect.objectContaining({ typ: 'meldung', inhalt: 'Pumpe läuft' }),
+    );
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(ich.id, 7)).map((e) => e.id)).toEqual(['berichtigung']),
+    );
+  });
+
   it('LFH-894: der Standard-Rufname überlebt Absenden und Remount, ohne im Entwurf zu stehen', async () => {
     const p = props({
       einsatz: { ...einsatz, meine_fuehrungsstelle: 'Florian Leitung' },

@@ -55,6 +55,17 @@
     display: block;
     overflow: visible;
   }
+
+  /* Neben „Berichtigen“ passt „eingetragen, 1405“ bei 390 px so gerade in eine Zeile. Bräche es dort,
+     hätte der Text drei Zeilen, und die Reihe wüchse bei jedem Eintrag. */
+  .ll-quittung {
+    column-gap: calc(var(--ll-a) / 2);
+  }
+
+  .ll-quittung .ll-taste {
+    padding-inline: calc(var(--ll-b) * 0.4);
+  }
+
   /* „Wird gespeichert“ steht in zwei Zeilen auf „Zurücknehmen“ und zählt nicht zu dessen Maß: Breiter
      nähme die Taste dem Text die Wörter, höher rückte die Reihe. */
   .ll-quittung .ll-taste-laeufttext {

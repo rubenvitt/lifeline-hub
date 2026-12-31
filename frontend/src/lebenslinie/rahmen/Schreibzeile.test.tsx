@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EinsatzAnzeige } from '../../api/types';
+import type { EinsatzAnzeige, EtbEintragAnzeige } from '../../api/types';
 import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import {
@@ -12,7 +12,7 @@ import {
   entwuerfeLeerenFuerTests,
   entwurfSpeichern,
 } from '../../etb/entwuerfe/entwurfStore';
-import { queueLaden } from '../../offline/queue';
+import { queueLaden, queueLeerenFuerTests } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
 import { KONTEXT_FUNKRUFNAME, ladeZuletzt, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { FakeEventSource } from '../../test/eventSource';
@@ -25,6 +25,7 @@ import { setzeViewportBreite, setzeViewportHoehe, setzeZeigerGrob } from '../../
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { Akte, Angabe, Seite, Taste } from '../bausteine';
 import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
+import { useEintragen } from './eintragenKontext';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -44,6 +45,7 @@ let antworte: (nr: number) => Response | Promise<Response> | undefined;
 beforeEach(async () => {
   localStorage.clear();
   await entwuerfeLeerenFuerTests();
+  await queueLeerenFuerTests();
   FakeEventSource.zuruecksetzen();
   vi.stubGlobal('EventSource', FakeEventSource);
   setzeViewportBreite(1440);
@@ -78,12 +80,36 @@ beforeEach(async () => {
 });
 afterEach(() => setzeOnline(true));
 
+const EINTRAG = {
+  id: 910,
+  lfd_nr: 184,
+  typ: 'meldung',
+  inhalt: 'Pegel 3,20 m',
+  von: 'EA Nord',
+  an: 'ELW 2',
+  meldeweg: 'funk',
+  erfasser_id: 1,
+} as EtbEintragAnzeige;
+
+/** Was die Seite des Tagebuchs über `useEintragen` tut. */
+function SeitenTasten() {
+  const eintragen = useEintragen();
+  if (!eintragen) return <p>Hier trägt niemand ein</p>;
+  return (
+    <>
+      <button onClick={() => eintragen.open()}>Seite: Eintragen</button>
+      <button onClick={() => eintragen.open({ berichtigt: EINTRAG })}>Seite: Berichtigen</button>
+    </>
+  );
+}
+
 const NAV = ['einsatzdaten', 'material', 'personen', 'chat', 'infotelefon', 'etb', 'einstellungen'];
 
 function AlteSeite() {
   return (
     <>
       <input aria-label="Feld der Seite" />
+      <SeitenTasten />
       {NAV.map((modul) => (
         <Link key={modul} to={`/einsaetze/7/${modul}`}>
           Nach {modul}
@@ -379,8 +405,7 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
     expect(await text()).toHaveValue('Damm hält');
     expect(screen.getByRole('alert')).toHaveTextContent('Nicht eingetragen: Einsatz abgeschlossen');
-    expect(screen.getByText('Begonnener Eintrag wartet')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
+    await userEvent.click(screen.getByRole('button', { name: '1 beiseite' }));
     expect(await text()).toHaveValue('Pumpe');
     await userEvent.click(screen.getByRole('button', { name: 'Zeigen' }));
     expect(await text()).toHaveValue('Damm hält');
@@ -593,7 +618,7 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.clear(zeit);
     await userEvent.type(zeit, '-14');
     expect(screen.getByText('Nachtrag, vor 14 min')).toBeInTheDocument();
-    expect(taste()).toHaveTextContent(/^Eintragen als \d{4,6}/);
+    expect(taste()).toHaveTextContent(/^Eintragen als (gestern )?\d{4,6}/);
     await userEvent.type(await text(), 'Pumpen nach Nord{Enter}');
     await waitFor(() => expect(gesendet).toHaveLength(1));
     expect(gesendet[0]).toMatchObject({ typ: 'anordnung', von: 'ELW 1', an: 'EA Süd' });
@@ -1448,5 +1473,309 @@ describe('Textbausteine, „/“ und „@“', () => {
     expect(liste()).toBeInTheDocument();
     await userEvent.click(await von());
     expect(liste()).toBeNull();
+  });
+});
+
+/** Drückt an der Seite, wie es die des Tagebuchs tut. */
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const blatt = (name: string) => screen.findByRole('complementary', { name });
+/** Bestätigt eine Rückfrage; in den ersten 400 ms nimmt sie nichts an. */
+const confirm = async (name: string) => {
+  await screen.findAllByRole('alert');
+  const frage = document.querySelector('.ll-rueckfrage-frage')!;
+  await new Promise((r) => setTimeout(r, 420));
+  await userEvent.click(within(frage as HTMLElement).getByRole('button', { name }));
+};
+
+describe('useEintragen', () => {
+  it('öffnet am Handy das Blatt mit dem begonnenen Eintrag und dem Fokus im Text', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    await userEvent.type(await text(), 'Halb');
+    await userEvent.keyboard('{Escape}');
+    await press('Seite: Eintragen');
+    await blatt('Eintragen');
+    expect(await text()).toHaveValue('Halb');
+    await waitFor(async () => expect(await text()).toHaveFocus());
+  });
+
+  it('am Rechner geht der Fokus in die Zeile', async () => {
+    await renderRahmen();
+    await text();
+    await press('Seite: Eintragen');
+    await waitFor(async () => expect(await text()).toHaveFocus());
+  });
+
+  it('klappt die Zeile auf, wo sie erst auf Druck kommt', async () => {
+    await renderRahmen('personen');
+    await press('Seite: Berichtigen');
+    expect(await text()).toHaveValue('Pegel 3,20 m');
+    expect(await text()).toHaveFocus();
+  });
+
+  it.each([
+    ['auf der Seite ohne Schreibzeile', 'etb', {}],
+    ['ohne Recht', 'einsatzdaten', { meine_rechte: [] }],
+    ['im abgeschlossenen Einsatz', 'einsatzdaten', { status: 'abgeschlossen' }],
+  ] as const)('ist %s null: Dort fehlt die Taste', async (_, modul, over) => {
+    einsatz = { ...einsatz, ...over } as EinsatzAnzeige;
+    await renderRahmen(modul);
+    expect(screen.getByText('Hier trägt niemand ein')).toBeInTheDocument();
+  });
+});
+
+describe('Berichtigen', () => {
+  it('am Handy: Der Kopf nennt die Nummer, unverändert sagt die Taste warum, Abbrechen führt zurück', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    await userEvent.type(await text(), 'Halb');
+    await press('Seite: Berichtigen');
+    const b = await blatt('Berichtigt Nr. 184');
+    expect(await text()).toHaveValue('Pegel 3,20 m');
+    expect(await von()).toHaveValue('EA Nord');
+    expect(screen.getByRole('combobox', { name: 'An' })).toHaveValue('ELW 2');
+    expect(meldeweg()).toHaveValue('funk');
+    expect(screen.queryByRole('combobox', { name: 'Art' })).toBeNull();
+    const senden = within(b).getByRole('button', { name: 'Eintragen' });
+    expect(senden).toHaveAttribute('aria-disabled', 'true');
+    expect(senden).toHaveAccessibleDescription('Noch nichts geändert');
+    expect(blaue()).toEqual([]);
+
+    // Ohne Änderung braucht es keine Frage.
+    await userEvent.click(within(b).getByRole('button', { name: 'Abbrechen' }));
+    await blatt('Eintragen');
+    expect(await text()).toHaveValue('Halb');
+    expect(screen.queryByRole('button', { name: /beiseite/ })).toBeNull();
+  });
+
+  it('geändert fragt Abbrechen nach; gesendet steht der begonnene Eintrag wieder da', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    await userEvent.type(await text(), 'Halb');
+    await press('Seite: Berichtigen');
+    const b = await blatt('Berichtigt Nr. 184');
+    await userEvent.type(await text(), ', steigt');
+    await userEvent.click(within(b).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Berichtigung von Nr. 184 verwerfen?');
+    await userEvent.click(within(b).getByRole('button', { name: /Behalten/ }));
+    expect(await text()).toHaveValue('Pegel 3,20 m, steigt');
+    await userEvent.click(within(b).getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    expect(gesendet[0]).toMatchObject({ typ: 'berichtigung', berichtigt_eintrag_id: 910 });
+    await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168 berichtigt Nr. 184'));
+    await blatt('Eintragen');
+    expect(await text()).toHaveValue('Halb');
+  });
+
+  it('unverändert geschlossen ist sie weg, der nächste Eintrag landet nicht in ihr', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Berichtigen');
+    await blatt('Berichtigt Nr. 184');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Eintragen, neuer Eintrag' }));
+    await blatt('Eintragen');
+    expect(await text()).toHaveValue('');
+  });
+
+  it('am Rechner steht es über dem Text, mit Abbrechen', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Halb');
+    await press('Seite: Berichtigen');
+    expect(await screen.findByText('Berichtigt Nr. 184')).toBeVisible();
+    await userEvent.type(await text(), '!');
+    await press('Abbrechen');
+    await confirm('Verwerfen');
+    await waitFor(async () => expect(await text()).toHaveValue('Halb'));
+    expect(screen.queryByText('Berichtigt Nr. 184')).toBeNull();
+  });
+
+  it('ein leeres An zeigt, dass die eigene Stelle gilt', async () => {
+    await renderRahmen();
+    await press('Seite: Berichtigen');
+    const an = screen.getByRole('combobox', { name: 'An' });
+    await userEvent.clear(an);
+    expect(an).toHaveAttribute('placeholder', 'ELW 1');
+  });
+});
+
+describe('Berichtigen an der Quittung', () => {
+  const enter = async (inhalt = 'Pumpe läuft') => {
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), inhalt);
+    await userEvent.click(taste());
+    await waitFor(() => expect(steht()).not.toBeEmptyDOMElement());
+  };
+  const griff = () => screen.queryByRole('button', { name: 'Berichtigen' });
+
+  it('öffnet den eben gesendeten Eintrag, auch von einer anderen Seite', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    await enter();
+    await go('material');
+    await screen.findByRole('heading', { name: 'Material' });
+    await press('Berichtigen');
+    await blatt('Berichtigt Nr. 168');
+    expect(await text()).toHaveValue('Pumpe läuft');
+    expect(steht()).toBeEmptyDOMElement();
+  });
+
+  it('fehlt ohne Netz und auf einer Seite ohne Schreibzeile', async () => {
+    await renderRahmen();
+    await enter();
+    expect(griff()).toBeInTheDocument();
+    await go('etb');
+    await waitFor(() => expect(griff()).toBeNull());
+    expect(steht()).toHaveTextContent('Nr. 168');
+    await go('einsatzdaten');
+    await text();
+    server.use(http.post('/api/incidents/7/etb', () => HttpResponse.error()));
+    act(() => setzeOnline(false));
+    await enter('Ohne Netz');
+    expect(steht()).toHaveTextContent('Vorgemerkt');
+    expect(griff()).toBeNull();
+  });
+
+  it('Mitarbeit hat ihn nur am eigenen Eintrag, der nicht als Meldung in der Lage steht', async () => {
+    einsatz = { ...einsatz, meine_rolle: 'mitarbeit', meine_rechte: rechteFuer('mitarbeit') };
+    const antwort = (inLage: boolean) =>
+      HttpResponse.json(
+        { ...EINTRAG, id: 901, lfd_nr: 168, erfasser_id: 1, meldung_in_lage: inLage },
+        { status: 201 },
+      );
+    antworte = (nr) => antwort(nr === 1);
+    await renderRahmen();
+    await enter();
+    expect(griff()).toBeNull();
+    await enter('Zweiter');
+    await waitFor(() => expect(griff()).toBeInTheDocument());
+  });
+});
+
+describe('Beiseite', () => {
+  it('„Neuer Eintrag“ macht am Handy Platz, „1 beiseite“ holt ihn zurück; die Taste erinnert daran', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    expect(screen.queryByRole('button', { name: 'Neuer Eintrag' })).toBeNull();
+    await userEvent.type(await text(), 'Halb');
+    await press('Neuer Eintrag');
+    expect(await text()).toHaveValue('');
+    expect(await text()).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Eintragen, Entwurf beiseite' }));
+    await press('1 beiseite');
+    expect(await text()).toHaveValue('Halb');
+    expect(await text()).toHaveFocus();
+  });
+
+  it('mehrere stehen mit Uhrzeit und Anfang zur Wahl; Verwerfen fragt nach', async () => {
+    setzeViewportBreite(390);
+    await renderRahmen();
+    await press('Seite: Eintragen');
+    for (const t of ['Erster', 'Zweiter']) {
+      await userEvent.type(await text(), t);
+      await press('Neuer Eintrag');
+    }
+    await press('2 beiseite');
+    const liste = () => within(screen.getByRole('list', { name: 'Beiseite' }));
+    expect(liste().getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.click(liste().getAllByRole('button', { name: 'Verwerfen' })[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent('„Zweiter“ verwerfen?');
+    expect(await entwuerfeLaden(1, 7)).toHaveLength(2);
+    await confirm('Verwerfen');
+    await screen.findByRole('button', { name: '1 beiseite' });
+    expect((await entwuerfeLaden(1, 7)).map((e) => e.inhalt)).toEqual(['Erster']);
+  });
+
+  it('am Rechner stehen „Neuer Eintrag“ und „Verwerfen“ unter „Dazu“', async () => {
+    await renderRahmen();
+    await userEvent.type(await text(), 'Halb');
+    expect(screen.queryByRole('button', { name: 'Neuer Eintrag' })).toBeNull();
+    await userEvent.click(dazu());
+    await press('Verwerfen');
+    await confirm('Verwerfen');
+    await waitFor(async () => expect(await text()).toHaveValue(''));
+    expect(await entwuerfeLaden(1, 7)).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Verwerfen' })).toBeNull();
+  });
+
+  it('ein abgelehnter lässt sich neben dem Grund verwerfen, nach der Frage', async () => {
+    antworte = () => HttpResponse.json({ error: 'Keine Berechtigung' }, { status: 403 });
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe{Enter}');
+    await screen.findByText('Nicht eingetragen: Keine Berechtigung');
+    await press('Verwerfen');
+    expect(await text()).toHaveValue('Pumpe');
+    await confirm('Verwerfen');
+    await waitFor(async () => expect(await text()).toHaveValue(''));
+    expect(screen.queryByText(/Nicht eingetragen/)).toBeNull();
+  });
+
+  it('was gerade hinausgeht, steht nach einem Umweg über das Tagebuch nirgends noch einmal', async () => {
+    const release = holdAntwort();
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe{Enter}');
+    await go('etb');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
+    await go('einsatzdaten');
+    expect(await text()).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /beiseite/ })).toBeNull();
+    await release();
+    await waitFor(() => expect(steht()).toHaveTextContent('Nr. 168'));
+    expect(await text()).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /beiseite/ })).toBeNull();
+    expect(gesendet).toHaveLength(1);
+  });
+
+  it.each([
+    [409, 'Kennung schon vergeben'],
+    [422, 'Nein'],
+  ])('wird er dann abgelehnt (%i), steht er wieder da', async (status, error) => {
+    const release = holdAntwort(reject(status, error));
+    await renderRahmen();
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe{Enter}');
+    await go('etb');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
+    await go('einsatzdaten');
+    await text();
+    await release();
+    await userEvent.click(await screen.findByRole('button', { name: 'Zeigen' }));
+    expect(await text()).toHaveValue('Pumpe');
+    expect(await entwuerfeLaden(1, 7)).toHaveLength(1);
+  });
+});
+
+describe('Eine Datei fehlt nach dem Neuladen', () => {
+  it('steht auch zugeklappt da; „Weglassen“ gibt den Eintrag frei', async () => {
+    await entwurfSpeichern({
+      id: 'e-1',
+      benutzer_id: 1,
+      einsatz_id: 7,
+      inhalt: 'Pumpe läuft',
+      typ: 'meldung',
+      von: 'EA Nord',
+      datei_namen: ['Pegel.jpg'],
+      erstellt_at: '2026-05-29T09:00:00Z',
+      geaendert_at: '2026-05-29T09:00:00Z',
+    });
+    await renderRahmen();
+    expect(await screen.findByText('Nach dem Neuladen fehlt: Pegel.jpg')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Datei wählen' })).toBeVisible();
+    await userEvent.click(taste());
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht eingetragen: Pegel.jpg fehlt');
+    expect(screen.getByRole('button', { name: 'Datei wählen' })).toHaveFocus();
+    expect(gesendet).toEqual([]);
+    await press('Weglassen');
+    expect(screen.queryByText(/Pegel\.jpg/)).toBeNull();
+    await userEvent.click(taste());
+    await waitFor(() => expect(gesendet).toHaveLength(1));
   });
 });

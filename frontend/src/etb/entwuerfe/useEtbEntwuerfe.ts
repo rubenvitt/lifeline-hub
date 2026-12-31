@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EntwurfWerte, EtbEntwurf } from './entwurfModell';
-import { istLeer, werteZuPatch } from './entwurfModell';
+import { buildBerichtigung, isBegonnen, istLeer, werteZuPatch } from './entwurfModell';
 import {
   ENTWURF_ANGELEGT_EREIGNIS,
+  ENTWURF_ERSETZT_EREIGNIS,
   aktivSchluessel,
   entwuerfeLaden,
   entwurfEntfernen,
@@ -51,8 +52,22 @@ function plattenfehler(was: string) {
  * Der Aufrufer montiert je Einsatz neu (key=einsatzId). `benutzerId` ist die angemeldete Person
  * (LFH-767): Sie sieht und schreibt nur ihre eigenen Entwürfe. Ohne Person lädt und speichert
  * der Hook nichts — `RequireAuth` lässt die Seite dann ohnehin nicht zu.
+ *
+ * `mitBerichtigungen` setzt nur die Schreibzeile der Lebenslinie. Die Reiter des ETB kennen den Bezug
+ * nicht und sendeten eine Berichtigung ohne ihn; für sie gibt es solche Entwürfe nicht.
  */
-export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
+export function useEtbEntwuerfe(
+  benutzerId: number | null,
+  einsatzId: number,
+  {
+    mitBerichtigungen = false,
+    isAbgegeben,
+  }: {
+    mitBerichtigungen?: boolean;
+    /** Ist dieser Entwurf schon auf dem Weg zum Server? Mit ihm beginnt die Fläche dann nicht. */
+    isAbgegeben?: (id: string) => boolean;
+  } = {},
+) {
   const [entwuerfe, setEntwuerfe] = useState<EtbEntwurf[]>([]);
   const [aktiverId, setAktiverId] = useState<string | null>(null);
   /** Grund, aus dem das letzte Schließen den Entwurf nicht aus dem Gerätespeicher bekam (LFH-1139). */
@@ -63,34 +78,36 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
   // Zuweisung ist idempotent (StrictMode-Doppelrender unkritisch).
   const entwuerfeRef = useRef<EtbEntwurf[]>(entwuerfe);
   entwuerfeRef.current = entwuerfe;
+  const isAbgegebenRef = useRef(isAbgegeben);
+  isAbgegebenRef.current = isAbgegeben;
 
   useEffect(() => {
     if (initialisiert.current || benutzerId === null) return;
     let abgebrochen = false;
     void (async () => {
-      const geladen = await entwuerfeLaden(
+      const alle = await entwuerfeLaden(
         benutzerId,
         einsatzId,
         aktuelleSpeicherKennung(),
         aktuelleKontoAnlage(),
       );
+      const geladen = mitBerichtigungen ? alle : alle.filter((e) => !e.berichtigt);
       if (abgebrochen || initialisiert.current) return;
       initialisiert.current = true;
-      if (geladen.length === 0) {
-        const leer = leererEntwurf(benutzerId, einsatzId);
-        setEntwuerfe([leer]);
-        setAktiverId(leer.id);
-        return;
-      }
-      setEntwuerfe(geladen);
       const gemerkt = sicherLesen(aktivSchluessel(benutzerId, einsatzId));
-      const gueltig = gemerkt && geladen.some((e) => e.id === gemerkt);
-      setAktiverId(gueltig ? gemerkt! : geladen[0].id);
+      const offen = geladen.filter((e) => !isAbgegebenRef.current?.(e.id));
+      const start =
+        offen.find((e) => e.id === gemerkt) ??
+        // Beiseite liegt nur für die Schreibzeile etwas; die Reiter zeigen alles nebeneinander.
+        offen.find((e) => !mitBerichtigungen || !e.beiseite) ??
+        leererEntwurf(benutzerId, einsatzId);
+      setEntwuerfe(geladen.includes(start) ? geladen : [...geladen, start]);
+      setAktiverId(start.id);
     })();
     return () => {
       abgebrochen = true;
     };
-  }, [benutzerId, einsatzId]);
+  }, [benutzerId, einsatzId, mitBerichtigungen]);
 
   // Ein Entwurf von außen (LLH-1492, „Neu erfassen“ eines abgelehnten Antrags): die offene
   // Erfassung nimmt ihn auf und zeigt ihn, statt erst beim nächsten Laden.
@@ -105,6 +122,22 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
     window.addEventListener(ENTWURF_ANGELEGT_EREIGNIS, listener);
     return () => window.removeEventListener(ENTWURF_ANGELEGT_EREIGNIS, listener);
   }, [benutzerId, einsatzId]);
+
+  // Nach einer 409 hat der Entwurf eine neue id. Gesendet haben kann ihn eine Fläche, die es nicht mehr
+  // gibt: Die Schreibzeile verschwindet auf Seiten ohne sie.
+  useEffect(() => {
+    const listener = (e: Event) => {
+      const { alt, neu } = (e as CustomEvent<{ alt: string; neu: EtbEntwurf }>).detail;
+      setEntwuerfe((prev) => prev.map((x) => (x.id === alt ? neu : x)));
+      setAktiverId((aktuell) => {
+        if (aktuell !== alt) return aktuell;
+        sicherSchreiben(aktivSchluessel(neu.benutzer_id, neu.einsatz_id), neu.id);
+        return neu.id;
+      });
+    };
+    window.addEventListener(ENTWURF_ERSETZT_EREIGNIS, listener);
+    return () => window.removeEventListener(ENTWURF_ERSETZT_EREIGNIS, listener);
+  }, []);
 
   const aktivenSetzen = useCallback(
     (id: string) => {
@@ -125,6 +158,43 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
     [benutzerId, einsatzId, aktivenSetzen],
   );
 
+  /** Beginnt die Berichtigung eines Eintrags. Sie liegt gleich auf der Platte, wie ihr Text im Feld. */
+  const addBerichtigung = useCallback(
+    (eintrag: Parameters<typeof buildBerichtigung>[0]) => {
+      if (benutzerId === null) return;
+      const neu = { ...leererEntwurf(benutzerId, einsatzId), ...buildBerichtigung(eintrag) };
+      setEntwuerfe((prev) => [...prev, neu]);
+      aktivenSetzen(neu.id);
+      void entwurfSpeichern(neu).catch(plattenfehler('Berichtigung ließ sich nicht speichern'));
+    },
+    [benutzerId, einsatzId, aktivenSetzen],
+  );
+
+  /** Ändert, was neben den Werten am Entwurf steht. Das macht ihn nicht jünger. */
+  const patchEntwurf = useCallback(
+    (id: string, patch: Pick<EtbEntwurf, 'beiseite'> | Pick<EtbEntwurf, 'datei_namen'>) => {
+      const bestand = entwuerfeRef.current.find((e) => e.id === id);
+      if (!bestand) return;
+      const neu = { ...bestand, ...patch };
+      // Eine zweite Änderung vor dem nächsten Rendern baut darauf auf.
+      entwuerfeRef.current = entwuerfeRef.current.map((e) => (e.id === id ? neu : e));
+      setEntwuerfe((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+      void (
+        isBegonnen(neu) || neu.datei_namen?.length ? entwurfSpeichern(neu) : entwurfEntfernen(id)
+      ).catch(plattenfehler('Entwurf ließ sich nicht speichern'));
+    },
+    [],
+  );
+  const setBeiseite = useCallback(
+    (id: string, beiseite: NonNullable<EtbEntwurf['beiseite']> | null) =>
+      patchEntwurf(id, { beiseite }),
+    [patchEntwurf],
+  );
+  const setDateiNamen = useCallback(
+    (id: string, datei_namen: string[]) => patchEntwurf(id, { datei_namen }),
+    [patchEntwurf],
+  );
+
   /**
    * `festhalten`: der Entwurf trägt gewählte Dateien (LFH-748). Dann wird auch ein geleerter
    * Stand gespeichert statt entfernt — sonst fehlte seine id nach dem nächsten Remount der
@@ -140,7 +210,7 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
       // patch gebildet und hängt nicht vom Updater-Ergebnis ab (id/einsatz_id/erstellt_at sind über
       // die Lebensdauer konstant). So läuft der Write unter React.StrictMode genau einmal (LFH-216).
       if (!bestand) return;
-      if (istLeer(werte) && !festhalten) {
+      if (istLeer(werte) && !festhalten && !bestand.berichtigt) {
         void entwurfEntfernen(id).catch(plattenfehler('Entwurf ließ sich nicht entfernen'));
       } else {
         void entwurfSpeichern({ ...bestand, ...patch, geaendert_at }).catch(
@@ -168,40 +238,32 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
    * steht sie schon für einen anderen Eintrag (409, zweiter Browser-Tab), käme der Entwurf mit
    * ihr nie mehr durch. Liefert die neue id, oder `null`, wenn es den Entwurf nicht (mehr) gibt.
    */
-  const entwurfNeuAusweisen = useCallback(
-    async (id: string): Promise<string | null> => {
-      const bestand = entwuerfeRef.current.find((e) => e.id === id);
-      if (!bestand) return null;
-      const neu: EtbEntwurf = {
-        ...bestand,
-        id: neueClientId(),
-        geaendert_at: new Date().toISOString(),
-      };
-      setEntwuerfe((prev) => prev.map((e) => (e.id === id ? neu : e)));
-      setAktiverId((aktuell) => {
-        if (aktuell !== id) return aktuell;
-        sicherSchreiben(aktivSchluessel(neu.benutzer_id, einsatzId), neu.id);
-        return neu.id;
-      });
-      // Erst die neue Fassung, dann die alte entfernen (LLH-1152). Andersherum ließe ein
-      // Plattenfehler beim Entfernen das Speichern ausfallen, und der Vorlauf der alten id
-      // (`null`) löschte beim nächsten Laden die einzige Fassung. Ein Fehler wirft hier nicht:
-      // der Aufrufer wirft die 409 weiter, und sie bleibt der Grund an der Erfassung.
-      try {
-        await entwurfSpeichern(neu);
-      } catch (fehler) {
-        // Die alte Fassung bleibt auf der Platte: lieber ein doppelter Reiter nach dem nächsten
-        // Laden als ein verlorener Wortlaut, falls auch der Vorlauf nicht schreiben konnte.
-        plattenfehler('neu ausgewiesener Entwurf ließ sich nicht speichern')(fehler);
-        return neu.id;
-      }
-      await entwurfEntfernen(id).catch(
-        plattenfehler('alte Fassung des neu ausgewiesenen Entwurfs ließ sich nicht entfernen'),
-      );
+  const entwurfNeuAusweisen = useCallback(async (id: string): Promise<string | null> => {
+    const bestand = entwuerfeRef.current.find((e) => e.id === id);
+    if (!bestand) return null;
+    const neu: EtbEntwurf = {
+      ...bestand,
+      id: neueClientId(),
+      geaendert_at: new Date().toISOString(),
+    };
+    window.dispatchEvent(new CustomEvent(ENTWURF_ERSETZT_EREIGNIS, { detail: { alt: id, neu } }));
+    // Erst die neue Fassung, dann die alte entfernen (LLH-1152). Andersherum ließe ein
+    // Plattenfehler beim Entfernen das Speichern ausfallen, und der Vorlauf der alten id
+    // (`null`) löschte beim nächsten Laden die einzige Fassung. Ein Fehler wirft hier nicht:
+    // der Aufrufer wirft die 409 weiter, und sie bleibt der Grund an der Erfassung.
+    try {
+      await entwurfSpeichern(neu);
+    } catch (fehler) {
+      // Die alte Fassung bleibt auf der Platte: lieber ein doppelter Reiter nach dem nächsten
+      // Laden als ein verlorener Wortlaut, falls auch der Vorlauf nicht schreiben konnte.
+      plattenfehler('neu ausgewiesener Entwurf ließ sich nicht speichern')(fehler);
       return neu.id;
-    },
-    [einsatzId],
-  );
+    }
+    await entwurfEntfernen(id).catch(
+      plattenfehler('alte Fassung des neu ausgewiesenen Entwurfs ließ sich nicht entfernen'),
+    );
+    return neu.id;
+  }, []);
 
   const entwurfSchliessen = useCallback(
     /**
@@ -254,6 +316,9 @@ export function useEtbEntwuerfe(benutzerId: number | null, einsatzId: number) {
     entwuerfe,
     aktiverId,
     neuerEntwurf,
+    addBerichtigung,
+    setBeiseite,
+    setDateiNamen,
     entwurfSchliessen,
     schliessFehler,
     schliessFehlerVerwerfen,

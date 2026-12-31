@@ -14,6 +14,8 @@ function renderDateien(over: Partial<Dateien> = {}) {
     add: vi.fn(),
     remove: vi.fn(),
     clear: vi.fn(),
+    fehlen: [],
+    omit: vi.fn(),
     ...over,
   };
   render(

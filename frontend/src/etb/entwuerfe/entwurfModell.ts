@@ -1,9 +1,19 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import type { EtbTyp, MeldeWeg } from '../../api/types';
+import type { EtbEintragAnzeige, EtbTyp, MeldeWeg } from '../../api/types';
 import type { MetadatenWerte } from '../schnellerfassungModell';
 
 dayjs.extend(utc);
+
+/** Was am Eintrag stand, als jemand „Berichtigen“ wählte: Nur Geändertes geht hinaus. */
+type Original = Pick<EtbEntwurf, 'inhalt' | 'von' | 'an' | 'meldeweg'>;
+
+/** Welchen Eintrag eine Berichtigung berichtigt. */
+interface Bezug {
+  id: number;
+  laufende_nummer: number;
+  original: Original;
+}
 
 /** Serialisierbarer Entwurf, wie er in IndexedDB liegt. `ereigniszeit` ist ISO-String. */
 export interface EtbEntwurf {
@@ -28,6 +38,15 @@ export interface EtbEntwurf {
    * Versionssprung (`offline/AGENTS.md`); ein alter Entwurf mit `true` bleibt „aus“.
    */
   nur_protokollieren?: boolean;
+  /**
+   * Berichtigt der Entwurf einen Eintrag? Nur die Schreibzeile der Lebenslinie schreibt und zeigt
+   * solche; `typ` ist dann `berichtigung`. Fehlt bei älteren Entwürfen, wie auch die beiden nächsten.
+   */
+  berichtigt?: Bezug | null;
+  /** Liegt er beiseite, seit wann; `wartet`: Er kommt nach dem Senden von selbst zurück. */
+  beiseite?: { seit: string; wartet: boolean } | null;
+  /** Die Namen seiner Dateien. Sie selbst liegen nur im Speicher der Seite. */
+  datei_namen?: string[];
   erstellt_at: string;
   geaendert_at: string;
 }
@@ -100,4 +119,49 @@ export function istLeer(w: EntwurfWerte): boolean {
   const m = w.metadaten;
   const hatMeta = Boolean(m.von || m.an || m.meldeweg || m.veranlassung || m.ereigniszeit);
   return w.inhalt.trim() === '' && !hatMeta;
+}
+
+/** Trägt der Entwurf etwas? Eine Berichtigung immer, auch wenn ihr Text gerade leer ist. */
+export const isBegonnen = (e: EtbEntwurf): boolean => Boolean(e.berichtigt) || !istLeer(zuWerte(e));
+
+/**
+ * Der Entwurf einer Berichtigung: Wortlaut, Von, An und Weg des Eintrags. Zeit und Veranlassung
+ * gehören zum neuen Eintrag und beginnen leer, wie in der `Schnellerfassung`.
+ */
+export function buildBerichtigung(
+  e: Pick<EtbEintragAnzeige, 'id' | 'lfd_nr' | 'inhalt' | 'von' | 'an' | 'meldeweg'>,
+) {
+  const original: Original = {
+    inhalt: e.inhalt,
+    von: e.von ?? undefined,
+    an: e.an ?? undefined,
+    meldeweg: e.meldeweg ?? undefined,
+  };
+  return {
+    ...original,
+    typ: 'berichtigung' as const,
+    berichtigt: { id: e.id, laufende_nummer: e.lfd_nr, original },
+  };
+}
+
+/** Eine Berichtigung, an der noch nichts anders ist als am Eintrag. Dateien zählt der Aufrufer. */
+export function isUnveraendert(e: EtbEntwurf): boolean {
+  if (!e.berichtigt) return false;
+  const { original } = e.berichtigt;
+  return (
+    e.inhalt.trim() === original.inhalt.trim() &&
+    (['von', 'an', 'meldeweg'] as const).every((f) => (e[f] || '') === (original[f] || '')) &&
+    !e.veranlassung &&
+    !e.ereigniszeit
+  );
+}
+
+/** Welche gemerkten Namen unter den gewählten fehlen. Gleiche Namen zählen einzeln (`image.jpg`). */
+export function findVermisste(gemerkt: readonly string[] = [], gewaehlt: readonly string[]) {
+  const da = [...gewaehlt];
+  return gemerkt.filter((name) => {
+    const i = da.indexOf(name);
+    if (i >= 0) da.splice(i, 1);
+    return i < 0;
+  });
 }

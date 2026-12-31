@@ -27,6 +27,7 @@ export function useSchreibMenue({
   inhalt,
   typ,
   typen,
+  isNurSlash,
   bausteine,
   gesetzteFelder,
   namen,
@@ -35,6 +36,8 @@ export function useSchreibMenue({
   inhalt: string;
   typ: EtbTyp;
   typen: readonly EtbTyp[];
+  /** Eine Berichtigung bietet „@“ nicht an: Von und An stehen schon da. */
+  isNurSlash: boolean;
   bausteine: readonly EtbBaustein[];
   gesetzteFelder: MetaFeld[];
   /** Funkrufnamen für „@“. */
@@ -81,7 +84,7 @@ export function useSchreibMenue({
     choose,
     /** Nach jedem Tippen: der Text und wo der Cursor steht. */
     update: (text: string, caret: number) => {
-      const neu = findTrigger(text, caret);
+      const neu = findTrigger(text, caret, { isNurSlash });
       setStand(neu.aktiv ? { trigger: neu, text } : null);
       setAktiv(0);
     },

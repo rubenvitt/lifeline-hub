@@ -25,6 +25,8 @@ function renderDazu({
       add: vi.fn(),
       remove: vi.fn(),
       clear: vi.fn(),
+      fehlen: [],
+      omit: vi.fn(),
     },
     bausteine: [],
     isBausteinFehler: false,
@@ -53,6 +55,8 @@ function renderDazu({
       form="reihe"
       isOffen={false}
       istBeruehrung={false}
+      isBerichtigung={false}
+      zusatz={null}
       vorschlaege="namen"
       feld={() => ({
         ref: () => undefined,

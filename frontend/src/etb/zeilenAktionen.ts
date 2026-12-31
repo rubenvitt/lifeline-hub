@@ -9,6 +9,7 @@ import { ORIGINAL_TEXT, hasVorschau, isBildMime } from '../api/anhangFassung';
 import type { MenueEintrag } from '../components/MenueAusloeser';
 import { KEINE_BERECHTIGUNG } from '../einsatz/modulRegistry';
 import type { AbgelehnterEintrag } from '../offline/queue';
+import { isEigenerAusserhalbDerLage } from './berichtigen';
 import type { EtbZeile } from './etbZeile';
 import type { Vermerk } from './vermerke';
 
@@ -84,7 +85,7 @@ export function zeilenAktionen(z: EtbZeile, r: ZeilenRechte): MenueEintrag<Zeile
   return [
     ...(r.kannBerichtigen &&
     (r.berichtigenNurErfasserId === undefined ||
-      (z.eintrag.erfasser_id === r.berichtigenNurErfasserId && z.eintrag.meldung_in_lage !== true))
+      isEigenerAusserhalbDerLage(z.eintrag, r.berichtigenNurErfasserId))
       ? [
           {
             key: 'berichtigen' as const,

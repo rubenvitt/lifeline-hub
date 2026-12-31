@@ -334,3 +334,152 @@ describe('Entwurf von außen (LLH-1492, „Neu erfassen“ am Spiegel)', () => {
     expect(result.current.entwuerfe).toHaveLength(1);
   });
 });
+
+describe('Berichtigung und Beiseitegelegtes', () => {
+  const EINTRAG = {
+    id: 910,
+    lfd_nr: 184,
+    inhalt: 'Pegel 3,20 m',
+    von: 'EA Nord',
+    an: 'ELW 1',
+    meldeweg: 'funk' as const,
+  };
+  /** Wie die Schreibzeile, anders als die Reiter des ETB. */
+  const renderZeile = async (abgegeben: string[] = []) => {
+    const ansicht = renderHook(() =>
+      useEtbEntwuerfe(ICH, 7, {
+        mitBerichtigungen: true,
+        isAbgegeben: (id) => abgegeben.includes(id),
+      }),
+    );
+    await waitFor(() => expect(ansicht.result.current.entwuerfe).not.toHaveLength(0));
+    return ansicht;
+  };
+  const renderReiter = async () => {
+    const ansicht = renderHook(() => useEtbEntwuerfe(ICH, 7));
+    await waitFor(() => expect(ansicht.result.current.entwuerfe).not.toHaveLength(0));
+    return ansicht;
+  };
+  const aktiver = ({ result }: Awaited<ReturnType<typeof renderZeile>>) =>
+    result.current.entwuerfe.find((e) => e.id === result.current.aktiverId)!;
+
+  it('ein alter Entwurf ohne die Felder ist keine Berichtigung und liegt nicht beiseite', async () => {
+    await entwurfSpeichern(entwurf());
+    const ansicht = await renderZeile();
+    expect(aktiver(ansicht)).toMatchObject({ id: 'vorhanden', inhalt: 'Bestand' });
+    expect(aktiver(ansicht).berichtigt ?? null).toBeNull();
+    expect(aktiver(ansicht).beiseite ?? null).toBeNull();
+    expect(aktiver(ansicht).datei_namen ?? []).toEqual([]);
+  });
+
+  it('steht neben dem begonnenen Eintrag, und beide überleben das Neuladen', async () => {
+    await entwurfSpeichern(entwurf());
+    const vorher = await renderZeile();
+    act(() => {
+      vorher.result.current.setBeiseite('vorhanden', {
+        seit: '2026-06-22T11:00:00.000Z',
+        wartet: true,
+      });
+      vorher.result.current.addBerichtigung(EINTRAG);
+    });
+    const { id } = aktiver(vorher);
+    await waitFor(async () => expect(await entwuerfeLaden(ICH, 7)).toHaveLength(2));
+    vorher.unmount();
+
+    const nachher = await renderZeile();
+    expect(aktiver(nachher)).toMatchObject({
+      id,
+      typ: 'berichtigung',
+      inhalt: 'Pegel 3,20 m',
+      von: 'EA Nord',
+      an: 'ELW 1',
+      meldeweg: 'funk',
+      berichtigt: { id: 910, laufende_nummer: 184 },
+    });
+    expect(nachher.result.current.entwuerfe.find((e) => e.id === 'vorhanden')).toMatchObject({
+      inhalt: 'Bestand',
+      beiseite: { wartet: true },
+      // Beiseitelegen ist keine Änderung am Text: Eine jüngere Fassung gewänne sonst nicht.
+      geaendert_at: '2026-06-22T10:00:00.000Z',
+    });
+  });
+
+  it('eine geleerte Berichtigung bleibt gespeichert', async () => {
+    const ansicht = await renderZeile();
+    act(() => ansicht.result.current.addBerichtigung(EINTRAG));
+    act(() =>
+      ansicht.result.current.entwurfAktualisieren(aktiver(ansicht).id, {
+        inhalt: '',
+        typ: 'berichtigung',
+        metadaten: {},
+      }),
+    );
+    await waitFor(async () =>
+      expect(await entwuerfeLaden(ICH, 7)).toMatchObject([{ inhalt: '', berichtigt: { id: 910 } }]),
+    );
+  });
+
+  it('die Reiter des ETB zeigen eine Berichtigung nie, auch nicht als einzigen Entwurf', async () => {
+    const zeile = await renderZeile();
+    act(() => zeile.result.current.addBerichtigung(EINTRAG));
+    await waitFor(async () => expect(await entwuerfeLaden(ICH, 7)).toHaveLength(1));
+    zeile.unmount();
+    const reiter = await renderReiter();
+    expect(reiter.result.current.entwuerfe).toMatchObject([{ inhalt: '', typ: 'meldung' }]);
+    expect(await entwuerfeLaden(ICH, 7)).toMatchObject([{ berichtigt: { id: 910 } }]);
+  });
+
+  it('ohne gültigen Merker beginnt die Zeile nie mit einem beiseitegelegten oder abgegebenen', async () => {
+    await entwurfSpeichern(
+      entwurf({ id: 'weg', beiseite: { seit: '2026-06-22T11:00:00.000Z', wartet: false } }),
+    );
+    await entwurfSpeichern(entwurf({ id: 'raus' }));
+    const ansicht = await renderZeile(['raus']);
+    expect(aktiver(ansicht)).toMatchObject({ inhalt: '' });
+    expect(ansicht.result.current.entwuerfe).toHaveLength(3);
+  });
+
+  it('merkt Dateinamen, auch ohne Text, und die Reiter verlieren sie beim Speichern nicht', async () => {
+    const zeile = await renderZeile();
+    const { id } = aktiver(zeile);
+    act(() => zeile.result.current.setDateiNamen(id, ['Pegel.jpg']));
+    await waitFor(async () =>
+      expect(await entwuerfeLaden(ICH, 7)).toMatchObject([{ id, datei_namen: ['Pegel.jpg'] }]),
+    );
+    zeile.unmount();
+    const reiter = await renderReiter();
+    act(() =>
+      reiter.result.current.entwurfAktualisieren(id, {
+        inhalt: 'Pumpe',
+        typ: 'meldung',
+        metadaten: {},
+      }),
+    );
+    await waitFor(async () =>
+      expect(await entwuerfeLaden(ICH, 7)).toMatchObject([
+        { inhalt: 'Pumpe', datei_namen: ['Pegel.jpg'] },
+      ]),
+    );
+  });
+
+  it('ohne Text und ohne Dateinamen ist der Entwurf wieder weg', async () => {
+    const zeile = await renderZeile();
+    const { id } = aktiver(zeile);
+    act(() => zeile.result.current.setDateiNamen(id, ['Pegel.jpg']));
+    await waitFor(async () => expect(await entwuerfeLaden(ICH, 7)).toHaveLength(1));
+    act(() => zeile.result.current.setDateiNamen(id, []));
+    await waitFor(async () => expect(await entwuerfeLaden(ICH, 7)).toEqual([]));
+  });
+
+  it('eine neue id nach 409 erfährt auch eine zweite Fläche, die den Entwurf hält', async () => {
+    await entwurfSpeichern(entwurf());
+    const alte = await renderZeile();
+    const neue = await renderZeile();
+    let id: string | null = null;
+    await act(async () => {
+      id = await alte.result.current.entwurfNeuAusweisen('vorhanden');
+    });
+    expect(neue.result.current.entwuerfe.map((e) => e.id)).toEqual([id]);
+    expect(neue.result.current.aktiverId).toBe(id);
+  });
+});

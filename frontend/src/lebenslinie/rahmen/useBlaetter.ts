@@ -50,6 +50,9 @@ export function useBlaetter(rahmen: RefObject<HTMLElement | null>) {
   return {
     blatt,
     close: () => setBlatt(null),
+    /** Offen bleibt es offen. */
+    open: (art: BlattArt, knopf: HTMLElement) =>
+      setBlatt((offen) => (offen?.art === art ? offen : { art, knopf: { current: knopf } })),
     /** Derselbe Knopf schließt, ein anderer wechselt das Blatt. */
     toggle: (art: BlattArt, knopf: HTMLElement, bereich?: BereichKey, gruppe?: string) =>
       setBlatt((offen) =>

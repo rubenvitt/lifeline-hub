@@ -2,13 +2,13 @@ import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { EinsatzAnzeige } from '../../api/types';
+import type { EinsatzAnzeige, EtbEintragAnzeige } from '../../api/types';
 import { modulRecht } from '../../einsatz/rechte';
 import { entwuerfeLaden, entwuerfeLeerenFuerTests } from '../../etb/entwuerfe/entwurfStore';
 import { benutzerFixture, einsatzFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
-import { queueLaden } from '../../offline/queue';
+import { queueLaden, queueLeerenFuerTests } from '../../offline/queue';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { QuittungProvider } from '../bausteine';
 import { useAblehnungen } from './useAblehnungen';
@@ -20,7 +20,7 @@ let gesendet: Record<string, unknown>[];
 let zeile: Zeile;
 
 function Probe({ einsatz, onZeile }: { einsatz: EinsatzAnzeige; onZeile: (z: Zeile) => void }) {
-  const zeitRest = useRef<ZeitRoh | null>(null);
+  const zeitRest = useRef<ZeitRoh>({});
   const felder = useRef<Partial<Record<SchreibFeld, HTMLInputElement>>>({});
   onZeile(
     useSchreibzeile({
@@ -38,6 +38,7 @@ function Probe({ einsatz, onZeile }: { einsatz: EinsatzAnzeige; onZeile: (z: Zei
 beforeEach(async () => {
   localStorage.clear();
   await entwuerfeLeerenFuerTests();
+  await queueLeerenFuerTests();
   gesendet = [];
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
@@ -59,13 +60,16 @@ beforeEach(async () => {
 });
 
 async function renderZeile(over: Partial<EinsatzAnzeige> = {}) {
-  renderMitProviders(
+  const ansicht = renderMitProviders(
     <QuittungProvider>
       <Probe einsatz={einsatzFixture({ id: 7, ...over })} onZeile={(z) => (zeile = z)} />
     </QuittungProvider>,
   );
   // Mit dem eigenen Rufnamen fragt eine Meldung nur noch „Von“.
-  await waitFor(() => expect([zeile.isGeladen, zeile.seiten]).toEqual([true, ['von']]));
+  await waitFor(() => expect(zeile.isGeladen).toBe(true));
+  if (zeile.stand === 'leer' && !zeile.berichtigt)
+    await waitFor(() => expect(zeile.seiten).toEqual(['von']));
+  return ansicht;
 }
 /** Jeder Schritt sieht den Stand nach dem vorigen. */
 const run = async (...schritte: (() => unknown)[]) => {
@@ -410,5 +414,362 @@ describe('Dateien', () => {
     await waitFor(() => expect(zeile.stand).toBe('abgelehnt'));
     expect([gesendet, await queueLaden(1, 7)]).toEqual([[], []]);
     expect(namen()).toEqual(['a.jpg']);
+  });
+});
+
+const EINTRAG = {
+  id: 910,
+  lfd_nr: 184,
+  typ: 'meldung',
+  inhalt: 'Pegel 3,20 m',
+  von: 'EA Nord',
+  an: 'ELW 2',
+  meldeweg: 'funk',
+  erfasser_id: 1,
+} as EtbEintragAnzeige;
+const correct = (eintrag = EINTRAG) => run(() => zeile.open({ berichtigt: eintrag }));
+/** Den ersten Versuch lehnt der Server ab, danach nimmt er an. Ohne Anmeldung oder Antwort (`null`) nie. */
+const answer = (status: number | null, error = 'Nein') => {
+  let versuche = 0;
+  server.use(
+    http.post('/api/incidents/7/etb', async ({ request }) => {
+      const eintrag = (await request.json()) as Record<string, unknown>;
+      gesendet.push(eintrag);
+      versuche += 1;
+      if (versuche > 1 && status !== null && status !== 401)
+        return HttpResponse.json({ ...eintrag, id: 901, lfd_nr: 1 }, { status: 201 });
+      return status === null ? HttpResponse.error() : HttpResponse.json({ error }, { status });
+    }),
+  );
+};
+const beiseite = () => zeile.beiseite.liste.map((e) => e.text);
+
+describe('Berichtigen', () => {
+  afterEach(() => act(() => setzeOnline(true)));
+
+  it('übernimmt Von, An, Weg und den Wortlaut und geht als Berichtigung mit Bezug hinaus', async () => {
+    await renderZeile();
+    await correct();
+    expect(zeile.berichtigt).toEqual({ laufende_nummer: 184, isUnveraendert: true });
+    expect([zeile.inhalt, zeile.seiten]).toEqual(['Pegel 3,20 m', ['von', 'an']]);
+    expect(zeile.metadaten).toMatchObject({ von: 'EA Nord', an: 'ELW 2', meldeweg: 'funk' });
+    expect(zeile.zeitText).toBe('jetzt');
+    expect(zeile.dazu.eingang).toMatchObject({ isMoeglich: false, isAn: false });
+    await run(() => zeile.changeText('Pegel 3,40 m'));
+    expect(zeile.berichtigt?.isUnveraendert).toBe(false);
+    const [entwurf] = await entwuerfeLaden(1, 7);
+    await submit();
+    expect(gesendet[0]).toMatchObject({
+      typ: 'berichtigung',
+      berichtigt_eintrag_id: 910,
+      client_id: entwurf.id,
+      inhalt: 'Pegel 3,40 m',
+      von: 'EA Nord',
+      an: 'ELW 2',
+      meldeweg: 'funk',
+      in_meldungseingang: false,
+    });
+    expect([zeile.berichtigt, zeile.stand]).toEqual([null, 'leer']);
+    await waitFor(async () => expect(await entwuerfeLaden(1, 7)).toEqual([]));
+  });
+
+  it('unverändert geht sie nicht hinaus und sagt warum, auch nach Hin und Zurück', async () => {
+    await renderZeile();
+    await correct();
+    await run(() => zeile.submit());
+    expect(zeile.fehler).toMatchObject({ feld: 'text', text: 'Noch nichts geändert' });
+    await run(
+      () => zeile.changeSeite('von', 'EA Süd'),
+      () => zeile.changeSeite('von', 'EA Nord'),
+      () => zeile.changeText('Pegel 3,20 m '),
+      () => zeile.submit(),
+    );
+    expect(zeile.fehler).toMatchObject({ text: 'Noch nichts geändert' });
+    expect(gesendet).toEqual([]);
+    await run(() => zeile.changeMeldeweg('telefon'));
+    await submit();
+    expect(gesendet[0]).toMatchObject({ inhalt: 'Pegel 3,20 m', meldeweg: 'telefon' });
+  });
+
+  it('kein Befehl im Text macht aus ihr eine andere Art', async () => {
+    await renderZeile();
+    await correct();
+    await run(() => zeile.changeText('/lage Pegel fällt'));
+    expect([zeile.inhalt, zeile.typen]).toEqual(['/lage Pegel fällt', []]);
+    await submit();
+    expect(gesendet[0]).toMatchObject({ typ: 'berichtigung', berichtigt_eintrag_id: 910 });
+  });
+
+  it('der begonnene Eintrag wartet und kommt nach dem Senden zurück, gewöhnlich wie zuvor', async () => {
+    await renderZeile();
+    await fill();
+    const [begonnen] = await entwuerfeLaden(1, 7);
+    await correct();
+    expect(beiseite()).toEqual(['Pumpe läuft']);
+    await run(() => zeile.changeText('Pegel 3,40 m'));
+    await submit();
+    expect([zeile.inhalt, zeile.metadaten.von, zeile.berichtigt]).toEqual([
+      'Pumpe läuft',
+      'EA Nord',
+      null,
+    ]);
+    expect(beiseite()).toEqual([]);
+    await submit(2);
+    expect(gesendet[1]).toMatchObject({ typ: 'meldung', client_id: begonnen.id });
+    expect(gesendet[1].berichtigt_eintrag_id ?? null).toBeNull();
+  });
+
+  it('Abbrechen führt zum begonnenen Eintrag zurück, ohne ihn zu einem neuen', async () => {
+    await renderZeile();
+    await fill();
+    await correct();
+    await run(
+      () => zeile.changeText('Pegel 3,40 m'),
+      () => zeile.discard(),
+    );
+    expect([zeile.inhalt, zeile.berichtigt, beiseite()]).toEqual(['Pumpe läuft', null, []]);
+    await run(() => zeile.discard());
+    await correct();
+    await run(() => zeile.discard());
+    expect([zeile.inhalt, zeile.stand]).toEqual(['', 'leer']);
+    await waitFor(async () => expect(await entwuerfeLaden(1, 7)).toEqual([]));
+    expect(gesendet).toEqual([]);
+  });
+
+  it.each([
+    [403, 'Keine Berechtigung'],
+    [409, 'Kennung schon vergeben'],
+    [422, 'Eintrag unbekannt'],
+  ])('abgelehnt (%i): Berichtigung und begonnener Eintrag bleiben', async (status, error) => {
+    answer(status, error);
+    await renderZeile();
+    await fill();
+    await correct();
+    await run(() => zeile.changeText('Pegel 3,40 m'));
+    await submit();
+    // Der begonnene steht schon wieder da und bleibt; daneben steht, was nicht ging.
+    await waitFor(() =>
+      expect(zeile.verweise).toMatchObject([
+        { text: `Berichtigung von Nr. 184 nicht eingetragen: ${error}`, isFehler: true },
+      ]),
+    );
+    expect(zeile.inhalt).toBe('Pumpe läuft');
+    await run(() => zeile.verweise[0].onZeigen());
+    expect(zeile.berichtigt).toEqual({ laufende_nummer: 184, isUnveraendert: false });
+    expect([zeile.inhalt, beiseite()]).toEqual(['Pegel 3,40 m', ['Pumpe läuft']]);
+    expect(await entwuerfeLaden(1, 7)).toHaveLength(2);
+    await submit(2);
+    expect(gesendet[1]).toMatchObject({ typ: 'berichtigung', berichtigt_eintrag_id: 910 });
+    expect(gesendet[1].client_id === gesendet[0].client_id).toBe(status !== 409);
+    expect(zeile.inhalt).toBe('Pumpe läuft');
+  });
+
+  it.each([
+    ['die Antwort bleibt aus', () => answer(null)],
+    ['die Anmeldung ist abgelaufen', () => answer(401)],
+    ['ohne Netz', () => (answer(null), act(() => setzeOnline(false)))],
+  ])('%s: vorgemerkt mit Bezug, der begonnene Eintrag steht wieder da', async (_, prepare) => {
+    await renderZeile();
+    await fill();
+    await correct();
+    await run(() => zeile.changeText('Pegel 3,40 m'));
+    prepare();
+    await run(() => void zeile.submit());
+    await waitFor(async () => expect(await queueLaden(1, 7)).toHaveLength(1));
+    expect((await queueLaden(1, 7))[0].eintrag).toMatchObject({
+      typ: 'berichtigung',
+      berichtigt_eintrag_id: 910,
+      inhalt: 'Pegel 3,40 m',
+    });
+    expect(zeile.inhalt).toBe('Pumpe läuft');
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(1, 7)).map((e) => e.inhalt)).toEqual(['Pumpe läuft']),
+    );
+  });
+
+  it('eine unveränderte verschwindet beim Weggehen, eine geänderte liegt beiseite', async () => {
+    await renderZeile();
+    await correct();
+    await run(() => zeile.startNeu());
+    expect([zeile.berichtigt, zeile.inhalt, beiseite()]).toEqual([null, '', []]);
+    await correct();
+    await run(() => zeile.leaveUnveraendert());
+    expect([zeile.berichtigt, beiseite()]).toEqual([null, []]);
+    await correct();
+    await run(
+      () => zeile.changeText('Pegel 3,40 m'),
+      () => zeile.leaveUnveraendert(),
+    );
+    expect(zeile.berichtigt).not.toBeNull();
+    await run(() => zeile.startNeu());
+    expect(beiseite()).toEqual(['Berichtigt Nr. 184: Pegel 3,40 m']);
+    // Noch einmal „Berichtigen“ am selben Eintrag holt, was schon geschrieben ist.
+    await correct();
+    expect([zeile.inhalt, beiseite()]).toEqual(['Pegel 3,40 m', []]);
+  });
+
+  it('„Eintragen“ von einer Seite aus schreibt nie in eine offene Berichtigung', async () => {
+    await renderZeile();
+    await fill();
+    await correct();
+    await run(
+      () => zeile.changeText('Pegel 3,40 m'),
+      () => zeile.open({}),
+    );
+    expect([zeile.berichtigt, zeile.inhalt]).toEqual([null, 'Pumpe läuft']);
+    expect(beiseite()).toEqual(['Berichtigt Nr. 184: Pegel 3,40 m']);
+  });
+
+  it('die Antwort auf den vorigen Eintrag nimmt eine eben geöffnete Berichtigung nicht weg', async () => {
+    let release = () => {};
+    const warten = new Promise<void>((r) => (release = r));
+    server.use(
+      http.post('/api/incidents/7/etb', async () => {
+        await warten;
+        return HttpResponse.json({ error: 'Nein' }, { status: 422 });
+      }),
+    );
+    await renderZeile();
+    await fill();
+    await run(() => void zeile.submit());
+    await correct();
+    await act(async () => release());
+    await waitFor(() => expect(zeile.verweise).toHaveLength(1));
+    expect(zeile.berichtigt?.laufende_nummer).toBe(184);
+  });
+});
+
+describe('Beiseite', () => {
+  it('„Neuer Eintrag“ legt den begonnenen beiseite, von dort kommt er zurück; das Neuladen ändert nichts', async () => {
+    const ansicht = await renderZeile();
+    await fill();
+    expect(zeile.stand).toBe('text');
+    await run(() => zeile.startNeu());
+    expect([zeile.inhalt, zeile.stand, beiseite()]).toEqual(['', 'beiseite', ['Pumpe läuft']]);
+    ansicht.unmount();
+    await renderZeile();
+    expect([zeile.inhalt, beiseite()]).toEqual(['', ['Pumpe läuft']]);
+    await run(() => zeile.changeSeite('von', 'EA Süd'));
+    await run(() => zeile.changeText('Damm hält'));
+    // Von Hand beiseitegelegt, kommt er nicht von selbst.
+    await submit();
+    expect([zeile.inhalt, beiseite()]).toEqual(['', ['Pumpe läuft']]);
+    await run(() => zeile.beiseite.show(zeile.beiseite.liste[0].id));
+    expect([zeile.inhalt, zeile.metadaten.von, beiseite()]).toEqual(['Pumpe läuft', 'EA Nord', []]);
+  });
+
+  it('mehrere: jeder mit Anfang und Uhrzeit; der geholte tauscht mit dem offenen', async () => {
+    await renderZeile();
+    for (const text of ['Erster', 'Zweiter'])
+      await run(
+        () => zeile.changeText(text),
+        () => zeile.startNeu(),
+      );
+    await run(() => zeile.changeText('Dritter'));
+    expect(beiseite()).toEqual(['Zweiter', 'Erster']);
+    expect(zeile.beiseite.liste.every((e) => /^\d{4}$/.test(e.zeit))).toBe(true);
+    await run(() => zeile.beiseite.show(zeile.beiseite.liste[1].id));
+    expect([zeile.inhalt, beiseite()]).toEqual(['Erster', ['Dritter', 'Zweiter']]);
+    await run(() => zeile.changeSeite('von', 'EA Nord'));
+    await submit();
+    // Nur wen das Holen unterbrach, der kommt von selbst zurück.
+    expect([zeile.inhalt, beiseite()]).toEqual(['Dritter', ['Zweiter']]);
+    await run(() => zeile.beiseite.discard(zeile.beiseite.liste[0].id));
+    expect(beiseite()).toEqual([]);
+    await waitFor(async () =>
+      expect((await entwuerfeLaden(1, 7)).map((e) => e.inhalt)).toEqual(['Dritter']),
+    );
+  });
+
+  it('eine unlesbare Zeit bleibt an ihrem Entwurf', async () => {
+    await renderZeile();
+    await fill();
+    await run(
+      () => zeile.changeZeit('abc'),
+      () => zeile.startNeu(),
+      () => zeile.changeZeit('xyz'),
+      () => zeile.changeText('Damm hält'),
+    );
+    await run(() => zeile.beiseite.show(zeile.beiseite.liste[0].id));
+    expect(zeile.zeitText).toBe('abc');
+    await run(() => zeile.submit());
+    expect(zeile.fehler).toMatchObject({ feld: 'zeit' });
+    expect(gesendet).toEqual([]);
+  });
+});
+
+describe('Dateien nach dem Neuladen', () => {
+  const datei = (name: string) => new File(['abc'], name, { type: 'image/jpeg', lastModified: 1 });
+  const add = (...namen: string[]) => run(() => zeile.dateien.add(namen.map(datei)));
+  beforeEach(() => {
+    server.use(
+      http.post('/api/incidents/7/etb/attachments', () =>
+        HttpResponse.json([{ id: 41, dateiname: 'x' }], { status: 201 }),
+      ),
+    );
+  });
+
+  it('stehen als fehlend da und halten das Senden an, bis sie wieder gewählt sind', async () => {
+    const ansicht = await renderZeile();
+    await fill();
+    await add('Pegel.jpg');
+    expect(zeile.dateien.fehlen).toEqual([]);
+    ansicht.unmount();
+    await renderZeile();
+    expect([zeile.inhalt, zeile.dateien.fehlen]).toEqual(['Pumpe läuft', ['Pegel.jpg']]);
+    // Auch zugeklappt zu sehen.
+    expect(zeile.dazu.gesetzt).toEqual(['dateien']);
+    await run(() => zeile.submit());
+    expect(zeile.fehler).toMatchObject({
+      feld: 'dateien',
+      text: 'Nicht eingetragen: Pegel.jpg fehlt',
+    });
+    // Getipptes ändert daran nichts, eine andere Datei auch nicht.
+    await run(() => zeile.changeText('Pumpe 2 läuft'));
+    await add('Anderes.jpg');
+    await run(() => zeile.submit());
+    expect(gesendet).toEqual([]);
+    await add('Pegel.jpg');
+    expect([zeile.dateien.fehlen, zeile.fehler]).toEqual([[], null]);
+    await submit();
+    expect(gesendet[0].anhang_ids).toHaveLength(2);
+  });
+
+  it('oder jemand lässt sie weg; danach fehlt nach dem nächsten Neuladen nichts', async () => {
+    const ansicht = await renderZeile();
+    await add('a.jpg', 'b.jpg');
+    ansicht.unmount();
+    const zweite = await renderZeile();
+    expect([zeile.stand, zeile.dateien.fehlen]).toEqual(['begonnen', ['a.jpg', 'b.jpg']]);
+    await fill();
+    await run(() => zeile.submit());
+    expect(zeile.fehler).toMatchObject({ text: 'Nicht eingetragen: 2 Dateien fehlen' });
+    await run(() => zeile.dateien.omit());
+    expect([zeile.dateien.fehlen, zeile.fehler]).toEqual([[], null]);
+    zweite.unmount();
+    await renderZeile();
+    expect(zeile.dateien.fehlen).toEqual([]);
+    await submit();
+    expect(gesendet[0]).not.toHaveProperty('anhang_ids');
+  });
+
+  it('gilt auch für Beiseitegelegtes und Berichtigungen', async () => {
+    const ansicht = await renderZeile();
+    await add('Pegel.jpg');
+    await run(() => zeile.startNeu());
+    await correct();
+    await add('Skizze.pdf');
+    expect(zeile.berichtigt?.isUnveraendert).toBe(false);
+    ansicht.unmount();
+    await renderZeile();
+    expect([zeile.berichtigt?.laufende_nummer, zeile.dateien.fehlen]).toEqual([
+      184,
+      ['Skizze.pdf'],
+    ]);
+    await run(() => zeile.submit());
+    expect(gesendet).toEqual([]);
+    expect(beiseite()).toEqual(['Ohne Text']);
+    await run(() => zeile.beiseite.show(zeile.beiseite.liste[0].id));
+    expect(zeile.dateien.fehlen).toEqual(['Pegel.jpg']);
   });
 });

@@ -9,6 +9,8 @@ import './Rueckfrage.css';
 interface RueckfrageProps {
   /** Beschriftung der fragenden und der ausführenden Taste: „Nord auflösen“. Nie „OK“ oder „Ja“. */
   taste: string;
+  /** Die ausführende Taste, wo `taste` neben „Behalten“ nicht eindeutig wäre: „Abbrechen“. */
+  tasteJa?: string;
   /** Nennt die Sache: „Abschnitt Nord auflösen?“. Eine andere Frage beginnt von vorn. */
   frage: string;
   /** Was danach gilt, auch dass es sich nicht zurücknehmen lässt. */
@@ -36,6 +38,7 @@ interface RueckfrageProps {
  */
 export function Rueckfrage({
   taste,
+  tasteJa = taste,
   frage,
   folge,
   onJa,
@@ -150,7 +153,7 @@ export function Rueckfrage({
               gesperrt={gesperrt ?? jaGesperrt}
               onClick={() => void confirm()}
             >
-              {taste}
+              {tasteJa}
             </Taste>
           </span>
           {fehler && (

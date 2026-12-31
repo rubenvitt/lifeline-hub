@@ -475,8 +475,24 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Server antwortet; das Gesendete kennt sie selbst. Weitere Drücke reihen sich dahinter ein
     (`kette`), doppelt geht nichts hinaus, die Entwurfs-id ist die `client_id`. Abgelehnt und noch
     nichts Neues da, kommt er zurück; sonst steht er als „Vorheriger Eintrag nicht eingetragen“ mit
-    „Zeigen“ daneben, und was dabei liegen bleibt, wartet in `ablehnungen.wartend`. Die Schnellerfassung
-    des ETB hält es genauso.
+    „Zeigen“ daneben. Die Schnellerfassung des ETB hält es genauso.
+  - **Beiseitelegen statt Reiter** (`SchreibBeiseite.tsx`): Schließen behält den Entwurf, „Neuer
+    Eintrag“ legt ihn beiseite, „1 beiseite“ holt ihn zurück; ab zwei steht eine Liste mit Uhrzeit und
+    Anfang zur Wahl. Es ist immer nur einer offen. Der Entwurf sagt es selbst (`beiseite`, auch nach
+    dem Neuladen): Wen nur etwas anderes unterbrach (`wartet`), der kommt danach von selbst zurück, wer
+    von Hand beiseiteliegt, erst auf Druck. Jedes Verwerfen fragt nach.
+  - **Eine Berichtigung ist ein eigener Entwurf** (`berichtigt`) und überschreibt den begonnenen Eintrag
+    nie. Sie übernimmt Von, An, Weg und den Wortlaut, kennt keine Art, keine Textbausteine, kein „@“ und
+    keinen Meldungseingang und geht nur mit Bezug hinaus. Ohne Änderung ist „Eintragen“ gesperrt und
+    sagt warum; dann entfällt sie, sobald jemand schließt oder weitergeht, sonst nähme sie den nächsten
+    Eintrag auf. Wer berichtigen darf, sagt `darfBerichtigen` (`etb/berichtigen.ts`); sonst fehlt die
+    Taste.
+  - **Seiten öffnen „Eintragen“ nur über `useEintragen()`** (`eintragenKontext.ts`): `open()` für einen
+    Eintrag, `open({ berichtigt })` für eine Berichtigung. `null` heißt, hier trägt niemand ein, und die
+    Taste der Seite fehlt. So ist es heute auch auf der Seite des ETB.
+  - **Was hinausgeht, angenommen oder verworfen ist, gehört der Zeile nicht mehr** (`abgegeben` in
+    `useAblehnungen.ts`), auch wenn der Gerätespeicher es noch kennt und die Zeile inzwischen neu
+    aufgebaut ist. Sonst stünde derselbe Eintrag zweimal im Tagebuch.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
     Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
@@ -496,9 +512,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ohne die Zeile gibt es diese nicht. Grenzen: Eine zweite Ablehnung im ETB ändert den genannten Grund
     nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
     dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
-  - **Was der Entwurf nicht speichert, hält der Rahmen:** gewählte Dateien
+  - **Was der Entwurf nicht speichert, hält der Rahmen**, je Entwurf: gewählte Dateien
     (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Nach
-    einem Neuladen ist beides weg, wie im ETB.
+    einem Neuladen ist beides weg. Der Entwurf merkt sich aber die Namen der Dateien (`datei_namen`):
+    Dann steht „Nach dem Neuladen fehlt: …“ da, auch zugeklappt, und „Eintragen“ hält an, bis jemand
+    sie wieder wählt oder „Weglassen“ drückt.
   - **Ein Eintrag geht nie ohne seine gewählten Dateien hinaus** (`dateiSperre`, `SchreibDateien.tsx`):
     Erst laden sie hoch (`etb/anhaenge.ts`), dann geht der Eintrag mit ihren Nummern. Ohne Netz und am
     Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
@@ -512,7 +530,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     im Text (`luecken.ts`), Tab führt zur nächsten; mit offener Lücke hält das erste Senden an, die
     Taste heißt dann „Trotzdem eintragen“.
   - **Seltenes steht unter „Dazu“** (`SchreibDazu.tsx`, Regel S39): Meldeweg, Veranlassung,
-    Meldungseingang, Textbaustein, Datei, eigene Stelle. Was gesetzt ist (`getGesetztes`), steht auch
+    Meldungseingang, Textbaustein, Datei, eigene Stelle und „Verwerfen“, in der Zeile und im flachen
+    Fenster auch „Neuer Eintrag“. Was gesetzt ist (`getGesetztes`), steht auch
     zugeklappt als Feld da, damit nichts ungesehen mitgeht; ein geleertes Feld bleibt, bis der Fokus es
     verlässt. Ein neues Feld kommt in `DazuFeld`, `getGesetztes` und `SchreibDazu`. Der Meldungseingang
     kennt an, aus und die Vorgabe; eine Wahl von Hand überdauert den Wechsel der Art und endet mit dem
@@ -530,7 +549,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     steht ohne sichtbaren Namen.
 - **Der Platz der Quittung steht auf jeder Seite des Rahmens** (`Unten.tsx`), über den Feldern oder der
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
-  es kein „Zurücknehmen“, nur „Berichtigen“.
+  es kein „Zurücknehmen“, nur „Berichtigen“ (`handlung`), solange sie steht. Es fehlt ohne Nummer
+  (vorgemerkt, beantragt) und auf Seiten, auf denen `useEintragen()` nichts öffnet.
   - Am Handy wächst sie mit ihrem Text nach oben. Steht dort eine Ablehnung, liegt sie über ihr auf der
     Seite, bei offener Akte in eigener Höhe darunter: Deren Tasten deckt sie nie zu.
   - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den

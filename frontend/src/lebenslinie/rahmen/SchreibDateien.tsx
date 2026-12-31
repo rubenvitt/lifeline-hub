@@ -17,7 +17,7 @@ interface SchreibDateienProps {
 export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDateienProps) {
   const wahl = useRef<HTMLInputElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
-  const { liste, isErlaubt, grund } = dateien;
+  const { liste, isErlaubt, grund, fehlen } = dateien;
   /** Die gedrückte Taste verschwindet mit ihrer Datei; der Fokus soll es nicht. */
   const remove = (entferne: () => void) => {
     knopf.current?.focus({ preventScroll: true });
@@ -25,6 +25,11 @@ export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDatei
   };
   return (
     <div className="ll-schreibdateien" onFocus={onFocus} onBlur={onBlur}>
+      {fehlen.length > 0 && (
+        <strong className="ll-schreibdateien-fehlen">
+          Nach dem Neuladen {fehlen.length === 1 ? 'fehlt' : 'fehlen'}: {fehlen.join(', ')}
+        </strong>
+      )}
       <Taste
         ref={(el) => {
           knopf.current = el;
@@ -35,6 +40,7 @@ export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDatei
       >
         Datei wählen
       </Taste>
+      {fehlen.length > 0 && <Taste onClick={() => remove(dateien.omit)}>Weglassen</Taste>}
       {isErlaubt && grund && (
         <span role="status" className="ll-schreibdazu-satz">
           {grund}

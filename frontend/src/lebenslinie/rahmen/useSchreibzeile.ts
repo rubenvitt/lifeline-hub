@@ -11,7 +11,13 @@ import { ApiError, AusgangUnbekannt, fehlerText, NetzFehler } from '../../api/cl
 import { ETB_ANHAENGE_MAX, ETB_INHALT_MAX, ETB_PARTEI_MAX } from '../../api/eingabegrenzen';
 import { listeBausteine } from '../../api/etbBaustein';
 import { globalKeys } from '../../api/queryKeys';
-import type { EinsatzAnzeige, EtbBaustein, EtbTyp, MeldeWeg } from '../../api/types';
+import type {
+  EinsatzAnzeige,
+  EtbBaustein,
+  EtbEintragAnzeige,
+  EtbTyp,
+  MeldeWeg,
+} from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { relativ } from '../../anzeige/dauer';
 import { anderesJahrGrund } from '../../anzeige/anderesJahrGrund';
@@ -34,7 +40,16 @@ import {
   uploadAnhaenge,
   type AnhangFortschritt,
 } from '../../etb/anhaenge';
-import { istLeer, zuWerte, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
+import { darfBerichtigen } from '../../etb/berichtigen';
+import {
+  entwurfLabel,
+  findVermisste,
+  isBegonnen,
+  isUnveraendert,
+  zuWerte,
+  type EntwurfWerte,
+  type EtbEntwurf,
+} from '../../etb/entwuerfe/entwurfModell';
 import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEtbEntwuerfe } from '../../etb/entwuerfe/useEtbEntwuerfe';
 import { checkEintrag, isEingangMoeglich } from '../../etb/eintragPruefung';
@@ -58,6 +73,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { useOnline } from '../../offline/useOnline';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { useDismissQuittung, useQuittung } from '../bausteine';
+import { useEintragen, type EintragenVorgabe } from './eintragenKontext';
 import { fillBaustein, findLuecken, getLueckenNamen, insertText, type Luecke } from './luecken';
 import type { Ablehnungen } from './useAblehnungen';
 import { showInBlatt } from './showInBlatt';
@@ -74,19 +90,17 @@ export type SchreibEingabe =
   HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement;
 
 /**
- * Was in der Schreibzeile steht: nichts, ein Entwurf ohne Text, Text zum Eintragen, oder Text, den der
- * Server abgelehnt hat und an dem seither niemand etwas geändert hat.
+ * Was in der Schreibzeile steht: nichts, nichts und ein Entwurf liegt beiseite, ein Entwurf ohne neuen
+ * Text, Text zum Eintragen, oder Text, den der Server abgelehnt hat und an dem seither niemand etwas
+ * geändert hat.
  */
-export type SchreibStand = 'leer' | 'begonnen' | 'text' | 'abgelehnt';
+export type SchreibStand = 'leer' | 'beiseite' | 'begonnen' | 'text' | 'abgelehnt';
 
 /** Steht Text zum Eintragen da? Dann ist nur ihr „Eintragen“ blau. */
 export const hasText = (stand: SchreibStand): boolean => stand === 'text' || stand === 'abgelehnt';
 
-/** Das Getippte im Feld Zeit, bis es verlassen wird; es gilt nur für diesen Entwurf. */
-export interface ZeitRoh {
-  id: string | null;
-  text: string;
-}
+/** Das Getippte im Feld Zeit, bis es verlassen wird, je Entwurf. Was sich nicht lesen lässt, bleibt. */
+export type ZeitRoh = Readonly<Record<string, string>>;
 
 /** Eine Stelle in einem Textfeld. */
 interface Bereich {
@@ -101,10 +115,9 @@ interface Fehler {
   bereich?: Bereich;
 }
 
-/** Ein Hinweis mit seinem Ausweg: Er holt einen anderen Entwurf in die Zeile. */
+/** Ein Hinweis mit seinem Ausweg: der abgelehnte Eintrag oder die offene Lücke. */
 export interface Verweis {
   text: string;
-  /** Ein abgelehnter Eintrag ist ein Fehler, ein wartender Entwurf nur ein Hinweis. */
   isFehler: boolean;
   onZeigen: () => void;
 }
@@ -115,6 +128,9 @@ const LEER: EntwurfWerte = { inhalt: '', typ: 'meldung', metadaten: {} };
 
 /** Ab hier gilt eine Antwort als langsam, und „Wird gespeichert“ steht da. */
 const LANGSAM_MS = 300;
+
+/** Warum eine Berichtigung so nicht hinausgeht. */
+export const OHNE_AENDERUNG = 'Noch nichts geändert';
 
 /** Was eine Sperre sagt, die nur ohne Netz gilt. */
 const BRAUCHT_NETZ = 'Braucht Netz';
@@ -154,7 +170,7 @@ export function useSchreibzeile({
   /** Was der Server nicht annahm. Es überdauert die Zeile. */
   ablehnungen: Ablehnungen;
   /** Das Getippte im Feld Zeit, vom Rahmen gehalten: Der Entwurf kennt nur, was sich lesen lässt. */
-  zeitRest: RefObject<ZeitRoh | null>;
+  zeitRest: RefObject<ZeitRoh>;
   /** Die Eingabefelder, für den Fokus. Ohne sie ist die Zeile zu. */
   felder: RefObject<Partial<Record<SchreibFeld, SchreibEingabe | null>>>;
   /** Steht der Fokus noch in der Zeile oder nirgends? Nur dann bewegt ihn eine Antwort des Servers. */
@@ -166,7 +182,11 @@ export function useSchreibzeile({
   onEingetragen: (isWeiter: boolean) => void;
 }) {
   const benutzerId = useAuth().benutzer?.id ?? null;
-  const entwuerfe = useEtbEntwuerfe(benutzerId, einsatz.id);
+  const { abgegeben, isAbgegeben } = ablehnungen;
+  const entwuerfe = useEtbEntwuerfe(benutzerId, einsatz.id, {
+    mitBerichtigungen: true,
+    isAbgegeben,
+  });
   const dateien = useEntwurfsDateien();
   const { erfassen } = useEtbErfassung(einsatz.id, benutzerId ?? undefined);
   const rufname = useStandardRufname();
@@ -174,22 +194,35 @@ export function useSchreibzeile({
   const { konventionen } = useAnzeigeKonventionen();
   const melde = useQuittung();
   const dismissQuittung = useDismissQuittung();
+  const eintragen = useEintragen();
 
   const entwurf = entwuerfe.entwuerfe.find((e) => e.id === entwuerfe.aktiverId);
   const id = entwurf?.id ?? null;
   const werte = entwurf ? zuWerte(entwurf) : LEER;
   const { inhalt, typ, metadaten, nurProtokollieren } = werte;
-  const typen = nurErfassen(einsatz, 'etb') ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
+  const berichtigt = entwurf?.berichtigt ?? null;
+  // Eine Berichtigung bleibt eine, auch wenn ihr Text mit „/lage“ beginnt.
+  const typen = berichtigt ? [] : nurErfassen(einsatz, 'etb') ? TYP_BEFEHLE_MITARBEIT : TYP_BEFEHLE;
 
   const deute = (text: string) =>
     deuteZeit(text, { zone: konventionen.zeitzone, jetzt: serverJetzt(), art: 'ereignis' });
   // Was sich lesen ließ, steht im Entwurf, und den kann das ETB inzwischen geändert haben.
-  const [zeitRoh, setZeitRoh] = useState<ZeitRoh | null>(() =>
-    zeitRest.current && !deute(zeitRest.current.text).ok ? zeitRest.current : null,
+  const [zeitenRoh, setZeitenRoh] = useState<ZeitRoh>(() =>
+    Object.fromEntries(Object.entries(zeitRest.current).filter(([, text]) => !deute(text).ok)),
   );
   useEffect(() => {
-    zeitRest.current = zeitRoh;
-  }, [zeitRoh, zeitRest]);
+    zeitRest.current = zeitenRoh;
+  }, [zeitenRoh, zeitRest]);
+  const zeitRoh = id === null ? undefined : zeitenRoh[id];
+  const setZeitRoh = (text: string | null) => {
+    if (id === null) return;
+    setZeitenRoh((alle) =>
+      Object.fromEntries([
+        ...Object.entries(alle).filter(([andere]) => andere !== id),
+        ...(text === null ? [] : [[id, text]]),
+      ]),
+    );
+  };
   const [bearbeitet, setBearbeitet] = useState<FluechtigesFeld | null>(null);
   /** Was beim Betreten in „Von“ oder „An“ stand: Nur ein neuer Wert gilt als verwendet. */
   const vorher = useRef<string | undefined>(undefined);
@@ -199,11 +232,9 @@ export function useSchreibzeile({
   /** Die wievielte Ablehnung in dieser Zeile, für den Fokus. */
   const [ablehnungNr, setAblehnungNr] = useState(0);
   /**
-   * Die Entwürfe, die gerade hinausgehen. Die Zeile steht dann schon auf dem nächsten; der gesendete
-   * bleibt im Gerätespeicher, bis der Server geantwortet hat. Hält auch zwischen zwei Drücken vor dem
-   * nächsten Rendern.
+   * Wie viele Entwürfe gerade hinausgehen. Die Zeile steht dann schon auf dem nächsten; der gesendete
+   * bleibt im Gerätespeicher, bis der Server geantwortet hat.
    */
-  const unterwegs = useRef(new Set<string>());
   const [zahlUnterwegs, setZahlUnterwegs] = useState(0);
   /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
   const kette = useRef<Promise<unknown>>(Promise.resolve());
@@ -220,9 +251,11 @@ export function useSchreibzeile({
     };
   }, [isUnterwegs]);
   /** Was jetzt in der Zeile steht, für eine Antwort, die später kommt. */
-  const jetzt = useRef<{ id: string | null; isLeer: boolean; isMontiert: boolean }>({
-    id: null,
+  const jetzt = useRef({
+    id: null as string | null,
     isLeer: true,
+    /** Geht nichts verloren, wenn er entfällt? Auch eine Berichtigung, an der nichts geändert ist. */
+    isEntbehrlich: true,
     isMontiert: true,
   });
 
@@ -233,6 +266,18 @@ export function useSchreibzeile({
     (a, b) => a?.valueOf() === b?.valueOf(),
   );
   const anhaenge = (id && dateien.je[id]) || [];
+  const findFehlende = (e: EtbEntwurf) => dateien.findVermisste(e.id, e.datei_namen);
+  const fehlen = entwurf ? findFehlende(entwurf) : [];
+  // Der Entwurf merkt sich die Namen seiner Dateien, auch der im ETB gewählten: Nach einem Neuladen
+  // sagt er, was fehlt.
+  const dateiNamen = [...anhaenge.map((d) => d.name), ...fehlen];
+  const isGemerkt =
+    dateiNamen.length === (entwurf?.datei_namen ?? []).length &&
+    findVermisste(entwurf?.datei_namen, dateiNamen).length === 0;
+  const rememberNamen = useEffectEvent(() => {
+    if (id && !isGemerkt && !isAbgegeben(id)) entwuerfe.setDateiNamen(id, dateiNamen);
+  });
+  useEffect(() => rememberNamen(), [id, isGemerkt]);
   const isOnline = useOnline();
   /** Was sich von der letzten Wahl nicht nehmen ließ, für diesen Entwurf. */
   const [dateiGrund, setDateiGrund] = useState<{ id: string; text: string } | null>(null);
@@ -241,8 +286,17 @@ export function useSchreibzeile({
     : isOnline
       ? null
       : BRAUCHT_NETZ;
-  // Ist die Sperre weg, stimmt auch der Satz nicht mehr.
-  const isPruefungAlt = pruefung?.feld === 'dateien' && dateiSperre === null;
+  /** Nie still ohne sie: Hinaus geht der Eintrag nur mit seinen Dateien, oder jemand nimmt sie weg. */
+  const dateiHalt =
+    fehlen.length > 0
+      ? `Nicht eingetragen: ${fehlen.length === 1 ? `${fehlen[0]} fehlt` : `${fehlen.length} Dateien fehlen`}`
+      : anhaenge.length > 0 && dateiSperre !== null
+        ? `${istSpiegel(einsatz) ? 'Am Spiegel' : 'Ohne Netz'} geht der Eintrag nicht mit ${
+            anhaenge.length === 1 ? 'seiner Datei' : 'seinen Dateien'
+          } hinaus`
+        : null;
+  // Gilt der Halt nicht mehr, stimmt auch der Satz nicht mehr.
+  const isPruefungAlt = pruefung?.feld === 'dateien' && dateiHalt === null;
   const fehler: Fehler | null =
     pruefung && !isPruefungAlt ? pruefung : grund === null ? null : { feld: 'text', text: grund };
   const isDateienVoll = anhaenge.length >= ETB_ANHAENGE_MAX;
@@ -301,8 +355,7 @@ export function useSchreibzeile({
     auchInMeldungseingang(nurProtokollieren, wirksam, rufname.standard);
 
   // Hat der Entwurf seither eine Zeit, kam sie aus dem ETB: Unlesbares nähme sie sonst wieder weg.
-  const isZeitOffen =
-    zeitRoh !== null && zeitRoh.id === id && (!metadaten.ereigniszeit || deute(zeitRoh.text).ok);
+  const isZeitOffen = zeitRoh !== undefined && (!metadaten.ereigniszeit || deute(zeitRoh).ok);
 
   const focus = (name: SchreibFeld, bereich?: Bereich) => {
     const feld = felder.current[name];
@@ -341,7 +394,7 @@ export function useSchreibzeile({
   const change = (
     neu: Partial<Omit<EntwurfWerte, 'metadaten'>> & { metadaten?: MetadatenWerte },
   ) => {
-    if (!id || unterwegs.current.has(id)) return;
+    if (!id || isAbgegeben(id)) return;
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(id);
@@ -349,19 +402,18 @@ export function useSchreibzeile({
       id,
       { ...werte, ...neu, metadaten: { ...metadaten, ...neu.metadaten } },
       // Auch geleert bleibt er, sonst hingen seine Dateien im ETB an keinem Entwurf mehr.
-      { festhalten: anhaenge.length > 0 },
+      { festhalten: dateiNamen.length > 0 },
     );
   };
 
-  const setDateien = (neu: File[], grund: string | null) => {
-    if (!id || unterwegs.current.has(id)) return;
+  /** `fehlende`: was danach noch fehlt. */
+  const setDateien = (neu: File[], grund: string | null, fehlende = fehlen) => {
+    if (!id || isAbgegeben(id)) return;
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(id);
     setDateiGrund(grund === null ? null : { id, text: grund });
-    dateien.setzen(id, neu);
-    // Auch ohne Text hält der Gerätespeicher den Entwurf fest, solange Dateien an ihm hängen.
-    entwuerfe.entwurfAktualisieren(id, werte, { festhalten: neu.length > 0 });
+    dateien.setzen(id, neu, fehlende);
   };
 
   const changeText = (text: string) => {
@@ -377,8 +429,8 @@ export function useSchreibzeile({
   };
 
   const changeZeit = (text: string) => {
-    if (id && unterwegs.current.has(id)) return;
-    setZeitRoh({ id, text });
+    if (id && isAbgegeben(id)) return;
+    setZeitRoh(text);
     const deutung = deute(text);
     const isJetzt = /^\s*(j|jetzt)?\s*$/i.test(text);
     change({
@@ -460,17 +512,106 @@ export function useSchreibzeile({
     jumpTo('text', caret);
   };
 
-  /** Holt `ziel` in die Zeile. Ein leerer Entwurf, der dort stand, entfällt. */
+  const isLeer = !entwurf || (!isBegonnen(entwurf) && dateiNamen.length === 0);
+  /** An der Berichtigung ist noch nichts anders als am Eintrag. */
+  const isOhneAenderung =
+    !!entwurf && isUnveraendert(entwurf) && dateiNamen.length === 0 && !isZeitOffen;
+
+  /** Alle übrigen, der zuletzt weggelegte zuerst. Was hinausgeht, gehört nicht mehr dazu. */
+  const andere = entwuerfe.entwuerfe
+    .filter((e) => e.id !== id && !abgegeben.has(e.id))
+    .filter((e) => isBegonnen(e) || dateien.je[e.id]?.length > 0 || findFehlende(e).length > 0)
+    .map((e) => ({
+      entwurf: e,
+      seit: e.beiseite?.seit ?? e.geaendert_at,
+      grund: ablehnungen.findGrund(e.id, zuWerte(e)),
+    }))
+    .sort((a, b) => b.seit.localeCompare(a.seit));
+
+  /** Entfernt einen Entwurf für immer. Er gilt gleich als weg, nicht erst, wenn der Gerätespeicher es sagt. */
+  const close = (weg: string) => {
+    ablehnungen.begin(weg);
+    void entwuerfe.entwurfSchliessen(weg);
+  };
+  /** Verlässt den Entwurf, der hier steht: Er liegt beiseite, oder er entfällt, wenn nichts verloren geht. */
+  const layAside = (wartet: boolean) => {
+    const { id: hier, isEntbehrlich } = jetzt.current;
+    if (!hier) return;
+    if (isEntbehrlich) close(hier);
+    else entwuerfe.setBeiseite(hier, { seit: serverJetzt().toISOString(), wartet });
+  };
+  /** Holt `ziel` in die Zeile. Was hier begonnen ist, wartet und kommt danach von selbst zurück. */
   const show = (ziel: string) => {
-    const { id: hier, isLeer } = jetzt.current;
+    if (jetzt.current.id === ziel) return;
+    entwuerfe.setBeiseite(ziel, null);
     entwuerfe.aktivenSetzen(ziel);
-    if (hier && hier !== ziel && isLeer) void entwuerfe.entwurfSchliessen(hier);
+    layAside(true);
+  };
+  /** Weiter mit dem Eintrag, den der hier unterbrach, sonst mit einem leeren. */
+  const goWeiter = () => {
+    const wartend = andere.find((a) => a.entwurf.beiseite?.wartet);
+    if (!wartend) return entwuerfe.neuerEntwurf();
+    entwuerfe.setBeiseite(wartend.entwurf.id, null);
+    entwuerfe.aktivenSetzen(wartend.entwurf.id);
+  };
+  const jumpAnsEnde = (text: string) => jumpTo('text', { start: text.length, end: text.length });
+  /** Alles, was nur für diesen Druck galt. */
+  const reset = () => {
+    dismissQuittung?.();
+    setPruefung(null);
+    ungewoehnlich.zuruecksetzen();
+  };
+
+  const fetchEntwurf = (e: EtbEntwurf) => {
+    reset();
+    show(e.id);
+    jumpAnsEnde(e.inhalt);
+  };
+
+  /** Verwirft einen Entwurf samt Dateien. Der Aufrufer hat gefragt. */
+  const discard = (ziel: string) => {
+    if (isAbgegeben(ziel)) return;
+    reset();
+    if (ziel === id) goWeiter();
+    ablehnungen.forget(ziel);
+    dateien.verwerfen(ziel);
+    close(ziel);
+    jumpTo('text');
+  };
+
+  /** Ein leerer Eintrag; der begonnene liegt beiseite, bis ihn jemand holt. */
+  const startNeu = () => {
+    reset();
+    entwuerfe.neuerEntwurf();
+    layAside(false);
+    jumpTo('text');
+  };
+
+  const correct = (eintrag: EtbEintragAnzeige) => {
+    if (berichtigt?.id === eintrag.id) return jumpAnsEnde(inhalt);
+    const begonnen = andere.find((a) => a.entwurf.berichtigt?.id === eintrag.id)?.entwurf;
+    if (begonnen) return fetchEntwurf(begonnen);
+    reset();
+    entwuerfe.addBerichtigung(eintrag);
+    layAside(true);
+    jumpAnsEnde(eintrag.inhalt);
+  };
+
+  /** Von einer Seite aus geöffnet. Wer einen Eintrag schreiben will, schreibt ihn nie in eine Berichtigung. */
+  const open = ({ berichtigt: eintrag }: EintragenVorgabe) => {
+    if (eintrag) return correct(eintrag);
+    if (!berichtigt) return jumpAnsEnde(inhalt);
+    reset();
+    goWeiter();
+    layAside(false);
+    jumpTo('text');
   };
 
   const submit = async () => {
-    if (!id || unterwegs.current.has(id)) return;
+    if (!id || isAbgegeben(id)) return;
     dismissQuittung?.();
-    const zeitDeutung = isZeitOffen ? deute(zeitRoh.text) : null;
+    if (isOhneAenderung) return halt('text', OHNE_AENDERUNG);
+    const zeitDeutung = isZeitOffen ? deute(zeitRoh) : null;
     const stop = checkEintrag({
       inhalt,
       typen,
@@ -484,9 +625,7 @@ export function useSchreibzeile({
     switch (stop?.art) {
       case 'leer':
         // Gleich nach einem Eintrag gilt der Druck der Quittung, oder dem, der noch hinausgeht.
-        return dismissQuittung || unterwegs.current.size > 0
-          ? focus('text')
-          : halt('text', 'Text fehlt');
+        return dismissQuittung || isUnterwegs ? focus('text') : halt('text', 'Text fehlt');
       case 'zeit':
         setZeitRoh(null);
         return change({ inhalt: stop.rest, metadaten: { ereigniszeit: stop.zeitpunkt } });
@@ -521,14 +660,7 @@ export function useSchreibzeile({
       return halt(luecken[0].feld, `Lücke „${luecken[0].name}“ ist noch offen`, luecken[0]);
     }
     if (!ungewoehnlich.vorAbsenden(wirksam.ereigniszeit)) return;
-    // Nie still ohne sie: Hinaus geht der Eintrag nur mit seinen Dateien, oder jemand entfernt sie.
-    if (anhaenge.length > 0 && dateiSperre !== null)
-      return halt(
-        'dateien',
-        `${istSpiegel(einsatz) ? 'Am Spiegel' : 'Ohne Netz'} geht der Eintrag nicht mit ${
-          anhaenge.length === 1 ? 'seiner Datei' : 'seinen Dateien'
-        } hinaus`,
-      );
+    if (dateiHalt !== null) return halt('dateien', dateiHalt);
 
     // Die Zeit gilt ab dem Druck, auch wenn der Eintrag hinter einem anderen wartet.
     const neu = {
@@ -536,6 +668,7 @@ export function useSchreibzeile({
         inhalt: inhalt.trim(),
         typ,
         metadaten: wirksam,
+        berichtigungZuId: berichtigt?.id,
         jetztIso: serverJetzt().toISOString(),
       }),
       client_id: id,
@@ -544,18 +677,13 @@ export function useSchreibzeile({
     const gesendet = werte;
     // Strg+Enter sendet auch aus „Von“, ohne es zu verlassen.
     learnSeite();
-    unterwegs.current.add(id);
-    setZahlUnterwegs(unterwegs.current.size);
+    ablehnungen.begin(id);
+    setZahlUnterwegs((zahl) => zahl + 1);
     setPruefung(null);
     ablehnungen.forget(id);
     setZeitRoh(null);
     ungewoehnlich.zuruecksetzen();
-    // Gleich weiter: Wer zu einem abgelehnten zurückging, schreibt am alten weiter, sonst am leeren.
-    const wartend = ablehnungen.wartend;
-    if (wartend && wartend !== id && entwuerfe.entwuerfe.some((e) => e.id === wartend)) {
-      entwuerfe.aktivenSetzen(wartend);
-      ablehnungen.setWartend(null);
-    } else entwuerfe.neuerEntwurf();
+    goWeiter();
 
     const vorher = kette.current;
     const lauf = (async () => {
@@ -566,13 +694,19 @@ export function useSchreibzeile({
         setFortschritt(null);
         const eintrag = await erfassen(anhang_ids.length > 0 ? { ...neu, anhang_ids } : neu);
         melde({
-          text: eintrag
-            ? `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`
-            : (await isBeantragt(id))
+          text: !eintrag
+            ? (await isBeantragt(id))
               ? 'Beantragt, noch ohne Nummer'
-              : 'Vorgemerkt, noch nicht gesendet',
+              : 'Vorgemerkt, noch nicht gesendet'
+            : berichtigt
+              ? `Nr. ${eintrag.lfd_nr} berichtigt Nr. ${berichtigt.laufende_nummer}`
+              : `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`,
+          handlung:
+            eintrag && eintragen && darfBerichtigen(einsatz, eintrag, benutzerId)
+              ? { text: 'Berichtigen', onClick: () => eintragen.open({ berichtigt: eintrag }) }
+              : undefined,
         });
-        void entwuerfe.entwurfSchliessen(id);
+        close(id);
         dateien.verwerfen(id);
         onEingetragen(!jetzt.current.isLeer);
       } catch (e) {
@@ -586,6 +720,7 @@ export function useSchreibzeile({
         const ablehnung = `Nicht eingetragen: ${describeAblehnung(e)}`;
         const abgelehnt = neueId ?? id;
         if (neueId) dateien.umhaengen(id, neueId);
+        ablehnungen.retract(id);
         ablehnungen.remember(abgelehnt, gesendet, ablehnung);
         // Steht noch nichts Neues da, kommt er zurück; sonst wartet er, bis jemand ihn zeigt.
         if (jetzt.current.isMontiert && jetzt.current.isLeer) {
@@ -594,8 +729,7 @@ export function useSchreibzeile({
         }
         if (!felder.current.text) melde({ text: ablehnung, isKurz: true });
       } finally {
-        unterwegs.current.delete(id);
-        setZahlUnterwegs(unterwegs.current.size);
+        setZahlUnterwegs((zahl) => zahl - 1);
       }
     })();
     kette.current = lauf;
@@ -605,9 +739,8 @@ export function useSchreibzeile({
   const zeit = metadaten.ereigniszeit
     ? zeitKurz(metadaten.ereigniszeit, konventionen, serverJetzt())
     : 'jetzt';
-  const isLeer = istLeer(werte) && anhaenge.length === 0;
   useLayoutEffect(() => {
-    jetzt.current = { id, isLeer, isMontiert: true };
+    jetzt.current = { id, isLeer, isEntbehrlich: isLeer || isOhneAenderung, isMontiert: true };
   });
   useEffect(
     () => () => {
@@ -617,36 +750,20 @@ export function useSchreibzeile({
   );
 
   // Abgelehnt, während hier schon der nächste stand: Er wartet neben der Zeile.
-  const verdeckt = entwuerfe.entwuerfe
-    .filter((e) => e.id !== id)
-    .map((e) => ({ id: e.id, grund: ablehnungen.findGrund(e.id, zuWerte(e)) }))
-    .find((a): a is { id: string; grund: string } => a.grund !== null);
-  const wartend =
-    ablehnungen.wartend !== null &&
-    ablehnungen.wartend !== id &&
-    entwuerfe.entwuerfe.some((e) => e.id === ablehnungen.wartend)
-      ? ablehnungen.wartend
-      : null;
+  const verdeckt = andere.find((a) => a.grund !== null);
   const verweise: Verweis[] = [];
-  if (verdeckt)
+  if (verdeckt) {
+    const nr = verdeckt.entwurf.berichtigt?.laufende_nummer;
     verweise.push({
-      text: verdeckt.grund.replace(/^Nicht eingetragen/, 'Vorheriger Eintrag nicht eingetragen'),
+      text: verdeckt.grund!.replace(
+        /^Nicht/,
+        nr === undefined ? 'Vorheriger Eintrag nicht' : `Berichtigung von Nr. ${nr} nicht`,
+      ),
       isFehler: true,
-      onZeigen: () => {
-        // Was hier begonnen ist, wartet; ein leerer Entwurf entfällt.
-        if (id && !isLeer) ablehnungen.setWartend(id);
-        show(verdeckt.id);
-      },
+      onZeigen: () => fetchEntwurf(verdeckt.entwurf),
     });
-  if (wartend)
-    verweise.push({
-      text: 'Begonnener Eintrag wartet',
-      isFehler: false,
-      onZeigen: () => {
-        ablehnungen.setWartend(null);
-        show(wartend);
-      },
-    });
+  }
+  const beiseite = andere.filter((a) => a !== verdeckt);
 
   if (luecken.length > 0 && !(pruefung && isLueckeBereit))
     verweise.push({
@@ -658,27 +775,70 @@ export function useSchreibzeile({
   const stand: SchreibStand =
     grund || verdeckt
       ? 'abgelehnt'
-      : inhalt.trim()
+      : inhalt.trim() && !isOhneAenderung
         ? 'text'
-        : isLeer && !verdeckt
-          ? 'leer'
-          : 'begonnen';
+        : !isLeer
+          ? 'begonnen'
+          : beiseite.length > 0
+            ? 'beiseite'
+            : 'leer';
 
   return {
     isGeladen: entwurf !== undefined,
     stand,
+    /** Die Berichtigung, die hier entsteht. */
+    berichtigt: berichtigt && {
+      laufende_nummer: berichtigt.laufende_nummer,
+      isUnveraendert: isOhneAenderung,
+    },
+    beiseite: {
+      liste: beiseite.map(({ entwurf: e, seit, grund }) => {
+        const anfang = e.inhalt.trim() ? entwurfLabel(e) : 'Ohne Text';
+        return {
+          id: e.id,
+          text: e.berichtigt ? `Berichtigt Nr. ${e.berichtigt.laufende_nummer}: ${anfang}` : anfang,
+          zeit: zeitKurz(seit, konventionen, serverJetzt()),
+          isAbgelehnt: grund !== null,
+        };
+      }),
+      show: (ziel: string) => {
+        const e = beiseite.find((a) => a.entwurf.id === ziel)?.entwurf;
+        if (e) fetchEntwurf(e);
+      },
+      discard,
+    },
+    /** Steht hier etwas, das „Neuer Eintrag“ beiseitelegen oder „Verwerfen“ wegwerfen kann? */
+    isBegonnen: !isLeer,
+    /** Der Server hat genau das nicht angenommen, was hier steht. */
+    isAbgelehnt: grund !== null,
+    startNeu,
+    discard: () => {
+      if (id) discard(id);
+    },
+    open,
+    /** Die Zeile ging zu: Eine Berichtigung ohne Änderung nähme sonst den nächsten Eintrag auf. */
+    leaveUnveraendert: () => {
+      if (!isOhneAenderung || !id || isAbgegeben(id)) return;
+      goWeiter();
+      close(id);
+    },
     typ,
     typen,
     inhalt,
     metadaten,
-    zeitText: isZeitOffen ? zeitRoh.text : zeit,
-    seiten: findSeiten({
-      typ,
-      metadaten,
-      standard: rufname.standard,
-      isEntschieden: rufname.entschieden ?? rufname.geladen,
-      bearbeitet,
-    }),
+    /** Was ein leeres Von oder An beim Senden trägt. */
+    wirksam,
+    zeitText: isZeitOffen ? zeitRoh : zeit,
+    // Eine Berichtigung zeigt beide: Was sie an Von oder An ändert, soll niemand übersehen.
+    seiten: berichtigt
+      ? (['von', 'an'] as const)
+      : findSeiten({
+          typ,
+          metadaten,
+          standard: rufname.standard,
+          isEntschieden: rufname.entschieden ?? rufname.geladen,
+          bearbeitet,
+        }),
     bearbeitet,
     dazu: {
       meldeweg: metadaten.meldeweg,
@@ -695,7 +855,7 @@ export function useSchreibzeile({
         metadaten,
         nurProtokollieren,
         isEingangMoeglich: isEingang,
-        zahlDateien: anhaenge.length,
+        zahlDateien: dateiNamen.length,
       }),
     },
     dateien: {
@@ -710,7 +870,15 @@ export function useSchreibzeile({
       add: (gewaehlt: Iterable<File>) => {
         if (dateiSperre !== null) return;
         const { dateien: neu, gruende } = addAnhaenge(anhaenge, gewaehlt);
-        setDateien(neu, gruende.length > 0 ? gruende.join(', ') : null);
+        const neue = findVermisste(
+          neu.map((d) => d.name),
+          anhaenge.map((d) => d.name),
+        );
+        setDateien(
+          neu,
+          gruende.length > 0 ? gruende.join(', ') : null,
+          findVermisste(fehlen, neue),
+        );
       },
       remove: (index: number) =>
         setDateien(
@@ -718,9 +886,13 @@ export function useSchreibzeile({
           null,
         ),
       clear: () => setDateien([], null),
+      /** Die Namen der Dateien, die seit dem Neuladen fehlen. */
+      fehlen,
+      /** Ohne sie weiter. */
+      omit: () => setDateien(anhaenge, null, []),
     },
     stelle,
-    bausteine,
+    bausteine: berichtigt ? [] : bausteine,
     isBausteinFehler: bausteinAbfrage.isError || bausteinAbfrage.fetchStatus === 'paused',
     insertBaustein: (baustein: EtbBaustein) => insertBaustein(baustein),
     choose,
@@ -758,7 +930,7 @@ export function useSchreibzeile({
     changeEingang: (isAn: boolean) => change({ nurProtokollieren: !isAn }),
     leaveZeit: () => {
       // Was sich nicht lesen lässt, bleibt stehen.
-      if (isZeitOffen && deute(zeitRoh.text).ok) setZeitRoh(null);
+      if (isZeitOffen && deute(zeitRoh).ok) setZeitRoh(null);
     },
     enter: (feld: SchreibFeld | 'art') => {
       // Im Text steht der Fokus nach dem Eintragen von selbst; dort schiebt erst das Schreiben sie weg.

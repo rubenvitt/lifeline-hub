@@ -124,6 +124,13 @@
   position: relative;
 }
 
+/* Steht auch da, wenn „Dazu“ zu ist; darunter „Datei wählen“ und „Weglassen“. */
+.ll-schreibdateien-fehlen {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .ll-schreibdazu-satz {
   color: var(--ll-neben);
 }
@@ -178,17 +185,17 @@
     flex: none;
   }
 
-  .ll-schreibblatt:has(> .ll-schreibdazu) {
+  .ll-schreibblatt:has(> :is(.ll-schreibdazu, .ll-schreibbeiseite-liste)) {
     min-height: max-content;
     padding-block-end: var(--ll-a);
   }
 
-  .ll-schreibblatt:has(> .ll-schreibdazu)
+  .ll-schreibblatt:has(> :is(.ll-schreibdazu, .ll-schreibbeiseite-liste))
     :is(.ll-schreibfeld-text, .ll-schreibfeld-platz, .ll-schreibfeld-stapel) {
     flex: 1 0 auto;
   }
 
-  .ll-schreibblatt:has(> .ll-schreibdazu) textarea.ll-feld-eingabe {
+  .ll-schreibblatt:has(> :is(.ll-schreibdazu, .ll-schreibbeiseite-liste)) textarea.ll-feld-eingabe {
     flex: 1 0 max(var(--ll-ziel), 4.4em);
   }
 

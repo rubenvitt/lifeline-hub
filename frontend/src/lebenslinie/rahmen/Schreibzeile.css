@@ -378,9 +378,54 @@
   }
 }
 
-/* Ein abgelehnter oder wartender Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
+/* Ein abgelehnter Entwurf neben dem, der in der Zeile steht, mit dem Weg dorthin. */
 .ll-schreibzeile-verweis {
   display: inline-flex;
   align-items: center;
   gap: var(--ll-a);
+}
+
+.ll-schreibzeile-berichtigt {
+  align-self: center;
+  font-weight: 600;
+}
+
+/* „Neuer Eintrag“ und „1 beiseite“, links neben „Dazu“. */
+.ll-schreibbeiseite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  margin-inline-end: auto;
+}
+
+/* Was beiseiteliegt: je Zeile der Eintrag und „Verwerfen“, die Frage dazu darunter. */
+.ll-schreibbeiseite-liste {
+  flex: 1 1 100%;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ll-schreibblatt .ll-schreibbeiseite-liste {
+  max-height: none;
+}
+
+.ll-schreibzeile .ll-schreibbeiseite-liste {
+  border: 1px solid var(--ll-rand);
+  background: var(--ll-hoch);
+}
+
+.ll-schreibbeiseite-liste > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+.ll-schreibbeiseite-liste .ll-punkt {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
 }

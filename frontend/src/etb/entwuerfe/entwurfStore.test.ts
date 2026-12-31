@@ -330,6 +330,26 @@ describe('Leere Entwürfe und verwaiste Merker räumen (LFH-941, design.md D8)',
     expect(localStorage.getItem(aktivSchluessel(A, 3))).toBeNull();
   });
 
+  it('behält eine Berichtigung, auch geleert und nach 20 Tagen', async () => {
+    await entwurfSpeichern(
+      entwurf({
+        id: 'b',
+        inhalt: '',
+        typ: 'berichtigung',
+        berichtigt: { id: 910, laufende_nummer: 184, original: { inhalt: 'Pegel' } },
+        geaendert_at: vorTagen(20),
+      }),
+    );
+    expect((await entwuerfeLaden(A, 7)).map((e) => e.id)).toEqual(['b']);
+  });
+
+  it('behält einen ohne Text, dem noch eine Datei fehlt', async () => {
+    await entwurfSpeichern(
+      entwurf({ id: 'd', inhalt: '', datei_namen: ['Pegel.jpg'], geaendert_at: vorTagen(20) }),
+    );
+    expect((await entwuerfeLaden(A, 7)).map((e) => e.id)).toEqual(['d']);
+  });
+
   it('behält Entwürfe mit Text, auch nach 20 Tagen, und frische leere', async () => {
     await entwurfSpeichern(
       entwurf({ id: 'text-alt', einsatz_id: 3, inhalt: 'Lage', geaendert_at: vorTagen(20) }),
