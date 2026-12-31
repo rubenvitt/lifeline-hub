@@ -1,12 +1,14 @@
 import type { Auftrag, BefehlKopf } from '../../api/types';
-import { Stand } from '../bausteine';
+import { Stand, Taste } from '../bausteine';
 import {
+  auftragName,
   buildAuftragAngaben,
   buildAuftragStand,
   buildBefehlStand,
   type StandUhr,
   type ZeilenStand,
 } from './zeilenText';
+import '../bausteine/NurVorlesen.css';
 import './AuftragZeile.css';
 
 function Zeile({
@@ -63,6 +65,25 @@ export function AuftragZeile({
           : buildAuftragStand(a, { ...uhr, isInArbeit: bei !== undefined })
       }
     />
+  );
+}
+
+/** Der nächste Schritt neben der Zeile. Zu sehen ist nur das Verb; vorgelesen wird, woran. */
+export function ZeilenTaste({
+  auftrag: a,
+  text,
+  ...taste
+}: {
+  auftrag: Auftrag;
+  text: string;
+  gesperrt?: string;
+  laeuft: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Taste {...taste}>
+      {text} <span className="ll-nur-vorlesen">an {auftragName(a)}</span>
+    </Taste>
   );
 }
 

@@ -46,7 +46,9 @@
 @container (min-width: 44em) {
   .ll-auftrag {
     grid-template-areas: 'zeit text stand' 'zeit dazu stand';
-    grid-template-columns: minmax(2.6em, max-content) minmax(0, 1fr) minmax(0, 40%);
+    /* Der Text misst sich an der Liste, nicht an der Zeile: Neben einer Taste ist sie schmaler, und
+       was fehlt, stünde sonst in jeder Zeile woanders. */
+    grid-template-columns: minmax(2.6em, max-content) minmax(0, 42cqi) minmax(0, 1fr);
     /* Ein hoher Stand macht die zweite Zeile höher, statt Text und Angaben zu trennen. */
     grid-template-rows: auto 1fr;
     align-items: baseline;

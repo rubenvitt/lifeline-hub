@@ -1,3 +1,15 @@
+/* Dieselben Abstände wie der Inhalt einer Akte, für das, was sie umschließt. */
+.ll-auftrag-akte {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-auftrag-akte > * {
+  min-width: 0;
+}
+
 /* Was noch fehlt, gleich unter dem Wortlaut. */
 .ll-auftrag-fehlt {
   display: flex;
@@ -13,12 +25,39 @@
   white-space: pre-wrap;
 }
 
+/* Wer und was er tat, daneben seine Taste; ist es zu eng, steht sie darunter. */
 .ll-auftrag-empfaenger {
-  display: grid;
-  gap: 0.1em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--ll-a) / 2) var(--ll-a);
   padding-block: calc(var(--ll-a) / 2);
+}
+
+.ll-auftrag-wer {
+  display: grid;
+  flex: 1 1 8em;
+  gap: 0.1em;
+  min-width: 0;
+}
+
+/* Höhe wie die Karte darin (`AuftragAngaben`), damit nichts springt, wenn sie kommt. */
+.ll-auftrag-karte-platz {
+  height: 160px;
+}
+
+.ll-auftrag-an {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
 }
 
 .ll-akte p.ll-akte-neben {
   margin: 0;
+}
+
+/* Die Karte misst sich ohne ihren Rahmen und ragte sonst um ihn hinaus. */
+.ll-auftrag-karte > [data-lfh] {
+  box-sizing: border-box;
 }

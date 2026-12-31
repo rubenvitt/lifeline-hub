@@ -3,15 +3,29 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { auftragAbschlussCursor } from '../../api/auftraege';
-import type { Auftrag, BefehlKopf, Meldung, UebernahmeAnzeige } from '../../api/types';
+import type {
+  Auftrag,
+  AuftragEmpfaenger,
+  AuftragPatch,
+  BefehlKopf,
+  EinsatzAnzeige,
+  Meldung,
+  NeueErinnerung,
+  UebernahmeAnzeige,
+} from '../../api/types';
 import { matchesEmpfaenger } from '../../auftraege/empfaengerFilterKern';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
+import { TEST_VORSCHLAEGE } from '../../test/fuehrungsfunktionen';
+import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
+import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import AuftraegeSeite from './AuftraegeSeite';
-import { auftrag } from './auftragFixture';
+import { AUFGEHOBEN, auftrag } from './auftragFixture';
 
 /**
  * Die Seite der Aufträge mit einem kleinen Stand hinter msw. Wer sie nutzt, leert den Browserspeicher
@@ -28,14 +42,43 @@ interface Stand {
   /** Antwortet statt des Stands, je Abruf; `'nie'` lässt ihn hängen. */
   stoerung: Partial<Record<Abruf, number | 'nie'>>;
   abrufe: string[];
+  einsatz: EinsatzAnzeige;
+  /** Was geschrieben wurde, in der Folge: „quittiere 1/2“, „vollziehe 1 Deich hält“. */
+  schritte: string[];
+  /** Lehnt den Schritt ab, mit 422 wie der Server; „quittiere 1/2“ geht vor „quittiere“. */
+  ablehnung: Record<string, string>;
+  /** Dieser Schritt bekommt keine Antwort: Ob er geschah, weiß nur der Server. */
+  ohneAntwort?: Schritt;
+  /** Hält jeden Schritt auf, bis sie erfüllt ist. */
+  halt?: Promise<void>;
   client: QueryClient;
   geh: (ziel: string | number) => void;
 }
 type Abruf =
   'offen' | 'vollzogen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'befehle' | 'meldungen';
+type Schritt =
+  | 'quittiere'
+  | 'undoQuittung'
+  | 'beginne'
+  | 'undoBeginn'
+  | 'vollziehe'
+  | 'undoVollzug'
+  | 'nimmAb'
+  | 'undoAbnahme'
+  | 'hebeAuf'
+  | 'berichtige'
+  | 'erinnere';
 export const stand = {} as Stand;
 
 const API = '/api/incidents/7';
+const EINSATZ = {
+  id: 7,
+  bezeichnung: 'Übung',
+  status: 'aktiv',
+  einsatzart: 'uebung',
+  meine_rolle: 'einsatzleitung',
+  meine_rechte: rechteFuer('einsatzleitung'),
+} as EinsatzAnzeige;
 const SEITE = 100;
 const isOffen = (a: Auftrag) => ['offen', 'in_arbeit'].includes(a.bearbeitungsstatus);
 
@@ -62,7 +105,52 @@ function filtere(suche: URLSearchParams): Auftrag[] {
   );
 }
 
+/** Schreibt wie der Server und antwortet mit dem Auftrag danach. */
+async function schreibe(
+  was: Schritt,
+  ziel: string,
+  tu: () => object,
+  dazu = '',
+): Promise<Response> {
+  stand.schritte.push([was, ziel, dazu].filter(Boolean).join(' '));
+  await stand.halt;
+  if (stand.ohneAntwort === was) return HttpResponse.error();
+  const grund = stand.ablehnung[`${was} ${ziel}`] ?? stand.ablehnung[was];
+  if (grund) return HttpResponse.json({ error: grund }, { status: 422 });
+  const antwort = tu();
+  return antwort instanceof Response ? antwort : HttpResponse.json(antwort);
+}
+const nichtDa = () => HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+
+/** Ändert einen Auftrag am Server, auch wenn es jemand anders tut. */
+export const aendere = (id: number, teil: (a: Auftrag) => Partial<Auftrag>): Auftrag => {
+  stand.auftraege = stand.auftraege.map((a) => (a.id === id ? { ...a, ...teil(a) } : a));
+  return stand.auftraege.find((a) => a.id === id)!;
+};
+const aendereEmpfaenger = (
+  { id, e }: { id?: unknown; e?: unknown },
+  teil: Partial<AuftragEmpfaenger>,
+): object => {
+  const [auftragId, empfaengerId] = [Number(id), Number(e)];
+  const an = stand.auftraege.find((a) => a.id === auftragId)?.empfaenger;
+  if (!an?.some((x) => x.id === empfaengerId)) return nichtDa();
+  return aendere(auftragId, (a) => ({
+    empfaenger: a.empfaenger.map((x) => (x.id === empfaengerId ? { ...x, ...teil } : x)),
+    berichtigbar: false,
+  }));
+};
+
+/** Steht die Akte statt der Liste, liest `Seite` es am Browser ab; jsdom kennt keine Container. */
+const statt = document.createElement('style');
+statt.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden; }';
+/** Bis zum nächsten `resetStand`. */
+export const amHandy = () => {
+  setzeViewportBreite(390);
+  document.head.append(statt);
+};
+
 export const resetStand = () => {
+  statt.remove();
   setzeOnline(true);
   stand.auftraege = [auftrag(1)];
   stand.befehle = [];
@@ -71,8 +159,110 @@ export const resetStand = () => {
   stand.freigaben = {};
   stand.stoerung = {};
   stand.abrufe = [];
+  stand.einsatz = EINSATZ;
+  stand.schritte = [];
+  stand.ablehnung = {};
+  stand.ohneAntwort = undefined;
+  stand.halt = undefined;
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
+    http.get(API, () => HttpResponse.json(stand.einsatz)),
+    http.post(`${API}/tasks/:id/recipients/:e/acknowledge`, ({ params }) =>
+      schreibe('quittiere', `${params.id}/${params.e}`, () =>
+        aendereEmpfaenger(params, { quittiert_at: '2026-01-01 11:00:00' }),
+      ),
+    ),
+    http.post(`${API}/tasks/:id/recipients/:e/undo`, ({ params }) =>
+      schreibe('undoQuittung', `${params.id}/${params.e}`, () =>
+        aendereEmpfaenger(params, { quittiert_at: null }),
+      ),
+    ),
+    http.post(`${API}/tasks/:id/execution`, async ({ request, params }) => {
+      const { status, vollzugsmeldung } = (await request.json()) as {
+        status: 'offen' | 'in_arbeit' | 'vollzogen';
+        vollzugsmeldung?: string;
+      };
+      const was = { offen: 'undoBeginn', in_arbeit: 'beginne', vollzogen: 'vollziehe' } as const;
+      return schreibe(
+        was[status],
+        `${params.id}`,
+        () =>
+          aendere(Number(params.id), () => ({
+            bearbeitungsstatus: status,
+            vollzug_status: status,
+            berichtigbar: false,
+            ...(status === 'offen' && { in_arbeit_at: null }),
+            ...(status === 'in_arbeit' && { in_arbeit_at: '2026-01-01 11:10:00' }),
+            ...(status === 'vollzogen' && {
+              vollzogen_at: '2026-01-01 11:20:00',
+              vollzugsmeldung,
+              fristen_aenderbar: false,
+            }),
+          })),
+        vollzugsmeldung,
+      );
+    }),
+    http.post(`${API}/tasks/:id/execution/undo`, ({ params }) =>
+      schreibe('undoVollzug', `${params.id}`, () =>
+        aendere(Number(params.id), (a) => {
+          const status = a.in_arbeit_at ? 'in_arbeit' : 'offen';
+          return {
+            bearbeitungsstatus: status,
+            vollzug_status: status,
+            vollzogen_at: null,
+            vollzugsmeldung: null,
+          };
+        }),
+      ),
+    ),
+    http.post(`${API}/tasks/:id/accept`, ({ params }) =>
+      schreibe('nimmAb', `${params.id}`, () =>
+        aendere(Number(params.id), () => ({
+          bearbeitungsstatus: 'abgenommen',
+          abgenommen_at: '2026-01-01 11:30:00',
+        })),
+      ),
+    ),
+    http.post(`${API}/tasks/:id/accept/undo`, ({ params }) =>
+      schreibe('undoAbnahme', `${params.id}`, () =>
+        aendere(Number(params.id), () => ({
+          bearbeitungsstatus: 'vollzogen',
+          abgenommen_at: null,
+        })),
+      ),
+    ),
+    http.post(`${API}/tasks/:id/void`, async ({ request, params }) => {
+      const { grund } = (await request.json()) as { grund: string };
+      return schreibe(
+        'hebeAuf',
+        `${params.id}`,
+        () => aendere(Number(params.id), () => ({ ...AUFGEHOBEN, aufhebungsgrund: grund })),
+        grund,
+      );
+    }),
+    http.patch(`${API}/tasks/:id`, async ({ request, params }) => {
+      const patch = (await request.json()) as AuftragPatch;
+      return schreibe(
+        'berichtige',
+        `${params.id}`,
+        () =>
+          aendere(Number(params.id), (a) => {
+            const { empfaenger, ...rest } = patch as Partial<Auftrag>;
+            const neue = empfaenger?.map((e, i) => ({ ...a.empfaenger[0], ...e, id: 100 + i }));
+            return { ...rest, empfaenger: neue ?? a.empfaenger };
+          }),
+        JSON.stringify(patch),
+      );
+    }),
+    http.post(`${API}/reminders`, async ({ request }) => {
+      const { titel, bezug_typ, bezug_id } = (await request.json()) as NeueErinnerung;
+      return schreibe('erinnere', `${bezug_typ} ${bezug_id}`, () => ({ id: 60 }), titel);
+    }),
+    http.get('/api/command-roles', () => HttpResponse.json(TEST_VORSCHLAEGE.katalog)),
+    http.get(`${API}/reports/:id`, ({ params }) => {
+      const gefunden = stand.meldungen.find((m) => m.id === Number(params.id));
+      return gefunden ? HttpResponse.json(gefunden) : nichtDa();
+    }),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
     http.get(`${API}/takeovers`, () => HttpResponse.json(stand.uebernahmen)),
     http.get(`${API}/orders`, ({ request }) =>
@@ -93,7 +283,7 @@ export const resetStand = () => {
       const gefunden = stand.auftraege.find((a) => a.id === Number(params.id));
       if (gefunden || stand.stoerung.einzeln)
         return antworte('einzeln', request.url, () => gefunden!);
-      return HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
+      return nichtDa();
     }),
     http.get(`${API}/tasks`, ({ request }) => {
       const suche = new URL(request.url).searchParams;
@@ -127,6 +317,8 @@ function Umgebung() {
     <>
       <p data-testid="adresse">{decodeURIComponent(pathname + search)}</p>
       <p data-testid="titel">{seite?.titel}</p>
+      <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>
   );
 }
@@ -135,11 +327,15 @@ export const renderSeite = (ziel = 'auftraege') =>
   renderMitProviders(
     <ThemeModeProvider>
       <SeiteProvider isNeu>
-        <Umgebung />
-        <Routes>
-          <Route path="/einsaetze/:id/auftraege" element={<AuftraegeSeite />} />
-          <Route path="*" element={<p>woanders</p>} />
-        </Routes>
+        <QuittungProvider>
+          <SchritteProvider einsatzId={7}>
+            <Umgebung />
+            <Routes>
+              <Route path="/einsaetze/:id/auftraege" element={<AuftraegeSeite />} />
+              <Route path="*" element={<p>woanders</p>} />
+            </Routes>
+          </SchritteProvider>
+        </QuittungProvider>
       </SeiteProvider>
     </ThemeModeProvider>,
     { route: `/einsaetze/7/${ziel}` },
@@ -148,6 +344,13 @@ export const renderSeite = (ziel = 'auftraege') =>
 /** Die Adresse hinter dem Einsatz, `auftraege?frage=quittung`. */
 export const ort = () => screen.getByTestId('adresse').textContent!.replace('/einsaetze/7/', '');
 export const akte = (name: string) => screen.findByRole('complementary', { name });
+/** Was unten in der Akte steht. */
+export const fuss = () =>
+  [...document.querySelectorAll('.ll-akte-fuss button')].map((e) => e.textContent);
+/** Die gefüllte Taste darunter. */
+export const hell = () => document.querySelector('.ll-akte-fuss .ll-taste-haupt')?.textContent;
+/** Was die Quittung unten sagt. */
+export const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
 /** „Quittung fehlt 1: auftrag-1“ je Gruppe, in der Folge am Schirm. */
 export const gruppen = () =>
   [...document.querySelectorAll<HTMLElement>('.ll-zeilen-gruppe')].map((g) => {

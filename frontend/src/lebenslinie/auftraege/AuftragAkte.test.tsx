@@ -34,8 +34,6 @@ describe('AuftragAkte', () => {
     expect(a.querySelector('.ll-stand[data-art="handeln"]')).toHaveTextContent(
       /^Quittung fehlt, Trupp 1, bis /,
     );
-    // Ohne Schritte hat sie keinen Fuß, auch keinen leeren.
-    expect(a.querySelector('.ll-akte-fuss')).toBeNull();
   });
 
   it('nennt je Empfänger, was er tat, und führt zu ihm', async () => {
@@ -56,7 +54,8 @@ describe('AuftragAkte', () => {
     });
     const e = teil(a, 'Empfänger');
     expect(within(e).getByText('1 von 3 quittiert')).toBeInTheDocument();
-    const [eins, zwei, drei] = within(e).getAllByRole('listitem');
+    // Wer ablehnte, steht vorn.
+    const [zwei, eins, drei] = within(e).getAllByRole('listitem');
     expect(eins).toHaveTextContent(/^Trupp 1quittiert \d{4}/);
     expect(zwei).toHaveTextContent(/ohne Quittung, abgelehnt/);
     expect(within(zwei).getByText('kein  Boot', { normalizer: (t) => t })).toBeInTheDocument();
@@ -69,7 +68,7 @@ describe('AuftragAkte', () => {
     const quittiert = { ...QUITTIERT, quittiert_von_helfer: 'Kim Muster', helfer_gesendet: 2 };
     const a = await open({ empfaenger: [empfaenger(1, quittiert)] });
     expect(teil(a, 'Empfänger')).toHaveTextContent(
-      /quittiert \d+ durch Kim Muster \(Helfer-App\)$/,
+      /quittiert \d+ durch Kim Muster \(Helfer-App\)(Zurücknehmen|$)/,
     );
   });
 
@@ -104,7 +103,7 @@ describe('AuftragAkte', () => {
       ],
     });
     expect(within(teil(a, 'Vollzugsmeldung')).getByText('Deich hält')).toBeInTheDocument();
-    expect(verlauf(a).map((z) => z!.replace(/^\d+ /, ''))).toEqual([
+    expect(verlauf(a).map((z) => z!.replace(/^\d+ |Zurücknehmen$/g, ''))).toEqual([
       'Abgenommen',
       'Vollzogen',
       'Quittiert von Trupp',

@@ -10,8 +10,9 @@
  *   1. Daten: kein Handlungstext gleicht einem Statuswort desselben Moduls (Meldung, Auftrag,
  *      Nachforderung, Dienststatus). Die Erinnerungen stehen bewusst NICHT darin: „Erledigt
  *      (durchgeführt)“ ist entschieden und gleicht dem Statuswort nicht (design.md D2).
- *   2. Quelltext der Karten: kein `<Button>` rendert `…_STATUS[…].label`, kein Knopftext und kein
- *      Menüeintrag (`label: '…'`) ist ein Statuswort des Moduls.
+ *   2. Quelltext der Karten: kein `<Button>` und keine `<Taste>` rendert `…_STATUS[…].label`, kein
+ *      Knopftext und kein Menüeintrag (`label: '…'`, in der Lebenslinie `text: '…'`) ist ein
+ *      Statuswort des Moduls.
  *   3. Quelltext der Erinnerungen: kein sichtbares „Quittier…“ — Quittieren heißt Empfang
  *      bestätigt, eine Erinnerung erübrigt sich (Entscheidung 10).
  *
@@ -75,17 +76,24 @@ const MODULE = [
 const KARTEN = [
   ['meldungen/MeldungKarte.tsx', MELDUNG_STATUS],
   ['auftraege/AuftragTeile.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragAkte.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragBerichtigen.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragEmpfaenger.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragText.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragVerlauf.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragVollzug.tsx', AUFTRAG_STATUS],
+  ['lebenslinie/auftraege/AuftragZeile.tsx', AUFTRAG_STATUS],
   ['nachforderungen/NachforderungKarte.tsx', NACHFORDERUNG_STATUS],
   ['stammdaten/dienststatus.tsx', dienststatus],
 ] as const;
 
 /**
- * Inhalt jedes `<Button …>…</Button>`. Der Kopf endet am ersten `>` AUSSERHALB von `{…}` — ein
+ * Inhalt jedes `<Button …>…</Button>` und jeder `<Taste …>…</Taste>`. Der Kopf endet am ersten `>` AUSSERHALB von `{…}` — ein
  * Pfeil in `onClick={() => { … }}` beendet ihn nicht, gleich wie tief die Klammern stehen.
  */
 function knopfInhalte(quelle: string): string[] {
   const inhalte: string[] = [];
-  for (const treffer of quelle.matchAll(/<Button\b/g)) {
+  for (const treffer of quelle.matchAll(/<(Button|Taste)\b/g)) {
     let i = treffer.index + treffer[0].length;
     let tiefe = 0;
     for (; i < quelle.length; i += 1) {
@@ -95,7 +103,7 @@ function knopfInhalte(quelle: string): string[] {
       else if (z === '>' && tiefe === 0) break;
     }
     if (quelle[i - 1] === '/') continue; // selbstschließend, kein Inhalt
-    const ende = quelle.indexOf('</Button>', i);
+    const ende = quelle.indexOf(`</${treffer[1]}>`, i);
     if (ende !== -1) inhalte.push(quelle.slice(i + 1, ende));
   }
   return inhalte;
@@ -109,7 +117,7 @@ function kartenVerstoesse(quelle: string, statuswoerter: Set<string>): string[] 
     const text = inhalt.replace(/\{[\s\S]*?\}/g, ' ').trim();
     if (text && statuswoerter.has(norm(text))) funde.push(`Statuswort im Knopf: ${text}`);
   }
-  for (const m of quelle.matchAll(/label:\s*(['"`])([^'"`]+)\1/g)) {
+  for (const m of quelle.matchAll(/\b(?:label|text):\s*(['"`])([^'"`]+)\1/g)) {
     if (statuswoerter.has(norm(m[2]))) funde.push(`Statuswort im Menü: ${m[2]}`);
   }
   return funde;
@@ -179,6 +187,8 @@ describe('Knöpfe nennen ihre Handlung (LFH-959)', () => {
         'Pfeil und Klammern im Kopf',
       ).toHaveLength(1);
       expect(kartenVerstoesse('<Button>→ Zugesagt</Button>', w), 'Pfeil davor').toHaveLength(1);
+      expect(kartenVerstoesse('<Taste haupt>Zugesagt</Taste>', w), 'Taste').toHaveLength(1);
+      expect(kartenVerstoesse("{ text: 'Zugesagt', onWahl }", w), 'unter „Mehr“').toHaveLength(1);
       expect(kartenVerstoesse('<Button>{status.label}</Button>', w)).toHaveLength(1);
       expect(kartenVerstoesse('<Button>{AUFTRAG_STATUS.in_arbeit.label}</Button>', w)).toHaveLength(
         1,

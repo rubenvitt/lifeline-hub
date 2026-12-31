@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -10,16 +18,19 @@ import {
   isStandVeraltet,
   type AbrufZustand,
 } from '../../api/abrufZustand';
+import { ladeEinsatz } from '../../api/einsaetze';
 import { einsatzKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { Auftrag } from '../../api/types';
 import { loadUebernahmen } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
-import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
 import { Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
+import { useSchritte } from '../kraefte/SchritteContext';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe, ZuDenNeuesten } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
@@ -27,7 +38,8 @@ import { MeldungZeile } from '../meldungen/MeldungZeile';
 import { toBearbeiter } from '../meldungen/naechsterSchritt';
 import { AUFTRAEGE_ANGABEN, SUCHE } from './AuftraegeGerippe';
 import { AuftragAkte } from './AuftragAkte';
-import { AuftragZeile, BefehlZeile } from './AuftragZeile';
+import { buildAuftragRecht } from './auftragRecht';
+import { AuftragZeile, BefehlZeile, ZeilenTaste } from './AuftragZeile';
 import { buildListe } from './buildListe';
 import { quellenVon, type FrageKey, type Quelle } from './fragen';
 import {
@@ -41,6 +53,8 @@ import {
 } from './gruppen';
 import { useAuftraege, useOffenerAuftrag } from './useAuftraege';
 import { useAuftraegeAdresse } from './useAuftraegeAdresse';
+import { useAuftragSchritte } from './useAuftragSchritte';
+import { getZeilenSchritt, useZeilenSchritte } from './useZeilenSchritte';
 import { nenntNeues } from './zeilenText';
 import '../liste/Listenseite.css';
 
@@ -126,6 +140,31 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     return bearbeiter && (bearbeiter.isIch ? 'mir' : bearbeiter.wer);
   };
 
+  const { data: einsatz } = useQuery({
+    queryKey: einsatzKeys.einsatz(einsatzId),
+    queryFn: () => ladeEinsatz(einsatzId),
+  });
+  const freigaben = useModulFreigaben(einsatzId);
+  const recht = buildAuftragRecht(einsatz, freigaben, ohneNetz, darfFremdeModule);
+  const schritte = useAuftragSchritte(einsatzId);
+  const zeilenSchritte = useZeilenSchritte(einsatzId);
+
+  // Ändert jemand anders etwas, geht der Rückweg, der darauf beruhte. Geprüft wird erst mit beiden
+  // Listen: Ein Auftrag wechselt mit seinem Vollzug von der einen in die andere.
+  const { checkAuftraege } = useSchritte().wege;
+  const geladenAt = useServerStand([
+    einsatzKeys.auftraegePhase(einsatzId, 'offen', 'alle', 'alle', ''),
+    einsatzKeys.auftraegePhase(einsatzId, 'vollzogen', 'alle', 'alle', ''),
+  ]);
+  const isLaufendeDa = quellen.auftraege === 'daten' && quellen.vollzogene === 'daten';
+  const offener = offen.auftrag;
+  useEffect(() => {
+    if (!isLaufendeDa) return;
+    const je = new Map(laufende.map((a) => [a.id, a]));
+    if (offener) je.set(offener.id, offener);
+    checkAuftraege({ geladenAt, auftrag: (id) => je.get(id) });
+  }, [checkAuftraege, geladenAt, isLaufendeDa, laufende, offener]);
+
   const liste = buildListe(daten, adresse);
   const { alles, gruppen, isGezeigt, isSuchend, hinweis, treffer } = liste;
   const gezeigt = gruppen.flatMap((g) => g.eintraege);
@@ -189,14 +228,25 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
         ),
       };
     const a = e.auftrag;
+    const schritt = recht.darf ? getZeilenSchritt(a, schritte) : null;
     return {
       key,
       id: key,
       inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} />,
+      neben: schritt && (
+        <ZeilenTaste
+          auftrag={a}
+          text={schritt.text}
+          gesperrt={recht.gesperrt}
+          laeuft={zeilenSchritte.laeuftAn(a)}
+          onClick={() => void zeilenSchritte.run(a, schritt)}
+        />
+      ),
       danach: <AuftragZeile auftrag={a} uhr={standUhr} isWeg />,
     };
   };
   const openZeile = (ziel: Ziel) => {
+    if (zeilenSchritte.isRuhe()) return;
     const id = Number(ziel.split('-')[1]);
     if (ziel.startsWith('auftrag-')) adresse.openAuftrag(id);
     else if (ziel.startsWith('befehl-')) void navigate(befehlDetailPfad(einsatzId, id));
@@ -394,6 +444,9 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
             onErneut={offen.erneut}
             uhr={standUhr}
             getBearbeiter={bearbeiterVon}
+            recht={recht}
+            schritte={schritte}
+            grundVonZeile={zeilenSchritte.grundVon(auftragId)}
           />
         )
       }
