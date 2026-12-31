@@ -151,6 +151,8 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['kraefteseite', 'kraefteuebersicht'],
   // Im neuen Rahmen: Tafel oder eine der alten Ansichten (`isAlteKraefteAnsicht`).
   ['kraefteweiche', 'kraefteuebersicht'],
+  // Neue Seite der Meldungen, auch mit der Sicht „Lage“: `?neu=1` öffnet das Formular im Platz.
+  ['useerfassen', 'meldungen'],
 ]);
 
 /**
