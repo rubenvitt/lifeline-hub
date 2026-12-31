@@ -22,6 +22,17 @@ export function istAlarmiert(m: Meldung): boolean {
 }
 
 /**
+ * {@link istAlarmiert} nach der Uhr von jetzt: Läuft die Frist ab, während die Liste steht, gilt das
+ * sofort und nicht erst mit dem nächsten Abruf. Zahlen des Servers kennen nur `istAlarmiert`.
+ */
+export function isBestaetigungUeberfaellig(m: Meldung, jetzt: Date): boolean {
+  if (istAlarmiert(m)) return true;
+  const frist = m.bestaetigung_pflicht && !m.ist_bestaetigt ? m.bestaetigung_frist_at : null;
+  // Zeiten vom Server sind UTC ohne Zone, `2026-01-01 12:03:00`.
+  return !!frist && frist <= jetzt.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/**
  * Offene, unbestätigte Sofortmeldung: die Regel des Zählers `sofort_offen`
  * (`crates/lifeline-fachmodule/src/einsatz/zaehler.rs`) und der Eingrenzung `?nur=sofort` der Meldungsseite (LLH-2428).
  * Gegen die Zählregel des Servers geprüft in `lage/verdichtungFixture.test.ts`.
@@ -46,6 +57,20 @@ export function isDringendOffen(m: Meldung): boolean {
 export function isUnbearbeitet(m: Meldung): boolean {
   return m.ist_offen && MELDUNG_STATUS[m.status]?.unbearbeitet === true;
 }
+
+export const hasBearbeiter = (m: Meldung): boolean =>
+  m.bearbeiter_id != null || !!m.bearbeiter_name;
+
+/** Aus ihr wurde ein Auftrag, und er ist nicht aufgehoben. Ob er vollzogen ist, sagt die Meldung nicht. */
+export const hasGeltendenAuftrag = (m: Meldung): boolean =>
+  m.auftrag_id != null && !m.is_auftrag_aufgehoben;
+
+/**
+ * Jemand kümmert sich: wer sie bearbeitet oder wer den Auftrag daraus hat. Danach trennt die neue Seite
+ * „In Arbeit“ von „Gelesen, ohne Bearbeiter“, in Gruppe, Frage und Zahl. {@link meldungKennzahlen} und
+ * die Zähler des Servers gehen allein nach dem Status.
+ */
+export const isVergeben = (m: Meldung): boolean => hasBearbeiter(m) || hasGeltendenAuftrag(m);
 
 interface MeldungKennzahlen {
   /** Offen und noch von niemandem angefasst (Eingangszustand, `unbearbeitet`). */

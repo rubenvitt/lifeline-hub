@@ -1,0 +1,56 @@
+/* Ein ungeprüfter Eingang: dieselben Spalten wie eine Meldung, der fremde Text in Nebenfarbe. Fremde
+   Zeichen, die die Schreibrichtung drehen, bleiben in ihrem Feld. */
+.ll-eingang > .ll-meldung-text {
+  color: var(--ll-neben);
+}
+
+.ll-eingang > .ll-meldung-von > span,
+.ll-eingang > .ll-meldung-text,
+.ll-eingang-angaben > dd,
+.ll-eingang-akte > .ll-meldung-wortlaut {
+  unicode-bidi: isolate;
+}
+
+/* Was noch nicht gesendet ist, steht in denselben Spalten, aber ohne Taste. */
+.ll-ausstehend {
+  display: grid;
+  gap: var(--ll-a);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Den Namen wählt die Quelle: Er bekommt eine Zeile, nicht mehr. */
+.ll-eingang > .ll-meldung-von > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+/* Solange nichts zu sagen ist, nimmt der Platz dafür keine Reihe ein. */
+.ll-eingang-akte > [role='status']:empty {
+  position: absolute;
+}
+
+.ll-eingang-angaben {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: calc(var(--ll-b) * 0.2) calc(var(--ll-b) * 0.8);
+  margin: 0;
+  padding-block-start: calc(var(--ll-b) * 0.6);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+.ll-eingang-angaben > dt {
+  color: var(--ll-neben);
+}
+
+.ll-eingang-angaben > dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -22,7 +22,7 @@ import HelferAlarmLinkAuftrag from '../../einsatz/HelferAlarmLinkAuftrag';
 import HelferWartenBand from '../../einsatz/HelferWartenBand';
 import { darfErfassungBeantragen, darfLeitungsaktion, hatRecht } from '../../einsatz/schreibrecht';
 import SpiegelBand from '../../einsatz/spiegel/SpiegelBand';
-import { istKeyFreigegeben } from '../../einsatz/modulRegistry';
+import { istKeyFreigegeben, modulAusPfad } from '../../einsatz/modulRegistry';
 import { BisherigContext, NeuerRahmenContext, type NeuerRahmen } from '../../einsatz/neuerRahmen';
 import { useEinsatzRahmen } from '../../einsatz/useEinsatzRahmen';
 import { merkeModulBesuch } from '../../einsatz/zuletztModule';
@@ -42,6 +42,7 @@ import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../ba
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
 import { KraefteGerippe } from '../kraefte/KraefteGerippe';
+import { MeldungenGerippe } from '../meldungen/MeldungenGerippe';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
 import { AlarmPlatz } from './AlarmPlatz';
@@ -68,7 +69,7 @@ import {
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
 import { useIsPlatzStatt, useOpenAkte } from './PlatzContext';
-import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
+import { SeitenAnkunft, SeiteProvider, useAngemeldeteSeite, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
 import { useAblehnungen } from './useAblehnungen';
@@ -80,9 +81,25 @@ import { Zeitlinie } from './Zeitlinie';
 import { hasZeitlinie } from './zeitlinieKern';
 import './Rahmen.css';
 
-/** Bisher ist die Kräftetafel die einzige neue Seite. */
-const buildGerippe: NeuerRahmen['gerippe'] = (ort) =>
-  isNeueSeite(ort) ? <KraefteGerippe /> : null;
+/** Das Gerippe der neuen Seite an dieser Adresse; vor einer alten steht deren eigenes. */
+const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
+  if (!isNeueSeite(ort)) return null;
+  const modul = modulAusPfad(ort.pathname)?.key;
+  if (modul === 'meldungen') return <MeldungenGerippe sicht="meldungen" />;
+  if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
+  return <KraefteGerippe />;
+};
+
+/** Die Haupttaste einer neuen Seite, die am Handy beim Daumen steht (`SeitenTaste.isUnten`). */
+function HauptUnten() {
+  const haupt = useAngemeldeteSeite()?.haupt;
+  if (!haupt?.isUnten || haupt.gesperrt) return null;
+  return (
+    <Taste haupt={!haupt.ruhig} laeuft={haupt.laeuft} onClick={haupt.onClick}>
+      {haupt.text}
+    </Taste>
+  );
+}
 
 /** Sagt der Seite, wer sie trägt. Ein Bauteil für sich, damit sein Wert erst mit seinen Teilen wechselt. */
 function SeitenRahmen({
@@ -321,7 +338,9 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
         className="ll-rahmen-haupt"
         data-ort={wo}
         data-weicht={isEintragenOffen || blatt?.art === 'alarme' ? '' : undefined}
-      />
+      >
+        <HauptUnten />
+      </div>
     );
 
   const bereicheProps = { bereiche, aktuell, offen, onNavigate: go, onBlatt: toggleModule };
@@ -541,7 +560,11 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                           {eintragen('leiste')}
                         </BereicheAmHandschuh>
                       ) : (
-                        <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
+                        <Bereiche
+                          ort="unten"
+                          isKurz={istSchmal || hand === 'handschuh'}
+                          {...bereicheProps}
+                        />
                       )}
                       {haupt('leiste')}
                       {!istRechner && !isHandschuhAmHandy && eintragen('leiste')}

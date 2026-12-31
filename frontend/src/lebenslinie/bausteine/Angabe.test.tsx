@@ -52,6 +52,29 @@ describe('Angabe', () => {
     expect(uebernehmen).toHaveBeenCalledExactlyOnceWith('2', '1');
   });
 
+  test('eine Ablehnung rollt ins Bild, denn sie steht unter allen Möglichkeiten', async () => {
+    const gerollt: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      gerollt.push(this.textContent);
+    };
+    try {
+      render(
+        <Angabe
+          name="Abschnitt"
+          wert="1"
+          optionen={ABSCHNITTE}
+          onUebernehmen={() => Promise.reject(new Error('Serverfehler'))}
+        />,
+      );
+      await userEvent.click(wert('Abschnitt Nord'));
+      await userEvent.click(screen.getByRole('radio', { name: 'Logistik' }));
+      const grund = await screen.findByRole('alert');
+      expect(gerollt[gerollt.length - 1]).toBe(grund.textContent);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
   test('gesehen ist der Wert beim Öffnen, auch wenn sich die Sache darunter ändert', async () => {
     const uebernehmen = speichern();
     const { rerender } = render(

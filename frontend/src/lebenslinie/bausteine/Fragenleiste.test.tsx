@@ -50,6 +50,32 @@ describe('Fragenleiste', () => {
     expect(frage('Ausfall 0')).not.toHaveAttribute('aria-disabled');
   });
 
+  test.each([
+    [null, 'ohne'],
+    ['neu', 'neu'],
+  ])('sperrt ein Grund mehrere, steht er einmal da und gilt für jede: gestellt %s', (aktiv, wo) => {
+    const G = 'Keine Berechtigung';
+    render(
+      <Fragenleiste
+        fragen={[
+          { key: 'neu', text: 'neu', zahl: null, gesperrt: G },
+          { key: 'ohne', text: 'ohne Bearbeiter', zahl: null, gesperrt: G },
+          { key: 'lage', text: 'Lage', zahl: 2 },
+        ]}
+        aktiv={aktiv}
+        onFrage={() => undefined}
+        suche={{ beispiel: 'Absender', wert: '', onWert: () => undefined }}
+      />,
+    );
+    for (const name of [/^neu/, /ohne Bearbeiter/])
+      expect(frage(name)).toHaveAccessibleDescription(G);
+    const sichtbar = screen.getAllByText(G).filter((e) => !e.hidden);
+    expect(sichtbar).toHaveLength(1);
+    expect(sichtbar[0].closest('.ll-fragen-platz')).toContainElement(
+      frage(wo === 'neu' ? /^neu/ : /ohne Bearbeiter/),
+    );
+  });
+
   test('lädt nur eine Frage noch, steht es an ihr; lädt alles, nur „—“', () => {
     const leiste = (isAllesLadend: boolean) => (
       <Fragenleiste
@@ -181,7 +207,7 @@ describe('Fragenleiste', () => {
     expect(screen.getByRole('status')).toHaveTextContent('3 von 5');
   });
 
-  test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Alle Fragen“ dem Ergebnis den Platz ab', async () => {
+  test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Filter“ dem Ergebnis den Platz ab', async () => {
     render(<Probe />);
     const reihe = document.querySelector('.ll-fragen-reihe')!;
     expect(reihe).not.toHaveAttribute('data-sucht');
@@ -189,9 +215,41 @@ describe('Fragenleiste', () => {
     expect(reihe).toHaveAttribute('data-sucht');
   });
 
-  test('„Alle Fragen“ klappt auf und wieder zu', async () => {
+  test('„Filter“ klappt auf und wieder zu und heißt dabei gleich', async () => {
     render(<Probe />);
-    await userEvent.click(frage('Alle Fragen'));
-    expect(frage('Weniger Fragen')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(frage('Filter'));
+    expect(frage('Filter')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(frage('Filter'));
+    expect(frage('Filter')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('was daneben steht, gehört zur Reihe der Fragen und schaltet keine', async () => {
+    const onFrage = vi.fn();
+    const onDaneben = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv="frei"
+        onFrage={onFrage}
+        daneben={<button onClick={onDaneben}>Zeit, Ort</button>}
+        suche={{ beispiel: 'Name', wert: '', onWert: () => undefined }}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'Filter' })).toContainElement(frage('Zeit, Ort'));
+    await userEvent.click(frage('Zeit, Ort'));
+    expect(onDaneben).toHaveBeenCalledOnce();
+    expect(onFrage).not.toHaveBeenCalled();
+  });
+
+  test('das Wort „Fragen“ steht nirgends, auch nicht im Vorgelesenen', async () => {
+    const { container } = render(<Probe />);
+    await userEvent.click(frage(/^frei/));
+    await userEvent.click(frage('Filter'));
+    expect(screen.getByRole('group', { name: 'Filter' })).toBeInTheDocument();
+    const gelesen = [...container.querySelectorAll('[aria-label], [title]')].flatMap((e) => [
+      e.getAttribute('aria-label'),
+      e.getAttribute('title'),
+    ]);
+    expect([container.textContent, ...gelesen].join(' ')).not.toMatch(/Frage/);
   });
 });

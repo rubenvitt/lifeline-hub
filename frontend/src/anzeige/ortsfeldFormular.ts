@@ -1,6 +1,6 @@
 import type { FormRule } from 'antd';
 import { grenzeText, istZuLang } from '../components/zeichenGrenze';
-import type { OrtsfeldWert } from './Ortsfeld';
+import type { OrtsfeldWert } from './ortsfeldWert';
 
 /** Ortsangabe als Wire-Felder: Text und Koordinate (nur mit Text oder als Kartenpunkt). */
 export interface OrtFelder {

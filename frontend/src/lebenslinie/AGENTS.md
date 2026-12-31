@@ -121,8 +121,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
       `kraefteText.ts`). Eine weitere bekommt nur, was zu tun ist oder abweicht („1 Fahrzeug auf
       Anfahrt“ bricht um). Der ganze Block ist das
       Ziel, mit Handschuh in jeder Breite: Um den Namen allein stünden sonst 50 px Luft.
-    - **Suche und „Alle Fragen“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
-      gestellte Frage steht darunter.
+    - **Suche und „Filter“ teilen sich eine Reihe;** wer sucht, liest dort das Ergebnis. Die
+      gestellte Frage steht darunter. Das Wort „Fragen“ steht nicht in der Oberfläche.
     - Was zu tun ist, steht am Handy, auch quer, und mit Handschuh in einer Zeile, der Rest hinter
       „3 weitere“.
   - **Eine hängende oder gescheiterte Abfrage verbirgt nie die Tafel** (`useTafelSteht`): Sie wartet
@@ -201,6 +201,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Ein Schritt
     ohne Rückweg quittiert mit `end` am selben Eintrag und nimmt den Rückweg davor mit: „Zurücknehmen“
     gehört immer zum letzten Schritt. Die Quittung nennt den Ort, den der Server meldet.
+    Ausnahme ist „Ich übernehme das“ an einer Meldung (`useMeldungSchritte.ts`): Erst geht die Übernahme
+    zurück, dann der Status; blieb der, sagt es die Quittung.
   - **Ohne Antwort heißt es „ungewiss“**, nie „ausgegeben“, „zurückgenommen“ oder „nicht …“
     (`OhneAntwort`), dazu der Stand, den der Server danach meldet; aus Zahlen folgert die Seite nichts. Ein
     Zurücknehmen gilt nur dann als gelungen, wenn der erste danach geladene Stand `davor` zeigt; bei Mengen
@@ -262,6 +264,93 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was jemand selbst bildet oder als eingetroffen meldet, steht sofort da und im Bild**
     (`useNeueEinheit`): auch wenn die Tafel gerade wartet, samt Klappe und Spalte. Der Fokus geht nur mit,
     wenn er sonst auf `body` läge.
+- **Die Akte einer Meldung** (`meldungen/`):
+  - **Unten der nächste Schritt** (`naechsterSchritt.ts`): am Handy und mit Handschuh höchstens zwei
+    Tasten, sonst drei in einer Reihe. Bei jemand anderem in Arbeit steht „Erledigt“ neben „Von S2
+    übernehmen“.
+  - **Jede Folge steht einmal**, offen im Inhalt (`MeldungTeile.tsx`): Über „Mehr“ kostete jede einen
+    Griff mehr. „Mehr“ nennt nur die Schritte, die unten keinen Platz haben, und fehlt, wenn es keine
+    gibt. „Auftrag erteilen“ steht nicht im Inhalt, solange es unten steht.
+  - **„In Arbeit“ heißt: jemand hat sie oder den Auftrag daraus** (`isVergeben` in
+    `meldungen/meldungKennzahlen.ts`), in Gruppe, Frage, Zahl und Zeichen. Der Auftrag zählt, bis er
+    aufgehoben oder gelöst ist; nach dem Vollzug bleibt sie dort, bis jemand „Erledigt“ drückt. An wen er
+    ging, kommt aus einer Liste für alle Zeilen (`useAuftragStand`), nur mit Freigabe der Aufträge.
+  - **Was daraus wurde**, nennt `Daraus.tsx` mit Verweis, wie sie in der Lage steht `LageAkteTeil.tsx`;
+    zurücknehmen lässt sich nur das Verknüpfen und das Lösen eines Auftrags. „Aus der Lage nehmen“ fragt
+    und ist endgültig.
+  - **Der Server prüft beim Berichtigen und bei „In die Lage“ keinen gesehenen Stand:** Vor jedem
+    solchen Schreiben liest `useMeldungFolgen.ts` die Meldung frisch und hält an, wenn dieselbe Angabe
+    inzwischen anders ist (`AngabeKonflikt`, `LageKonflikt`, `LageGeaendert`). Neue Schreibwege gehen denselben Weg.
+  - **Nach „Auftrag erteilen“ geht der Status nur vorwärts:** auf `in_bearbeitung`, wenn die Antwort des
+    Servers weder `in_bearbeitung` noch `erledigt` nennt.
+  - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
+    `Rueckfrage`, die den Alarm nennt.
+  - **Eine ruhende Abfrage ist keine Quelle** (`useMeldungen.ts`, `useLage.ts`): Sie hält ihre Daten,
+    erfährt aber keine Änderung mehr. Ihre Liste ist dann leer, und die offene Meldung kommt einzeln.
+    Kennen sie mehrere, gilt der jüngste Stand; bis der neue da ist, hält die Akte, was sie zeigt.
+  - **Angefangenes hängt an der Meldung, nie an der Adresse der Akte** (`inDieLageZiel` und
+    `lageAendernZiel` in `teilLage.ts`): In der Adresse stehen Frage und Eingrenzung, und ein Wechsel
+    schlösse die Akte über dem Getippten. Auch die Adresse einer Ablehnung (`adresseVon`) trägt keine
+    Filter.
+  - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
+    Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
+  - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
+    Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
+    (`MAUS_RUHE_MS`), erst ihre nächste Bewegung wieder. Nur „Zuerst“ wächst weiter. Zeilen, die
+    wegfallen oder die Gruppe wechseln, bleiben an ihrer Stelle und zeigen ihren Stand von jetzt; Zahlen
+    sind immer die von jetzt.
+  - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
+    `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
+  - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, quer am
+    Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein
+    Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
+    („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
+  - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
+    an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
+  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`useRuhigeAnsage.ts`).
+- **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
+  `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
+  neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
+  hat, steht als „Nicht gesendet“ oder „Beantragt“ über der Liste (`Ausstehend.tsx`), gleich was sie zeigt
+  und ob sie da ist, in „Lage“ nur die Lagemeldungen; es zählt nirgends. Der Fuß des Formulars
+  klebt unten im Platz; quer am Handy steht er unter den Feldern, denn dort nähme er den halben Platz.
+  - **Was der Server ablehnt, hält der Rahmen** (`useEntwurf`, `meldungen/toFormWerte.ts`): Die Antwort kommt oft
+    erst, wenn das Formular zu oder die Seite verlassen ist. Es beginnt dann damit, nie als
+    `vorbelegung`: Die käme nach dem Erfassen wieder. Ein neues Feld im Formular kommt auch in
+    `toFormWerte`. Was noch nicht abgeschickt ist, hält nur die Seite.
+  - **`begin()` hängt an `onInput` und `onClick`, nie am Einfangen** (`…Capture`): Der Browser zeichnet
+    zwischen Einfangen und Feld neu, und der erste Buchstabe wäre weg. jsdom zeigt das nicht.
+- **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
+  Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
+  sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
+- **Die Sicht „Lage“** (`/lagemeldungen`, dieselbe Seite; `lageSicht.ts`, `LageListe.tsx`):
+  - **„Eingearbeitet“ ist nicht „gelesen“:** Es hängt an der Lagemeldung und am Recht in den
+    Lagemeldungen, „Gelesen“ an der Meldung und am Recht dort. Keins setzt das andere. In dieser Sicht
+    führt nur „Eingearbeitet“ zur nächsten.
+  - **Es gilt für alle und hat keinen Rückweg.** In der offenen Meldung ist es ein Druck, „Bis hier
+    eingearbeitet“ fragt und schickt genau die Kennungen, die beim Fragen dastanden, höchstens
+    `LAGE_GESEHEN_MAX`.
+  - **Wer die Meldungen nicht lesen darf, bekommt `LageAkte.tsx`**: Die Seite fragt für ihn nichts ab, was
+    zu den Meldungen gehört, auch keine Eingänge. Die übrigen Fragen sind gesperrt und sagen warum.
+  - **Nachträge fehlen nicht still:** Unter „Seit letzter Lagebesprechung“ steht, was davor geschah und erst
+    danach in die Lage kam.
+- **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
+  - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
+    fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
+    sie; nur der Modulzähler des Servers tut es.
+  - **Eine Flut verdrängt nichts Neues:** Höchstens drei Eingänge stehen vor „Neu“ (`cutFlut`), dazu der
+    geöffnete; der Rest steht hinter einer Taste, die ihn zählt. Die Suche zeigt jeden Treffer.
+  - **Was mit einem geschah, wird nachgesehen, nicht vermutet** (`findVerbleib`): Der Server sagt bei 409
+    nur, dass er nicht mehr offen ist. „Schon übernommen“ steht nur da, wenn Quelle, Zeit und Wortlaut
+    einer Meldung passen; sonst heißt es, sie kann daraus entstanden sein. Findet sich keine, steht nur
+    das da, nie, es sei keine daraus geworden; fehlen ältere erledigte, auch, wo gesucht wurde.
+  - **Aus einem Eingang wird nur eine Meldung:** Je geöffneter Akte gilt eine `client_id`, beim
+    Neuerfassen eine auf jedem Gerät gleiche (`toErsatzClientId`), und davor wird frisch nachgesehen.
+  - **„Alle … verwerfen“ schickt die Kennungen, die beim Fragen dastanden**, einzeln. Der Sammelweg des
+    Servers nähme mit, was seither kam.
+- **Der Rahmen um die Akte steht nur bei Tastatur** (`data-mit-tasten` an `html`, `ausloeser.ts`): Den
+  Fokus bekommt sie immer, für das Vorleseprogramm.
 - **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten**, auch wo alle leer sind
   (`tafelPlan.ts`), und nennt am Rand, was noch kommt. Sie rollt von Halt zu Halt; wer zu einer Spalte
   oder einem Block darin führt, ruft `showSpalte`, nie nur `scrollIntoView`: Das endet zwischen zwei
@@ -277,9 +366,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     mit der Hand zusammen höchstens 104 px. Was dort nicht hinpasst, steht ungekürzt zuoberst im Inhalt.
   - Unten stehen höchstens zwei Tasten nebeneinander; die weiteren gibt die Seite der `Akte` als `mehr`.
     Dieselbe Handlung steht nicht oben und unten. Quer liegt der Fuß als Spalte rechts, damit dem Inhalt
-    mindestens 40 % der Höhe bleiben.
+    mindestens 40 % der Höhe bleiben. Fragt dort eine Taste, steht die Frage links neben den Tasten:
+    Untereinander wäre mit Handschuh „Behalten“ nicht zu erreichen.
   - `ersetztHaupt` an der `Akte` nimmt die Haupttaste der Ortszeile weg, wenn das Formular dieselbe ist
     („Einheit bilden“), in jeder Breite.
+  - `isUnten` an der Haupttaste einer neuen Seite stellt sie am Handy in die Reihe von „Als Nächstes“, das
+    ihr weicht; gesperrt steht sie wie jede andere mit Grund unter „Mehr“.
 - **Der Fuß eines Formulars nimmt höchstens ein Drittel der Akte**, auch nach einer Ablehnung und mit
   Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung, die Folge, die
   Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. **Die Meldung verdrängt die Folge nie:** Solange
@@ -309,6 +401,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   der Fuß selbst eine Meldung (`role="alert"`), bleibt er. Kommt die Folge erst vom Server, sperrt `jaGesperrt` das
   Ausführen, und jede neue Folge beginnt wieder mit 400 ms. Eine Frage, die über „Mehr“ gestellt wird,
   bekommt mit `auftrag` je Griff ein neues Objekt; „Behalten“ steht danach ganz im Bild.
+- **Eine `Rueckfrage` rollt beim Aufklappen auch ihre Bestätigung ins Bild** (`rueckfrageBild.ts`), nur so
+  weit wie nötig, ohne Animation und ohne ihr den Fokus zu geben; quer steht sie neben ihrem Satz. Nie liegt
+  sie danach dort, wo der Finger gerade drückte, und ein zweites Tippen an derselben Stelle trifft 400 ms
+  lang nichts. Im Browser: `pruefeRueckfrage` (`e2e/lebenslinie-kern.ts`).
 - **Mit Finger und Handschuh sagt jedes Ziel der Zielwahl, wer schon dort ist** (`zielAngaben.ts`:
   Abschnitt mit Stärke, Zahl der Einheiten und Lage, Einheit mit Abschnitt, Stärke und Stand). Es geht als
   `zusatz` in die Option der `Wahl`: sichtbar in der Taste, vorgelesen als Beschreibung, nicht im Namen.
@@ -427,7 +523,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   den Kopf, wie die Seite nach unten rollt, und kommt um denselben Weg nach oben wieder; ihr Platz im
   Fluss bleibt, der Inhalt springt nicht. Hält jemand auf halbem Weg an, bleibt sie dort stehen,
   angeschnitten: Von selbst läuft nichts. Verschiebt der Browser den Rollstand, weil oben etwas wächst,
-  bleibt sie, wie sie ist. Mit Tastaturfokus darin steht sie ganz da.
+  bleibt sie, wie sie ist. Mit Tastaturfokus darin und mit einem Hinweis der Seite (`useHinweisOrt`)
+  steht sie ganz da.
   - **Das Viertel für Festes zählt sie nicht mit** (`measureFestes`), denn sie weicht. Solange sie
     dasteht, nimmt Festes mit ihr bei 390×844 27 % (Hand) und 28 % (Handschuh). Was dem Inhalt
     mindestens bleibt, hält `FUER_DEN_INHALT` (`e2e/lebenslinie-rahmen.spec.ts`), am Anfang, gerollt und
@@ -616,7 +713,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
   Am Handy ist sie eine Zeile aus Wort, Zeit und dem Anfang des Texts, damit ein neuer Alarm beim
   Tippen nur um eine Zeile schiebt (Regel 12); ein Druck zeigt die Alarme im Platz, dort stehen der
-  ganze Text, „Öffnen“ und „Gesehen“ (LLH-2708).
+  ganze Text, „Öffnen“ und „Gesehen“ (LLH-2708). Titel und Angabe trennt hier ein Komma (`titelMit` mit
+  Trenner), im alten Rahmen ein Mittelpunkt.
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“, „gelesen“ und jeder eigene Schritt an den
   Kräften ändern geladene Listen nur über `api/replaceDaten.ts`, nie über `setQueryData`: Stand, Fehler
   und „neu abzurufen“ bleiben. Wer danach einen Abruf abbricht, nimmt `cancelAbruf` von dort, sonst steht
@@ -720,6 +818,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Bereiche und Module** kommen aus `rahmen/navigation.ts` (Registry, Freigaben, Zähler). Es zählt
   nur, was Arbeit ist, kein Bestand. Gesperrt bleibt stehen und nennt den Grund, ausgeblendet fehlt.
   „Einheiten“ fehlt, wo „Kräfte“ offen steht: Beide sind dort eine Seite.
+  In der Leiste unten steht das Schloss am Zeichen, nie vor dem Wort: Dort ragte „Kommunik.“ hinaus.
   Die Module der Ortszeile stehen alle da oder keins, gemessen am breitesten Bereich samt
   „Mehr“, auch wo es fehlt, damit sie beim Wechsel des Bereichs nicht kippt.
 - **Übung und Kopie** stehen als `EinsatzMarke` neben dem Namen, ungekürzt; zuerst kürzt der Name, in

@@ -230,6 +230,16 @@
   outline-offset: -4px;
 }
 
+/* Was die Seite quer neben ihrem Titel meldet, etwa „3 neue Meldungen“. */
+.ll-ort[data-klebt] > .ll-ort-hinweis {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.ll-ort-hinweis:empty {
+  display: none;
+}
+
 .ll-ort[data-klebt] > .ll-ort-tasten {
   flex-wrap: nowrap;
   min-width: 0;

@@ -49,6 +49,20 @@ describe('Akte', () => {
     expect(taste('San-Zug')).toHaveFocus();
   });
 
+  test('der Rahmen um die Akte steht nur, wo jemand mit der Tastatur arbeitet', async () => {
+    render(<Probe />);
+    await userEvent.click(taste('San-Zug'));
+    expect(akte('San-Zug')).toHaveFocus();
+    const isRahmenAn = () => document.documentElement.hasAttribute('data-mit-tasten');
+    expect(isRahmenAn()).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Enter}');
+    expect(akte('San-Zug')).toHaveFocus();
+    expect(isRahmenAn()).toBe(true);
+    await userEvent.click(akte('San-Zug')!);
+    expect(isRahmenAn()).toBe(false);
+  });
+
   test('das erste Ziel für Tab springt zu den Tasten des Fußes', async () => {
     render(<Probe />);
     await userEvent.click(taste('San-Zug'));

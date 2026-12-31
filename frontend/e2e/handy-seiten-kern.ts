@@ -41,6 +41,9 @@ export interface Seite {
 export const WORTLAUT =
   'Pegel Mühlbach seit 14:00 Uhr um 35 cm gestiegen, Deich hält, Unterstadt bleibt trocken. ' +
   'Zwei Trupps sichern die Sandsackreihe an der Brückenstraße.';
+const SOFORT = 'Wasser läuft in den Keller des Umspannwerks';
+/** Eine Notiz am Informationstelefon, so lang wie {@link WORTLAUT}. */
+export const ANRUF = `Wasser im Keller. ${WORTLAUT}`;
 export const RAUM = 'Parkplatz Stadion Nord';
 export const HILFSSTELLE = 'Turnhalle Musterstadt';
 
@@ -73,9 +76,9 @@ export const SEITEN: readonly Seite[] = [
   { name: 'Lagemeldungen', pfad: 'lagemeldungen', anker: WORTLAUT },
   { name: 'Chat', pfad: 'chat', anker: 'Sind am Deich' },
   { name: 'Erinnerungen', pfad: 'erinnerungen' },
-  { name: 'Meldungen', pfad: 'meldungen', anker: 'Quittiert von' },
+  { name: 'Meldungen', pfad: 'meldungen', anker: SOFORT },
   { name: 'Fernmeldewesen', pfad: 'fernmeldewesen' },
-  { name: 'Informationstelefon', pfad: 'infotelefon', anker: 'Wasser im Keller' },
+  { name: 'Informationstelefon', pfad: 'infotelefon', anker: ANRUF },
   { name: 'Einstellungen', pfad: 'einstellungen/allgemein' },
   { name: 'Aufnahme', pfad: 'personen/aufnahme' },
   { name: 'Einheit', pfad: (l) => `einheiten/${l.einheit}`, anker: 'Betreuungszug' },
@@ -159,7 +162,7 @@ export async function saeLage(page: Page): Promise<Lage> {
     meldungsart: 'sofortmeldung',
     prioritaet: 'sofort',
     bestaetigung_pflicht: true,
-    inhalt: 'Wasser läuft in den Keller des Umspannwerks',
+    inhalt: SOFORT,
   });
   await saee(`reports/${sofort}/confirm`);
   await saee('etb', {
@@ -170,7 +173,7 @@ export async function saeLage(page: Page): Promise<Lage> {
   });
   await saee('staff/info-line', {
     anliegen: 'hinweis',
-    notiz: 'Wasser im Keller',
+    notiz: ANRUF,
     rueckruf: '0171 001',
     rueckruf_noetig: true,
   });

@@ -40,7 +40,6 @@ interface Zahlen {
 }
 
 const BAENDER: readonly Zahlen[] = [
-  ['Meldungen', 'Meldungen in Zahlen'],
   ['Material', 'Material in Zahlen'],
   ['Betreuung', 'Unterbringung in Zahlen'],
   ['Evakuierung', 'Räumung in Zahlen'],
@@ -107,7 +106,7 @@ for (const { width, height, dichte, soll } of [
         expect.soft(mass, z.name).toMatchObject({ zuKlein: 0, zuNah: 0, ueber: 0 });
         expect.soft(mass.ueberRand, z.name).toBeLessThanOrEqual(0);
         // Ohne Ziel so hoch wie der Text; die Betreuung hält den Platz für „voll/überbelegt“ frei.
-        const isHoch = mass.hasZiele || z.name === 'Betreuung' || z.name === 'Meldungen';
+        const isHoch = mass.hasZiele || z.name === 'Betreuung';
         expect.soft(mass.hoehe, z.name).toBeLessThanOrEqual((isHoch ? soll : 26) + SUBPIXEL);
       });
   });
@@ -144,7 +143,7 @@ for (const { width, height } of [
     // Personen tragen vor dem ersten Eintrag Fragen, Suche und Gruppenkopf, drei Zeilen: Das passt
     // nicht unter 300, solange zwei davon Ziele sind.
     for (const [ziel, hoechstens, eintrag] of [
-      [pfad('Meldungen'), 300, 'main article'],
+      [pfad('Meldungen'), 300, '.ll-zeilen-zeile'],
       [pfad('Betroffene'), 300, '[data-lfh="datensicht-karte"]'],
       [pfad('Betreuung'), 300, '[data-lfh="datensicht-karte"]'],
       [pfad('Evakuierung'), 300, '[data-lfh="datensicht-karte"]'],

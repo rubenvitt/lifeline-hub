@@ -68,10 +68,10 @@ const LISTEN: readonly Liste[] = [
   { seite: 'Lagebild', eintrag: '[data-lfh="kennzahl-wert"]' },
   { seite: 'Lageberichte', eintrag: '[data-lfh="lagebericht-entwurf"]' },
   { seite: 'Gefahren', eintrag: '[data-lfh="paneel"] li' },
-  { seite: 'Lagemeldungen', eintrag: '[data-lfh-eintrag="zeitachse"]' },
+  { seite: 'Lagemeldungen', eintrag: '.ll-zeilen-zeile' },
   { seite: 'Chat', eintrag: 'main li:has([data-lfh="chat-nachricht-text"])' },
   { seite: 'Erinnerungen', eintrag: 'main article' },
-  { seite: 'Meldungen', eintrag: 'main article' },
+  { seite: 'Meldungen', eintrag: '.ll-zeilen-zeile' },
   { seite: 'Informationstelefon', eintrag: '[data-lfh-eintrag="zeitachse"]' },
 ];
 

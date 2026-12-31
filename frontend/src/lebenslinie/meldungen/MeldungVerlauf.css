@@ -1,0 +1,17 @@
+/* Der Verlauf in der Akte: Zeit und Satz in zwei Spalten, damit die Zeiten untereinander stehen. */
+.ll-meldung-verlauf {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: calc(var(--ll-b) * 0.2) calc(var(--ll-b) * 0.6);
+  margin: 0;
+  padding: calc(var(--ll-b) * 0.6) 0 0;
+  border-block-start: 1px solid var(--ll-fuge);
+  color: var(--ll-neben);
+  list-style: none;
+}
+
+.ll-meldung-verlauf > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}

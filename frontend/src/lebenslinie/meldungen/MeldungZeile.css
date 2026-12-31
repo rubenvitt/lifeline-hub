@@ -1,0 +1,64 @@
+/* Eine Meldung in der Liste. Die Breite ist die der Liste (`.ll-zeilen`): Neben einer Akte ist auch am
+   Rechner wenig Platz. Schmal steht die Uhrzeit vorn, alles andere untereinander daneben. */
+.ll-meldung {
+  display: grid;
+  grid-template-areas: 'zeit von' 'zeit text' 'zeit stand';
+  grid-template-columns: minmax(2.6em, max-content) minmax(0, 1fr);
+  column-gap: calc(var(--ll-b) * 0.6);
+  line-height: 1.3;
+}
+
+.ll-meldung-zeit {
+  grid-area: zeit;
+}
+
+.ll-meldung-von {
+  grid-area: von;
+  min-width: 0;
+}
+
+.ll-meldung[data-ungelesen] > :is(.ll-meldung-zeit, .ll-meldung-von) {
+  font-weight: 700;
+}
+
+/* Zwei Zeilen, dann abgeschnitten: Der ganze Wortlaut steht in der Akte. */
+.ll-meldung-text {
+  display: -webkit-box;
+  grid-area: text;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Steht auch in der Akte; seinen Platz in der Zeile hat er nur dort. */
+.ll-meldung-stand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2em 0.8em;
+  min-width: 0;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+.ll-meldung > .ll-meldung-stand {
+  grid-area: stand;
+  margin-block-start: 0.2em;
+}
+
+@container (min-width: 44em) {
+  .ll-meldung {
+    grid-template-areas: 'zeit von text stand';
+    grid-template-columns: minmax(2.6em, max-content) minmax(0, 13em) minmax(0, 1fr) fit-content(
+        32%
+      );
+    align-items: baseline;
+  }
+
+  .ll-meldung > .ll-meldung-stand {
+    justify-content: flex-end;
+    margin-block-start: 0;
+  }
+}

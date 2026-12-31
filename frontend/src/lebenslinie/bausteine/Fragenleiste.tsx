@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { zahlText } from '../../anzeige/zahl';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { IconSchloss } from '../../icons';
@@ -24,6 +24,8 @@ interface FragenleisteProps {
   aktiv: string | null;
   /** `null`: Die gestellte Frage wurde erneut gedrückt und gilt nicht mehr. */
   onFrage: (key: string | null) => void;
+  /** Steht hinter den Fragen in ihrer Reihe, etwa was die gestellte weiter eingrenzt. */
+  daneben?: ReactNode;
   suche: {
     /** Wonach sie sucht, im leeren Feld: „Einheit, Fahrzeug, Name“. */
     beispiel?: string;
@@ -43,13 +45,15 @@ interface FragenleisteProps {
 
 /**
  * Fragen mit Zahl, ein Druck stellt sie, ein zweiter nimmt sie weg; dazu das Suchfeld. Die Leiste
- * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und „Alle
- * Fragen“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`).
+ * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und
+ * „Filter“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`). In der Oberfläche heißt sie nie
+ * „Fragen“: Das Wort sagt einer Einsatzkraft nicht, dass sie damit eingrenzt.
  */
 export function Fragenleiste({
   fragen,
   aktiv,
   onFrage,
+  daneben,
   suche: { ergebnis, laedt: isSucheLadend, ...suche },
 }: FragenleisteProps) {
   const id = useId();
@@ -65,17 +69,27 @@ export function Fragenleiste({
     onFrage(key === aktiv ? null : key);
   };
 
+  const readGrund = ({ laedt, gesperrt, zahl }: (typeof fragen)[number]) =>
+    laedt ? 'lädt' : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+  /**
+   * Sperrt derselbe Grund mehrere Fragen, steht er sichtbar nur an einer, der gestellten oder der
+   * letzten; vorgelesen an jeder.
+   */
+  const isGrundAnderswo = (grund: string, i: number) => {
+    const gleiche = fragen.filter((f) => !f.laedt && readGrund(f) === grund);
+    return (gleiche.find((f) => f.key === aktiv) ?? gleiche[gleiche.length - 1]) !== fragen[i];
+  };
+
   // Lädt alles, hält „—“ die Größe; lädt nur eine noch, sagt sie es.
   const ladend = fragen.every((f) => f.laedt) ? '—' : 'lädt';
 
   return (
     <div className="ll-fragen">
       <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
-        <div id={id} role="group" aria-label="Fragen" className="ll-fragen-gruppe">
-          {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
-            const grund = laedt
-              ? 'lädt'
-              : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+        <div id={id} role="group" aria-label="Filter" className="ll-fragen-gruppe">
+          {fragen.map((frage, i) => {
+            const { key, text, zahl, unvollstaendig, laedt } = frage;
+            const grund = readGrund(frage);
             const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
             const isAktiv = key === aktiv;
             // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
@@ -112,18 +126,22 @@ export function Fragenleiste({
                   </span>
                 </button>
                 {(grund ?? mindest) && (
-                  <span id={`${id}-${i}`} hidden={laedt || mindest !== undefined}>
+                  <span
+                    id={`${id}-${i}`}
+                    hidden={laedt || grund === undefined || isGrundAnderswo(grund, i)}
+                  >
                     {grund ?? mindest}
                   </span>
                 )}
               </span>
             );
           })}
+          {daneben && <span className="ll-fragen-daneben">{daneben}</span>}
         </div>
         {fragen.length > 3 && (
           <span className="ll-fragen-alle">
             <Aufklapper offen={alle} flaeche={id} onUmschalten={() => setAlle(!alle)}>
-              {alle ? 'Weniger Fragen' : 'Alle Fragen'}
+              Filter
             </Aufklapper>
           </span>
         )}

@@ -1278,6 +1278,9 @@ export const einsatzKeys = {
     [EINSATZ_KEYS.meldungen, einsatzId, RUECKMELDUNGEN_SUBKEY] as const,
   /** Offene Vorschläge des Maschinen-Eingangs (LLH-2112). */
   meldungVorschlaege: (einsatzId: number) => [EINSATZ_KEYS.meldungVorschlaege, einsatzId] as const,
+  /** Welche Meldung aus einem nicht mehr offenen Vorschlag wurde (`lebenslinie/meldungen/`). */
+  meldungVorschlagVerbleib: (einsatzId: number, vorschlagId: number) =>
+    [EINSATZ_KEYS.meldungVorschlaege, einsatzId, 'verbleib', vorschlagId] as const,
   lagemeldungen: (einsatzId: number) => [EINSATZ_KEYS.lagemeldungen, einsatzId] as const,
   /** Vollliste ohne Phase: Überblick, Sprungpalette, Chat, Übernahme. */
   auftraege: (einsatzId: number) => [EINSATZ_KEYS.auftraege, einsatzId] as const,

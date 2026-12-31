@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { anmeldenAls } from './rollen-kern';
 import {
+  ANRUF,
   HILFSSTELLE,
   saeLage,
   SEITEN,
@@ -127,13 +128,18 @@ for (const oberflaeche of OBERFLAECHEN) {
       { width: 390, height: 844, dichte: 'handschuh' },
       { ...QUER, dichte: 'komfortabel' },
     ]) {
-      test(`Lagemeldungen, ${width} × ${height}, ${dichte}: keine Taste über dem Text`, async ({
+      // Eine Zeitachse, deren Zeile Text und Taste trägt; die Lagemeldungen sind im neuen Rahmen umgebaut.
+      const [name, text, taste] =
+        oberflaeche === 'neu'
+          ? (['Informationstelefon', ANRUF, /^Status von Anruf/] as const)
+          : (['Lagemeldungen', WORTLAUT, /gesehen/] as const);
+      test(`${name}, ${width} × ${height}, ${dichte}: keine Taste über dem Text`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height });
-        await open(page, seite('Lagemeldungen'), oberflaeche, dichte);
-        const zeile = page.locator('[data-lfh-eintrag="zeitachse"]', { hasText: WORTLAUT });
-        await expect(zeile.getByRole('button', { name: /gesehen/ })).toBeVisible();
+        await open(page, seite(name), oberflaeche, dichte);
+        const zeile = page.locator('[data-lfh-eintrag="zeitachse"]', { hasText: text });
+        await expect(zeile.getByRole('button', { name: taste })).toBeVisible();
         await expect
           .poll(async () => (await ueberdeckt(zeile, 'button, a', '*:not(:has(*))')).befunde)
           .toEqual([]);

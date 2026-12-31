@@ -37,6 +37,8 @@ export interface SeitenTaste {
    * (Regel 8).
    */
   ruhig?: boolean;
+  /** Am Handy steht sie unten beim Daumen statt in der Ortszeile, solange sie nicht gesperrt ist. */
+  isUnten?: boolean;
 }
 
 export interface SeitenAngaben {

@@ -114,6 +114,13 @@ describe('Bereiche', () => {
     expect(onBlatt).toHaveBeenCalledWith(lage, 'lage');
   });
 
+  it('unten nimmt das Schloss dem Wort keinen Platz: Es steht am Zeichen', () => {
+    renderBereiche({ bereiche: build(freigabenFixture(lageZu)), ort: 'unten', isKurz: true });
+    const lage = screen.getByRole('button', { name: 'Lage' });
+    expect(lage.querySelectorAll('svg')).toHaveLength(2);
+    expect(lage.querySelector('.ll-bereich-text svg')).toBeNull();
+  });
+
   it('am Handy steht das lange Wort gekürzt, der Name bleibt ganz', () => {
     renderBereiche({ ort: 'unten', isKurz: true });
     expect(link('Kommunikation')).toHaveTextContent('Kommunik.');

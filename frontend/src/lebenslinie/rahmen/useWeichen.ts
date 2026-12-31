@@ -30,7 +30,8 @@ export const nextWeg = ({
  * Am Handy klebt die Ortszeile unter dem Kopf und weicht hinter ihn, so weit die Seite nach unten
  * rollt; nach oben kommt sie um denselben Weg wieder. Sie folgt dem Finger, nichts läuft von selbst,
  * und ihr Platz im Fluss bleibt: Der Inhalt springt nicht. Mit der Tastatur erreicht, steht sie ganz
- * da. Steht eine Akte statt der Liste (`isStatt`), bleibt sie weg, sonst läge sie über deren Kopf.
+ * da, ebenso mit einem Hinweis der Seite (`hasHinweis`). Steht eine Akte statt der Liste (`isStatt`),
+ * bleibt sie weg, sonst läge sie über deren Kopf.
  *
  * Je Rollschritt ändert sich nur ihr eigenes `top`. Was unter ihr klebt, erfährt nur, ob etwas von
  * ihr zu sehen ist oder nichts, und steht so lange unter ihrer ganzen Höhe: Eine Variable am `<html>`
@@ -40,6 +41,7 @@ export function useWeichen(
   zeile: RefObject<HTMLElement | null>,
   aktiv: boolean,
   isStatt: boolean,
+  hasHinweis: boolean,
 ): void {
   const weg = useRef(0);
   useLayoutEffect(() => {
@@ -57,7 +59,7 @@ export function useWeichen(
     const draw = () => {
       const hoehe = e.offsetHeight;
       const isMitTastatur = e.querySelector(':focus-visible') !== null;
-      if (isMitTastatur && !isStatt) weg.current = 0;
+      if ((isMitTastatur || hasHinweis) && !isStatt) weg.current = 0;
       weg.current = Math.min(weg.current, hoehe);
       const jetzt = isMitTastatur ? 0 : isStatt ? hoehe : weg.current;
       e.style.top = `calc(var(--lfh-kopf-oben, 0px) - ${jetzt}px)`;
@@ -110,5 +112,5 @@ export function useWeichen(
       html.style.removeProperty(SICHT_VAR);
       setRahmenObenAnteil(key, null);
     };
-  }, [zeile, aktiv, isStatt]);
+  }, [zeile, aktiv, isStatt, hasHinweis]);
 }

@@ -2,7 +2,7 @@
 titel: Meldungen
 gruppen: [alle, fuehrung]
 reihenfolge: 520
-quellen: [frontend/src/meldungen/AuftragVerknuepfenModal.tsx, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fachmodule/src/meldung/mod.rs, crates/lifeline-einsatz/src/meldung/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, src/routes/auftrag.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, crates/lifeline-einsatz/src/meldung/vorschlag.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/meldungen/AuftragVerknuepfenModal.tsx, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/etb/EtbBacklinkBadges.tsx, frontend/src/pages/MeldungenPage.tsx, frontend/src/meldungen/MeldungFormular.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/pages/einheit/EinheitUebernahme.tsx, frontend/src/components/Erfassung.tsx, frontend/src/kommunikation/phase.ts, frontend/src/kommunikation/rueckgaengig.tsx, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/alarm/useBenachrichtigungen.ts, frontend/src/alarm/meldungInhalt.ts, frontend/src/alarm/useEingangshinweis.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, crates/lifeline-fachmodule/src/meldung/mod.rs, crates/lifeline-einsatz/src/meldung/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, src/routes/auftrag.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, openspec/specs/meldungseingang/spec.md, frontend/src/meldungen/MeldungVorschlaege.tsx, frontend/src/meldungen/maschinenHerkunft.ts, frontend/src/meldungen/MaschinenHerkunftMarke.tsx, crates/lifeline-einsatz/src/meldung/vorschlag.rs, crates/lifeline-fachmodule/src/public_api/meldung_vorschlag.rs, src/routes/meldung_vorschlag.rs, frontend/src/meldungen/MeldungKorrektur.tsx, frontend/src/meldungen/meldungKorrekturKern.ts, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, frontend/src/meldungen/MeldungVorschau.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/personen/PersonErfassungModal.tsx, frontend/src/personen/AufnahmeFelder.tsx, frontend/src/personen/VersorgtVon.tsx, frontend/src/personen/Patientenkopf.tsx, frontend/src/einsatz/schreibrecht.ts, frontend/src/api/queryKeys.ts, frontend/src/api/queryClient.ts, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/meldungen/InDieLage.tsx, frontend/src/lebenslinie/meldungen/Weitergeben.tsx, frontend/src/lebenslinie/meldungen/MeldungAngaben.tsx, frontend/src/lebenslinie/meldungen/MeldungTeile.tsx, frontend/src/lebenslinie/meldungen/MeldungAkte.tsx, frontend/src/lebenslinie/meldungen/Daraus.tsx, frontend/src/lebenslinie/meldungen/LageAkteTeil.tsx, frontend/src/lebenslinie/meldungen/LageAendern.tsx, frontend/src/lebenslinie/meldungen/Erinnern.tsx, frontend/src/lebenslinie/meldungen/useMeldungFolgen.ts, frontend/src/lebenslinie/meldungen/VorschlagAkte.tsx, frontend/src/lebenslinie/meldungen/VorschlaegeUnten.tsx, frontend/src/lebenslinie/meldungen/useVorschlaege.ts, frontend/src/lebenslinie/meldungen/vorschlaege.ts, frontend/src/lebenslinie/meldungen/ErfassenAkte.tsx, frontend/src/lebenslinie/meldungen/Ausstehend.tsx, frontend/src/lebenslinie/meldungen/GehalteneZeilen.tsx, frontend/src/lebenslinie/meldungen/zielen.ts, frontend/src/lebenslinie/meldungen/useErfasste.ts, frontend/src/lebenslinie/meldungen/useKuerzel.ts]
 ---
 
 ## Überblick
@@ -240,6 +240,65 @@ Für Einsatzverwaltung und Führungspersonal:
 
 Die App meldet „Aus der Lage genommen“. Die Meldung fehlt danach in den Lagemeldungen und auf der
 Lagekarte; ihr Wortlaut bleibt. Eine Meldung der Art „Lagemeldung“ bietet den Punkt nicht an.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Für Einsatzverwaltung und
+Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldungen:
+
+1. Unter „Kommunikation“ „Meldungen“ öffnen. Oben steht, was zuerst zu tun ist. Eine Meldung wählen:
+   Sie öffnet sich neben der Liste, am Handy an deren Stelle, mit ganzem Wortlaut.
+2. Unten den nächsten Schritt wählen, etwa „Gelesen“, „Ich übernehme das“, „Empfang bestätigen“ oder
+   „Erledigt“. „Gelesen, nächste“ führt gleich zur nächsten ungelesenen.
+3. „In die Lage“ aufklappen, den Text kürzen, bei Bedarf einen „Ort“ eintragen, suchen oder auf der
+   Karte wählen, dann „In die Lage übernehmen“. Angefangenes bleibt stehen, auch wenn die Meldung
+   zwischendurch geschlossen wird; „Verwerfen“ leert es.
+4. Unter „Weitergeben an“ die Stelle wählen, die sich kümmern soll, etwa „S4 – Versorgung“. Das gilt
+   sofort.
+5. „Auftrag erteilen“, „Patient anlegen“ oder „Mit Auftrag verknüpfen“ wählen. Es öffnet sich
+   das Fenster der bisherigen Oberfläche, danach steht wieder die Meldung da. Nach
+   einem Auftrag steht sie unter „In Arbeit“, eine Sofortmeldung weiter unter „Zuerst“, und nennt, an wen
+   er ging. Ist er ausgeführt, dort
+   „Erledigt“ wählen. Wird er aufgehoben, steht sie wieder unter „Gelesen, ohne Bearbeiter“.
+6. „Erinnern“ aufklappen und „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
+7. „Berichtigen“ aufklappen und die falsche Angabe wählen. Eine Wahl gilt sofort, ein Text mit
+   „Übernehmen“. „Auf Sofort hochstufen“ fragt vorher nach, denn es löst den Sofortalarm aus.
+8. Unter „Nicht geprüft“ steht, was ein Fremdsystem geschickt hat. Einen Eingang öffnen, lesen und „Als
+   Meldung übernehmen“ oder „Verwerfen“ wählen. Übernommen wird er ohne Formular; falsche Angaben danach
+   an der Meldung unter „Berichtigen“ ändern.
+9. Von mehr als drei Eingängen stehen die ältesten drei da; „… weitere zeigen“ öffnet den Rest. Kommen von
+   einem Fremdsystem zu viele, darunter „Alle … von … verwerfen“ wählen und bestätigen. Verworfen
+   wird nur, was beim Fragen dastand; was danach eintrifft, bleibt stehen.
+10. Zum Erfassen „Meldung erfassen“ wählen, am Handy unten. Das bekannte Formular steht neben der Liste, am
+    Handy an deren Stelle. Nach „Erfassen“ steht es leer für die nächste da; „zurück“ oder „Schließen“
+    führt zur Liste. Angefangenes bleibt stehen, bis die Seite verlassen wird. Zeigt der Filter die
+    neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt. Lehnt der Server eine Meldung ab,
+    während das Formular schon zu ist, steht das auf jeder Seite des Einsatzes, etwa „Meldung von … nicht
+    erfasst“ mit dem Grund. „Öffnen“ führt zum Formular mit allen Angaben, „Verwerfen“ darin leert es.
+11. Trifft etwas ein, während sich der Zeiger auf der Liste bewegt, ein Finger aufliegt oder gerollt wird,
+    bleibt die Liste stehen. Unten, am quer gehaltenen Handy oben neben „Meldungen“, steht dann etwa
+    „3 neue Meldungen“: Ein Druck darauf zeigt sie, sonst kommen sie gleich danach von selbst, bei ruhender
+    Maus nach 10 Sekunden. Nur „Zuerst“ und was man selbst erfasst hat, steht sofort da. Die Zahlen
+    stimmen immer.
+12. Mit Tastatur in der Liste oder der offenen Meldung: G gelesen, L in die Lage, A Auftrag erteilen,
+    E erledigt, / Suche; der Tooltip der Taste nennt ihr Kürzel. Wartet eine Meldung auf „Empfang bestätigen“, führen die Kürzel nur dorthin.
+
+Was ohne Netz erfasst wurde, steht über der Liste unter „Nicht gesendet“, bis es gesendet ist, gleich
+welcher Filter oder welche Suche gilt; es zählt noch nicht als Meldung. Unter „erledigt“ holt „Ältere laden“ die nächsten 100. Mehr als 500 behält die Liste
+nicht; „Zu den neuesten“ führt an ihren Anfang zurück.
+
+Hat unten nicht jeder Schritt Platz, steht der Rest unter „Mehr“. Unter „Daraus wurde“ steht der Auftrag
+oder Patient aus der Meldung mit dem Weg dorthin, dazu „Vom Auftrag lösen“. „In der Lage“ zeigt Text und
+Ort für die Lage; dort stehen auch „Text und Ort ändern“ und „Aus der Lage nehmen“ (Kapitel
+[Lagemeldungen](lagemeldungen.md)). Hat jemand anderes dieselbe Angabe inzwischen geändert oder die
+Meldung schon in die Lage gebracht, nennt die Seite den fremden Stand und überschreibt ihn erst mit einem
+zweiten Druck. Ohne Netz sind die Schritte gesperrt; getippter Text bleibt, und „Patient anlegen“ geht
+weiter.
+
+Hat jemand anderes einen geöffneten Eingang schon übernommen, nennt die Seite die Nummer der Meldung und
+öffnet sie auf Wunsch. Findet sie keine Meldung dazu, etwa weil er verworfen wurde oder nach 12 Stunden
+abgelaufen ist, bleibt der Text stehen und lässt sich mit „Als neue Meldung erfassen“ doch noch aufnehmen.
 
 ### Eine unangemeldet eingetroffene Einheit übernehmen
 

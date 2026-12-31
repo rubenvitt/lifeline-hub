@@ -245,7 +245,8 @@ sequenceDiagram
 - Die Wahl steht bis zum nächsten Laden, auch wenn sich Schalter oder Einsatzart ändern: Ein Wechsel
   im Betrieb baute die Seite neu auf, und ein angefangener Text wäre fort.
 - Die Routen sind in beiden Rahmen dieselben. An den Routen der Kräfte und der einzelnen Einheit wählt
-  `frontend/src/pages/KraefteWeiche.tsx` die Seite; jede andere Seite läuft unverändert im neuen Rahmen.
+  `frontend/src/pages/KraefteWeiche.tsx` die Seite, an denen der Meldungen und Lagemeldungen
+  `frontend/src/pages/MeldungenWeiche.tsx`; jede andere Seite läuft unverändert im neuen Rahmen.
 - Regeln: [`frontend/src/lebenslinie/AGENTS.md`](../../frontend/src/lebenslinie/AGENTS.md).
 
 ### 6.3c Neue Kräfteseite: Schritt, Quittung, Zurücknehmen

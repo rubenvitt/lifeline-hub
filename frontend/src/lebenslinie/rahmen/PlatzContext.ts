@@ -15,6 +15,9 @@ interface Stand {
   /** Der Platz ersetzt gerade den Inhalt, statt daneben zu stehen. */
   isStatt: boolean;
   isBelegt: boolean;
+  /** Wo quer am Handy der Hinweis der Seite neben ihrem Titel steht; sonst `null`. */
+  hinweisOrt: HTMLElement | null;
+  hasHinweis: boolean;
 }
 
 /**
@@ -23,7 +26,13 @@ interface Stand {
  * `SeiteContext`, damit nur die beiden neu zeichnen.
  */
 class PlatzSpeicher {
-  private stand: Stand = { ort: null, isStatt: false, isBelegt: false };
+  private stand: Stand = {
+    ort: null,
+    isStatt: false,
+    isBelegt: false,
+    hinweisOrt: null,
+    hasHinweis: false,
+  };
   private raeumer: (() => void) | null = null;
   private readonly hoerer = new Set<() => void>();
 
@@ -40,6 +49,12 @@ class PlatzSpeicher {
   readonly setOrt = (ort: HTMLElement | null) => this.set({ ort });
   readonly setStatt = (isStatt: boolean) => {
     if (isStatt !== this.stand.isStatt) this.set({ isStatt });
+  };
+  readonly setHinweisOrt = (hinweisOrt: HTMLElement | null) => this.set({ hinweisOrt });
+  /** Solange er steht, weicht die Ortszeile nicht. */
+  readonly holdHinweis = () => {
+    this.set({ hasHinweis: true });
+    return () => this.set({ hasHinweis: false });
   };
   belege(raeumer: () => void) {
     this.raeumer = raeumer;
@@ -96,6 +111,27 @@ export const useOpenAkte = (): ((pfad: string) => boolean) => useSpeicher().open
 export function useIsPlatzStatt(): boolean {
   const speicher = useSpeicher();
   return useSyncExternalStore(speicher.subscribe, () => speicher.getStand().isStatt);
+}
+
+/** Für die Ortszeile: der Ort des Hinweises und ob gerade einer darin steht. */
+export function useHinweisPlatz() {
+  const speicher = useSpeicher();
+  return {
+    setHinweisOrt: speicher.setHinweisOrt,
+    hasHinweis: useSyncExternalStore(speicher.subscribe, () => speicher.getStand().hasHinweis),
+  };
+}
+
+/**
+ * Für die Seite: wohin ihr Hinweis quer am Handy gehört, wo er am unteren Rand den Inhalt zudeckte.
+ * `null`: Er steht, wo er sonst steht. Mit `isDa` bleibt die Ortszeile so lange stehen.
+ */
+export function useHinweisOrt(isDa: boolean): HTMLElement | null {
+  const speicher = useSpeicher();
+  const ort = useSyncExternalStore(speicher.subscribe, () => speicher.getStand().hinweisOrt);
+  const isDort = isDa && ort !== null;
+  useLayoutEffect(() => (isDort ? speicher.holdHinweis() : undefined), [speicher, isDort]);
+  return ort;
 }
 
 /**

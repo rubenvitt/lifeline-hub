@@ -171,6 +171,7 @@ export default function MeldungFormular({
   ohneLagemeldungsart = false,
   eigeneStelle = null,
   vorbelegung,
+  entwurf,
   hinweis,
 }: {
   senden: boolean;
@@ -231,6 +232,12 @@ export default function MeldungFormular({
    * ein (`key`).
    */
   vorbelegung?: Partial<MeldungFormWerte>;
+  /**
+   * Was die Person schon einmal eingegeben hat und der Server ablehnte. Steht beim Einhängen in den
+   * Feldern wie selbst getippt; anders als `vorbelegung` ist es kein Reset-Ziel, nach dem Erfassen ist
+   * das Formular leer.
+   */
+  entwurf?: MeldungFormWerte;
   /** Hinweis über den Feldern, etwa die Herkunft eines unverifizierten Vorschlags (LLH-2112). */
   hinweis?: ReactNode;
 }) {
@@ -261,10 +268,31 @@ export default function MeldungFormular({
   const [weitereOffen, setWeitereOffen] = useState(false);
 
   // Sofort (Art oder Priorität) ⇒ Bestätigungspflicht automatisch an; abwählbar.
+  // Nur beim Wechsel auf Sofort: Kommt das Formular aus einer verborgenen `Activity` zurück, läuft der
+  // Effekt noch einmal und schaltete eine abgewählte Pflicht wieder ein.
   const istSofort = meldungsart === 'sofortmeldung' || prioritaet === 'sofort';
+  const warSofortRef = useRef(false);
   useEffect(() => {
-    if (istSofort) form.setFieldValue('bestaetigung_pflicht', true);
+    if (istSofort && !warSofortRef.current) form.setFieldValue('bestaetigung_pflicht', true);
+    warSofortRef.current = istSofort;
   }, [istSofort, form]);
+
+  // Nur einmal: Der Effekt läuft auch, wenn das Formular aus einer verborgenen `Activity` zurückkommt.
+  // Als angefasst, damit keine Vorgabe unten darüberschreibt, was die Person gewählt hat.
+  const [start] = useState(entwurf);
+  const isEingesetztRef = useRef(false);
+  useEffect(() => {
+    if (!start || isEingesetztRef.current) return;
+    isEingesetztRef.current = true;
+    warSofortRef.current = start.meldungsart === 'sofortmeldung' || start.prioritaet === 'sofort';
+    form.setFields(
+      (Object.keys(start) as (keyof MeldungFormWerte)[]).map((name) => ({
+        name,
+        value: start[name],
+        touched: true,
+      })),
+    );
+  }, [start, form]);
 
   // Eigene Stelle nach Art vorbelegen (LLH-1759, wie `VORGABE_JE_TYP` im ETB). Ein Feld gehört der
   // Vorgabe, solange es unangefasst ist oder noch genau den Wert trägt, den sie zuletzt schrieb

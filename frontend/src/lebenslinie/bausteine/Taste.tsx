@@ -22,6 +22,8 @@ interface TasteProps {
   platzText?: string;
   /** Tastenkürzel wie „N“ oder „Strg+Enter“. Nur die Anzeige; hören muss, wer die Taste setzt. */
   kuerzel?: string;
+  /** Das Kürzel steht im Tooltip statt an der Taste: für Reihen, in denen es die Breite kostete. */
+  isKuerzelImTipp?: boolean;
   /**
    * Jeder Druck zählt, auch ein schneller zweiter; ein gehaltenes Enter bleibt einer. Nur für Stufen,
    * die ein Gegendruck zurücknimmt.
@@ -60,6 +62,7 @@ export function Taste({
   laeuftText,
   platzText,
   kuerzel,
+  isKuerzelImTipp,
   wiederholbar,
   onClick,
   children,
@@ -86,6 +89,7 @@ export function Taste({
         aria-describedby={gesperrt ? grundId : undefined}
         aria-description={zustand === 'laeuft' ? (laeuftText ?? 'läuft') : undefined}
         aria-keyshortcuts={kuerzel && !gesperrt ? ariaKuerzel(kuerzel) : undefined}
+        title={kuerzel && isKuerzelImTipp && !gesperrt ? `Kürzel ${kuerzel}` : undefined}
         onKeyDown={(e) => {
           // Der Browser macht sonst aus jeder Wiederholung eines gehaltenen Enter einen Druck.
           if (e.key === 'Enter' && e.repeat) e.preventDefault();
@@ -108,7 +112,7 @@ export function Taste({
         ) : (
           children
         )}
-        {kuerzel && !gesperrt && (
+        {kuerzel && !isKuerzelImTipp && !gesperrt && (
           <kbd className="ll-taste-kuerzel" aria-hidden="true">
             {kuerzel}
           </kbd>

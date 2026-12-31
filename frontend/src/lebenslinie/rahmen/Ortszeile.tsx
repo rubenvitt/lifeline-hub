@@ -6,7 +6,7 @@ import { Menue, Taste } from '../bausteine';
 import { blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { kurzeZahl, type Bereich, type BereichKey, type ModulPunkt } from './navigation';
-import { useIsPlatzStatt } from './PlatzContext';
+import { useHinweisPlatz, useIsPlatzStatt } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
@@ -31,7 +31,9 @@ interface OrtszeileProps {
  * Titel der Seite, Module des Bereichs, Tasten der Seite. Sie rollt mit dem Inhalt; am Handy, auch
  * quer, ist sie ein Streifen des Rahmens, klebt am Kopf und weicht beim Rollen nach unten
  * (`useWeichen.ts`). Dort steht nur eine Haupttaste, die gerade geht: Mit dem Grund ihrer Sperre
- * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Für die Module gilt
+ * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Mit `isUnten` steht sie
+ * beim Daumen (`Rahmen.tsx`). Quer steht neben dem Titel auch, was die Seite dort meldet
+ * (`useHinweisOrt`). Für die Module gilt
  * „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
  * Titel öffnet das Modulblatt. Eine alte Seite hat ihren Titel selbst, dort stehen nur die Module.
  */
@@ -52,8 +54,10 @@ export function Ortszeile({
   const mehrMass = useRef<HTMLDivElement>(null);
   const haupt = useRef<HTMLSpanElement>(null);
   const [hasModule, setHasModule] = useState(true);
-  const isHandy = isAmHandy(useViewport());
-  useWeichen(zeile, isHandy, useIsPlatzStatt());
+  const viewport = useViewport();
+  const isHandy = isAmHandy(viewport);
+  const { setHinweisOrt, hasHinweis } = useHinweisPlatz();
+  useWeichen(zeile, isHandy, useIsPlatzStatt(), hasHinweis);
 
   useLayoutEffect(() => {
     const measure = () =>
@@ -72,7 +76,8 @@ export function Ortszeile({
 
   const punkte = bereiche.find((b) => b.key === aktuell)!.punkte;
   const gesperrteHaupt = isHandy && seite?.haupt?.gesperrt ? seite.haupt : null;
-  const hauptTaste = gesperrteHaupt ? undefined : seite?.haupt;
+  const isHauptUnten = isHandy && seite?.haupt?.isUnten;
+  const hauptTaste = gesperrteHaupt || isHauptUnten ? undefined : seite?.haupt;
   const mehr = [
     ...(gesperrteHaupt
       ? [
@@ -135,6 +140,7 @@ export function Ortszeile({
           onNavigate={onNavigate}
         />
       )}
+      {isHandy && viewport.abBreite('sm') && <div ref={setHinweisOrt} className="ll-ort-hinweis" />}
       {(mehr.length > 0 || hauptTaste) && (
         <div className="ll-ort-tasten">
           {mehr.length > 0 && <Menue punkte={mehr} />}

@@ -19,6 +19,8 @@ interface Handlung {
   send: () => Promise<void>;
   /** „San-Zug nicht übernommen“; der Grund kommt dahinter. */
   scheitert: string;
+  /** Der ganze Satz für einen Fehler, der etwas anderes sagt, etwa dass die Hälfte gelang. */
+  nennt?: (e: unknown) => string | undefined;
 }
 
 /**
@@ -45,6 +47,7 @@ export function useHandlung(wege: Rueckwege, onSenden: Senden) {
     betrifft,
     send,
     scheitert,
+    nennt,
   }: Handlung): Promise<boolean> => {
     if (laeuftAn(sachen)) return false;
     const abgeloest = betrifft();
@@ -56,12 +59,13 @@ export function useHandlung(wege: Rueckwege, onSenden: Senden) {
       await onSenden({
         vorgang,
         send: () => wege.track(sachen, send),
-        ablehnung: (grund, e) => scheiterText(scheitert, e, grund),
+        ablehnung: (grund, e) => nennt?.(e) ?? scheiterText(scheitert, e, grund),
         betrifft,
       });
       return true;
     } catch (e) {
-      const grund = { text: scheiterText(scheitert, e), marke: merke(betrifft()) };
+      const text = nennt?.(e) ?? scheiterText(scheitert, e);
+      const grund = { text, marke: merke(betrifft()) };
       setGruende((davor) => new Map(davor).set(vorgang, grund));
       return false;
     }

@@ -24,6 +24,7 @@ export const EIGENE_EINGABE = ['wheel', 'touchstart', 'keydown', 'pointerdown'] 
  */
 export const ZIEL_PARAMETER = [
   'meldung',
+  'eingang',
   'auftrag',
   'befehl',
   'eintrag',

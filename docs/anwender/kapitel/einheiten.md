@@ -129,9 +129,9 @@ Einheit stehen dann auf einer Seite. Für Einsatzverwaltung und Führungspersona
 trägt auch die Mitarbeit ein:
 
 1. Unter „Kräfte“ steht oben, was offen ist, mit der Taste, die es erledigt, etwa „Rückmeldung
-   eintragen“ oder „Ansehen“. Darunter heben die Fragen, etwa „ohne Auftrag“, die passenden
+   eintragen“ oder „Ansehen“. Darunter hebt ein Filter, etwa „ohne Auftrag“, die passenden
    Einheiten hervor; „Suche“ rahmt den Treffer, **↓** und **↑** springen zum nächsten, **↵** öffnet
-   ihn. Am Handy stehen die Abschnitte als Klappen, die Fragen hinter „Alle Fragen“; eine Frage klappt
+   ihn. Am Handy stehen die Abschnitte als Klappen, die Filter hinter „Filter“; ein Filter klappt
    auf, was passt, „Alle zeigen“ stellt die Klappen wieder wie vorher.
 2. Eine Einheit wählen. Ihre Akte öffnet sich neben der Tafel, am Handy an deren Stelle. Hier stehen
    Rückmeldung, Auftrag, Hinweise, Fahrzeuge und Besatzung, in Klappen darunter „Material“, „Funk und

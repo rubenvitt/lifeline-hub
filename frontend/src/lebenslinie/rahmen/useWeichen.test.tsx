@@ -17,9 +17,9 @@ describe('nextWeg', () => {
   });
 });
 
-function Zeile({ aktiv = true, isStatt = false }) {
+function Zeile({ aktiv = true, isStatt = false, hasHinweis = false }) {
   const zeile = useRef<HTMLDivElement>(null);
-  useWeichen(zeile, aktiv, isStatt);
+  useWeichen(zeile, aktiv, isStatt, hasHinweis);
   return (
     <>
       <button>Kopf</button>
@@ -48,6 +48,23 @@ describe('useWeichen', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.scrollY = 0;
+  });
+
+  it('bleibt ganz da, solange ein Hinweis in ihr steht, und weicht danach erst beim nächsten Rollen', () => {
+    const { rerender } = render(<Zeile />);
+    rolle(900);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
+    rerender(<Zeile hasHinweis />);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 0px)');
+    rolle(1500);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 0px)');
+    rerender(<Zeile />);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 0px)');
+    rolle(1600);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
+    // Unter einer Akte bleibt sie weg.
+    rerender(<Zeile hasHinweis isStatt />);
+    expect(zeile().style.top).toBe('calc(var(--lfh-kopf-oben, 0px) - 52px)');
   });
 
   it('weicht beim Rollen nach unten und kommt beim Rollen nach oben wieder', () => {

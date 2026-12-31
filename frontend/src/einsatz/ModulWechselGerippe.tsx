@@ -7,6 +7,12 @@ import { useRahmenEinsatz, useImEinsatzRahmen } from './EinsatzRahmenKontext';
 import { modulName, type ModulEintrag } from './modulRegistry';
 import { NeuerRahmenContext } from './neuerRahmen';
 
+/** Module, die im neuen Rahmen auf der Seite eines anderen stehen. */
+const EINE_SEITE: Readonly<Record<string, string>> = {
+  einheiten: 'kraefteuebersicht',
+  lagemeldungen: 'meldungen',
+};
+
 /**
  * Modulwechsel zeigt sofort Kopf und Gerippe (LLH-1838, Spec `seiten-zustaende`, Regel:
  * `frontend/AGENTS.md`, „Rahmen“, „Modulwechsel“). Herleitung:
@@ -22,8 +28,8 @@ import { NeuerRahmenContext } from './neuerRahmen';
  * Moduls laufen unverändert durch. Der Startwert ist das aktuelle Modul, also zeigt ein direkter
  * Aufruf oder ein Neuladen kein Gerippe vorab.
  *
- * Im neuen Rahmen sind „Einheiten“ und „Kräfte“ ein Schlüssel: Tafel und Akte einer Einheit sind dort
- * eine Seite an zwei Adressen, ein Gerippe dazwischen hängte sie samt Rollstand aus. Vor einer neuen
+ * Im neuen Rahmen sind „Einheiten“ und „Kräfte“ ein Schlüssel, ebenso „Lagemeldungen“ und „Meldungen“:
+ * Dort ist es je eine Seite an zwei Adressen, ein Gerippe dazwischen hängte sie samt Rollstand aus. Vor einer neuen
  * Seite steht ihr eigenes Gerippe.
  */
 export default function ModulWechselGerippe({
@@ -35,8 +41,7 @@ export default function ModulWechselGerippe({
 }) {
   const neuerRahmen = use(NeuerRahmenContext);
   const ort = useLocation();
-  const key =
-    neuerRahmen && modul?.key === 'einheiten' ? 'kraefteuebersicht' : (modul?.key ?? null);
+  const key = (neuerRahmen && modul && EINE_SEITE[modul.key]) || (modul?.key ?? null);
   const [freigegeben, setFreigegeben] = useState(key);
   const wechselt = key !== null && key !== freigegeben;
 

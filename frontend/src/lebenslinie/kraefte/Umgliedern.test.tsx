@@ -176,7 +176,8 @@ describe('Eine Einheit verschieben', () => {
   it('ein Doppelklick auf die Obereinheit öffnet sie nicht auch noch', async () => {
     renderSeite();
     await waehleZiel();
-    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    // Länger als am Schirm: Unter Last lagen zwischen den Klicks einmal mehr als 400 ms.
+    setzeUngewoehnlichSperre(60_000);
     await userEvent.dblClick(
       within(spalte('Betreuung')).getByRole('button', { name: 'Betreuungsgruppe' }),
     );

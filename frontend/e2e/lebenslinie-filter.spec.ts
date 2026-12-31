@@ -23,6 +23,11 @@ let lage: Lage;
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   lage = await saeLage(page);
+  // Ein Entwurf: Dann zeigt die Liste der Befehle von selbst die Entwürfe.
+  const befehl = await page.request.post(`/api/incidents/${lage.einsatzId}/orders`, {
+    data: { vorlage: 'befehl_lad', titel: 'Befehl an Abschnitt Unterstadt' },
+  });
+  expect(befehl.ok(), await befehl.text()).toBe(true);
   await page.close();
 });
 
@@ -162,7 +167,11 @@ test('ein gesetzter Filter steht nach Weg und Zurück zugeklappt als Text da und
  * Einschränkung in der Adresse, ihr Text am Handy.
  */
 const EIGENE = [
-  { name: 'Lagemeldungen', wahl: 'herkunft=uebernommen', text: 'Herkunft: Übernommen' },
+  {
+    name: 'Aufträge',
+    wahl: 'reiter=befehle&befehle_sicht=freigegeben',
+    text: 'Status: Freigegeben',
+  },
   { name: 'Aufträge', wahl: 'richtung=intern', text: 'Richtung: Intern' },
   { name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true },
   { name: 'Einsatztagebuch', wahl: 'typ=meldung', text: 'Typ: Meldung' },

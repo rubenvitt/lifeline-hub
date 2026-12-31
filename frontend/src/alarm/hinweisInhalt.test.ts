@@ -5,6 +5,7 @@ import { einsatzKeys } from '../api/queryKeys';
 import type { BenachrichtigungArt, BenachrichtigungBezugTyp } from '../api/types';
 import { server } from '../test/server';
 import {
+  anfangMit,
   holeHinweisInhalt,
   ladeHinweisInhalt,
   titelMit,
@@ -78,6 +79,28 @@ describe('titelMit', () => {
     expect(titelMit('Neue Meldung', { ...leer, titel: 'Neue Meldung · RTW 2' })).toBe(
       'Neue Meldung · RTW 2',
     );
+  });
+
+  it('trennt im neuen Rahmen mit Komma; was ein Mensch schrieb, bleibt', () => {
+    const inhalt = { ...leer, titel: 'Neue Meldung · Trupp · 2', absender: 'Trupp · 2' };
+    expect(titelMit('Neue Meldung', inhalt, ', ')).toBe('Neue Meldung, Trupp · 2');
+    expect(titelMit('Neuer Befehl', { ...leer, gegenstand: 'Räumung · Nord' }, ', ')).toBe(
+      'Neuer Befehl: Räumung · Nord',
+    );
+    expect(titelMit('Erwähnt im Chat', { ...leer, wer: 'Anna' }, ', ')).toBe(
+      'Erwähnt im Chat, Anna',
+    );
+  });
+});
+
+describe('anfangMit', () => {
+  const auftrag = { anfang: '#12 · Deich · sichern', wortlaut: 'Deich · sichern' };
+  it('trennt nur die Nummer des Auftrags', () => {
+    expect(anfangMit(auftrag, ' · ')).toBe('#12 · Deich · sichern');
+    expect(anfangMit(auftrag, ', ')).toBe('#12, Deich · sichern');
+    const meldung = { anfang: '#12 · Deich', wortlaut: '#12 · Deich' };
+    expect(anfangMit(meldung, ', ')).toBe('#12 · Deich');
+    expect(anfangMit({ anfang: null, wortlaut: null }, ', ')).toBeNull();
   });
 });
 

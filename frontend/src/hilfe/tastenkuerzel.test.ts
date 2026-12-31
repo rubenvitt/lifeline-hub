@@ -59,6 +59,17 @@ describe('kuerzelGruppen', () => {
     ]);
   });
 
+  it('nennt auf beiden Seiten der Meldungen, was dort eine Taste allein tut', () => {
+    for (const modul of ['meldungen', 'lagemeldungen'])
+      expect(kuerzelGruppen(false, modul)[0].eintraege.map((e) => e.tasten[0])).toEqual([
+        'G',
+        'L',
+        'A',
+        'E',
+        '/',
+      ]);
+  });
+
   it('hat keine leere Gruppe und keinen leeren Eintrag', () => {
     for (const g of kuerzelGruppen(true, null)) {
       expect(g.eintraege.length).toBeGreaterThan(0);

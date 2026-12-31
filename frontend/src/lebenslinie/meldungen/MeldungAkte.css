@@ -1,0 +1,92 @@
+/* Der Wortlaut ist das Größte in der Akte, mit den Umbrüchen, mit denen er kam. */
+.ll-meldung-wortlaut {
+  margin: 0;
+  font-size: var(--ll-t3);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ll-meldung-fehler {
+  display: grid;
+  gap: var(--ll-a);
+  justify-items: start;
+}
+
+.ll-meldung-fehler > p {
+  margin: 0;
+}
+
+/* Dieselben Abstände wie der Inhalt einer Akte, für das, was sie umschließt. */
+.ll-meldung-akte {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+  align-content: start;
+  min-width: 0;
+}
+
+/* Klappen und Angaben stehen dicht untereinander, getrennt durch ihre Linien. */
+.ll-meldung-teile {
+  display: grid;
+  min-width: 0;
+}
+
+/* Danach kommt der Verlauf mit seiner eigenen Linie. */
+.ll-meldung-teile > .ll-klappe:last-child {
+  border-block-end: 0;
+}
+
+/* Die Tasten danach gelten der Meldung, nicht dem Teil darüber. */
+.ll-meldung-akte > .ll-akte-teil + .ll-akte-reihe {
+  padding-block-start: calc(var(--ll-b) * 0.7);
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+.ll-meldung-hochstufen {
+  padding-block: var(--ll-a);
+}
+
+.ll-meldung-daraus {
+  display: grid;
+  gap: var(--ll-a);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Woraus was wurde und was sich daran lösen lässt; die Rückfrage bekommt ihre eigene Zeile. */
+.ll-meldung-daraus > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-meldung-daraus > li > .ll-akte-satz {
+  flex-basis: 100%;
+}
+
+.ll-ortfeld {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-ortfeld-treffer {
+  display: grid;
+  gap: var(--ll-a);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-ortfeld-treffer .ll-taste {
+  text-align: start;
+}
+
+/* Am Rechner stehen bis zu drei Schritte unten; mit dem vollen Innenrand bräche der letzte um. */
+.ll-akte:not([data-handy]):has(> .ll-akte-inhalt > .ll-meldung-akte) > .ll-akte-fuss .ll-taste {
+  padding-inline: calc(var(--ll-b) * 0.5);
+}

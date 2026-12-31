@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   setzeUngewoehnlichSperre,
@@ -39,6 +39,22 @@ describe('Rueckfrage', () => {
     uhr.mockReturnValue(1000 + 2 * UNGEWOEHNLICH_SPERRE_MS);
     await userEvent.click(taste('Nord auflösen'));
     expect(ja).toHaveBeenCalledTimes(1);
+  });
+
+  test('wo es nichts zu behalten gibt, heißt der Weg zurück anders', async () => {
+    render(
+      <Rueckfrage
+        taste="Empfang bestätigen"
+        frage="Empfang bestätigen?"
+        folge="Endgültig."
+        zurueckText="Abbrechen"
+        onJa={vi.fn()}
+      />,
+    );
+    await userEvent.click(taste('Empfang bestätigen'));
+    expect(isZu()).toBe(true);
+    await userEvent.click(taste('Abbrechen'));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('die Taste wird zu „Behalten“, daneben stehen Frage und Folge', async () => {
@@ -84,7 +100,7 @@ describe('Rueckfrage', () => {
     expect(ja).toHaveBeenCalledTimes(1);
   });
 
-  test('rückt Frage und Folge ins Bild, auch eine nachgereichte', async () => {
+  test('rückt Frage und Bestätigung ins Bild, auch eine nachgereichte', async () => {
     const gerueckt: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
       gerueckt.push(this.textContent ?? '');
@@ -98,16 +114,50 @@ describe('Rueckfrage', () => {
       await userEvent.click(taste('Nord auflösen'));
       rerender(mitFolge(FOLGE));
       rerender(mitFolge(FOLGE));
-      // Zuletzt je der Weg zurück: Passt nicht beides ins Bild, steht er da.
+      // Zuletzt je die Bestätigung: Passt nicht alles ins Bild, steht sie da. Den Fokus bekommt sie nicht.
       expect(gerueckt).toEqual([
+        'Nord auflösenBehalten',
         'Nord auflösen? Folge wird geladen.Nord auflösen',
+        'Nord auflösen',
         'Nord auflösenBehalten',
         `Nord auflösen? ${FOLGE}Nord auflösen`,
-        'Nord auflösenBehalten',
+        'Nord auflösen',
       ]);
+      expect(taste('Behalten')).toHaveFocus();
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
+  });
+
+  test('das zweite Tippen an derselben Stelle trifft auch nichts, was dorthin gerückt ist', async () => {
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    const uhr = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const daneben = vi.fn();
+    render(
+      <>
+        <Rueckfrage taste="Nord auflösen" frage="Nord auflösen?" folge={FOLGE} onJa={vi.fn()} />
+        <button type="button" onClick={daneben}>
+          daneben
+        </button>
+      </>,
+    );
+    const tippe = (name: string, clientX: number) => {
+      const stelle = { bubbles: true, cancelable: true, clientX, clientY: 300 };
+      taste(name).dispatchEvent(new MouseEvent('pointerdown', stelle));
+      act(() => void taste(name).dispatchEvent(new MouseEvent('click', stelle)));
+    };
+    tippe('Nord auflösen', 100);
+    tippe('daneben', 104);
+    expect(daneben).not.toHaveBeenCalled();
+    expect(isZu()).toBe(false);
+    // Woanders, oder später an derselben Stelle, gilt der Druck.
+    tippe('daneben', 200);
+    expect(daneben).toHaveBeenCalledTimes(1);
+    tippe('Nord auflösen', 100);
+    uhr.mockReturnValue(1000 + 2 * UNGEWOEHNLICH_SPERRE_MS);
+    tippe('daneben', 104);
+    expect(daneben).toHaveBeenCalledTimes(2);
+    expect(isZu()).toBe(true);
   });
 
   test('gehaltenes Enter fragt nur', async () => {
@@ -191,6 +241,21 @@ describe('Rueckfrage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Abschnitt Süd auflösen?');
   });
 
+  test('sagt, wann die Frage vom Schirm ist: nach „Behalten“ und nach dem Ausführen, nicht nach einer Ablehnung', async () => {
+    const onZu = vi.fn();
+    const onJa = vi.fn().mockRejectedValueOnce(new Error('belegt')).mockResolvedValue(undefined);
+    render(<Rueckfrage taste="Auflösen" frage="Auflösen?" folge={FOLGE} onJa={onJa} onZu={onZu} />);
+    await userEvent.click(taste('Auflösen'));
+    await userEvent.click(taste('Behalten'));
+    expect(onZu).toHaveBeenCalledTimes(1);
+    await userEvent.click(taste('Auflösen'));
+    await userEvent.click(taste('Auflösen'));
+    expect(await screen.findByText('Aktion fehlgeschlagen')).toBeVisible();
+    expect(onZu).toHaveBeenCalledTimes(1);
+    await userEvent.click(taste('Auflösen'));
+    await waitFor(() => expect(onZu).toHaveBeenCalledTimes(2));
+  });
+
   test('gesperrt nennt den Grund und fragt nicht', async () => {
     render(probe(vi.fn(), undefined, 'Kein Schreibrecht'));
     expect(taste('Nord auflösen')).toHaveAccessibleDescription('Kein Schreibrecht');
@@ -231,5 +296,15 @@ describe('Rueckfrage', () => {
     expect(ja).not.toHaveBeenCalled();
     await userEvent.click(taste('Behalten'));
     expect(isZu()).toBe(true);
+  });
+
+  test('`haupt`: gefüllt ist erst die fragende, dann nur die ausführende Taste', async () => {
+    render(
+      <Rueckfrage haupt taste="Empfang bestätigen" frage="Empfang?" folge={FOLGE} onJa={vi.fn()} />,
+    );
+    expect(taste('Empfang bestätigen')).toHaveClass('ll-taste-haupt');
+    await userEvent.click(taste('Empfang bestätigen'));
+    expect(taste('Behalten')).not.toHaveClass('ll-taste-haupt');
+    expect(taste('Empfang bestätigen')).toHaveClass('ll-taste-haupt');
   });
 });

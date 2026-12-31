@@ -2,8 +2,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
   expectGanzImBild,
+  KOPF_BEI_360,
   ladeInUmstaenden,
   messeStand,
+  pruefeRueckfrage,
   STAFFEL_LL,
   type HandLL,
   type Umstaende,
@@ -84,20 +86,8 @@ const kasten = async (ziel: Locator) => {
   return { ...b, unten: b.y + b.height, rechts: b.x + b.width };
 };
 
-/**
- * Wie `messeStand`. Bei 360 px stoßen Alarme und Eingänge im Kopf aneinander, sonst verschwände der Name
- * des Einsatzes (`lebenslinie/AGENTS.md`, `--ll-kopf-luecke`). Nur dieses Paar, und nur genau aneinander:
- * Lägen sie übereinander, stünde dort eine Zahl unter 0.
- */
 const messe = (page: Page, s: Schirm, name: string) =>
-  messeStand(
-    page,
-    s,
-    name,
-    s.breite === 360
-      ? /^Abstand button\.ll-kopf-taste „Alarme[^“]*“ neben button\.ll-kopf-taste „[^“]*Eingänge[^“]*“: 0 statt 10$/
-      : undefined,
-  );
+  messeStand(page, s, name, s.breite === 360 ? KOPF_BEI_360 : undefined);
 
 for (const s of [schirm(390, 844, 'hand'), schirm(844, 390, 'hand')])
   test(`Kopf, Suche und Abschnitte beginnen an einer Kante, ohne Lücke darüber: ${nameVon(s)}`, async ({
@@ -344,7 +334,7 @@ for (const s of FORMULARE)
 
     await open(page, s, `?einheit=${trupp}`);
     const entlassen = akteVon(page).getByRole('button', { name: 'Rettungsstaffel 83-1 entlassen' });
-    await entlassen.click();
+    await pruefeRueckfrage(page, entlassen);
     await expect(akteVon(page).getByRole('alert')).toContainText('entlassen?');
     await expect(akteVon(page).getByText('Wer mit ihr geht, wird geladen')).toHaveCount(0);
     await expectGanzImBild(akteVon(page).getByRole('button', { name: 'Behalten' }), 1);

@@ -73,14 +73,39 @@ const LEER: HinweisInhalt = {
   status: null,
 };
 
-/** Der Titel eines Hinweises mit seinem Inhalt; ohne Inhalt der des Servers. */
-export function titelMit(titel: string, inhalt: HinweisInhalt | null | undefined): string {
+/** So trennt der bisherige Rahmen Angaben, und so sind die gemerkten Texte gebaut. */
+const PUNKT = ' · ';
+
+/**
+ * Der Titel eines Hinweises mit seinem Inhalt; ohne Inhalt der des Servers. Der neue Rahmen trennt mit
+ * Komma (`trenner`); Namen und Texte darin bleiben, wie sie jemand schrieb.
+ */
+export function titelMit(
+  titel: string,
+  inhalt: HinweisInhalt | null | undefined,
+  trenner = PUNKT,
+): string {
   if (!inhalt) return titel;
-  if (inhalt.titel) return inhalt.titel;
+  if (inhalt.titel) {
+    const ende = `${PUNKT}${inhalt.absender}`;
+    return inhalt.absender && inhalt.titel.endsWith(ende)
+      ? `${inhalt.titel.slice(0, -ende.length)}${trenner}${inhalt.absender}`
+      : inhalt.titel;
+  }
   let mit = titel;
-  if (inhalt.wer) mit = `${mit} · ${inhalt.wer}`;
+  if (inhalt.wer) mit = `${mit}${trenner}${inhalt.wer}`;
   if (inhalt.gegenstand) mit = `${mit}: ${inhalt.gegenstand}`;
   return mit;
+}
+
+/** Die Detailzeile dazu. Vor dem Text eines Auftrags steht seine Nummer; nur sie wird abgetrennt. */
+export function anfangMit(
+  { anfang, wortlaut }: Pick<HinweisInhalt, 'anfang' | 'wortlaut'>,
+  trenner: string,
+): string | null {
+  const nummer = /^#\d+ · /.exec(anfang ?? '')?.[0];
+  if (!anfang || !nummer || wortlaut?.startsWith(nummer)) return anfang;
+  return `${nummer.slice(0, -PUNKT.length)}${trenner}${anfang.slice(nummer.length)}`;
 }
 
 type Ereignis = Pick<BenachrichtigungEreignis, 'art' | 'bezug_typ' | 'bezug_id' | 'einsatz_id'>;

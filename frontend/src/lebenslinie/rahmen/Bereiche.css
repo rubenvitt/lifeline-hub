@@ -94,7 +94,20 @@
   height: 23px;
 }
 
-.ll-bereiche-unten .ll-bereich-text > .lfh-icon svg {
+/* Das Schloss nimmt weder dem Wort noch dem Zeichen Platz: Beide stehen, wo sie ohne es stünden. */
+.ll-bereich-zeichen {
+  position: relative;
+  display: inline-flex;
+}
+
+.ll-bereich-schloss {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% + 2px);
+  display: inline-flex;
+}
+
+.ll-bereiche-unten .ll-bereich-schloss svg {
   width: 1em;
   height: 1em;
 }

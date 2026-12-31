@@ -40,6 +40,8 @@ describe('scheiterText (LLH-2740)', () => {
   it.each([
     ['Rückmeldung San-Zug nicht eingetragen', `Rückmeldung San-Zug: ${AUSGANG_UNBEKANNT_TEXT}`],
     ['Meier nicht zugeordnet', `Meier: ${AUSGANG_UNBEKANNT_TEXT}`],
+    ['Nr. 5 nicht in die Lage übernommen', `Nr. 5: ${AUSGANG_UNBEKANNT_TEXT}`],
+    ['Trupp „nicht da“ nicht zugeordnet', `Trupp „nicht da“: ${AUSGANG_UNBEKANNT_TEXT}`],
     ['Nicht eingetragen', AUSGANG_UNBEKANNT_TEXT],
     ['Nicht auf Musterstadt 83-1 gesetzt', AUSGANG_UNBEKANNT_TEXT],
   ])('ohne Antwort behauptet „%s“ kein Scheitern', (scheitert, erwartet) => {

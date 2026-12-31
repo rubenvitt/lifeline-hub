@@ -3,6 +3,7 @@ import { fehlerText } from '../../api/client';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { Nummern } from './Nummern';
 import { Taste } from './Taste';
+import { getDruck, isGleicheStelle, rolleRueckfrageInsBild } from './rueckfrageBild';
 import { useDaneben } from './useDaneben';
 import './Rueckfrage.css';
 
@@ -16,6 +17,10 @@ interface RueckfrageProps {
   /** Was danach gilt, auch dass es sich nicht zurücknehmen lässt. */
   folge: string;
   onJa: () => void | Promise<void>;
+  /** Was die Taste sagt, solange gefragt ist, wo es nichts zu behalten gibt: „Abbrechen“. */
+  zurueckText?: string;
+  /** Blau gefüllt, wie an der `Taste`: erst die fragende, solange gefragt ist die ausführende. */
+  haupt?: boolean;
   /** Der Grund der Sperre, sichtbar neben der Taste. Eine offene Frage lässt nur „Behalten“ zu. */
   gesperrt?: string;
   /** Sperrt nur das Ausführen, solange gefragt ist: „Folge wird geladen“. */
@@ -26,6 +31,8 @@ interface RueckfrageProps {
   auftrag?: object;
   /** Jemand fragt: der Moment, die Folge frisch zu laden. */
   onFrage?: () => void;
+  /** Die Frage ist vom Schirm, gleich ob mit „Behalten“ oder nach dem Ausführen. */
+  onZu?: () => void;
 }
 
 /**
@@ -42,11 +49,14 @@ export function Rueckfrage({
   frage,
   folge,
   onJa,
+  zurueckText = 'Behalten',
+  haupt,
   gesperrt,
   jaGesperrt,
   wartet = false,
   auftrag,
   onFrage,
+  onZu,
 }: RueckfrageProps) {
   const huelle = useRef<HTMLSpanElement>(null);
   const frageRef = useRef<HTMLSpanElement>(null);
@@ -57,15 +67,18 @@ export function Rueckfrage({
   /** Mit der Frage, zu der er gehört: Inzwischen kann eine andere dastehen. */
   const [fehler, setFehler] = useState<{ frage: string; text: string }>();
   const offen = gestellt === frage;
+  const gefragtBei = useRef<ReturnType<typeof getDruck>>(null);
 
   // Steht eine andere Folge da, hat sie noch niemand gelesen: Auch sie beginnt mit der Sperre, und
-  // sie rückt ins Bild. Unter dem Fuß einer Akte sähe man sonst nur „Behalten“.
+  // sie rückt samt Bestätigung ins Bild. Unter dem Fuß einer Akte sähe man sonst nur „Behalten“.
   useLayoutEffect(() => {
     if (!offen) return;
     riegel.angefragt();
-    frageRef.current?.scrollIntoView?.({ block: 'nearest' });
-    // Zuletzt der Weg zurück: Passt nicht beides ins Bild, steht er da.
-    huelle.current?.querySelector('button')?.scrollIntoView?.({ block: 'nearest' });
+    rolleRueckfrageInsBild(
+      frageRef.current!,
+      huelle.current!.querySelector('button')!,
+      frageRef.current!.querySelector('button')!,
+    );
     // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offen, folge, jaGesperrt]);
@@ -73,6 +86,7 @@ export function Rueckfrage({
   const ask = () => {
     onFrage?.();
     riegel.angefragt();
+    gefragtBei.current = getDruck();
     setFehler(undefined);
     setGestellt(frage);
   };
@@ -95,6 +109,7 @@ export function Rueckfrage({
     if (huelle.current?.contains(document.activeElement))
       huelle.current.querySelector('button')?.focus();
     setGestellt(null);
+    onZu?.();
   };
 
   const keep = () => {
@@ -124,11 +139,18 @@ export function Rueckfrage({
     keep();
   };
 
-  useDaneben(huelle, offen, keep);
+  useDaneben(huelle, offen, (e) => {
+    // Rollt die Frage ins Bild, liegt unter dem Finger etwas anderes: Das zweite Tippen trifft nichts.
+    if (riegel.gesperrt() && isGleicheStelle(e, gefragtBei.current)) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else keep();
+  });
 
   return (
     <span ref={huelle} className="ll-rueckfrage" onKeyDown={handleEscape}>
       <Taste
+        haupt={haupt && !offen}
         laeuft={laeuft || (wartet && !offen)}
         gesperrt={offen ? undefined : gesperrt}
         onClick={offen ? keep : ask}
@@ -136,7 +158,7 @@ export function Rueckfrage({
         {offen ? (
           <span className="ll-rueckfrage-platz">
             <span aria-hidden="true">{taste}</span>
-            <span>Behalten</span>
+            <span>{zurueckText}</span>
           </span>
         ) : (
           taste
@@ -149,6 +171,7 @@ export function Rueckfrage({
           </span>
           <span>
             <Taste
+              haupt={haupt}
               laeuft={laeuft || wartet}
               gesperrt={gesperrt ?? jaGesperrt}
               onClick={() => void confirm()}

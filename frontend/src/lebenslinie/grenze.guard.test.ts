@@ -60,7 +60,13 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/rahmenOben',
-    namen: ['RAHMEN_RANG', 'useRahmenObenStapel', 'setRahmenObenAnteil'],
+    namen: [
+      'RAHMEN_RANG',
+      'useRahmenObenStapel',
+      'setRahmenObenAnteil',
+      'readRahmenOben',
+      'abonniereRahmenOben',
+    ],
     grund:
       'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen, die ' +
       'weichende Ortszeile ihren sichtbaren Teil. ' +
@@ -68,7 +74,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/rahmenUnten',
-    namen: ['useRahmenUntenQuelle'],
+    namen: ['useRahmenUntenQuelle', 'rahmenUntenPx'],
     grund:
       'Dasselbe für die Leiste der Bereiche am unteren Rand. Entfällt mit der letzten alten Seite.',
   },
@@ -233,10 +239,38 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     namen: ['CommandPaletteProvider', 'useCommandPalette'],
     grund: 'Die Sprungpalette bleibt, bis sie neu gebaut ist.',
   },
+  {
+    pfad: 'components/listenFenster',
+    namen: ['kopfVerlassen', 'LISTEN_MAX_SEITEN', 'useKopfBeimVerlassen', 'zumKopf'],
+    grund: 'Wie viele Seiten eine Liste nach hinten behält, eine Regel ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'meldungen/MeldungFormular',
+    namen: ['default'],
+    grund:
+      'Das Formular tragen auch die alten Seiten, die Gerätehülle und die Lagekarte. Entfällt, wenn ' +
+      '„Meldung erfassen“ neu gebaut ist.',
+  },
+  {
+    pfad: 'meldungen/AuftragErteilenModal',
+    namen: ['*'],
+    grund: 'Aus einer Meldung einen Auftrag erteilen, bis die Aufträge neu gebaut sind.',
+  },
+  {
+    pfad: 'meldungen/AuftragVerknuepfenModal',
+    namen: ['*'],
+    grund: 'Eine Meldung mit einem Auftrag verknüpfen, bis die Aufträge neu gebaut sind.',
+  },
+  {
+    pfad: 'personen/PersonErfassungModal',
+    namen: ['*'],
+    grund: 'Aus einer Meldung einen Patienten anlegen, bis die Betroffenen neu gebaut sind.',
+  },
 ];
 
 /** Fachordner, die Logik und alte Oberfläche mischen: Frei ist dort nur, was keine `.tsx` ist. */
-const FACHORDNER = /^(alarm|auth|command-palette|einsatz|erinnerung|hilfe|instanz)\//;
+const FACHORDNER =
+  /^(alarm|auth|command-palette|einsatz|erinnerung|hilfe|instanz|meldungen|personen)\//;
 
 const VERBOTENE_PROPS = new Set(['style', 'className', 'color', 'size']);
 

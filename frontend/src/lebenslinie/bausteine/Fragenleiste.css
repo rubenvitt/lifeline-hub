@@ -13,7 +13,7 @@
   gap: var(--ll-a);
 }
 
-/* Suche und „Alle Fragen“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
+/* Suche und „Filter“ in einer Reihe; was aufklappt und die gestellte Frage stehen darunter, so
    bleibt die Taste unter dem Daumen. */
 .ll-fragen-gruppe {
   display: flex;
@@ -30,7 +30,7 @@
 }
 
 .ll[data-hand='maus'] .ll-fragen-gruppe {
-  gap: calc(var(--ll-b) * 0.25) 0;
+  gap: var(--ll-a) 0;
 }
 
 .ll-fragen-platz {
@@ -43,6 +43,10 @@
 
 .ll[data-hand='maus'] .ll-fragen-platz + .ll-fragen-platz:not([data-gesperrt]) {
   margin-inline-start: -1px;
+}
+
+.ll[data-hand='maus'] .ll-fragen-daneben {
+  margin-inline-start: 0.6em;
 }
 
 .ll-fragen-frage {
@@ -118,7 +122,7 @@
   min-height: var(--ll-ziel);
 }
 
-/* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Alle Fragen“ steht. */
+/* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Filter“ steht. */
 .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
 .ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
   display: none;
