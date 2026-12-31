@@ -44,6 +44,10 @@ bereiche_von() {
     # LLH-1750); der Kern im Frontend liest sie ebenso.
     frontend/src/anzeige/dauer.faelle.json)
       echo "rust frontend e2e" ;;
+    # Rust liest die gemeinsamen Fälle der Helferstunden (`include_str!` in
+    # crates/lifeline-einsatz/src/helferstunden/tests.rs, LLH-2115); Vitest liest sie ebenso.
+    frontend/src/kraefte/helferstunden.faelle.json)
+      echo "rust frontend e2e" ;;
     # Rust vergleicht die Module der Einsatzakte mit dem Client (`include_str!` in
     # src/routes/einsatzakte.rs, Test `akte_module_wie_im_client`, LLH-1835).
     frontend/src/druck/einsatzakte/quellen.ts)
