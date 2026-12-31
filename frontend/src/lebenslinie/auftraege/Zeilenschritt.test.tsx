@@ -24,8 +24,11 @@ const zeile = (id: number) =>
     expect(e).not.toBeNull();
     return e!.closest('li')!;
   });
+/** Ohne die, die nur in den Spalten der breiten Liste stehen (`Spaltenschritt.test.tsx`). */
 const tasten = async (id: number) =>
-  [...(await zeile(id)).querySelectorAll('.ll-zeilen-neben button')].map((b) => b.textContent);
+  [...(await zeile(id)).querySelectorAll('.ll-zeilen-neben:not([data-nur-spalten]) button')].map(
+    (b) => b.textContent,
+  );
 /** So lange, dass ein Aufruf, den der zweite Tipp auslöst, am Server angekommen wäre. */
 const warteAufAufrufe = () => act(() => new Promise((r) => setTimeout(r, 150)));
 const druecke = async (id: number, name: RegExp) =>

@@ -129,6 +129,30 @@ describe('Zeilen', () => {
     expect(getComputedStyle(zeile(1)).width).toBe('100%');
   });
 
+  it('nennt seine Spalten und stellt die Taste in ihre', () => {
+    const [erste, zweite] = ZWEI[0].zeilen;
+    renderZeilen({
+      spalten: ['Ding', 'Begonnen', 'Fertig'],
+      gruppen: [
+        {
+          ...ZWEI[0],
+          zeilen: [
+            { ...erste, neben: <button>Beenden</button>, spalte: 2 },
+            { ...zweite, neben: <button>Nur dort</button>, spalte: 1, isNurInSpalte: true },
+          ],
+        },
+      ],
+    });
+    // Vorgelesen wird jeder Wert mit seinem Namen in der Zeile.
+    const kopf = screen.getByText('Begonnen').parentElement!;
+    expect(kopf).toHaveAttribute('aria-hidden', 'true');
+    expect(kopf).not.toBeVisible();
+    const neben = screen.getByRole('button', { name: 'Beenden' }).parentElement!;
+    expect(neben.parentElement!.style.getPropertyValue('--ll-spalte-nr')).toBe('3');
+    expect(neben).toBeVisible();
+    expect(screen.getByText('Nur dort')).not.toBeVisible();
+  });
+
   it('eine Taste neben der Zeile öffnet sie nicht, und die Pfeile gehen an ihr vorbei', async () => {
     const onWahl = vi.fn();
     const onNeben = vi.fn();

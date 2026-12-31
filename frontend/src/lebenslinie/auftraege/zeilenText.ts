@@ -34,6 +34,8 @@ export interface ZeilenStand {
   art: 'handeln' | 'beachten' | 'ruhig';
   inArbeit?: boolean;
   text: string;
+  /** Statt `text`, wo daneben die Spalten stehen: ohne, was sie schon sagen. */
+  nebenSpalten?: string;
 }
 
 export interface StandUhr {
@@ -58,16 +60,21 @@ export function buildAuftragStand(
   { jetzt, zeit, isInArbeit }: StandUhr & { isInArbeit: boolean },
 ): ZeilenStand[] {
   const alle = nameEmpfaenger(a.empfaenger);
-  const ruhig = (text: string): ZeilenStand[] => (text ? [{ art: 'ruhig', text }] : []);
+  const ruhig = (text: string, nebenSpalten?: string): ZeilenStand[] =>
+    text ? [{ art: 'ruhig', text, nebenSpalten }] : [];
   const schritt = getSchritt(a);
   switch (schritt) {
     case 'aufgehoben':
       return ruhig(satz(alle, `aufgehoben${a.aufgehoben_at ? ` ${zeit(a.aufgehoben_at)}` : ''}`));
     case 'abgenommen':
-      return ruhig(satz(alle, `abgenommen${a.abgenommen_at ? ` ${zeit(a.abgenommen_at)}` : ''}`));
+      return ruhig(
+        satz(alle, `abgenommen${a.abgenommen_at ? ` ${zeit(a.abgenommen_at)}` : ''}`),
+        alle,
+      );
     case 'abnahme':
       return ruhig(
         satz('Abnahme fehlt', alle, `vollzogen${a.vollzogen_at ? ` ${zeit(a.vollzogen_at)}` : ''}`),
+        alle,
       );
   }
   const isQuittung = schritt === 'quittung';
@@ -79,6 +86,11 @@ export function buildAuftragStand(
           art: 'handeln',
           inArbeit: isInArbeit,
           text: satz('Vollzug fehlt', !isQuittung && alle, erledigen && `bis ${erledigen}`),
+          nebenSpalten: satz(
+            'Vollzug überfällig',
+            !isQuittung && alle,
+            erledigen && `seit ${erledigen}`,
+          ),
         },
       ]
     : ruhig(satz(!isQuittung && alle, erledigen && `erledigen bis ${erledigen}`));
@@ -108,6 +120,13 @@ export function buildAuftragStand(
         nameEmpfaenger(offen),
         a.frist_at ? `bis ${zeit(a.frist_at)}` : isAlt && seit(a.erteilt_at, jetzt),
       ),
+      nebenSpalten: isQuittungUeberfaellig(a)
+        ? satz(
+            'Quittung überfällig',
+            nameEmpfaenger(offen),
+            a.frist_at && `seit ${zeit(a.frist_at)}`,
+          )
+        : undefined,
     },
     ...vollzug,
   ];
@@ -150,6 +169,7 @@ export function buildBefehlStand(b: BefehlKopf, { jetzt, zeit }: StandUhr): Zeil
       nameEmpfaenger(b.verteiler),
       `freigegeben${b.freigegeben_at ? ` ${zeit(b.freigegeben_at)}` : ''}`,
     ),
+    nebenSpalten: nameEmpfaenger(b.verteiler),
   };
 }
 

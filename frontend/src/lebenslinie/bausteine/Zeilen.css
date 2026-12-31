@@ -75,8 +75,13 @@
   }
 }
 
+.ll-zeilen-neben[data-nur-spalten],
+.ll-zeilen-spalten {
+  display: none;
+}
+
 @container (min-width: 44em) {
-  .ll-zeilen-liste > li:has(> .ll-zeilen-neben) {
+  .ll-zeilen-liste > li:has(> .ll-zeilen-neben:not([data-nur-spalten])) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -92,7 +97,7 @@
     margin-block-end: calc(var(--ll-b) * 0.4);
   }
 
-  .ll-zeilen-neben {
+  .ll-zeilen-neben:not([data-nur-spalten]) {
     display: contents;
   }
 }
@@ -120,7 +125,8 @@
   }
 }
 
-.ll-zeilen-zeile[aria-current] {
+/* Die ganze Zeile, auch hinter der Taste daneben. */
+.ll-zeilen-liste > li:has(> .ll-zeilen-zeile[aria-current]) {
   background: var(--ll-wahl);
 }
 
@@ -132,4 +138,63 @@
 .ll-zeilen-zeile:focus-visible {
   outline: 2px solid var(--ll-bedien);
   outline-offset: -2px;
+}
+
+/* Spalten erst, wo neben ihnen noch eine lange Zeile Platz hat, also am Rechner ohne Akte daneben. Die
+   Zeile reicht als Taste bis vor die in der Spalte; was danach käme, ist noch nicht dran und leer. */
+.ll-zeilen[data-spalten] {
+  /* Fasst „Quittung eintragen“. */
+  --ll-spalte: calc(var(--ll-b) * 10.5);
+}
+
+@container (min-width: 76em) {
+  .ll-zeilen[data-spalten] :is(.ll-zeilen-spalten, .ll-zeilen-liste > li) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(var(--ll-spalten), var(--ll-spalte));
+    gap: 0;
+    align-items: center;
+    padding-inline-end: 0;
+  }
+
+  .ll-zeilen-spalten {
+    padding-block-end: calc(var(--ll-b) * 0.2);
+    color: var(--ll-neben);
+    font-size: var(--ll-t1);
+  }
+
+  .ll-zeilen-spalten > :first-child {
+    padding-inline-start: calc(var(--ll-b) * 0.5);
+  }
+
+  /* So hoch, dass die Taste auch zur Zeile darüber und darunter Abstand hält: Reicht deren Taste weiter
+     nach rechts, liegt sie unter ihr. */
+  .ll-zeilen[data-spalten] .ll-zeilen-liste > li {
+    grid-template-rows: minmax(calc(var(--ll-ziel) + 2 * var(--ll-a) - 2px), auto);
+  }
+
+  .ll-zeilen[data-spalten] .ll-zeilen-zeile {
+    grid-area: 1 / 1 / auto / -1;
+    align-self: stretch;
+    padding-block: calc(var(--ll-b) * 0.35);
+    padding-inline-end: 0;
+  }
+
+  .ll-zeilen[data-spalten] li:has(> .ll-zeilen-neben) > .ll-zeilen-zeile {
+    grid-column-end: var(--ll-spalte-nr);
+    width: auto;
+    margin-inline-end: var(--ll-a);
+  }
+
+  .ll-zeilen[data-spalten] .ll-zeilen-neben {
+    display: flex;
+    grid-area: 1 / var(--ll-spalte-nr);
+    justify-content: flex-start;
+    padding: calc(var(--ll-b) * 0.4) 0;
+  }
+
+  @media (hover: hover) {
+    .ll-zeilen[data-spalten] li:has(> .ll-zeilen-zeile:hover:not([aria-current])) {
+      background: var(--ll-hoch);
+    }
+  }
 }

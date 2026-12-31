@@ -38,7 +38,7 @@ let ueberfaellig: string;
 let ruhig: string;
 let live: string;
 /** Mehr Aufträge, als ins Bild passen. */
-const rollen = {} as Record<390 | 844, string>;
+const rollen = {} as Record<390 | 844 | 1440, string>;
 let lang: number;
 let aufgehoben: number;
 let quittierfrist: number;
@@ -162,7 +162,7 @@ test.beforeAll(async ({ browser }) => {
   live = await addUebung('Übung läuft');
   await erteile(page, live, 20, 'Erster Auftrag.', { an: ['Trupp Eins'] });
   await erteile(page, live, 10, 'Zweiter Auftrag.', { an: ['Trupp Zwei'] });
-  for (const breite of [390, 844] as const) {
+  for (const breite of [390, 844, 1440] as const) {
     rollen[breite] = await addUebung(`Übung Rollen ${breite}`);
     for (let n = 1; n <= 12; n++)
       await erteile(page, rollen[breite], 60 - n, `Auftrag an Trupp ${n}.`, { an: [`Trupp ${n}`] });
@@ -433,3 +433,97 @@ for (const [breite, hoehe, hand] of [
     await expect(erster).toBeFocused();
     await admin.close();
   });
+
+test('Spalten stehen, wo die Fläche breit genug ist, und die Taste in ihrer', async ({ page }) => {
+  const MAUS = { hand: 'maus', licht: 'tag', breite: 1440 } as const;
+  const kopf = page.locator('.ll-zeilen-spalten');
+  const spalten = page.locator('.ll-auftrag-spalten');
+  await ladeInUmstaenden(page, seite('', ueberfaellig), MAUS);
+  await expect(zeilen(page)).toHaveCount(10);
+  await expect(kopf).toHaveText('AuftragErteiltQuittiertVollzogenAbgenommen');
+  await expect(kopf).toBeVisible();
+
+  // Jeder Wert und jede Taste beginnt dort, wo der Name seiner Spalte beginnt.
+  const raender = await page.evaluate(() => {
+    const links = (e: Element) => Math.round(e.getBoundingClientRect().left);
+    const namen = [...document.querySelectorAll('.ll-zeilen-spalten > span')].slice(1).map(links);
+    const falsch = [...document.querySelectorAll('.ll-auftrag-spalten')].filter((z) =>
+      [...z.children].some((s, i) => Math.abs(links(s) - namen[i]) > 1),
+    ).length;
+    const tasten = [...document.querySelectorAll<HTMLElement>('.ll-zeilen-neben')].map((n) =>
+      namen.findIndex((x) => Math.abs(x - links(n.querySelector('button')!)) <= 1),
+    );
+    return { falsch, tasten: [...new Set(tasten)].sort() };
+  });
+  expect(raender.falsch).toBe(0);
+  expect(raender.tasten).toEqual([0, 1, 2, 3]);
+
+  const rot = page.locator('.ll-auftrag:has(.ll-stand[data-art="handeln"])');
+  await expect(rot.nth(0)).toContainText('Quittung überfällig, Florian Nord 41-1');
+  await expect(rot.nth(1)).toContainText('Vollzug überfällig, Polizei Hafenwache');
+
+  // Neben der Akte ist es zu schmal; der Satz sagt, was fehlt.
+  await page.getByRole('button', { name: /^Pumpen am Umspannwerk/ }).click();
+  await expect(page.getByRole('complementary')).toBeVisible();
+  await expect(kopf).toBeHidden();
+  await expect(spalten.first()).toBeHidden();
+  await expect(rot.nth(0)).toContainText('Quittung fehlt, Florian Nord 41-1');
+  // Die offene Zeile ist als Ganzes hinterlegt, auch hinter ihrer Taste.
+  await page.goto(seite(`?auftrag=${quittierfrist}`, ueberfaellig));
+  const li = page.locator('li:has(> [aria-current])');
+  const farbe = (l: typeof li) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await expect(li).toHaveCount(1);
+  expect(await farbe(li)).not.toBe(await farbe(page.locator('.ll-zeilen-liste > li').first()));
+
+  // Es zählt die Fläche, nicht das Fenster und nicht die Hand.
+  await page.goto(seite('', ueberfaellig));
+  await expect(kopf).toBeVisible();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(kopf).toBeHidden();
+  for (const breite of [390, 844] as const) {
+    await ladeInUmstaenden(page, seite('', ueberfaellig), {
+      hand: 'handschuh',
+      licht: 'tag',
+      breite,
+    });
+    await expect(zeilen(page)).toHaveCount(10);
+    await expect(kopf).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Vollzug melden/ })).toHaveCount(0);
+  }
+});
+
+test('am Rechner stehen mindestens zehn Aufträge im ersten Bild', async ({ page }) => {
+  await ladeInUmstaenden(page, seite('', rollen[1440]), {
+    hand: 'maus',
+    licht: 'tag',
+    breite: 1440,
+  });
+  await expect(zeilen(page)).toHaveCount(12);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const zaehle = () =>
+    page.evaluate(() => {
+      const unten = document.querySelector('.ll-rahmen-unten')!.getBoundingClientRect().top;
+      const alle = [...document.querySelectorAll('.ll-zeilen-liste > li')];
+      return {
+        ganz: alle.filter((z) => z.getBoundingClientRect().bottom <= unten).length,
+        hoehe: Math.max(...alle.map((z) => z.getBoundingClientRect().height)),
+        unten,
+      };
+    });
+  const { ganz, hoehe, unten } = await zaehle();
+  if (BILDER) console.log(`1440x900: ${ganz} Aufträge ganz im Bild, je ${hoehe} px, bis ${unten}`);
+  await bild(page, 'dicht-1440');
+  // Auch über mehrere Gruppen: Dort stehen sie mit allem, was in den Spalten sein kann.
+  await page.goto(seite('', ueberfaellig));
+  await page.mouse.move(0, 0);
+  await expect(zeilen(page)).toHaveCount(10);
+  if (BILDER) console.log(`1440x900, alle Gruppen: ${JSON.stringify(await zaehle())}`);
+  await bild(page, 'dicht-gruppen-1440');
+  expect(ganz).toBeGreaterThanOrEqual(10);
+});
+
+test('„Vollzug melden“ in der Spalte öffnet die Akte im Feld', async ({ page }) => {
+  await ladeInUmstaenden(page, seite(), { hand: 'maus', licht: 'tag', breite: 1440 });
+  await page.getByRole('button', { name: /^Vollzug melden/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Vollzugsmeldung' })).toBeFocused();
+});

@@ -22,8 +22,11 @@ const zeile = (ziel: string) =>
     expect(e).not.toBeNull();
     return e!.closest('li')!;
   });
+/** Ohne die, die nur in den Spalten der breiten Liste stehen (`Spaltenschritt.test.tsx`). */
 const tasten = async (ziel: string) =>
-  [...(await zeile(ziel)).querySelectorAll('.ll-zeilen-neben button')].map((b) => b.textContent);
+  [...(await zeile(ziel)).querySelectorAll('.ll-zeilen-neben:not([data-nur-spalten]) button')].map(
+    (b) => b.textContent,
+  );
 
 describe('Befehl in der Liste', () => {
   it('steht in denselben Gruppen, sagt Art und Fassung und bei wem die Quittung fehlt', async () => {

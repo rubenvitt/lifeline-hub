@@ -186,6 +186,7 @@ for (const umstaende of [
     await expect(zeile).toBeVisible();
     await page.context().setOffline(true);
     await expect(page.getByText(/ohne Netz/).first()).toBeVisible();
+    await pruefe('liste-ohne-netz');
     await zeile.click();
     await expect(akteVon(page)).toContainText('Der Text fehlt ohne Netz.');
     await liesKurz(page);

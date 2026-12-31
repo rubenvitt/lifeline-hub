@@ -28,6 +28,8 @@ interface GehalteneZeilenProps<K extends string> {
   schritt?: string;
   /** Wie die Zeile am unteren Rand es nennt: „3 neue Meldungen“. */
   nennt: (neue: readonly K[], weitere: readonly K[]) => string;
+  /** Wie an `Zeilen`. */
+  spalten?: readonly string[];
   aktiv: K | null;
   onWahl: (key: K) => void;
   unten?: ReactNode;

@@ -57,7 +57,9 @@ import { useAuftragSchritte } from './useAuftragSchritte';
 import { useBefehlSchritte } from './useBefehlSchritte';
 import { useErteilen } from './useErteilen';
 import { useErteilte } from './useErteilte';
-import { findGeltende } from './schritt';
+import { findGeltende, getBefehlSchritt, getSchritt } from './schritt';
+import { buildAuftragSpalten, buildBefehlSpalten, SPALTEN, type Spalte } from './spalten';
+import type { Geoeffnet } from './useSchreibTeil';
 import { useOffenerBefehl } from './useOffenerBefehl';
 import {
   getBefehlZeilenSchritt,
@@ -268,56 +270,103 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
         onClick={() => void zeilenSchritte.run(schritt)}
       />
     );
+  /** „Vollzug melden“ in der Spalte: Der Auftrag, dessen Akte gleich mit dem Feld dafür aufgeht. */
+  const [vollzug, setVollzug] = useState<{ id: number; geoeffnet: Geoeffnet } | null>(null);
+  /** Eine Taste, die in die Akte führt. Schmal führt die Zeile selbst dorthin. */
+  const renderWeg = (an: string, text: string, tu: () => void, gesperrt?: string) => (
+    <ZeilenTaste
+      an={an}
+      text={text}
+      gesperrt={gesperrt}
+      laeuft={false}
+      onClick={() => !zeilenSchritte.isRuhe() && tu()}
+    />
+  );
+  /** Der Schritt sitzt in der ersten Spalte, die fehlt. */
+  const findSpalte = (spalten: readonly Spalte[]) =>
+    spalten.findIndex((s) => s.fehlt !== undefined) + 1;
   const toZeile = (e: Eintrag): HalteZeile<Ziel> => {
     const key = toZiel(e);
     if (e.art === 'befehl') {
       const b = e.befehl;
       const an = befehlName(b);
+      const schritt = getBefehlZeilenSchritt(einsatzId, b, befehlSchritte);
+      const isNurInSpalte = !schritt && getBefehlSchritt(b) === 'quittung';
+      const neben =
+        recht.darf &&
+        (b.status === 'entwurf' ? (
+          <ZeilenTaste
+            an={an}
+            text="Bearbeiten"
+            gesperrt={recht.gesperrt}
+            laeuft={false}
+            onClick={() =>
+              !zeilenSchritte.isRuhe() && void navigate(befehlDetailPfad(einsatzId, b.id))
+            }
+          />
+        ) : isNurInSpalte ? (
+          renderWeg(an, 'Quittungen öffnen', () => adresse.openBefehl(b.id))
+        ) : (
+          renderSchritt(an, schritt)
+        ));
       return {
         key,
         id: key,
-        inhalt: <BefehlZeile befehl={b} uhr={standUhr} />,
-        neben:
-          recht.darf &&
-          (b.status === 'entwurf' ? (
-            <ZeilenTaste
-              an={an}
-              text="Bearbeiten"
-              gesperrt={recht.gesperrt}
-              laeuft={false}
-              onClick={() =>
-                !zeilenSchritte.isRuhe() && void navigate(befehlDetailPfad(einsatzId, b.id))
-              }
-            />
-          ) : (
-            renderSchritt(an, getBefehlZeilenSchritt(einsatzId, b, befehlSchritte))
-          )),
+        inhalt: <BefehlZeile befehl={b} uhr={standUhr} isMitTaste={!!neben} />,
+        neben,
+        spalte: findSpalte(buildBefehlSpalten(b, zeit)),
+        isNurInSpalte,
       };
     }
     if (e.art === 'meldung')
       return {
         key,
         id: key,
-        inhalt: <MeldungZeile meldung={e.meldung} jetzt={jetzt} zeit={zeit} />,
+        inhalt: (
+          <span className="ll-auftrag-meldung">
+            <MeldungZeile meldung={e.meldung} jetzt={jetzt} zeit={zeit} />
+          </span>
+        ),
+        // Es fehlt der Auftrag, also schon „Erteilt“.
+        spalte: 1,
         neben: erteilen.darfAusMeldung && (
           <Taste onClick={() => !zeilenSchritte.isRuhe() && adresse.openErteilen(e.meldung.id)}>
             Auftrag erteilen <span className="ll-nur-vorlesen">aus Nr. {e.meldung.lfd_nr}</span>
           </Taste>
         ),
         danach: (
-          <MeldungZeile
-            meldung={{ ...e.meldung, ist_offen: false, status: 'erledigt' }}
-            jetzt={jetzt}
-            zeit={zeit}
-          />
+          <span className="ll-auftrag-meldung">
+            <MeldungZeile
+              meldung={{ ...e.meldung, ist_offen: false, status: 'erledigt' }}
+              jetzt={jetzt}
+              zeit={zeit}
+            />
+          </span>
         ),
       };
     const a = e.auftrag;
+    const an = auftragName(a);
+    const schritt = getZeilenSchritt(einsatzId, a, schritte);
+    const fehlt = getSchritt(a);
+    const isNurInSpalte = !schritt && (fehlt === 'quittung' || fehlt === 'laeuft');
+    const openVollzug = () => {
+      setVollzug({ id: a.id, geoeffnet: { teil: 'vollzug' } });
+      adresse.openAuftrag(a.id);
+    };
+    const neben =
+      recht.darf &&
+      (!isNurInSpalte
+        ? renderSchritt(an, schritt)
+        : fehlt === 'quittung'
+          ? renderWeg(an, 'Quittungen öffnen', () => adresse.openAuftrag(a.id))
+          : renderWeg(an, 'Vollzug melden', openVollzug, recht.gesperrt));
     return {
       key,
       id: key,
-      inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} />,
-      neben: recht.darf && renderSchritt(auftragName(a), getZeilenSchritt(einsatzId, a, schritte)),
+      inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} isMitTaste={!!neben} />,
+      neben,
+      spalte: findSpalte(buildAuftragSpalten(a, zeit)),
+      isNurInSpalte,
       danach: <AuftragZeile auftrag={a} uhr={standUhr} isWeg />,
     };
   };
@@ -439,6 +488,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
           ansicht={liste.ansicht}
           schritt={`${runde}, ${erteilte.zahl}`}
           nennt={nenntNeues}
+          spalten={SPALTEN}
           aktiv={isOhneAuftrag || isOhneBefehl ? null : adresse.offen}
           onWahl={openZeile}
           unten={unten}
@@ -544,6 +594,8 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
           recht={recht}
           schritte={schritte}
           grundVonZeile={zeilenSchritte.grundVon(auftragWeg(auftragId))}
+          vonZeile={vollzug?.id === auftragId ? vollzug.geoeffnet : null}
+          onVonZeile={() => setVollzug(null)}
         />
       );
     if (befehlId === null) return null;

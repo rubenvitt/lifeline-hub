@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import type { Auftrag } from '../../api/types';
@@ -52,6 +52,9 @@ interface AuftragAkteProps {
   schritte: AuftragSchritte;
   /** Woran ein Schritt an seiner Zeile scheiterte, solange es noch gilt. */
   grundVonZeile: string | undefined;
+  /** Womit seine Zeile ihn öffnet: Der Teil steht gleich da. */
+  vonZeile: Geoeffnet;
+  onVonZeile: () => void;
 }
 
 /** In so vielen Minuten kommt die Erinnerung. */
@@ -77,6 +80,8 @@ function Geladen({
   recht,
   schritte,
   grundVonZeile,
+  vonZeile,
+  onVonZeile,
 }: AuftragAkteProps & {
   auftrag: Auftrag;
   /** Er steht noch da, aber ob er noch so ist, weiß gerade niemand. */
@@ -108,6 +113,13 @@ function Geladen({
   const zuletzt = wege.get(sache)?.text;
 
   const [geoeffnet, setGeoeffnet] = useState<Geoeffnet>(null);
+  // Verbraucht ihn: Geht die Akte später an ihrer Zeile auf, steht sie wieder zum Lesen da.
+  const handleDruck = useEffectEvent(() => {
+    if (!vonZeile) return;
+    setGeoeffnet(vonZeile);
+    onVonZeile();
+  });
+  useLayoutEffect(() => handleDruck(), [vonZeile]);
   const openTeil = (teil: SchreibTeil) => setGeoeffnet({ teil });
   const closeTeil = () => setGeoeffnet(null);
   const isVollzugOffen = useIsTeilOffen(lage, 'vollzug', geoeffnet);

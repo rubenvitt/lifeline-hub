@@ -58,7 +58,7 @@ describe('Befehl lesen', () => {
       ],
     };
     renderSeite('auftraege?q=deich');
-    await userEvent.click(await screen.findByRole('button', { name: /Deich halten/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Deich halten.*Fassung/ }));
     expect(ort()).toBe('auftraege?q=deich&befehl=6');
     const a = await akte('Befehl, Fassung 2');
     expect(within(a).getByText('Deich  halten', { normalizer: (t) => t })).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('Befehl lesen', () => {
     renderSeite();
     stand.befehle = [befehl(6)];
     await act(() => stand.client.invalidateQueries());
-    const zeile = await screen.findByRole('button', { name: /Befehl 6/ });
+    const zeile = await screen.findByRole('button', { name: /Befehl 6.*Fassung/ });
     act(() => setzeOnline(false));
     await userEvent.click(zeile);
     const a = await akte('Befehl, Fassung 1');

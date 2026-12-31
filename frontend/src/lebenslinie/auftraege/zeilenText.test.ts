@@ -129,6 +129,31 @@ describe('buildAuftragStand', () => {
     expect(zeige(buildAuftragStand(a, uhr))).toEqual(erwartet);
   });
 
+  it.each([
+    [
+      'überfällige Quittung',
+      auftrag(1, { frist_at: '2026-01-01 10:15:00', quittierfrist_ueberschritten: true }),
+      ['Quittung überfällig, Trupp 1, seit 1015'],
+    ],
+    [
+      'beides überfällig',
+      auftrag(1, {
+        frist_at: '2026-01-01 10:15:00',
+        quittierfrist_ueberschritten: true,
+        erledigungsfrist_at: '2026-01-01 10:20:00',
+        erledigungsfrist_ueberschritten: true,
+      }),
+      ['Quittung überfällig, Trupp 1, seit 1015', 'Vollzug überfällig, seit 1020'],
+    ],
+    ['vollzogen', auftrag(1, VOLLZOGEN), ['Trupp 1']],
+    ['abgenommen', auftrag(1, ABGENOMMEN), ['Trupp 1']],
+    // Dafür gibt es keine Spalte.
+    ['aufgehoben', auftrag(1, AUFGEHOBEN), ['Trupp 1, aufgehoben 1020']],
+    ['Quittung fehlt', auftrag(1), ['Quittung fehlt, Trupp 1, seit 22 min']],
+  ])('neben den Spalten wiederholt er nicht, was in ihnen steht: %s', (_, a, erwartet) => {
+    expect(buildAuftragStand(a, uhr).map((s) => s.nebenSpalten ?? s.text)).toEqual(erwartet);
+  });
+
   it('ist nur umrandet, wenn jemand sich kümmert', () => {
     const a = auftrag(1, { quittierfrist_ueberschritten: true });
     expect(buildAuftragStand(a, { ...uhr, isInArbeit: true })[0]).toMatchObject({

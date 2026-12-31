@@ -8,6 +8,11 @@
   line-height: 1.3;
 }
 
+.ll-auftrag-breit,
+.ll-auftrag-spalten {
+  display: none;
+}
+
 .ll-auftrag-zeit {
   grid-area: zeit;
 }
@@ -56,5 +61,50 @@
 
   .ll-auftrag-stand {
     margin-block-start: 0;
+  }
+}
+
+/* Mit Spalten (`Zeilen.css`): Wann er erteilt ist, steht in der ersten, und was fehlt, neben den Angaben.
+   So passt ein Auftrag in zwei Zeilen Schrift. */
+@container (min-width: 76em) {
+  .ll-auftrag {
+    grid-template-areas: 'text text spalten' 'dazu stand spalten';
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+  }
+
+  .ll-auftrag:not(:has(> .ll-auftrag-stand)) {
+    grid-template-areas: 'text text spalten' 'dazu dazu spalten';
+  }
+
+  .ll-auftrag-zeit,
+  .ll-auftrag-schmal {
+    display: none;
+  }
+
+  .ll-auftrag-breit {
+    display: inline;
+  }
+
+  .ll-auftrag-spalten {
+    display: grid;
+    grid-area: spalten;
+    grid-auto-columns: var(--ll-spalte);
+    grid-auto-flow: column;
+    align-self: center;
+  }
+
+  /* Die Zeile hält vor der Taste Abstand, ihre letzte Spalte beginnt trotzdem unter ihrem Namen. */
+  li:has(> .ll-zeilen-neben) .ll-auftrag-spalten:not(:empty) {
+    margin-inline-end: calc(-1 * var(--ll-a));
+  }
+
+  /* Eine Sofortmeldung hat ihre eigene Zeile; sie endet vor den Spalten. */
+  .ll-auftrag-meldung {
+    display: block;
+  }
+
+  li:not(:has(> .ll-zeilen-neben)) .ll-auftrag-meldung {
+    margin-inline-end: calc(4 * var(--ll-spalte));
   }
 }
