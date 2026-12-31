@@ -139,6 +139,29 @@ describe('Auftrag', () => {
   });
 });
 
+describe('Auftrag, wenn die Seite schon weg ist', () => {
+  it('steht die Ablehnung im Rahmen und führt zum Eintrag zurück', async () => {
+    let los!: () => void;
+    stand.haltSenden = new Promise((r) => (los = r));
+    stand.ablehnung.task = 'Empfänger unbekannt';
+    await openNr4();
+    await waitFor(() => expect(namen()).toHaveLength(3));
+    await user.click(taste('Auftrag erteilen'));
+    const fenster = await screen.findByRole('dialog', { name: /Auftrag erteilen/ });
+    await user.type(within(fenster).getByRole('combobox', { name: 'Empfänger' }), 'EA Nord{Enter}');
+    await user.click(within(fenster).getByRole('button', { name: 'Auftrag erteilen' }));
+    await waitFor(() => expect(gesendet('task')).toHaveLength(1));
+    act(() => stand.geh('/weg'));
+    await screen.findByText('woanders');
+    los();
+    expect(
+      await screen.findByText(/^Auftrag aus Nr\. 4 nicht erteilt: Empfänger unbekannt/),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Öffnen' }));
+    await waitFor(() => expect(offene()).toEqual(['Deich gesichert']));
+  });
+});
+
 describe('Erinnerung', () => {
   it('klappt am Ort auf und legt mit der Frist an, nach der Uhr des Servers', async () => {
     merkeServerzeit(new Response(null, { headers: { date: 'Thu, 01 Jan 2026 13:00:00 GMT' } }));
