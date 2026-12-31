@@ -60,7 +60,8 @@ describe('Der eigene Eintrag, wo man ihn nicht sieht', () => {
     expect(texte()).not.toContain('Pumpe läuft');
     await user.click(screen.getByRole('button', { name: 'Ansehen' }));
     await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
-    expect(ort()).toBe('etb');
+    // Der Sprung räumt sich nach dem Öffnen aus der Adresse.
+    await waitFor(() => expect(ort()).toBe('etb'));
     expect(screen.getByRole('button', { name: 'Filter wieder setzen' })).toBeInTheDocument();
   });
 

@@ -153,6 +153,8 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['kraefteweiche', 'kraefteuebersicht'],
   // Neue Seite der Meldungen, auch mit der Sicht „Lage“: `?neu=1` öffnet das Formular im Platz.
   ['useerfassen', 'meldungen'],
+  // Neue Seite des Tagebuchs: `?neu=1` öffnet „Eintragen“ im Rahmen.
+  ['useneuauftrag', 'etb'],
 ]);
 
 /**
