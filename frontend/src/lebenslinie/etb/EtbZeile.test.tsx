@@ -28,7 +28,7 @@ describe('EtbZeile', () => {
   it('sagt Zeit, Nummer, Art, Von, An und Weg, darunter den Wortlaut', () => {
     const el = zeige(eins(eintrag(196, { ereigniszeit: '2026-01-01 11:00:00' })));
     expect(worte(el.querySelector('.ll-etb-kopf'))).toBe(
-      '1200 196 Meldung Deichwache Nord an Einsatzleitung, Funk',
+      '1200 196 Meldung Deichwache Nord an Führungsstab, Funk',
     );
     expect(worte(el.querySelector('.ll-etb-text'))).toBe('Text 196');
   });
@@ -39,7 +39,7 @@ describe('EtbZeile', () => {
     const ohneAn = zeige(eins(eintrag(1, { an: undefined, meldeweg: undefined })));
     expect(worte(ohneAn.querySelector('.ll-etb-wer'))).toBe('von Deichwache Nord');
     const ohneVon = zeige(eins(eintrag(1, { von: undefined, meldeweg: undefined })));
-    expect(worte(ohneVon.querySelector('.ll-etb-wer'))).toBe('an Einsatzleitung');
+    expect(worte(ohneVon.querySelector('.ll-etb-wer'))).toBe('an Führungsstab');
   });
 
   it('lässt den Wortlaut Zeichen für Zeichen stehen', () => {

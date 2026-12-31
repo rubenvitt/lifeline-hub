@@ -30,6 +30,11 @@ describe('EtbEintragOffen', () => {
     expect(container.textContent).toContain('Eingetragen von Vitt, S2, 021241');
   });
 
+  it('nennt die Veranlassung', () => {
+    const { container } = zeige({ veranlassung: 'Anruf der Leitstelle' });
+    expect(container.textContent).toContain('Veranlassung: Anruf der Leitstelle');
+  });
+
   it('führt zu allem, was dazugehört', () => {
     zeige({ auftrag_id: 6, berichtigt_durch: [{ id: 200, lfd_nr: 200 }] } as never);
     expect(screen.getByRole('link', { name: 'berichtigt durch Nr. 200' })).toHaveAttribute(

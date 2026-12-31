@@ -1,0 +1,173 @@
+/* Suche und Filter des Tagebuchs. Klebt über die ganze Breite unter dem Kopf des Rahmens; ihre Höhe
+   steckt in `--lfh-rahmen-oben`, darunter kleben die Tage des Stroms. */
+.ll-etb-leiste {
+  position: sticky;
+  top: var(--lfh-kopf-oben, 0px);
+  z-index: 2;
+  display: grid;
+  gap: var(--ll-a);
+  padding: var(--ll-a) var(--lfh-seiten-polsterung, 0px);
+  background: var(--ll-raum);
+}
+
+/* Solange die Ortszeile weicht, steht sie auf halbem Weg darunter: Was dazwischen frei wird, deckt sie. */
+.ll-rahmen:has(> .ll-ort[data-klebt]) .ll-etb-leiste::before {
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--ll-ort-sicht, 0px);
+  background: inherit;
+  content: '';
+}
+
+.ll-etb-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a) calc(var(--ll-b) * 1.2);
+}
+
+/* Der Name steht neben seinen Möglichkeiten: Darüber nähme jede Wahl dem Strom eine Zeile. */
+.ll-etb-reihe > .ll-wahl {
+  display: flex;
+  align-items: center;
+  column-gap: 0.6em;
+}
+
+.ll-etb-reihe > .ll-haekchen {
+  width: auto;
+}
+
+.ll-etb-reihe > .ll-feld {
+  flex: 1 1 9em;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.6em;
+  max-width: 26em;
+}
+
+/* Sonst schrumpfte sie, bis die Reihenfolge noch in ihre Zeile passt. */
+@media (min-width: 1200px) and (min-height: 500.02px) {
+  .ll-etb-reihe > .ll-feld {
+    flex-basis: 20em;
+  }
+}
+
+.ll-etb-hinweise {
+  display: grid;
+  gap: var(--ll-a);
+}
+
+/* Ein Satz ohne Taste braucht den Abstand der Hand nicht. */
+.ll-etb-leiste .ll-etb-hinweise > p {
+  margin-block: calc(var(--ll-a) / -2);
+}
+
+.ll-etb-hinweise:empty {
+  display: none;
+}
+
+/* Neben der Wahl stehen sie in einer Zeile, solange sie passen. */
+.ll-etb-reihe > .ll-etb-hinweise:not(:empty) {
+  flex: 1 1 20em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  column-gap: calc(var(--ll-b) * 1.2);
+}
+
+.ll-etb-reihe > .ll-etb-hinweise > p {
+  margin-block: 0;
+}
+
+/* Ein Satz und was sich tun lässt. Der Satz bricht um, damit die Taste daneben bleibt. */
+.ll-etb-hinweis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+.ll-etb-hinweis > p:first-child {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ll-etb-leiste p {
+  margin: 0;
+}
+
+/* Liegt über dem Strom: Er bleibt darunter, wo er war. */
+.ll-etb-flaeche {
+  position: absolute;
+  inset: 100% 0 auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--lfh-rahmen-oben, 0px) - var(--lfh-rahmen-unten, 0px));
+  /* Was darin rollt, hält den Abstand der Hand zu dem, was darunter klebt. */
+  padding-block-end: var(--ll-a);
+  border-block-end: 1px solid var(--ll-rand);
+  background: var(--ll-raum);
+}
+
+.ll-etb-flaeche > div {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+  align-content: start;
+  padding: var(--ll-a) var(--lfh-seiten-polsterung, 1rem) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ll-etb-flaeche[hidden] {
+  display: none;
+}
+
+.ll-etb-vonbis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ll-a);
+}
+
+.ll-etb-vonbis > .ll-feld {
+  flex: 0 1 8em;
+}
+
+/* Quer am Handy neben dem Titel. Die Zeile dort ist so hoch wie ein Ziel und schmückt ihre Tasten ab. */
+.ll-ort-hinweis:has(> .ll-etb-leiste) {
+  flex: 1 1 auto;
+  margin-inline-end: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-etb-leiste[data-quer] {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.ll-etb-leiste[data-quer]::before {
+  display: none;
+}
+
+.ll-etb-leiste[data-quer] > .ll-etb-reihe {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.ll-etb-leiste[data-quer] .ll-etb-flaeche .ll-taste {
+  height: auto;
+  border-block-width: 1px;
+}
+
+/* Am Handy steht die Leiste in der Flucht der Zeilen. */
+@media (max-width: 767.98px) {
+  .ll-etb-leiste:not([data-quer]),
+  .ll-etb-leiste:not([data-quer]) > .ll-etb-flaeche > div {
+    padding-inline: calc(var(--ll-b) * 0.5);
+  }
+}

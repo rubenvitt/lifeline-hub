@@ -1,0 +1,66 @@
+/* Kein Raster: Darin klebte die Leiste nur in ihrer eigenen Zeile. */
+.ll-etb-seite {
+  min-width: 0;
+}
+
+/* Die Leiste klebt über die ganze Breite, und am Handy reicht der Strom bis an den Rand: Der Text darin
+   hat seinen eigenen Abstand. Darum gibt der Inhalt die Polsterung der Seite ab, statt sie zu überragen. */
+.ll-seite-inhalt:has(> .ll-etb-seite) {
+  margin: calc(-1 * var(--lfh-seiten-polsterung, 0px)) calc(-1 * var(--lfh-seiten-polsterung, 0px))
+    0;
+  padding: 0;
+}
+
+.ll-etb-seite .ll-strom {
+  margin-inline: var(--lfh-seiten-polsterung, 0px);
+}
+
+.ll-etb-stand {
+  display: grid;
+  justify-items: start;
+  gap: var(--ll-a);
+  padding: var(--ll-a) var(--lfh-seiten-polsterung, 0px);
+}
+
+.ll-etb-stand > p {
+  margin: 0;
+}
+
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-etb-seite .ll-strom {
+    margin-inline: 0;
+  }
+
+  .ll-etb-stand {
+    padding-inline: calc(var(--ll-b) * 0.5);
+  }
+}
+
+/* Aufgeklappte Folge von Systemeinträgen. */
+.ll-etb-folge {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-etb-folge > li + li {
+  border-block-start: 1px solid var(--ll-fuge);
+}
+
+.ll-etb-folge > li > button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ll-ziel);
+  padding: calc(var(--ll-b) * 0.3) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ll-etb-folge > li > button:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+}

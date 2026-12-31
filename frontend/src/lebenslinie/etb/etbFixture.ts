@@ -8,7 +8,7 @@ export const eintrag = (nr: number, teil: Partial<EtbEintragAnzeige> = {}): EtbE
   client_id: `c-${nr}`,
   typ: 'meldung',
   von: 'Deichwache Nord',
-  an: 'Einsatzleitung',
+  an: 'Führungsstab',
   meldeweg: 'funk',
   inhalt: `Text ${nr}`,
   erfasser_id: 3,

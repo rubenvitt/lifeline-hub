@@ -18,6 +18,11 @@ interface EtbSprungProps {
   onZiel: (eintragId: number) => void;
   /** Um das Ziel zu zeigen, sind jetzt die Systemeinträge eingeblendet. */
   onEingeblendet: () => void;
+  /**
+   * Der Server hat gesucht, und unter diesem Filter steht das Ziel nicht. `true`: Die Seite führt
+   * selbst weiter; sonst wird der Param geräumt.
+   */
+  onAusserhalb?: (eintragId: number) => boolean;
 }
 
 /**
@@ -34,6 +39,7 @@ export function useEtbSprung({
   liste,
   onZiel,
   onEingeblendet,
+  onAusserhalb,
 }: EtbSprungProps): number | null {
   const [searchParams] = useSearchParams();
   // Der Sprung gilt einmal je Verlaufseintrag (`useLinkAuftrag`, LLH-1558) und räumt aus einer Kopie
@@ -106,7 +112,7 @@ export function useEtbSprung({
           return;
         }
         ankerFuer.current = null;
-        auftrag.raeume('eintrag');
+        if (!(ok && onAusserhalb?.(zielEintragId))) auftrag.raeume('eintrag');
       });
       return;
     }
@@ -128,7 +134,7 @@ export function useEtbSprung({
       blendeEin();
       return;
     }
-    auftrag.raeume('eintrag');
+    if (gescheitert || !onAusserhalb?.(zielEintragId)) auftrag.raeume('eintrag');
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [
     zielEintragId,

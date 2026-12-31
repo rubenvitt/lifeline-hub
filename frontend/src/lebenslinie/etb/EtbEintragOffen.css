@@ -24,3 +24,8 @@
   align-items: center;
   gap: var(--ll-a);
 }
+
+/* „Auftrag“ allein wäre schmaler als ein Handschuh. */
+.ll-etb-offen .ll-verweis {
+  min-width: var(--ll-ziel);
+}

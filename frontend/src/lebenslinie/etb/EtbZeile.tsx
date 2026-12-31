@@ -34,7 +34,7 @@ const WICHTIG: ReadonlySet<string> = new Set(['anordnung', 'entscheidung']);
 const wegText = (weg?: string | null) =>
   MELDEWEG_OPTIONEN.find((option) => option.value === weg)?.label;
 
-/** „Deichwache Nord an Einsatzleitung, Funk“, wie gespeichert. Was fehlt, fehlt auch hier. */
+/** „Deichwache Nord an Führungsstab, Funk“, wie gespeichert. Was fehlt, fehlt auch hier. */
 function werText({
   von,
   an,

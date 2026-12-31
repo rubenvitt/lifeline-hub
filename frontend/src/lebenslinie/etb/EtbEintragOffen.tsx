@@ -12,6 +12,7 @@ import {
 import type { EtbEintragAnzeige } from '../../api/types';
 import AnhangVorschau, { AnhangVorschauGruppe } from '../../components/AnhangVorschau';
 import { AnhangVerweis } from '../../components/DownloadAnker';
+import Fundstellen from '../../components/Fundstellen';
 import type { EtbDokument } from '../../etb/EtbDokumente';
 import { verfasserText } from '../../etb/verfasser';
 import { vermerkeVon, type VermerkKontext } from '../../etb/vermerke';
@@ -27,6 +28,8 @@ export interface EtbEintragOffenProps {
   dokumente?: readonly EtbDokument[];
   /** Darf Bilder samt Standort laden (`useDarfOriginalLaden`). */
   darfOriginal: boolean;
+  /** Wonach gesucht wird: Die Suche trifft auch die Veranlassung, die nur hier steht. */
+  begriff?: string;
 }
 
 /** „um 1241“; an einem anderen Tag als das Geschehen mit dem Tag. */
@@ -45,6 +48,7 @@ export function EtbEintragOffen({
   grundeintrag,
   dokumente,
   darfOriginal,
+  begriff,
 }: EtbEintragOffenProps) {
   const vermerke = vermerkeVon(e, { einsatzId, grundeintrag, konventionen, dokumente });
   const verweise = vermerke.filter((v) => v.pfad != null);
@@ -58,6 +62,11 @@ export function EtbEintragOffen({
       <p>
         Eingetragen von {verfasserText(e, ', ')}, {eingetragenAt(e, konventionen)}
       </p>
+      {e.veranlassung && (
+        <p>
+          Veranlassung: <Fundstellen text={e.veranlassung} begriff={begriff} />
+        </p>
+      )}
       {verweise.length > 0 && (
         <ul>
           {verweise.map((v) => (
