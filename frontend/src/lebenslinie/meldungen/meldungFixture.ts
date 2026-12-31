@@ -55,5 +55,7 @@ export const PFLICHT_OFFEN = {
   bestaetigung_pflicht: true,
   bestaetigung_frist_at: '2099-01-01 10:10:00',
 } as const;
+/** Aus ihr wurde ein Auftrag, niemand hat sie selbst übernommen. */
+export const MIT_AUFTRAG = { status: 'in_bearbeitung', auftrag_id: 40 } as const;
 export const erledigt = (um: string) =>
   ({ status: 'erledigt', ist_offen: false, erledigt_at: `2026-01-01 ${um}:00` }) as const;

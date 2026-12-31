@@ -38,6 +38,7 @@ const ZUSTAENDE = {
   neu: { absender: 'Florian Nord 11-1', fuss: ['Gelesen, nächste', 'Erledigt'] },
   gelesen: { absender: 'Logistiktrupp', fuss: ['Ich übernehme das', 'Erledigt'] },
   beiMir: { absender: 'Abschnitt Süd', fuss: ['Erledigt'] },
+  mitAuftrag: { absender: 'Abschnitt Deich', fuss: ['Erledigt'] },
   beiAnderen: { absender: 'San-Zug 6', fuss: [/^Von .+ übernehmen$/, 'Erledigt'] },
   erledigt: { absender: 'Trupp Süd', fuss: ['Wieder öffnen'] },
 } as const;
@@ -114,6 +115,19 @@ test.beforeAll(async ({ browser }) => {
   await addZustand('neu', 42, LANG);
   await addZustand('gelesen', 50, 'Aggregat läuft wieder.');
   await addZustand('beiMir', 55, 'Sandsäcke gehen zur Neige.');
+  await addZustand('mitAuftrag', 58, 'Zufahrt ist zugeparkt.');
+  await setze(zustaende, nummern.mitAuftrag, 'gesichtet');
+  await post(`/api/incidents/${zustaende}/reports/${nummern.mitAuftrag}/task`, {
+    auftrag_text: 'Zufahrt räumen',
+    empfaenger: [
+      {
+        empfaenger_typ: 'extern',
+        extern_kategorie: 'andere_bos',
+        extern_bezeichnung: 'Polizei Hafenwache',
+      },
+    ],
+  });
+  await setze(zustaende, nummern.mitAuftrag, 'in_bearbeitung');
   await addZustand('beiAnderen', 20, 'Brauchen Sauerstoff für vier Personen.');
   await addZustand('erledigt', 70, 'Pumpe steht.');
   await setze(zustaende, nummern.gelesen, 'gesichtet');
@@ -212,6 +226,13 @@ for (const { hand, breite } of [
         await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
         for (const taste of await tasten(page).all())
           await expect(taste).toBeInViewport({ ratio: 1 });
+        if (key === 'mitAuftrag')
+          await expect(akte).toContainText('Auftrag an Polizei Hafenwache erteilt');
+        if (breite !== 1440) return;
+        const reihen = await tasten(page).evaluateAll(
+          (alle) => new Set(alle.map((t) => Math.round(t.getBoundingClientRect().top))).size,
+        );
+        expect(reihen, 'Reihen im Fuß').toBe(1);
       });
   });
 
@@ -350,9 +371,11 @@ for (const breite of [360, 390, 844])
     };
 
     await page.getByRole('button', { name: 'Mehr' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Ich übernehme das']);
     await liesKurz(page);
     await bild(page, `mehr-${breite}`);
-    await page.getByRole('menuitem', { name: 'In die Lage' }).click();
+    await page.keyboard.press('Escape');
+    await akte.getByText('In die Lage', { exact: true }).click();
     const text = akte.getByRole('textbox', { name: 'Text für die Lage' });
     await expect(text).toBeInViewport();
     await text.fill('Zufahrt nur über die Nordseite');

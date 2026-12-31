@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Meldung } from '../../api/types';
 import { buildGruppen } from './gruppen';
-import { BESTAETIGT, erledigt, IN_ARBEIT, meldung, SOFORT } from './meldungFixture';
+import { BESTAETIGT, erledigt, IN_ARBEIT, meldung, MIT_AUFTRAG, SOFORT } from './meldungFixture';
 
 const JETZT = new Date('2026-01-01T12:00:00Z');
 /** „zuerst: 1, 2“ je Gruppe, in ihrer Folge. */
@@ -47,6 +47,16 @@ describe('buildGruppen', () => {
   it('zählt „in Bearbeitung“ ohne Bearbeiter zu „Gelesen, ohne Bearbeiter“', () => {
     expect(gruppen(meldung(1, { status: 'in_bearbeitung' }))).toEqual(['gelesen: 1']);
     expect(gruppen(meldung(1, { ...IN_ARBEIT, status: 'gesichtet' }))).toEqual(['arbeit: 1']);
+  });
+
+  it('zählt eine mit geltendem Auftrag zu „In Arbeit“, auch ohne Bearbeiter', () => {
+    expect(gruppen(meldung(1, MIT_AUFTRAG))).toEqual(['arbeit: 1']);
+    expect(gruppen(meldung(1, { ...MIT_AUFTRAG, status: 'gesichtet' }))).toEqual(['arbeit: 1']);
+    expect(gruppen(meldung(1, { ...MIT_AUFTRAG, is_auftrag_aufgehoben: true }))).toEqual([
+      'gelesen: 1',
+    ]);
+    expect(gruppen(meldung(1, { ...MIT_AUFTRAG, status: 'neu' }))).toEqual(['neu: 1']);
+    expect(gruppen(meldung(1, { ...MIT_AUFTRAG, ...SOFORT }))).toEqual(['zuerst: 1']);
   });
 
   it('lässt eine zugewiesene Meldung neu, solange sie niemand gelesen hat', () => {

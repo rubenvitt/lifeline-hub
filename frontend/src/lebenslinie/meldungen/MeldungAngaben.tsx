@@ -25,7 +25,6 @@ interface MeldungAngabenProps {
   einheiten: readonly Pick<Einheit, 'id' | 'name'>[] | undefined;
   abschnitte: readonly Pick<Einsatzabschnitt, 'id' | 'name'>[] | undefined;
   berichtige: MeldungFolgen['berichtige'];
-  stelle: { offen: boolean } | undefined;
 }
 
 const PRIORITAET = [
@@ -57,7 +56,6 @@ export function MeldungAngaben({
   einheiten,
   abschnitte,
   berichtige,
-  stelle,
 }: MeldungAngabenProps) {
   const { meldung: m, gesperrt, laeuft, wege, senden } = lage;
   const isSofort = istSofort(m);
@@ -68,7 +66,7 @@ export function MeldungAngaben({
       (isSofort || o.wert !== 'sofortmeldung') && !(isOhneLagemeldung && o.wert === 'lagemeldung'),
   );
   return (
-    <Klappe titel={darf ? 'Berichtigen' : 'Angaben'} teil="angaben" stelle={stelle}>
+    <Klappe titel={darf ? 'Berichtigen' : 'Angaben'}>
       <MeldungAngabe
         {...teil}
         name="Art"

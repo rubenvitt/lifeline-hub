@@ -7,7 +7,8 @@ import {
   findMeldungen,
   passtZurFrage,
 } from './fragen';
-import { erledigt, IN_ARBEIT, meldung, SOFORT } from './meldungFixture';
+import { buildGruppen } from './gruppen';
+import { erledigt, IN_ARBEIT, meldung, MIT_AUFTRAG, SOFORT } from './meldungFixture';
 
 const ids = (liste: readonly Meldung[]) => liste.map((m) => m.id);
 const OFFENE = [
@@ -28,6 +29,22 @@ describe('passtZurFrage', () => {
     [null, [1, 2, 3, 4, 5]],
   ] as const)('%s', (frage, erwartet) => {
     expect(ids(OFFENE.filter((m) => passtZurFrage(frage, m)))).toEqual(erwartet);
+  });
+
+  it('sagt zu einer Meldung mit Auftrag dasselbe wie die Gruppe und die Zahl', () => {
+    const geltend = meldung(1, MIT_AUFTRAG);
+    const aufgehoben = meldung(2, { ...MIT_AUFTRAG, is_auftrag_aufgehoben: true });
+    const liste = [geltend, aufgehoben];
+    expect(ids(liste.filter((m) => passtZurFrage('in_arbeit', m)))).toEqual([1]);
+    expect(ids(liste.filter((m) => passtZurFrage('ohne_bearbeiter', m)))).toEqual([2]);
+    expect(buildGruppen(liste, new Date()).map((g) => [g.key, ids(g.meldungen)])).toEqual([
+      ['gelesen', [2]],
+      ['arbeit', [1]],
+    ]);
+    const zahl = Object.fromEntries(
+      buildFragen({ offene: liste, erledigt: { zahl: 0 } }).map((f) => [f.key, f.zahl]),
+    );
+    expect(zahl).toMatchObject({ in_arbeit: 1, ohne_bearbeiter: 1 });
   });
 
   it('nimmt Erledigtes nur unter „erledigt“ und ohne Frage', () => {

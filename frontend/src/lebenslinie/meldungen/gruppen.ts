@@ -1,6 +1,10 @@
 import type { Meldung } from '../../api/types';
 import { prioRang } from '../../kommunikation';
-import { isBestaetigungUeberfaellig, isUnbearbeitet } from '../../meldungen/meldungKennzahlen';
+import {
+  isBestaetigungUeberfaellig,
+  isUnbearbeitet,
+  isVergeben,
+} from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 
 export type GruppenKey = 'zuerst' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
@@ -21,19 +25,16 @@ export const GRUPPE_TITEL: Record<GruppenKey, string> = {
   erledigt: 'Erledigt',
 };
 
-export const hasBearbeiter = (m: Meldung): boolean =>
-  m.bearbeiter_id != null || !!m.bearbeiter_name;
-
 /**
  * Wo eine Meldung steht. „Zuerst“ hält eine Sofortmeldung, bis sie erledigt ist: Wer sie bestätigt,
  * hat sie noch nicht getan. Der Status „in Bearbeitung“ allein sagt nicht, dass sich jemand kümmert;
- * es zählt der Bearbeiter.
+ * es zählt, wer sie oder den Auftrag daraus hat.
  */
 function gruppeVon(m: Meldung, jetzt: Date): GruppenKey {
   if (!m.ist_offen) return 'erledigt';
   if (istSofort(m) || isBestaetigungUeberfaellig(m, jetzt)) return 'zuerst';
   if (isUnbearbeitet(m)) return 'neu';
-  return hasBearbeiter(m) ? 'arbeit' : 'gelesen';
+  return isVergeben(m) ? 'arbeit' : 'gelesen';
 }
 
 const rang = (m: Meldung): number => (istSofort(m) ? prioRang('sofort') : prioRang(m.prioritaet));

@@ -79,3 +79,8 @@
 .ll-ortfeld-treffer .ll-taste {
   text-align: start;
 }
+
+/* Am Rechner stehen bis zu drei Schritte unten; mit dem vollen Innenrand bräche der letzte um. */
+.ll-akte:not([data-handy]):has(> .ll-akte-inhalt > .ll-meldung-akte) > .ll-akte-fuss .ll-taste {
+  padding-inline: calc(var(--ll-b) * 0.5);
+}

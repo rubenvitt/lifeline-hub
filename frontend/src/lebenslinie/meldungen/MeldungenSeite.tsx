@@ -35,7 +35,7 @@ import { meldungenAngaben, SUCHE } from './MeldungenGerippe';
 import { MeldungZeile } from './MeldungZeile';
 import { findNaechste, getBearbeiter, getNaechsterSchritt } from './naechsterSchritt';
 import { getSperre, UEBER_FUNK } from './sperre';
-import { useMeldungen, useOffeneMeldung } from './useMeldungen';
+import { useAuftragStand, useMeldungen, useOffeneMeldung } from './useMeldungen';
 import { useMeldungenAdresse, type Sicht } from './useMeldungenAdresse';
 import { useMeldungSchritte } from './useMeldungSchritte';
 import './MeldungenSeite.css';
@@ -119,6 +119,10 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       (u) => u.reference_type === 'meldung' && u.reference_id === m.id,
     );
   const bearbeiterVon = (m: Meldung) => getBearbeiter(m, uebernahmeVon(m), benutzerId);
+  const auftragVon = useAuftragStand(
+    einsatzId,
+    offen.meldung ? [...offene.liste, offen.meldung] : offene.liste,
+  );
   const lagemeldungen = useQuery({
     queryKey: einsatzKeys.lagemeldungen(einsatzId),
     queryFn: () => listeLageMeldungen(einsatzId),
@@ -225,6 +229,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
               <MeldungZeile
                 meldung={m}
                 bearbeiter={bearbeiterVon(m) ?? undefined}
+                auftrag={auftragVon(m)}
                 jetzt={jetzt}
                 zeit={zeit}
               />
@@ -319,6 +324,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
             zeit={zeit}
             adresse={adresseVon(meldungId)}
             getBearbeiter={bearbeiterVon}
+            getAuftrag={auftragVon}
             getSchritt={(m) => getNaechsterSchritt(m, uebernahmeVon(m), { darf, benutzerId })}
             getSperre={(m) => (einsatz ? getSperre(einsatz, ohneNetz, m) : null)}
             schritte={schritte}

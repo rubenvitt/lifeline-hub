@@ -1,14 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Meldung } from '../../api/types';
-import { BESTAETIGT, erledigt, IN_ARBEIT, meldung, SOFORT } from './meldungFixture';
-import { MeldungZeile } from './MeldungZeile';
+import { BESTAETIGT, erledigt, IN_ARBEIT, meldung, MIT_AUFTRAG, SOFORT } from './meldungFixture';
+import { MeldungZeile, type AuftragStand } from './MeldungZeile';
 
 const JETZT = new Date('2026-01-01T12:00:00Z');
 const zeit = (utc: string) => utc.slice(11, 16).replace(':', '');
-const renderZeile = (teil: Partial<Meldung> = {}) => {
+const renderZeile = (teil: Partial<Meldung> = {}, auftrag?: AuftragStand) => {
   const { container } = render(
-    <MeldungZeile meldung={meldung(1, teil)} jetzt={JETZT} zeit={zeit} />,
+    <MeldungZeile meldung={meldung(1, teil)} auftrag={auftrag} jetzt={JETZT} zeit={zeit} />,
   );
   const stand = container.querySelector('.ll-meldung-stand');
   return {
@@ -76,6 +76,27 @@ describe('MeldungZeile', () => {
       'von außen, an S2',
     );
     expect(renderZeile(IN_ARBEIT).stand).toBe('bei M. Beispiel');
+  });
+
+  it('sagt „Auftrag erteilt“, mit Empfänger, wenn er bekannt ist, und ob er vollzogen ist', () => {
+    expect(renderZeile(MIT_AUFTRAG).stand).toBe('Auftrag erteilt');
+    expect(renderZeile(MIT_AUFTRAG, { an: 'San-Zug', isVollzogen: false }).stand).toBe(
+      'Auftrag an San-Zug erteilt',
+    );
+    expect(renderZeile(MIT_AUFTRAG, { an: null, isVollzogen: false }).stand).toBe(
+      'Auftrag erteilt',
+    );
+    expect(renderZeile(MIT_AUFTRAG, { an: 'San-Zug', isVollzogen: true }).stand).toBe(
+      'Auftrag an San-Zug vollzogen',
+    );
+    expect(renderZeile({ ...MIT_AUFTRAG, is_auftrag_aufgehoben: true }).stand).toBe('');
+    expect(renderZeile({ ...MIT_AUFTRAG, ...erledigt('11:40') }).stand).toBe('erledigt 1140');
+  });
+
+  it('füllt Rot nicht mehr, wenn daraus ein Auftrag wurde', () => {
+    expect(renderZeile({ ...SOFORT, ...BESTAETIGT, ...MIT_AUFTRAG }).zeichen).toEqual([
+      'handeln in Arbeit Sofortmeldung',
+    ]);
   });
 
   it.each(['Einsatzleitung', ' einsatzleitung ', 'EL', '', undefined])(

@@ -264,11 +264,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     wenn er sonst auf `body` läge.
 - **Die Akte einer Meldung** (`meldungen/`):
   - **Unten der nächste Schritt** (`naechsterSchritt.ts`): am Handy und mit Handschuh höchstens zwei
-    Tasten, sonst drei; der Rest steht unter „Mehr“, nach der Häufigkeit. Bei jemand anderem in Arbeit
-    steht „Erledigt“ neben „Von S2 übernehmen“.
-  - **Folgen stehen offen im Inhalt und unter „Mehr“** (`MeldungTeile.tsx`): Über „Mehr“ allein kostete
-    jede einen Griff mehr. „Mehr“ klappt denselben Teil auf und stellt den Fokus hinein. „Auftrag
-    erteilen“ steht nicht im Inhalt, solange es unten steht.
+    Tasten, sonst drei in einer Reihe. Bei jemand anderem in Arbeit steht „Erledigt“ neben „Von S2
+    übernehmen“.
+  - **Jede Folge steht einmal**, offen im Inhalt (`MeldungTeile.tsx`): Über „Mehr“ kostete jede einen
+    Griff mehr. „Mehr“ nennt nur die Schritte, die unten keinen Platz haben, und fehlt, wenn es keine
+    gibt. „Auftrag erteilen“ steht nicht im Inhalt, solange es unten steht.
+  - **„In Arbeit“ heißt: jemand hat sie oder den Auftrag daraus** (`isVergeben` in
+    `meldungen/meldungKennzahlen.ts`), in Gruppe, Frage, Zahl und Zeichen. Der Auftrag zählt, bis er
+    aufgehoben oder gelöst ist; nach dem Vollzug bleibt sie dort, bis jemand „Erledigt“ drückt. An wen er
+    ging, kommt aus einer Liste für alle Zeilen (`useAuftragStand`), nur mit Freigabe der Aufträge.
   - **Was daraus wurde**, nennt `Daraus.tsx` mit Verweis; zurücknehmen lässt sich nur das Verknüpfen und
     das Lösen eines Auftrags. „Aus der Lage nehmen“ fragt und ist endgültig.
   - **Der Server prüft beim Berichtigen und bei „In die Lage“ keinen gesehenen Stand:** Vor jedem

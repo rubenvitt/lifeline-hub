@@ -1,12 +1,23 @@
 import type { ReactNode } from 'react';
 import type { Fuehrungsfunktion, Meldung } from '../../api/types';
-import { isBestaetigungUeberfaellig, isUnbearbeitet } from '../../meldungen/meldungKennzahlen';
+import {
+  hasGeltendenAuftrag,
+  isBestaetigungUeberfaellig,
+  isUnbearbeitet,
+  isVergeben,
+} from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import { Stand } from '../bausteine';
 import '../bausteine/NurVorlesen.css';
-import { hasBearbeiter } from './gruppen';
 import type { Bearbeiter } from './naechsterSchritt';
 import './MeldungZeile.css';
+
+/** Was aus dem Auftrag wurde, der aus der Meldung kam. */
+export interface AuftragStand {
+  /** An wen er ging; `null`, wenn niemand eingetragen ist. */
+  an: string | null;
+  isVollzogen: boolean;
+}
 
 interface MeldungAngaben {
   meldung: Meldung;
@@ -19,6 +30,8 @@ interface MeldungAngaben {
    * „ohne Bearbeiter“, wenn sie gelesen ist; in der Liste sagt das schon die Gruppe.
    */
   bearbeiter?: Bearbeiter | null;
+  /** Fehlt es, ist nur bekannt, dass es einen Auftrag gibt. */
+  auftrag?: AuftragStand;
 }
 
 /** „bei S2“, „bei mir“, „ohne Bearbeiter“. */
@@ -26,7 +39,14 @@ function beiWem(m: Meldung, bearbeiter: Bearbeiter | null | undefined): string |
   if (!m.ist_offen) return false;
   if (bearbeiter === undefined) return !!m.bearbeiter_name && `bei ${m.bearbeiter_name}`;
   if (bearbeiter) return `bei ${bearbeiter.isIch ? 'mir' : bearbeiter.wer}`;
-  return !isUnbearbeitet(m) && 'ohne Bearbeiter';
+  return !isUnbearbeitet(m) && !hasGeltendenAuftrag(m) && 'ohne Bearbeiter';
+}
+
+/** „Auftrag an San-Zug erteilt“. */
+function auftragText(m: Meldung, auftrag: AuftragStand | undefined): string | false {
+  if (!m.ist_offen || !hasGeltendenAuftrag(m)) return false;
+  const an = auftrag?.an ? ` an ${auftrag.an}` : '';
+  return `Auftrag${an} ${auftrag?.isVollzogen ? 'vollzogen' : 'erteilt'}`;
 }
 
 /** Stellen ohne Kürzel. */
@@ -56,7 +76,7 @@ function buildZeichen({ meldung: m, jetzt, zeit }: MeldungAngaben): ReactNode[] 
   const zeichen: ReactNode[] = [];
   if (isSofort || isUeberfaellig)
     zeichen.push(
-      <Stand key="rot" art="handeln" inArbeit={hasBearbeiter(m) && !isPflichtOffen}>
+      <Stand key="rot" art="handeln" inArbeit={isVergeben(m) && !isPflichtOffen}>
         {[isSofort && 'Sofortmeldung', isUeberfaellig && frist].filter(Boolean).join(', ')}
       </Stand>,
     );
@@ -68,7 +88,7 @@ function buildZeichen({ meldung: m, jetzt, zeit }: MeldungAngaben): ReactNode[] 
     );
   if (m.ist_offen && !isSofort && m.prioritaet === 'dringend')
     zeichen.push(
-      <Stand key="dringend" art="beachten" inArbeit={hasBearbeiter(m)}>
+      <Stand key="dringend" art="beachten" inArbeit={isVergeben(m)}>
         dringend
       </Stand>,
     );
@@ -77,7 +97,7 @@ function buildZeichen({ meldung: m, jetzt, zeit }: MeldungAngaben): ReactNode[] 
 
 /** Was an einer Meldung vom Gewöhnlichen abweicht. Am Gewöhnlichen steht nichts. */
 export function MeldungStand(angaben: MeldungAngaben) {
-  const { meldung: m, zeit, bearbeiter } = angaben;
+  const { meldung: m, zeit, bearbeiter, auftrag } = angaben;
   const zeichen = buildZeichen(angaben);
   const an = andererEmpfaenger(m);
   const worte = [
@@ -86,6 +106,7 @@ export function MeldungStand(angaben: MeldungAngaben) {
     m.richtung === 'extern' && 'von außen',
     an && `an ${an}`,
     beiWem(m, bearbeiter),
+    auftragText(m, auftrag),
   ].filter(Boolean);
   if (zeichen.length === 0 && worte.length === 0) return null;
   return (

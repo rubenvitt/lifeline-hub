@@ -2,11 +2,11 @@ import { useMemo } from 'react';
 import { ApiError, fehlerText } from '../../api/client';
 import { bestaetigeMeldung, setzeMeldungStatus, weiseBearbeiterZu } from '../../api/meldungen';
 import type { Meldung } from '../../api/types';
+import { isVergeben } from '../../meldungen/meldungKennzahlen';
 import { returnUebernahme, startUebernahme } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
-import { hasBearbeiter } from './gruppen';
 import { useMeldungSpeicher } from './useMeldungSpeicher';
 
 /** Die Person hat die Meldung, aber ihr Status blieb. Sagt selbst alles, ohne Satz davor. */
@@ -112,7 +112,7 @@ export function useMeldungSchritte(einsatzId: number) {
       }),
       erledige: thenReload((m: Meldung) => changeStatus(m, 'erledigt', 'erledigt')),
       oeffneWieder: thenReload((m: Meldung) =>
-        changeStatus(m, hasBearbeiter(m) ? 'in_bearbeitung' : 'gesichtet', 'wieder geöffnet'),
+        changeStatus(m, isVergeben(m) ? 'in_bearbeitung' : 'gesichtet', 'wieder geöffnet'),
       ),
     };
   }, [einsatzId, add, end, benutzerId, show, thenReload]);

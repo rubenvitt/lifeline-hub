@@ -1,7 +1,11 @@
 import type { Meldung, UebernahmeAnzeige } from '../../api/types';
-import { isUnbearbeitet } from '../../meldungen/meldungKennzahlen';
+import {
+  hasBearbeiter,
+  hasGeltendenAuftrag,
+  isUnbearbeitet,
+} from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
-import { hasBearbeiter, type Gruppe } from './gruppen';
+import type { Gruppe } from './gruppen';
 
 export type SchrittKey =
   'bestaetigen' | 'lesen' | 'uebernehmen' | 'uebernehmenVon' | 'erledigen' | 'oeffnen' | 'auftrag';
@@ -77,13 +81,15 @@ export function getNaechsterSchritt(
   if (bearbeiter && !bearbeiter.isIch)
     return { fuss: ['uebernehmenVon', 'erledigen'], mehr: [], hasHaupt: false };
   // Auf eine Sofortmeldung folgt meist ein Auftrag.
-  const isAuftragOffen = istSofort(m) && (m.auftrag_id == null || m.is_auftrag_aufgehoben);
+  const isAuftragOffen = istSofort(m) && !hasGeltendenAuftrag(m);
   if (bearbeiter)
     return {
       fuss: isAuftragOffen ? ['erledigen', 'auftrag'] : ['erledigen'],
       mehr: [],
       hasHaupt: true,
     };
+  // Den Auftrag hat jemand: An der Meldung selbst bleibt, sie abzuhaken.
+  if (hasGeltendenAuftrag(m)) return { fuss: ['erledigen'], mehr: ['uebernehmen'], hasHaupt: true };
   return {
     fuss: ['uebernehmen', isAuftragOffen ? 'auftrag' : 'erledigen'],
     mehr: isAuftragOffen ? ['erledigen'] : [],

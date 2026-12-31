@@ -7,17 +7,17 @@ import {
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
 import { setzeOnline } from '../../test/utils';
-import { setzeViewportBreite } from '../../test/viewport';
 import {
   BEI_MIR,
   BESTAETIGT,
   erledigt,
   IN_ARBEIT,
   meldung,
+  MIT_AUFTRAG,
   PFLICHT_OFFEN,
   SOFORT,
 } from './meldungFixture';
-import { akte, gruppen, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
+import { akte, amHandy, gruppen, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
 
 // Die geöffnete Meldung mit ihrem nächsten Schritt. Welcher es ist, prüft `naechsterSchritt.test.ts`,
 // was ein Schritt schreibt, `useMeldungSchritte.test.tsx`.
@@ -34,20 +34,11 @@ const VON_S2: UebernahmeAnzeige = {
   user_name: 'M. Beispiel',
 };
 
-/** Steht die Akte statt der Liste, liest `Seite` es am Browser ab; jsdom kennt keine Container. */
-const statt = document.createElement('style');
-statt.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden; }';
-const amHandy = () => {
-  setzeViewportBreite(390);
-  document.head.append(statt);
-};
-
 beforeEach(() => {
   localStorage.clear();
   resetStand();
 });
 afterEach(() => {
-  statt.remove();
   setzeOnline(true);
   vi.restoreAllMocks();
 });
@@ -64,6 +55,7 @@ describe('Fuß der Akte', () => {
     ['neu', {}, 'Gelesen', ['Gelesen', 'Erledigt', 'Ich übernehme das']],
     ['gelesen', GELESEN, 'Ich übernehme das', ['Ich übernehme das', 'Erledigt']],
     ['bei mir', BEI_MIR, 'Erledigt', ['Erledigt']],
+    ['mit Auftrag', MIT_AUFTRAG, 'Erledigt', ['Erledigt', 'Ich übernehme das']],
     ['erledigt', erledigt('11:00'), undefined, ['Wieder öffnen']],
     [
       'Bestätigung offen',
@@ -78,12 +70,12 @@ describe('Fuß der Akte', () => {
       ['Ich übernehme das', 'Auftrag erteilen', 'Erledigt'],
     ],
   ])(
-    '%s: der nächste Schritt ist gefüllt, daneben stehen höchstens zwei weitere und „Mehr“',
+    '%s: der nächste Schritt ist gefüllt, daneben stehen höchstens zwei weitere, „Mehr“ fehlt',
     async (_, teil, haupt, alle) => {
       stand.meldungen = [meldung(1, teil)];
       renderSeite('meldungen?meldung=1');
       await akte('Trupp 1');
-      await waitForFuss(...alle, 'Mehr');
+      await waitForFuss(...alle);
       expect(hell()).toBe(haupt);
     },
   );
@@ -104,7 +96,7 @@ describe('Fuß der Akte', () => {
     stand.uebernahmen = [VON_S2];
     renderSeite('meldungen?meldung=1');
     const offen = await akte('Trupp 1');
-    await waitForFuss('Von S2 übernehmen', 'Erledigt', 'Mehr');
+    await waitForFuss('Von S2 übernehmen', 'Erledigt');
     expect(hell()).toBeUndefined();
     expect(within(offen).getByText('bei S2')).toBeInTheDocument();
     expect(within(offen).getByRole('list', { name: 'Verlauf' })).toHaveTextContent(
@@ -235,7 +227,7 @@ describe('Übernehmen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /^Übernommen, aber nicht als in Arbeit eingetragen: Störung am Server$/,
     );
-    await waitForFuss('Erledigt', 'Mehr');
+    await waitForFuss('Erledigt');
   });
 
   it('lässt sich an Ort und Stelle zurücknehmen', async () => {
@@ -246,7 +238,7 @@ describe('Übernehmen', () => {
     await within(offen).findByText('Nr. 101 übernommen');
     await waitFor(() => expect(offen).toHaveTextContent('bei mir'));
     await userEvent.click(within(offen).getByRole('button', { name: 'Zurücknehmen' }));
-    await waitForFuss('Ich übernehme das', 'Erledigt', 'Mehr');
+    await waitForFuss('Ich übernehme das', 'Erledigt');
   });
 
   it('nimmt sie jemand anders, geht der Rückweg', async () => {
@@ -258,7 +250,7 @@ describe('Übernehmen', () => {
     stand.meldungen = [meldung(1, IN_ARBEIT)];
     stand.uebernahmen = [VON_S2];
     await act(() => stand.client.invalidateQueries());
-    await waitForFuss('Von S2 übernehmen', 'Erledigt', 'Mehr');
+    await waitForFuss('Von S2 übernehmen', 'Erledigt');
     expect(within(offen).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
   });
 
@@ -271,7 +263,7 @@ describe('Übernehmen', () => {
     expect(stand.schritte).toEqual([]);
     await druecke('Von S2 übernehmen');
     await waitFor(() => expect(stand.schritte).toEqual(['assign 1 1', 'takeovers 1']));
-    await waitForFuss('Erledigt', 'Mehr');
+    await waitForFuss('Erledigt');
   });
 });
 
@@ -283,7 +275,7 @@ describe('Empfang bestätigen', () => {
     await userEvent.click(await within(offen).findByRole('button', { name: 'Empfang bestätigen' }));
     expect(within(offen).getByRole('alert')).toHaveTextContent('Lässt sich nicht zurücknehmen.');
     await userEvent.click(within(offen).getByRole('button', { name: 'Empfang bestätigen' }));
-    await waitForFuss('Ich übernehme das', 'Auftrag erteilen', 'Erledigt', 'Mehr');
+    await waitForFuss('Ich übernehme das', 'Auftrag erteilen', 'Erledigt');
     expect(offen).toHaveTextContent('Empfang bestätigt, Nutzer');
     expect(within(offen).queryByRole('button', { name: 'Zurücknehmen' })).toBeNull();
     expect(ort()).toBe('meldungen?meldung=1');
@@ -354,7 +346,7 @@ describe('Wenn nichts geht', () => {
     await taste('Gelesen');
     stand.meldungen = [meldung(1, erledigt('11:00')), stand.meldungen[1]];
     await act(() => stand.client.invalidateQueries());
-    await waitForFuss('Wieder öffnen', 'Mehr');
+    await waitForFuss('Wieder öffnen');
     expect(offen).toHaveTextContent('Wortlaut 1');
     expect(within(offen).getByText(/^erledigt /)).toBeInTheDocument();
   });
@@ -370,6 +362,6 @@ describe('Wenn nichts geht', () => {
     expect(fuss()).toEqual(['Erneut laden']);
     stand.stoerung = {};
     await druecke('Erneut laden');
-    await waitForFuss('Wieder öffnen', 'Mehr');
+    await waitForFuss('Wieder öffnen');
   });
 });

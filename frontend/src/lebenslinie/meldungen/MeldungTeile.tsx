@@ -1,4 +1,5 @@
 import type { LageMeldung } from '../../api/types';
+import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { Taste } from '../bausteine';
 import { Daraus } from './Daraus';
 import { Erinnern } from './Erinnern';
@@ -11,13 +12,6 @@ import type { MeldungFolgen } from './useMeldungFolgen';
 import type { MeldungUmfeld } from './useMeldungUmfeld';
 import { Weitergeben } from './Weitergeben';
 
-/** Ein Teil der Akte, den „Mehr“ aufmacht. Jedes neue Objekt tut es noch einmal. */
-export interface TeilSprung {
-  teil: 'lage' | 'weitergeben' | 'erinnern' | 'angaben';
-  offen: true;
-  nr: number;
-}
-
 interface MeldungTeileProps {
   lage: TeilLage;
   umfeld: MeldungUmfeld;
@@ -27,13 +21,12 @@ interface MeldungTeileProps {
   eintrag: LageMeldung | undefined;
   /** Steht „Auftrag erteilen“ schon unten, steht es nicht noch einmal hier. */
   isAuftragImFuss: boolean;
-  sprung: TeilSprung | null;
   onDialog: (art: OffenerDialog['art']) => void;
 }
 
 /**
- * Was aus der Meldung wurde und was noch aus ihr werden kann. Es steht offen in der Akte, nicht nur unter
- * „Mehr“: So kostet keine Folge einen Griff mehr, als sie muss.
+ * Was aus der Meldung wurde und was noch aus ihr werden kann. Jede Folge steht einmal und
+ * offen in der Akte, nicht unter „Mehr“: Dort kostete jede einen Griff mehr.
  */
 export function MeldungTeile({
   lage,
@@ -43,16 +36,13 @@ export function MeldungTeile({
   zeit,
   eintrag,
   isAuftragImFuss,
-  sprung,
   onDialog,
 }: MeldungTeileProps) {
   const { meldung: m, gesperrt, laeuft } = lage;
-  const stelleVon = (teil: TeilSprung['teil']) => (sprung?.teil === teil ? sprung : undefined);
   const neueEinheit = einheiten?.find(
     (e) => e.id === m.einheit_id && e.nicht_uebernommen_seit != null,
   );
-  const isOhneAuftrag = m.auftrag_id == null || !!m.is_auftrag_aufgehoben;
-  const weitergeben = stelleVon('weitergeben');
+  const isOhneAuftrag = !hasGeltendenAuftrag(m);
   return (
     <>
       {neueEinheit && <NeueEinheit lage={lage} einheit={neueEinheit} recht={recht} />}
@@ -84,33 +74,11 @@ export function MeldungTeile({
         </div>
       )}
       <div className="ll-meldung-teile">
-        {recht.darf && (
-          <InDieLage
-            lage={lage}
-            adresse={adresse}
-            inDieLage={folgen.inDieLage}
-            stelle={stelleVon('lage')}
-          />
-        )}
+        {recht.darf && <InDieLage lage={lage} adresse={adresse} inDieLage={folgen.inDieLage} />}
         {recht.darfBerichtigen && (stellen.length > 0 || m.empfaenger_funktion != null) && (
-          <div data-teil="weitergeben">
-            <Weitergeben
-              key={weitergeben?.nr}
-              lage={lage}
-              berichtige={folgen.berichtige}
-              stellen={stellen}
-              gleichOffen={weitergeben !== undefined}
-            />
-          </div>
+          <Weitergeben lage={lage} berichtige={folgen.berichtige} stellen={stellen} />
         )}
-        {recht.darfErinnern && (
-          <Erinnern
-            lage={lage}
-            erinnere={folgen.erinnere}
-            zeit={zeit}
-            stelle={stelleVon('erinnern')}
-          />
-        )}
+        {recht.darfErinnern && <Erinnern lage={lage} erinnere={folgen.erinnere} zeit={zeit} />}
         <MeldungAngaben
           lage={lage}
           darf={recht.darfBerichtigen}
@@ -118,7 +86,6 @@ export function MeldungTeile({
           einheiten={einheiten}
           abschnitte={abschnitte}
           berichtige={folgen.berichtige}
-          stelle={stelleVon('angaben')}
         />
       </div>
     </>

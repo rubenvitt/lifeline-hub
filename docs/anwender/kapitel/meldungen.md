@@ -258,12 +258,13 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
    sofort.
 5. „Auftrag erteilen“, „Patient anlegen“ oder „Mit Auftrag verknüpfen“ wählen. Es öffnet sich
    das Fenster der bisherigen Oberfläche, danach steht wieder die Meldung da. Nach
-   einem Auftrag steht sie unter „Gelesen, ohne Bearbeiter“, bis jemand sie übernimmt.
+   einem Auftrag steht sie unter „In Arbeit“ und nennt, an wen er ging. Ist er ausgeführt, dort
+   „Erledigt“ wählen. Wird er aufgehoben, steht sie wieder unter „Gelesen, ohne Bearbeiter“.
 6. „Erinnern“ aufklappen und „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
 7. „Berichtigen“ aufklappen und die falsche Angabe wählen. Eine Wahl gilt sofort, ein Text mit
    „Übernehmen“. „Auf Sofort hochstufen“ fragt vorher nach, denn es löst den Sofortalarm aus.
 
-Dieselben Punkte stehen unter „Mehr“. Was aus der Meldung geworden ist, steht unter „Daraus wurde“ mit
+Hat unten nicht jeder Schritt Platz, steht der Rest unter „Mehr“. Was aus der Meldung geworden ist, steht unter „Daraus wurde“ mit
 dem Weg dorthin. Dort stehen auch „Vom Auftrag lösen“ und „Aus der Lage nehmen“. Hat jemand anderes
 dieselbe Angabe inzwischen geändert oder die Meldung schon in die Lage gebracht, nennt die Seite den
 fremden Stand und überschreibt ihn erst mit einem zweiten Druck. Ohne Netz sind die Schritte gesperrt;

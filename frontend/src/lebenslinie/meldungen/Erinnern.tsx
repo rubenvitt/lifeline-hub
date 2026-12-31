@@ -7,7 +7,6 @@ interface ErinnernProps {
   lage: TeilLage;
   erinnere: MeldungFolgen['erinnere'];
   zeit: (utc: string) => string;
-  stelle: { offen: boolean } | undefined;
 }
 
 const MINUTEN = [15, 30, 60];
@@ -17,14 +16,13 @@ export function Erinnern({
   lage: { meldung: m, gesperrt, wege, senden },
   erinnere,
   zeit,
-  stelle,
 }: ErinnernProps) {
   const { run, laeuftAn, grundVon } = useHandlung(wege, senden);
   const sachen = [`erinnerung-meldung-${m.id}`];
   const laeuft = laeuftAn(sachen);
   const grund = grundVon('erinnern');
   return (
-    <Klappe titel="Erinnern" teil="erinnern" stelle={stelle}>
+    <Klappe titel="Erinnern">
       <div className="ll-formular">
         <p className="ll-akte-satz">Kommt als Hinweis und steht bis dahin unter „Erinnerungen“.</p>
         <div className="ll-akte-reihe">

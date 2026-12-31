@@ -16,8 +16,6 @@ interface InDieLageProps {
   /** Die Adresse der Akte: Darunter bleibt das Getippte. */
   adresse: string;
   inDieLage: MeldungFolgen['inDieLage'];
-  /** Jedes neue Objekt klappt den Teil auf, etwa aus „Mehr“. */
-  stelle: { offen: boolean } | undefined;
 }
 
 interface Eingaben {
@@ -44,7 +42,6 @@ function Formular({
   lage: { einsatzId, meldung: m, gesperrt, laeuft, wege, senden },
   adresse,
   inDieLage,
-  stelle,
   hasEntwurf,
 }: InDieLageProps & { hasEntwurf: boolean }) {
   const { werte, grund, seitVorher, change, reject, verwerfen } = useEntwurf<Eingaben>(
@@ -77,7 +74,7 @@ function Formular({
   };
 
   return (
-    <Klappe titel="In die Lage" teil="lage" offen={isOffen} stelle={stelle}>
+    <Klappe titel="In die Lage" offen={isOffen}>
       <div className="ll-formular">
         <EntwurfZeile
           seit={seitVorher}

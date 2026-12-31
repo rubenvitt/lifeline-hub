@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import type {
+  Auftrag,
   Einheit,
   EinsatzAnzeige,
   LageMeldung,
@@ -15,6 +16,7 @@ import { TEST_VORSCHLAEGE } from '../../test/fuehrungsfunktionen';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
+import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
 import { SchritteProvider } from '../kraefte/SchritteContext';
@@ -57,6 +59,7 @@ interface Stand {
     >
   >;
   einheiten: Einheit[];
+  auftraege: Auftrag[];
   /** Hält jeden Schritt auf, bis sie erfüllt ist. */
   halt?: Promise<void>;
   client: QueryClient;
@@ -101,6 +104,14 @@ async function schreibe(
   if (antwort instanceof Response) return antwort;
   return antwort ? HttpResponse.json(antwort) : new HttpResponse(null, { status: 204 });
 }
+export const auftrag = (id: number, teil: Partial<Auftrag> = {}): Auftrag =>
+  ({
+    id,
+    einsatz_id: 7,
+    bearbeitungsstatus: 'offen',
+    empfaenger: [{ snap_anzeige: 'San-Zug' }],
+    ...teil,
+  }) as Auftrag;
 /** Der Eintrag in der Lage, den der Server zu einer übernommenen Meldung zeigt. */
 export const lageVon = (m: Meldung, teil: Partial<LageMeldung> = {}): LageMeldung =>
   ({
@@ -118,7 +129,17 @@ const aendere = (id: number, teil: (m: Meldung) => Partial<Meldung>): Meldung =>
   return stand.meldungen.find((m) => m.id === id)!;
 };
 
+/** Steht die Akte statt der Liste, liest `Seite` es am Browser ab; jsdom kennt keine Container. */
+const statt = document.createElement('style');
+statt.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden; }';
+/** Bis zum nächsten `resetStand`. */
+export const amHandy = () => {
+  setzeViewportBreite(390);
+  document.head.append(statt);
+};
+
 export const resetStand = () => {
+  statt.remove();
   setzeOnline(true);
   stand.einsatz = EINSATZ;
   stand.uebernahmen = [];
@@ -127,6 +148,7 @@ export const resetStand = () => {
   stand.ablehnung = {};
   stand.halt = undefined;
   stand.einheiten = [];
+  stand.auftraege = [];
   stand.meldungen = [meldung(1), meldung(2, { status: 'gesichtet' })];
   stand.freigaben = {};
   stand.stoerung = {};
@@ -240,7 +262,10 @@ export const resetStand = () => {
       }),
     ),
     http.get(`${API}/sectors`, () => HttpResponse.json([{ id: 5, name: 'Nord' }])),
-    http.get(`${API}/tasks`, () => HttpResponse.json([])),
+    http.get(`${API}/tasks`, () => {
+      stand.abrufe.push('/tasks');
+      return HttpResponse.json(stand.auftraege);
+    }),
     http.get(`${API}/members`, () => HttpResponse.json([])),
     http.get('/api/command-roles', () => HttpResponse.json(TEST_VORSCHLAEGE.katalog)),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
@@ -328,7 +353,7 @@ export const ort = () => screen.getByTestId('adresse').textContent!.replace('/ei
 export const akte = (absender: string) => screen.findByRole('complementary', { name: absender });
 /** „Neu 1: Trupp 1“ je Gruppe, in der Folge am Schirm. */
 export const gruppen = () =>
-  screen.queryAllByRole('region').map((g) => {
+  [...document.querySelectorAll<HTMLElement>('.ll-zeilen-gruppe')].map((g) => {
     const wer = [...g.querySelectorAll('.ll-zeilen-zeile')].map(
       (z) => z.querySelector('.ll-meldung-von > span:last-child')?.textContent,
     );

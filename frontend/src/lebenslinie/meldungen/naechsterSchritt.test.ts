@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { UebernahmeAnzeige } from '../../api/types';
 import { buildGruppen } from './gruppen';
-import { BEI_MIR, BESTAETIGT, erledigt, IN_ARBEIT, meldung, SOFORT } from './meldungFixture';
+import {
+  BEI_MIR,
+  BESTAETIGT,
+  erledigt,
+  IN_ARBEIT,
+  meldung,
+  MIT_AUFTRAG,
+  SOFORT,
+} from './meldungFixture';
 import { findNaechste, getBearbeiter, getNaechsterSchritt } from './naechsterSchritt';
 
 const JETZT = new Date('2026-01-01T12:00:00Z');
@@ -63,10 +71,19 @@ describe('getNaechsterSchritt', () => {
     [
       'Sofort, gelesen, mit Auftrag',
       { ...SOFORT, ...GELESEN, auftrag_id: 4 },
+      ['erledigen'],
+      ['uebernehmen'],
+      true,
+    ],
+    ['mit Auftrag', MIT_AUFTRAG, ['erledigen'], ['uebernehmen'], true],
+    [
+      'mit aufgehobenem Auftrag',
+      { ...MIT_AUFTRAG, is_auftrag_aufgehoben: true },
       ['uebernehmen', 'erledigen'],
       [],
       true,
     ],
+    ['mit Auftrag und bei mir', { ...MIT_AUFTRAG, ...BEI_MIR }, ['erledigen'], [], true],
     [
       'Sofort, Auftrag aufgehoben',
       { ...SOFORT, ...GELESEN, auftrag_id: 4, is_auftrag_aufgehoben: true },

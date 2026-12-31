@@ -24,7 +24,6 @@ interface MeldungAngabeProps {
   leer?: string;
   hinweis?: string;
   pruefe?: (neu: string | null) => string | undefined;
-  gleichOffen?: boolean;
   onOffen?: (isOffen: boolean) => void;
 }
 
@@ -43,11 +42,10 @@ export function MeldungAngabe({
   leer,
   hinweis = optionen && GILT_SOFORT,
   pruefe,
-  gleichOffen,
   onOffen,
 }: MeldungAngabeProps) {
   // Erst beim Ändern: Unter jeder geschlossenen Zeile stünde sonst derselbe Satz.
-  const [isOffen, setIsOffen] = useState(gleichOffen ?? false);
+  const [isOffen, setIsOffen] = useState(false);
   const wert = valueOf(m);
   const text = optionen?.find((o) => o.wert === wert)?.text ?? wert;
   if (!darf) return wert === null ? null : <AkteWert name={name}>{text}</AkteWert>;
@@ -66,7 +64,6 @@ export function MeldungAngabe({
       laeuft={laeuft}
       hinweis={isOffen ? hinweis : undefined}
       pruefe={pruefe}
-      gleichOffen={gleichOffen}
       onOffen={(offen) => {
         setIsOffen(offen);
         onOffen?.(offen);

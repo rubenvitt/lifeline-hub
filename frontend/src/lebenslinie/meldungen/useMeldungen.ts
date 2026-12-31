@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
+import { listeAuftraege } from '../../api/auftraege';
 import { ApiError } from '../../api/client';
 import {
   abschlussCursor,
@@ -14,7 +15,11 @@ import {
 } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Meldung } from '../../api/types';
+import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
+import { useGeraetDarf } from '../../geraet/geraetSicht';
+import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import type { Eingrenzung, FrageKey } from './fragen';
+import type { AuftragStand } from './MeldungZeile';
 
 const KEINE: readonly Meldung[] = [];
 
@@ -107,4 +112,37 @@ export function useOffeneMeldung(
     erneut: () => void einzeln.refetch(),
     isNichtGefunden,
   };
+}
+
+/**
+ * An wen die Aufträge aus den Meldungen gingen und ob sie vollzogen sind. Eine Liste für alle, nur wo
+ * es einen gibt und die Person die Aufträge lesen darf; sonst bleibt es bei „Auftrag erteilt“.
+ */
+export function useAuftragStand(einsatzId: number, meldungen: readonly Meldung[]) {
+  const isFrei = useSprungSperreStand(einsatzId)('auftraege') === 'frei';
+  const darfFremdeModule = useGeraetDarf()('fremde-module');
+  const { data } = useQuery({
+    queryKey: einsatzKeys.auftraege(einsatzId),
+    queryFn: () => listeAuftraege(einsatzId),
+    enabled: isFrei && darfFremdeModule && meldungen.some(hasGeltendenAuftrag),
+  });
+  const je = useMemo(
+    () =>
+      new Map<number, AuftragStand>(
+        data?.map((a) => [
+          a.id,
+          {
+            an:
+              a.empfaenger
+                .map((e) => e.snap_anzeige.trim())
+                .filter(Boolean)
+                .join(', ') || null,
+            isVollzogen: ['vollzogen', 'abgenommen'].includes(a.bearbeitungsstatus),
+          },
+        ]),
+      ),
+    [data],
+  );
+  return (m: Meldung): AuftragStand | undefined =>
+    m.auftrag_id == null ? undefined : je.get(m.auftrag_id);
 }

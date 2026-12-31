@@ -8,14 +8,13 @@ interface WeitergebenProps {
   berichtige: MeldungFolgen['berichtige'];
   /** Die Stellen, die eine Meldung annehmen. */
   stellen: readonly { wert: string; text: string }[];
-  gleichOffen: boolean;
 }
 
 /**
  * Wer sich um die Meldung kümmern soll. Ist sie noch neu, geht ihr Hinweis ab dann an diese Stelle; der
  * Empfänger, wie er gemeldet wurde, bleibt stehen.
  */
-export function Weitergeben({ lage, berichtige, stellen, gleichOffen }: WeitergebenProps) {
+export function Weitergeben({ lage, berichtige, stellen }: WeitergebenProps) {
   const isVergeben = lage.meldung.empfaenger_funktion != null;
   return (
     <MeldungAngabe
@@ -27,7 +26,6 @@ export function Weitergeben({ lage, berichtige, stellen, gleichOffen }: Weiterge
       berichtige={berichtige}
       optionen={isVergeben ? [...stellen, { wert: '', text: 'keine Stelle' }] : stellen}
       leer="Stelle wählen"
-      gleichOffen={gleichOffen}
     />
   );
 }

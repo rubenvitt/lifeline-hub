@@ -6,9 +6,9 @@ import {
   isSofortOffen,
   istAlarmiert,
   isUnbearbeitet,
+  isVergeben,
 } from '../../meldungen/meldungKennzahlen';
 import type { MeldungenNur, RichtungFilter } from '../../routing/deeplinks';
-import { hasBearbeiter } from './gruppen';
 
 export type FrageKey = 'neu' | 'ohne_bearbeiter' | 'in_arbeit' | 'lage' | 'erledigt';
 
@@ -30,7 +30,7 @@ export function passtZurFrage(frage: FrageKey | null, m: Meldung): boolean {
   if (!m.ist_offen) return false;
   if (frage === 'lage') return m.lagerelevant;
   if (frage === 'neu') return isUnbearbeitet(m);
-  return !isUnbearbeitet(m) && hasBearbeiter(m) === (frage === 'in_arbeit');
+  return !isUnbearbeitet(m) && isVergeben(m) === (frage === 'in_arbeit');
 }
 
 interface Frage {

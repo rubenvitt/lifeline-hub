@@ -4,10 +4,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Einheit } from '../../api/types';
 import { KEINE_BERECHTIGUNG } from '../../einsatz/modulRegistry';
 import { setzeOnline } from '../../test/utils';
-import { erledigt, meldung } from './meldungFixture';
-import { akte, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
+import { setzeViewportBreite } from '../../test/viewport';
+import { erledigt, meldung, MIT_AUFTRAG } from './meldungFixture';
+import {
+  akte,
+  amHandy,
+  auftrag,
+  gruppen,
+  ort,
+  renderSeite,
+  resetStand,
+  stand,
+} from './meldungenUmgebung';
 
-// Was aus einer Meldung wird: Auftrag, Patient, Erinnerung, und was unter „Mehr“ steht.
+// Was aus einer Meldung wird: Auftrag, Patient, Erinnerung, und dass jede Folge einmal dasteht.
 
 const GELESEN = { status: 'gesichtet', meldungsart: 'anfrage' } as const;
 
@@ -23,10 +33,6 @@ const druecke = async (name: string | RegExp) =>
 const punkte = async () => {
   await druecke('Mehr');
   return (await screen.findAllByRole('menuitem')).map((e) => e.textContent);
-};
-const waehle = async (name: string) => {
-  await druecke('Mehr');
-  await userEvent.click(await screen.findByRole('menuitem', { name }));
 };
 const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
 const oeffneAuftrag = async () => {
@@ -53,6 +59,7 @@ describe('Auftrag erteilen', () => {
     );
     expect(ort()).toBe('meldungen?meldung=1');
     await waitFor(() => expect(offen).toContainElement(document.activeElement as HTMLElement));
+    await waitFor(() => expect(gruppen()).toEqual(['In Arbeit 1: Trupp 1']));
     // Was daraus wurde, geht nicht noch einmal.
     expect(within(offen).queryByRole('button', { name: 'Auftrag erteilen' })).toBeNull();
   });
@@ -196,37 +203,82 @@ describe('Einheit, die niemand angemeldet hat', () => {
   });
 });
 
-describe('Mehr', () => {
-  it('nennt, was der Fuß nicht zeigt, nach der Häufigkeit', async () => {
-    renderSeite('meldungen?meldung=1');
-    await akte('Trupp 1');
-    await screen.findByText('Weitergeben an');
-    expect(await punkte()).toEqual([
-      'In die Lage',
-      'Weitergeben',
-      'Auftrag erteilen',
-      'Patient anlegen',
-      'Erinnern',
-      'Mit Auftrag verknüpfen',
-      'Berichtigen',
-    ]);
+describe('Jede Folge steht einmal', () => {
+  /** Alles, worauf sich drücken lässt, ohne die Zeilen der Liste. */
+  const griffe = (offen: HTMLElement) =>
+    [...offen.querySelectorAll('button, summary')].map((e) => e.textContent);
+  const FOLGEN = [
+    'Auftrag erteilen',
+    'Patient anlegen',
+    'Mit Auftrag verknüpfen',
+    'In die Lage',
+    'Erinnern',
+    'Berichtigen',
+  ];
+
+  it.each([
+    ['Handy', 390, 'finger', GELESEN, []],
+    ['Handy, neu', 390, 'finger', { ...GELESEN, status: 'neu' }, ['Ich übernehme das']],
+    ['Handy, mit Auftrag', 390, 'finger', MIT_AUFTRAG, ['Ich übernehme das']],
+    ['Handschuh am Rechner', 1440, 'handschuh', GELESEN, []],
+    [
+      'Handschuh am Rechner, neu',
+      1440,
+      'handschuh',
+      { ...GELESEN, status: 'neu' },
+      ['Ich übernehme das'],
+    ],
+    ['Rechner', 1440, 'maus', { ...GELESEN, status: 'neu' }, []],
+  ] as const)(
+    '%s: die Folgen im Inhalt, unter „Mehr“ nur, was unten fehlt',
+    async (_, breite, hand, teil, mehr) => {
+      if (breite === 390) amHandy();
+      else setzeViewportBreite(breite);
+      if (hand === 'handschuh') localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+      stand.meldungen = [meldung(1, { meldungsart: 'anfrage', ...teil })];
+      renderSeite('meldungen?meldung=1');
+      const offen = await akte('Trupp 1');
+      await screen.findByText('Weitergeben an');
+      const alle = griffe(offen);
+      const hasAuftrag = 'auftrag_id' in teil;
+      for (const folge of FOLGEN)
+        expect(alle.filter((t) => t === folge)).toHaveLength(
+          hasAuftrag && folge.includes('Auftrag') ? 0 : 1,
+        );
+      if (mehr.length > 0) expect(await punkte()).toEqual(mehr);
+      else expect(screen.queryByRole('button', { name: 'Mehr' })).toBeNull();
+    },
+  );
+});
+
+describe('Mit Auftrag', () => {
+  beforeEach(() => {
+    stand.meldungen = [meldung(1, { ...GELESEN, ...MIT_AUFTRAG }), meldung(2, MIT_AUFTRAG)];
   });
 
-  it('klappt den Teil in der Akte auf und bringt den Fokus dorthin, auch ein zweites Mal', async () => {
+  it('steht sie unter „In Arbeit“ und nennt den Empfänger aus einem einzigen Abruf', async () => {
+    stand.auftraege = [auftrag(40)];
+    renderSeite();
+    await waitFor(() => expect(gruppen()).toEqual(['In Arbeit 2: Trupp 1, Trupp 2']));
+    await waitFor(() => expect(screen.getAllByText('Auftrag an San-Zug erteilt')).toHaveLength(2));
+    expect(stand.abrufe.filter((a) => a === '/tasks')).toHaveLength(1);
+  });
+
+  it('ohne Freigabe der Aufträge fragt sie nicht danach und sagt nur, dass er erteilt ist', async () => {
+    stand.freigaben = { auftraege: { zugriff: false } };
+    renderSeite();
+    await waitFor(() => expect(gruppen()).toEqual(['In Arbeit 2: Trupp 1, Trupp 2']));
+    expect(await screen.findAllByText('Auftrag erteilt')).toHaveLength(2);
+    expect(stand.abrufe).not.toContain('/tasks');
+  });
+
+  it('bleibt nach dem Vollzug in Arbeit, bis jemand sie erledigt, und sagt es', async () => {
+    stand.auftraege = [auftrag(40, { bearbeitungsstatus: 'vollzogen' })];
     renderSeite('meldungen?meldung=1');
-    await screen.findByText('Weitergeben an');
-    const kopf = screen.getByText('In die Lage').closest('summary')!;
-    await waehle('In die Lage');
-    await waitFor(() => expect(kopf).toHaveFocus());
-    expect(kopf.closest('details')).toHaveAttribute('open');
-    await userEvent.click(kopf);
-    expect(kopf.closest('details')).not.toHaveAttribute('open');
-    await waehle('In die Lage');
-    await waitFor(() => expect(kopf.closest('details')).toHaveAttribute('open'));
-    await waehle('Weitergeben');
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'Einsatzleitung' })).toHaveFocus(),
-    );
+    const offen = await akte('Trupp 1');
+    expect(await within(offen).findByText('Auftrag an San-Zug vollzogen')).toBeInTheDocument();
+    expect(offen).not.toHaveTextContent('ohne Bearbeiter');
+    expect(gruppen()).toEqual(['In Arbeit 2: Trupp 1, Trupp 2']);
   });
 });
 

@@ -19,8 +19,8 @@ interface AkteProps {
   /** Zeile unter dem Titel: Abschnitt, Stärke, Stand. Am Handy höchstens zwei Zeilen. */
   kopf: ReactNode;
   /**
-   * Am Handy „Mehr“ neben dem Titel: Schritte, die im Fuß keinen Platz haben. Sie stehen auch im Inhalt,
-   * außer „Verschieben“ einer nicht übernommenen Einheit: Das steht am Handy nur hier.
+   * Am Handy „Mehr“ neben dem Titel: Schritte, die im Fuß keinen Platz haben. An einer Einheit stehen sie
+   * auch im Inhalt, außer „Verschieben“, solange sie nicht übernommen ist; an einer Meldung nur hier.
    */
   mehr?: readonly MenuePunkt[];
   /** Fehlt es, schließt die `Seite`, in deren Platz die Akte steht. */
