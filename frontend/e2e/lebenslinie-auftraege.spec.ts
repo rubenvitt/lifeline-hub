@@ -343,7 +343,7 @@ test('eine Akte geht auf und zu, die Liste bleibt, wo sie war', async ({ page })
     'Aggregat läuft, Tank reicht bis 2200.',
   );
   await expect(page).toHaveURL(/auftrag=\d+$/);
-  await page.getByRole('button', { name: 'zurück' }).click();
+  await page.getByRole('button', { name: 'zurück', exact: true }).click();
   await expect(zeile).toBeFocused();
   expect(Math.abs((await zeile.boundingBox())!.y - vorher)).toBeLessThanOrEqual(1);
 });
