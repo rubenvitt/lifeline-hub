@@ -336,6 +336,11 @@ for (const [hand, breite, hoehe] of [
     await formular(page)
       .getByRole('button', { name: /Weitere Angaben/ })
       .click();
+    // Beim Aufklappen ist die Fläche zuerst 0 px hoch: Ihre Felder zählen dann schon, stehen aber
+    // abgeschnitten hinter dem Fuß, und zu rollen gibt es noch nichts.
+    await expect(
+      formular(page).locator('.ant-collapse-panel-active:not(.ant-motion-collapse)'),
+    ).toBeVisible();
     expect(await findVerdeckte(page), 'nicht ganz im Bild').toEqual([]);
     await wortlaut(page).focus();
     await bild(page, `formular-fuss-${breite}x${hoehe}-${hand}`);
