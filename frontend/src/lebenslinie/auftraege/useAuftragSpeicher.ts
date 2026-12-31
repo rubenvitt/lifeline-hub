@@ -4,6 +4,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import { replaceDaten } from '../../api/replaceDaten';
 import type { Auftrag } from '../../api/types';
 import { ersetzeAuftraege } from '../../auftraege/auftragCache';
+import { buildThenReload } from '../liste/buildThenReload';
 import { isVollziehbar } from './regeln';
 
 /** Was jeder Schritt an einem Auftrag mit der Antwort des Servers tut. */
@@ -33,28 +34,15 @@ export function useAuftragSpeicher(einsatzId: number) {
       queryClient.setQueryData(einsatzKeys.auftragEinzeln(einsatzId, neu.id), neu);
       return neu;
     };
-    const reload = () =>
-      Promise.all(
-        [
-          einsatzKeys.auftraege(einsatzId),
-          einsatzKeys.meldungen(einsatzId),
-          einsatzKeys.uebernahmen(einsatzId),
-          einsatzKeys.erinnerungen(einsatzId),
-          einsatzKeys.etb(einsatzId),
-          einsatzKeys.modulZaehler(einsatzId),
-          einsatzKeys.alarme(einsatzId),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      );
-    /** Auch nach einem Fehler: Dann hat sich meist etwas geändert, das hier noch nicht steht. */
-    const thenReload =
-      <A extends unknown[], T>(tu: (...args: A) => Promise<T>) =>
-      async (...args: A): Promise<T> => {
-        try {
-          return await tu(...args);
-        } finally {
-          void reload();
-        }
-      };
+    const thenReload = buildThenReload(queryClient, [
+      einsatzKeys.auftraege(einsatzId),
+      einsatzKeys.meldungen(einsatzId),
+      einsatzKeys.uebernahmen(einsatzId),
+      einsatzKeys.erinnerungen(einsatzId),
+      einsatzKeys.etb(einsatzId),
+      einsatzKeys.modulZaehler(einsatzId),
+      einsatzKeys.alarme(einsatzId),
+    ]);
     return { show, thenReload };
   }, [einsatzId, queryClient]);
 }

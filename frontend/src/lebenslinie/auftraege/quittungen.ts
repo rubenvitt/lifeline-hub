@@ -1,5 +1,6 @@
 import { ApiError, fehlerText } from '../../api/client';
 import { isUngewiss } from '../bausteine';
+import type { MenuePunkt } from '../bausteine/Menue';
 
 /** Wer quittieren soll: an einem Auftrag oder im Verteiler eines Befehls. */
 export interface Stelle {
@@ -16,6 +17,23 @@ export const nenntQuittiert = (
   stellen.length === 1
     ? `${name}, ${stellen[0].snap_anzeige} quittiert`
     : `${name}, ${stellen.length} Quittungen eingetragen`;
+
+/** Die Taste im Fuß: trägt alle ein, die fehlen; bei einer nennt die Ablehnung, wessen. */
+export const buildQuittierPunkt = (
+  name: string,
+  offene: readonly Stelle[],
+  quittiere: (ids: readonly number[], scheitert: string) => void,
+): MenuePunkt => {
+  const isEiner = offene.length === 1;
+  return {
+    text: isEiner ? 'Quittung eintragen' : 'Alle quittieren',
+    onWahl: () =>
+      quittiere(
+        offene.map((s) => s.id),
+        `${name}${isEiner ? `, ${offene[0].snap_anzeige}` : ''} nicht quittiert`,
+      ),
+  };
+};
 
 /** Nicht jede Quittung ließ sich eintragen. Sagt selbst alles, ohne Satz davor. */
 export class QuittungenFehlen extends ApiError {

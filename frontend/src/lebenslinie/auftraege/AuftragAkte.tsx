@@ -27,7 +27,7 @@ import type { AuftragRecht } from './auftragRecht';
 import { AuftragVerlauf } from './AuftragVerlauf';
 import { AuftragVollzug } from './AuftragVollzug';
 import { DazuGehoert } from './DazuGehoert';
-import { QuittungenFehlen } from './quittungen';
+import { buildQuittierPunkt, QuittungenFehlen } from './quittungen';
 import { isAufhebbar } from './regeln';
 import { findOhneQuittung, getSchritt, isOffen } from './schritt';
 import type { AuftragSchritte } from './useAuftragSchritte';
@@ -145,7 +145,6 @@ function Geladen({
     });
 
   // Der nächste Schritt zuerst; was am Handy keinen Platz hat, steht unter „Mehr“.
-  const ohneQuittung = findOhneQuittung(a.empfaenger);
   const name = auftragName(a);
   const imFuss: MenuePunkt[] = [];
   /** Neben der Quittung und dem Vollzug ist im Fuß kein Platz; unter „Mehr“ wäre es ein Griff mehr. */
@@ -159,22 +158,10 @@ function Geladen({
         send('beginnen', `Bearbeitung von ${name} nicht begonnen`, () => schritte.beginne(a)),
     };
     if (schritt === 'quittung') {
-      const [einer] = ohneQuittung;
-      const isEiner = ohneQuittung.length === 1;
       imFuss.push(
-        {
-          text: isEiner ? 'Quittung eintragen' : 'Alle quittieren',
-          onWahl: () =>
-            send(
-              'quittieren',
-              `${name}${isEiner ? `, ${einer.snap_anzeige}` : ''} nicht quittiert`,
-              () =>
-                schritte.quittiere(
-                  a,
-                  ohneQuittung.map((e) => e.id),
-                ),
-            ),
-        },
+        buildQuittierPunkt(name, findOhneQuittung(a.empfaenger), (ids, scheitert) =>
+          send('quittieren', scheitert, () => schritte.quittiere(a, ids)),
+        ),
         vollzug,
       );
       if (beginn) beimStand = beginn;
