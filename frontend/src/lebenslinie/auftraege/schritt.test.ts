@@ -119,8 +119,8 @@ describe('findGeltende', () => {
     [
       'über eine überholte hinweg',
       [
-        befehl(5, { vorgaenger_id: 4, freigegeben_at: '2026-01-01 10:20:00' }),
         befehl(4, { vorgaenger_id: 1, is_quittierbar: false }),
+        befehl(5, { vorgaenger_id: 4, freigegeben_at: '2026-01-01 10:20:00' }),
         alt,
       ],
       5,

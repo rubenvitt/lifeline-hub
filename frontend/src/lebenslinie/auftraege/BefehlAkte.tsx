@@ -102,17 +102,18 @@ function Geladen({
 
   const name = befehlName(b);
   const isEntwurf = b.status === 'entwurf';
-  const isErsetzt = !isEntwurf && (!b.is_quittierbar || geltende !== undefined);
+  const isErsetzt = !isEntwurf && !b.is_quittierbar;
+  const neuere = isErsetzt ? geltende : undefined;
   const isWartend = !isErsetzt && getBefehlSchritt(b) === 'quittung';
   const offene = findOhneQuittung(b.verteiler);
   const openVollseite = () => void navigate(befehlDetailPfad(einsatzId, b.id));
 
   const imFuss: MenuePunkt[] = [];
   // Zur Fassung, die gilt, führt es auch ohne Recht und ohne Netz.
-  if (geltende)
+  if (neuere)
     imFuss.push({
-      text: `Fassung ${geltende.version} öffnen`,
-      onWahl: () => onFassung(geltende.id),
+      text: `Fassung ${neuere.version} öffnen`,
+      onWahl: () => onFassung(neuere.id),
     });
   if (darf && !sperre) {
     if (isEntwurf) imFuss.push({ text: 'Bearbeiten und freigeben', onWahl: openVollseite });
@@ -158,8 +159,8 @@ function Geladen({
         {/* Bleibt stehen, damit vorgelesen wird, was erst später hineinkommt. */}
         <p role="status" className="ll-akte-satz" hidden={!isErsetzt}>
           {isErsetzt &&
-            (geltende
-              ? `Fassung ${geltende.version} ist freigegeben, diese gilt nicht mehr.`
+            (neuere
+              ? `Fassung ${neuere.version} ist freigegeben, diese gilt nicht mehr.`
               : 'Eine neuere Fassung ist freigegeben, diese gilt nicht mehr.')}
         </p>
         <RueckwegZeile
