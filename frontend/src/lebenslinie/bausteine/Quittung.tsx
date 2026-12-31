@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useOhneVerbindung } from '../../offline/verbindung';
 import { AblehnungProvider } from './Ablehnung';
 import { WIRD_GESPEICHERT } from './akteEntwurf';
 import { useFokusZurueck } from './fokusZurueck';
@@ -215,10 +216,12 @@ export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
   const { stand, isGehalten, ort, close, retract } = kontext;
   const fokus = useFokusZurueck(stand);
-  // Vor der Taste einer offenen Akte blendet `Rahmen.css` sie damit aus.
+  const isOhneNetz = useOhneVerbindung();
+  const laeuft = stand?.phase === 'laeuft' || isGehalten;
+  // Vor der Taste einer offenen Akte blendet `Rahmen.css` sie damit aus. Der Sperrgrund macht sie höher.
   useLayoutEffect(() => {
     ort.current?.toggleAttribute('data-auf-seite', isAufSeite(ort.current));
-  }, [ort, stand]);
+  }, [ort, stand, isOhneNetz]);
 
   return (
     <div
@@ -239,8 +242,9 @@ export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean
       )}
       {stand?.zuruecknehmen && (
         <Taste
-          laeuft={stand.phase === 'laeuft' || isGehalten}
+          laeuft={laeuft}
           laeuftText={WIRD_GESPEICHERT}
+          gesperrt={isOhneNetz && !laeuft ? 'ohne Netz' : undefined}
           onClick={retract}
         >
           Zurücknehmen

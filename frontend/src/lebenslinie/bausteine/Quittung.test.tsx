@@ -1,6 +1,7 @@
 import { Fragment, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { meldeServerErreichbar, verbindungZuruecksetzenFuerTests } from '../../offline/verbindung';
 import {
   QuittungPlatz,
   QuittungProvider,
@@ -82,6 +83,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  verbindungZuruecksetzenFuerTests();
 });
 
 describe('Quittung', () => {
@@ -327,4 +329,48 @@ test('wo er nirgends hinführt, fehlt er', async () => {
   await druecke('eins');
   expect(screen.getByText('da')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull();
+});
+
+describe('ohne Netz', () => {
+  const setNetz = (hasNetz: boolean) => act(() => meldeServerErreichbar(hasNetz));
+
+  test('ist „Zurücknehmen“ gesperrt und sagt es vor dem Druck; mit dem Netz geht es wieder', async () => {
+    const zuruecknehmen = vi.fn(() => Promise.resolve());
+    zeige({ text: 'Auftrag 4 abgenommen', zuruecknehmen });
+    await druecke('eins');
+    setNetz(false);
+    const taste = screen.getByRole('button', { name: 'Zurücknehmen' });
+    expect(taste).toHaveAttribute('aria-disabled', 'true');
+    expect(taste).toHaveAccessibleDescription('ohne Netz');
+    expect(screen.getByText('ohne Netz')).toBeVisible();
+    await druecke('Zurücknehmen');
+    expect(zuruecknehmen).not.toHaveBeenCalled();
+    setNetz(true);
+    expect(screen.queryByText('ohne Netz')).toBeNull();
+    await druecke('Zurücknehmen');
+    expect(zuruecknehmen).toHaveBeenCalledTimes(1);
+  });
+
+  test('neben dem Sperrgrund bleibt stehen, warum es scheiterte', async () => {
+    const scheitert = () => Promise.reject(new Error('intern'));
+    zeige({ text: 'Auftrag 4 abgenommen', zuruecknehmen: scheitert });
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    setNetz(false);
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht zurückgenommen');
+    expect(screen.getByText('ohne Netz')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeEnabled();
+  });
+
+  test('was schon unterwegs ist, heißt weiter so', async () => {
+    zeige({ text: 'Auftrag 4 abgenommen', zuruecknehmen: () => new Promise(() => {}) });
+    await druecke('eins');
+    await druecke('Zurücknehmen');
+    setNetz(false);
+    expect(screen.queryByText('ohne Netz')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Zurücknehmen' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+  });
 });
