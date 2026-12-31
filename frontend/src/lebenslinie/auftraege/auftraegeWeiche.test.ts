@@ -31,8 +31,9 @@ describe('toNeueAngaben', () => {
     ['reiter=auftraege', ''],
     // Der Reiter der Befehle mit seinen eigenen Filtern; die der Aufträge galten dort nicht.
     ['reiter=befehle', 'art=befehle'],
-    ['reiter=befehle&befehl=7', 'befehl=7&art=befehle'],
-    ['befehl=7', 'befehl=7&art=befehle'],
+    // Ein Befehl öffnet seine Akte; die Liste dahinter bleibt ganz.
+    ['befehl=7', 'befehl=7'],
+    ['reiter=befehle&befehl=7', 'befehl=7'],
     ['reiter=befehle&befehle_sicht=entwurf', 'art=befehle&frage=entwurf'],
     ['reiter=befehle&befehle_sicht=freigegeben', 'art=befehle'],
     [

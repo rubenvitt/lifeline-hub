@@ -11,6 +11,7 @@ import {
   VOLLZOGEN,
 } from './auftragFixture';
 import {
+  findGeltende,
   getBefehlSchritt,
   getSchritt,
   isAltDringend,
@@ -103,5 +104,42 @@ describe('getBefehlSchritt', () => {
     ['ersetzt', befehl(1, { is_quittierbar: false }), 'abgeschlossen'],
   ] as const)('%s', (_, b, erwartet) => {
     expect(getBefehlSchritt(b)).toBe(erwartet);
+  });
+});
+
+describe('findGeltende', () => {
+  const alt = befehl(1, { is_quittierbar: false, freigegeben_at: '2026-01-01 10:00:00' });
+  const zweig = befehl(3, { vorgaenger_id: 1, freigegeben_at: '2026-01-01 10:20:00' });
+  it.each([
+    [
+      'in der Kette darüber',
+      [alt, befehl(2, { vorgaenger_id: 1, freigegeben_at: '2026-01-01 10:20:00' })],
+      2,
+    ],
+    [
+      'über eine überholte hinweg',
+      [
+        befehl(5, { vorgaenger_id: 4, freigegeben_at: '2026-01-01 10:20:00' }),
+        befehl(4, { vorgaenger_id: 1, is_quittierbar: false }),
+        alt,
+      ],
+      5,
+    ],
+    ['in derselben Sekunde freigegeben', [alt, befehl(2, { vorgaenger_id: 1 })], 2],
+    ['ein Entwurf ersetzt nichts', [alt, befehl(2, { ...ENTWURF, vorgaenger_id: 1 })], undefined],
+    ['eine fremde Kette', [alt, befehl(2, { freigegeben_at: '2026-01-01 10:20:00' })], undefined],
+  ])('%s', (_, alle, id) => {
+    expect(findGeltende(alle, alt)?.id).toBe(id);
+  });
+
+  it('findet sie auch in einem anderen Zweig', () => {
+    const anderer = befehl(2, { vorgaenger_id: 1, is_quittierbar: false });
+    expect(findGeltende([alt, anderer, zweig], anderer)?.id).toBe(3);
+  });
+
+  it('eine alte Liste macht die eben freigegebene nicht zur überholten', () => {
+    // Sie nennt noch die frühere als geltend.
+    const vorher = { ...alt, is_quittierbar: true };
+    expect(findGeltende([vorher], zweig)).toBeUndefined();
   });
 });

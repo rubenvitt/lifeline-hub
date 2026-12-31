@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, isVeraltet } from '../../api/client';
 import type {
   Auftrag,
+  BefehlKopf,
   Einheit,
   EinsatzFahrzeug,
   EinsatzMaterial,
@@ -51,6 +52,8 @@ export const fahrzeugPlatz = (efId: number) => `platz-fahrzeug-${efId}`;
 export const meldungWeg = (meldungId: number) => `meldung-${meldungId}`;
 /** Ein Auftrag: seine Quittungen, sein Vollzug und seine Abnahme. */
 export const auftragWeg = (auftragId: number) => `auftrag-${auftragId}`;
+/** Ein Befehl: die Quittungen in seinem Verteiler. */
+export const befehlWeg = (befehlId: number) => `befehl-${befehlId}`;
 /** Ein ungeprüfter Eingang von einem Fremdsystem. */
 export const eingangWeg = (vorschlagId: number) => `eingang-${vorschlagId}`;
 
@@ -101,11 +104,18 @@ export interface AuftraegeStand {
   auftrag: (id: number) => Auftrag | undefined;
 }
 
+/** Derselbe Stand für die Befehle, alle Fassungen. */
+export interface BefehleStand {
+  geladenAt: number;
+  befehl: (id: number) => BefehlKopf | undefined;
+}
+
 /** Jede Seite prüft nur die Rückwege ihres Bereichs: Von den anderen weiß sie nichts. */
 interface Staende {
   kraefte: GezeigterStand;
   meldungen: MeldungenStand;
   auftraege: AuftraegeStand;
+  befehle: BefehleStand;
 }
 
 interface NeuerRueckwegIn<B extends keyof Staende> {
@@ -135,7 +145,8 @@ interface NeuerRueckwegIn<B extends keyof Staende> {
 type NeuerRueckweg =
   | ({ bereich?: 'kraefte' } & NeuerRueckwegIn<'kraefte'>)
   | ({ bereich: 'meldungen' } & NeuerRueckwegIn<'meldungen'>)
-  | ({ bereich: 'auftraege' } & NeuerRueckwegIn<'auftraege'>);
+  | ({ bereich: 'auftraege' } & NeuerRueckwegIn<'auftraege'>)
+  | ({ bereich: 'befehle' } & NeuerRueckwegIn<'befehle'>);
 
 interface Eintrag extends Rueckweg {
   person: number | undefined;
@@ -204,6 +215,8 @@ export interface Rueckwege {
   checkMeldungen: (stand: MeldungenStand) => void;
   /** Dasselbe für die Rückwege an Aufträgen. */
   checkAuftraege: (stand: AuftraegeStand) => void;
+  /** Dasselbe für die Rückwege an Befehlen. */
+  checkBefehle: (stand: BefehleStand) => void;
 }
 
 const without = <T>(alle: ReadonlyMap<string, T>, key: string): ReadonlyMap<string, T> => {
@@ -392,6 +405,10 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
     (stand: AuftraegeStand) => checkBereich('auftraege', [stand]),
     [checkBereich],
   );
+  const checkBefehle = useCallback(
+    (stand: BefehleStand) => checkBereich('befehle', [stand]),
+    [checkBereich],
+  );
 
   return useMemo(
     () => ({
@@ -420,6 +437,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       check,
       checkMeldungen,
       checkAuftraege,
+      checkBefehle,
     }),
     [
       wege,
@@ -438,6 +456,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       check,
       checkMeldungen,
       checkAuftraege,
+      checkBefehle,
     ],
   );
 }

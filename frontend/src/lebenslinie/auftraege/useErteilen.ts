@@ -20,7 +20,7 @@ type Grund = string | null | undefined;
 export function useErteilen(
   { data: einsatz, isLoading }: Pick<UseQueryResult<EinsatzAnzeige>, 'data' | 'isLoading'>,
   meldungenStand: SprungSperreStand,
-  { erteilen }: Pick<AuftraegeAdresse, 'erteilen'>,
+  { erteilen, isEntwerfen }: Pick<AuftraegeAdresse, 'erteilen' | 'isEntwerfen'>,
 ) {
   const getGrund = (module: readonly ('auftraege' | 'meldungen')[]): Grund => {
     if (isLoading) return undefined;
@@ -55,6 +55,11 @@ export function useErteilen(
   useEffect(() => {
     if (isVerwehrt) raeume('erteilen');
   }, [isVerwehrt, raeume]);
+  // Einen Befehl entwirft, wer Aufträge erteilen darf: Beide gehören zu demselben Modul.
+  const isEntwerfenVerwehrt = isEntwerfen && typeof grund === 'string';
+  useEffect(() => {
+    if (isEntwerfenVerwehrt) raeume('entwerfen');
+  }, [isEntwerfenVerwehrt, raeume]);
 
   return {
     /** Der Grund der Sperre an der Haupttaste. */
@@ -64,5 +69,6 @@ export function useErteilen(
     darfAusMeldung: grundAusMeldung === null,
     /** Steht das Formular offen, und darf die Person es sehen? */
     offen: erteilen !== null && grundOffen === null ? erteilen : null,
+    isEntwerfen: isEntwerfen && grund === null,
   };
 }

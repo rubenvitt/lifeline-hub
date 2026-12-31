@@ -1,14 +1,19 @@
 import { modulName } from '../../einsatz/modulRegistry';
 import { Fragenleiste, Seite, Zustandszeile } from '../bausteine';
+import type { MenuePunkt } from '../bausteine/Menue';
 import type { SeitenAngaben, SeitenTaste } from '../rahmen/SeiteContext';
 import { buildFragen } from './fragen';
 import '../liste/Listenseite.css';
 
 /** Was die Seite dem Rahmen sagt, auch solange sie lädt. */
-export const auftraegeAngaben = (haupt: Omit<SeitenTaste, 'text' | 'isUnten'>): SeitenAngaben => ({
+export const auftraegeAngaben = (
+  haupt: Omit<SeitenTaste, 'text' | 'isUnten'>,
+  entwerfen: Omit<MenuePunkt, 'text'>,
+): SeitenAngaben => ({
   titel: modulName('auftraege'),
   form: 'bestand',
   haupt: { ...haupt, text: 'Auftrag erteilen', isUnten: true },
+  mehr: [{ ...entwerfen, text: 'Befehl entwerfen' }],
 });
 
 /** Wonach die Suche sucht, im leeren Feld. */
@@ -25,7 +30,7 @@ const nichts = () => undefined;
 export function AuftraegeGerippe() {
   return (
     <Seite
-      {...auftraegeAngaben({ laeuft: true, onClick: nichts })}
+      {...auftraegeAngaben({ laeuft: true, onClick: nichts }, { onWahl: nichts, gesperrt: 'lädt' })}
       inhalt={
         <div className="ll-listenseite" aria-busy="true">
           <Fragenleiste

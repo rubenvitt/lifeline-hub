@@ -55,6 +55,36 @@ export function getBefehlSchritt(b: BefehlKopf): BefehlSchritt {
     : 'abgeschlossen';
 }
 
+/** Bei gleicher Sekunde entscheidet die id, wie am Server (`vorlagendokument/repo.rs`). */
+const isSpaeterFreigegeben = (a: BefehlKopf, b: BefehlKopf): boolean => {
+  const [x, y] = [a.freigegeben_at ?? '', b.freigegeben_at ?? ''];
+  return x > y || (x === y && a.id > b.id);
+};
+
+/**
+ * Die Fassung, die statt dieser gilt; `undefined`, wenn sie selbst gilt oder niemand die andere kennt. Eine
+ * Kette ist der ganze Baum: Auch eine überholte Fassung lässt sich fortschreiben.
+ */
+export function findGeltende(
+  befehle: readonly BefehlKopf[],
+  b: BefehlKopf,
+): BefehlKopf | undefined {
+  if (b.status === 'entwurf') return undefined;
+  const kette = new Set([b.id]);
+  let davor = 0;
+  while (kette.size > davor) {
+    davor = kette.size;
+    for (const { id, vorgaenger_id } of [...befehle, b]) {
+      if (vorgaenger_id == null) continue;
+      if (kette.has(id)) kette.add(vorgaenger_id);
+      else if (kette.has(vorgaenger_id)) kette.add(id);
+    }
+  }
+  return befehle.find(
+    (x) => x.is_quittierbar && x.id !== b.id && kette.has(x.id) && isSpaeterFreigegeben(x, b),
+  );
+}
+
 /** Wie {@link isAltDringend}; eine Frist hat ein Befehl nie. */
 export const isBefehlAlt = (b: BefehlKopf, jetzt: Date): boolean =>
   getBefehlSchritt(b) === 'quittung' &&

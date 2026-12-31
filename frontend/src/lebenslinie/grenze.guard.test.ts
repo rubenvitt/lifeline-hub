@@ -183,6 +183,12 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Was die Bildschirmtastatur verdeckt, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/Markdown',
+    namen: ['default'],
+    grund:
+      'Liest gegliederten Text überall gleich und lässt nur sichere Ziele zu; ohne antd. Bleibt, bis die Schreibflächen umziehen.',
+  },
+  {
     pfad: 'components/enterVertrag',
     namen: ['enterKeyHintFuer', 'isSendeTaste'],
     grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',

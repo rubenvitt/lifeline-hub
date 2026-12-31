@@ -8,6 +8,8 @@ import type {
   Auftrag,
   AuftragEmpfaenger,
   AuftragPatch,
+  BefehlAbschnitt,
+  BefehlAnzeige,
   BefehlKopf,
   EinsatzAnzeige,
   Meldung,
@@ -28,7 +30,7 @@ import { AblehnungPlatz, QuittungPlatz, QuittungProvider, Taste } from '../baust
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import AuftraegeSeite from './AuftraegeSeite';
-import { AUFGEHOBEN, auftrag, empfaenger } from './auftragFixture';
+import { AUFGEHOBEN, auftrag, befehl, empfaenger, ENTWURF } from './auftragFixture';
 
 /**
  * Die Seite der Aufträge mit einem kleinen Stand hinter msw. Wer sie nutzt, leert den Browserspeicher
@@ -38,6 +40,8 @@ interface Stand {
   /** Alle Aufträge des Einsatzes, auch die abgeschlossenen. */
   auftraege: Auftrag[];
   befehle: BefehlKopf[];
+  /** Der Text je Befehl; ihn liefert nur der einzelne Abruf. */
+  texte: Record<number, BefehlAbschnitt[]>;
   /** Die offenen Meldungen. */
   meldungen: Meldung[];
   uebernahmen: UebernahmeAnzeige[];
@@ -64,7 +68,15 @@ interface Stand {
   geh: (ziel: string | number) => void;
 }
 type Abruf =
-  'alle' | 'offen' | 'vollzogen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'befehle' | 'meldungen';
+  | 'alle'
+  | 'offen'
+  | 'vollzogen'
+  | 'abgeschlossen'
+  | 'zahlen'
+  | 'einzeln'
+  | 'befehle'
+  | 'befehl'
+  | 'meldungen';
 type Schritt =
   | 'quittiere'
   | 'undoQuittung'
@@ -78,7 +90,10 @@ type Schritt =
   | 'berichtige'
   | 'erinnere'
   | 'erteile'
-  | 'erteileAusMeldung';
+  | 'erteileAusMeldung'
+  | 'quittiereBefehl'
+  | 'undoBefehl'
+  | 'entwirf';
 export const stand = {} as Stand;
 
 const API = '/api/incidents/7';
@@ -171,6 +186,31 @@ const aendereEmpfaenger = (
   }));
 };
 
+const toAnzeige = (b: BefehlKopf): BefehlAnzeige => ({
+  ...b,
+  aktualisiert_at: b.erstellt_at,
+  abschnitte: stand.texte[b.id] ?? [],
+});
+/** Setzt oder nimmt eine Quittung im Verteiler, mit den Ablehnungen des Servers. */
+const setQuittung = (
+  { id, v }: { id?: unknown; v?: unknown },
+  quittiert_at: string | null,
+): object => {
+  const b = stand.befehle.find((x) => x.id === Number(id));
+  if (!b?.verteiler.some((e) => e.id === Number(v))) return nichtDa();
+  if (!b.is_quittierbar)
+    return HttpResponse.json(
+      { error: 'Eine neuere Fassung ist freigegeben; quittiert wird nur die jüngste' },
+      { status: 422 },
+    );
+  const neu = {
+    ...b,
+    verteiler: b.verteiler.map((e) => (e.id === Number(v) ? { ...e, quittiert_at } : e)),
+  };
+  stand.befehle = stand.befehle.map((x) => (x.id === b.id ? neu : x));
+  return toAnzeige(neu);
+};
+
 /** Steht die Akte statt der Liste, liest `Seite` es am Browser ab; jsdom kennt keine Container. */
 const statt = document.createElement('style');
 statt.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden; }';
@@ -185,6 +225,7 @@ export const resetStand = () => {
   setzeOnline(true);
   stand.auftraege = [auftrag(1)];
   stand.befehle = [];
+  stand.texte = {};
   stand.meldungen = [];
   stand.uebernahmen = [];
   stand.freigaben = {};
@@ -321,6 +362,34 @@ export const resetStand = () => {
     }),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
     http.get(`${API}/takeovers`, () => HttpResponse.json(stand.uebernahmen)),
+    http.post(`${API}/orders`, async ({ request }) => {
+      const neu = (await request.json()) as Pick<BefehlKopf, 'vorlage' | 'titel'>;
+      return schreibe('entwirf', `${neu.vorlage} ${neu.titel}`, () => {
+        const id = Math.max(0, ...stand.befehle.map((b) => b.id)) + 1;
+        const angelegt = befehl(id, {
+          ...ENTWURF,
+          ...neu,
+          verteiler: [],
+          ersteller_id: benutzerFixture().id,
+          erstellt_at: alsBackendZeit(serverJetzt()),
+        });
+        stand.befehle = [...stand.befehle, angelegt];
+        return toAnzeige(angelegt);
+      });
+    }),
+    http.post(`${API}/orders/:id/distribution/:v/acknowledge`, ({ params }) =>
+      schreibe('quittiereBefehl', `${params.id}/${params.v}`, () =>
+        setQuittung(params, '2026-01-01 11:00:00'),
+      ),
+    ),
+    http.post(`${API}/orders/:id/distribution/:v/undo`, ({ params }) =>
+      schreibe('undoBefehl', `${params.id}/${params.v}`, () => setQuittung(params, null)),
+    ),
+    http.get(`${API}/orders/:id`, ({ request, params }) => {
+      const b = stand.befehle.find((x) => x.id === Number(params.id));
+      if (!b && !stand.stoerung.befehl) return nichtDa();
+      return antworte('befehl', request.url, () => toAnzeige(b!));
+    }),
     http.get(`${API}/orders`, ({ request }) =>
       antworte('befehle', request.url, () => stand.befehle),
     ),
@@ -384,6 +453,12 @@ function Umgebung() {
           {seite.haupt.text}
         </Taste>
       )}
+      {/* Im Rahmen stehen sie unter „Mehr“. */}
+      {seite?.mehr?.map(({ text, onWahl, gesperrt }) => (
+        <Taste key={text} gesperrt={gesperrt} onClick={onWahl}>
+          {text}
+        </Taste>
+      ))}
       <QuittungPlatz />
       <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>

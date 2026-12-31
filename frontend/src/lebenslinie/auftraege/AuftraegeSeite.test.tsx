@@ -63,13 +63,9 @@ describe('Liste', () => {
     expect(ort()).toBe('auftraege');
   });
 
-  it('führt von einem Befehl und einer Sofortmeldung auf deren Seite', async () => {
-    stand.befehle = [befehl(6)];
+  it('führt von einer Sofortmeldung auf deren Seite', async () => {
     stand.meldungen = [meldung(9, SOFORT)];
     renderSeite();
-    await userEvent.click(await taste(/Befehl 6/));
-    expect(ort()).toBe('auftraege/befehle/6');
-    act(() => stand.geh(-1));
     await userEvent.click(await taste(/Wortlaut 9/));
     expect(ort()).toBe('meldungen?meldung=9');
   });
@@ -141,21 +137,12 @@ describe('Links anderer Seiten', () => {
     expect(await steht('3 von 4, nur Befehle')).toBeInTheDocument();
   });
 
-  it('markiert den Befehl aus der Adresse und holt ihn ins Bild', async () => {
-    const holt = vi.fn();
-    HTMLElement.prototype.scrollIntoView = holt;
-    stand.befehle = [befehl(6), befehl(8, { is_quittierbar: false })];
+  it('öffnet den Befehl aus der Adresse und zeigt seine Zeile als offen', async () => {
+    stand.befehle = [befehl(6), befehl(8)];
     renderSeite('auftraege?reiter=befehle&befehl=8');
-    expect(await taste(/Befehl 8/)).toHaveAttribute('aria-current', 'true');
-    expect(holt).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(ort()).toBe('auftraege?befehl=8&art=befehle'));
-  });
-
-  it('sagt, wenn es den Befehl nicht gibt', async () => {
-    renderSeite('auftraege?befehl=99');
-    expect(await steht('Diesen Befehl gibt es in diesem Einsatz nicht.')).toBeInTheDocument();
-    await userEvent.click(await taste('Hinweis schließen'));
-    expect(ort()).toBe('auftraege?art=befehle');
+    expect(await taste(/Befehl 8.*Fassung 1/)).toHaveAttribute('aria-current', 'true');
+    await akte('Befehl, Fassung 1');
+    await waitFor(() => expect(ort()).toBe('auftraege?befehl=8'));
   });
 });
 

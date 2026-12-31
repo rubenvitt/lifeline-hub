@@ -35,7 +35,7 @@ export class ErteilenUngewiss extends Error {
 }
 
 /** Lehnt der Server mit 4xx ab oder war das Gerät schon beim Absenden ohne Netz, entstand sicher nichts. */
-const isEntschieden = (e: unknown): boolean =>
+export const isEntschieden = (e: unknown): boolean =>
   e instanceof ApiError
     ? e.status >= 400 && e.status < 500
     : e instanceof NetzFehler && !isUngewiss(e);

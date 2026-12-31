@@ -27,11 +27,8 @@ const ART_ERLAUBT = { befehle: true } as const;
 /** „Neuer Auftrag“: frei oder aus einer Sofortmeldung. */
 export type Erteilen = 'frei' | number;
 
-/**
- * Was offen ist: das Formular, ein Auftrag im Platz oder ein Befehl, der nur in der Liste markiert ist. Steht
- * mehr als eins in der Adresse, gilt das erste.
- */
-export const PLATZ_ANGABEN = ['erteilen', 'auftrag', 'befehl'] as const;
+/** Was im Platz steht: ein Formular, ein Auftrag oder ein Befehl. Steht mehr als eins in der Adresse, gilt das erste. */
+export const PLATZ_ANGABEN = ['erteilen', 'entwerfen', 'auftrag', 'befehl'] as const;
 
 /** Unter welchen Namen ein Teil des Filters in der Adresse steht. */
 const FILTER_ANGABE: Record<Exclude<Verbirgt, 'suche'>, string> = {
@@ -78,8 +75,14 @@ export function useAuftraegeAdresse(einsatzId: number) {
   const readId = (name: (typeof PLATZ_ANGABEN)[number]) =>
     parseRouteId(suche.get(name) ?? undefined) ?? null;
   const erteilen: Erteilen | null = suche.get('erteilen') === 'frei' ? 'frei' : readId('erteilen');
-  const hasAuftrag = erteilen === null && suche.has('auftrag');
-  const hasBefehl = erteilen === null && !hasAuftrag && suche.has('befehl');
+  /** „Neuer Befehl“. */
+  const isEntwerfen = erteilen === null && suche.get('entwerfen') === '1';
+  const isFormular = erteilen !== null || isEntwerfen;
+  const hasAuftrag = !isFormular && suche.has('auftrag');
+  const hasBefehl = !isFormular && !hasAuftrag && suche.has('befehl');
+  /** Ein Formular steht statt dessen da, was offen ist: „Zurück“ führt dann zur Liste. */
+  const openFormular = (angabe: string) =>
+    platz.open(angabe, { ersetzt: isFormular || hasAuftrag || hasBefehl });
   const auftragId = hasAuftrag ? readId('auftrag') : null;
   const befehlId = hasBefehl ? readId('befehl') : null;
 
@@ -114,10 +117,12 @@ export function useAuftraegeAdresse(einsatzId: number) {
     /** Öffnet ihn im Platz. */
     openAuftrag: (id: number, wie?: Parameters<typeof platz.open>[1]) =>
       platz.open(`?auftrag=${id}`, wie),
+    openBefehl: (id: number, wie?: Parameters<typeof platz.open>[1]) =>
+      platz.open(`?befehl=${id}`, wie),
     erteilen,
-    /** Öffnet das Formular, statt dessen, was offen ist: „Zurück“ führt dann zur Liste. */
-    openErteilen: (woraus: Erteilen) =>
-      platz.open(`?erteilen=${woraus}`, { ersetzt: erteilen !== null || hasAuftrag }),
+    openErteilen: (woraus: Erteilen) => openFormular(`?erteilen=${woraus}`),
+    isEntwerfen,
+    openEntwerfen: () => openFormular('?entwerfen=1'),
     /** `id` aus `?auftrag=`; `null` auch, wenn dort keine Nummer steht. */
     auftragId,
     hasAuftrag,

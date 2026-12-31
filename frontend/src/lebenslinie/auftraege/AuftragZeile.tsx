@@ -1,16 +1,16 @@
-import type { Auftrag, BefehlKopf } from '../../api/types';
+import type { Auftrag } from '../../api/types';
 import { Stand, Taste } from '../bausteine';
 import {
   buildAuftragAngaben,
   buildAuftragStand,
-  buildBefehlStand,
   type StandUhr,
   type ZeilenStand,
 } from './zeilenText';
 import '../bausteine/NurVorlesen.css';
 import './AuftragZeile.css';
 
-function Zeile({
+/** Was jede Zeile zeigt: wann, was, was es ist und was fehlt. */
+export function Zeile({
   zeit,
   text,
   dazu,
@@ -84,17 +84,5 @@ export function ZeilenTaste({
     <Taste {...taste}>
       {text} <span className="ll-nur-vorlesen">an {an}</span>
     </Taste>
-  );
-}
-
-/** Ein schriftlicher Befehl; seine Zeile führt auf seine eigene Seite. */
-export function BefehlZeile({ befehl: b, uhr }: { befehl: BefehlKopf; uhr: StandUhr }) {
-  return (
-    <Zeile
-      zeit={uhr.zeit(b.freigegeben_at ?? b.erstellt_at)}
-      text={b.titel}
-      dazu={b.version > 1 ? `Einsatzbefehl, Fassung ${b.version}` : 'Einsatzbefehl'}
-      staende={[buildBefehlStand(b, uhr)]}
-    />
   );
 }

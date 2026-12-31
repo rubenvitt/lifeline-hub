@@ -1,4 +1,4 @@
-import type { Auftrag, AuftragEmpfaenger } from '../../api/types';
+import type { Auftrag, AuftragEmpfaenger, BefehlKopf } from '../../api/types';
 
 type Stand = Pick<Auftrag, 'bearbeitungsstatus'>;
 
@@ -18,6 +18,12 @@ export const isQuittungZuruecknehmbar = (
   e: Pick<AuftragEmpfaenger, 'quittiert_at' | 'angenommen_at' | 'abgelehnt_at' | 'erledigt_at'>,
 ): boolean =>
   !isAufgehoben(a) && !!e.quittiert_at && !e.angenommen_at && !e.abgelehnt_at && !e.erledigt_at;
+
+/** Beides nur an der Fassung, die gilt (`befehl/repo.rs`). */
+export const isBefehlQuittungZuruecknehmbar = (
+  b: Pick<BefehlKopf, 'is_quittierbar'>,
+  e: { quittiert_at?: string | null },
+): boolean => b.is_quittierbar && !!e.quittiert_at;
 
 /** Quittung nicht nötig: Wer meldet, dass es getan ist, hat ihn auch bekommen. */
 export const isVollziehbar = (a: Stand): boolean =>

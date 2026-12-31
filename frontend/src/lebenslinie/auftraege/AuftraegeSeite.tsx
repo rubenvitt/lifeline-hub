@@ -1,13 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -33,7 +25,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
 import { Akte, Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
-import { auftragWeg } from '../kraefte/useRueckwege';
+import { auftragWeg, befehlWeg } from '../kraefte/useRueckwege';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe, ZuDenNeuesten } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
@@ -42,7 +34,10 @@ import { toBearbeiter } from '../meldungen/naechsterSchritt';
 import { auftraegeAngaben, SUCHE } from './AuftraegeGerippe';
 import { AuftragAkte } from './AuftragAkte';
 import { buildAuftragRecht } from './auftragRecht';
-import { AuftragZeile, BefehlZeile, ZeilenTaste } from './AuftragZeile';
+import { AuftragZeile, ZeilenTaste } from './AuftragZeile';
+import { BefehlAkte } from './BefehlAkte';
+import { BefehlEntwerfen } from './BefehlEntwerfen';
+import { BefehlZeile } from './BefehlZeile';
 import { buildListe } from './buildListe';
 import { quellenVon, type FrageKey, type Quelle } from './fragen';
 import {
@@ -59,10 +54,18 @@ import { NeuerAuftrag } from './NeuerAuftrag';
 import { useAuftraege, useOffenerAuftrag } from './useAuftraege';
 import { useAuftraegeAdresse } from './useAuftraegeAdresse';
 import { useAuftragSchritte } from './useAuftragSchritte';
+import { useBefehlSchritte } from './useBefehlSchritte';
 import { useErteilen } from './useErteilen';
 import { useErteilte } from './useErteilte';
-import { getZeilenSchritt, useZeilenSchritte } from './useZeilenSchritte';
-import { auftragName, nenntNeues } from './zeilenText';
+import { findGeltende } from './schritt';
+import { useOffenerBefehl } from './useOffenerBefehl';
+import {
+  getBefehlZeilenSchritt,
+  getZeilenSchritt,
+  useZeilenSchritte,
+  type ZeilenSchritt,
+} from './useZeilenSchritte';
+import { auftragName, befehlName, nenntNeues } from './zeilenText';
 import '../liste/Listenseite.css';
 
 /** Was unter einer Frage steht, die niemanden trifft. */
@@ -128,10 +131,12 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     quellen.auftraege === 'laden',
   );
   const isOhneAuftrag = adresse.hasAuftrag && (auftragId === null || offen.isNichtGefunden);
-  const isOhneBefehl =
-    adresse.hasBefehl &&
-    (befehlId === null ||
-      (quellen.befehle === 'daten' && !daten.befehle.some((b) => b.id === befehlId)));
+  const { befehle } = daten;
+  const offenerBefehl = useOffenerBefehl(einsatzId, befehlId, {
+    liste: befehle,
+    query: queries.befehle,
+  });
+  const isOhneBefehl = adresse.hasBefehl && (befehlId === null || offenerBefehl.isNichtGefunden);
 
   const uebernahmen = useQuery({
     queryKey: einsatzKeys.uebernahmen(einsatzId),
@@ -156,6 +161,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
   const freigaben = useModulFreigaben(einsatzId);
   const recht = buildAuftragRecht(einsatz, freigaben, ohneNetz, darfFremdeModule);
   const schritte = useAuftragSchritte(einsatzId);
+  const befehlSchritte = useBefehlSchritte(einsatzId);
   const zeilenSchritte = useZeilenSchritte();
 
   const erteilen = useErteilen(einsatzQuery, meldungenStand, adresse);
@@ -183,7 +189,7 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
 
   // Ändert jemand anders etwas, geht der Rückweg, der darauf beruhte. Geprüft wird erst mit beiden
   // Listen: Ein Auftrag wechselt mit seinem Vollzug von der einen in die andere.
-  const { checkAuftraege } = useSchritte().wege;
+  const { checkAuftraege, checkBefehle } = useSchritte().wege;
   const geladenAt = useServerStand([
     einsatzKeys.auftraegePhase(einsatzId, 'offen', 'alle', 'alle', ''),
     einsatzKeys.auftraegePhase(einsatzId, 'vollzogen', 'alle', 'alle', ''),
@@ -196,6 +202,16 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     if (offener) je.set(offener.id, offener);
     checkAuftraege({ geladenAt, auftrag: (id) => je.get(id) });
   }, [checkAuftraege, geladenAt, isLaufendeDa, laufende, offener]);
+  const befehleGeladenAt = useServerStand([einsatzKeys.befehle(einsatzId)]);
+  const isBefehleDa = quellen.befehle === 'daten';
+  const { befehl } = offenerBefehl;
+  useEffect(() => {
+    if (!isBefehleDa) return;
+    checkBefehle({
+      geladenAt: befehleGeladenAt,
+      befehl: (id) => (befehl?.id === id ? befehl : befehle.find((b) => b.id === id)),
+    });
+  }, [checkBefehle, befehleGeladenAt, isBefehleDa, befehle, befehl]);
 
   const liste = buildListe(daten, adresse);
   const { alles, gruppen, isGezeigt, isSuchend, hinweis, treffer } = liste;
@@ -242,10 +258,42 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     ...Object.values(erste).flat(),
   ]);
 
+  const renderSchritt = (an: string, schritt: ZeilenSchritt | null) =>
+    schritt && (
+      <ZeilenTaste
+        an={an}
+        text={schritt.text}
+        gesperrt={recht.gesperrt}
+        laeuft={zeilenSchritte.laeuftAn(schritt.sache)}
+        onClick={() => void zeilenSchritte.run(schritt)}
+      />
+    );
   const toZeile = (e: Eintrag): HalteZeile<Ziel> => {
     const key = toZiel(e);
-    if (e.art === 'befehl')
-      return { key, id: key, inhalt: <BefehlZeile befehl={e.befehl} uhr={standUhr} /> };
+    if (e.art === 'befehl') {
+      const b = e.befehl;
+      const an = befehlName(b);
+      return {
+        key,
+        id: key,
+        inhalt: <BefehlZeile befehl={b} uhr={standUhr} />,
+        neben:
+          recht.darf &&
+          (b.status === 'entwurf' ? (
+            <ZeilenTaste
+              an={an}
+              text="Bearbeiten"
+              gesperrt={recht.gesperrt}
+              laeuft={false}
+              onClick={() =>
+                !zeilenSchritte.isRuhe() && void navigate(befehlDetailPfad(einsatzId, b.id))
+              }
+            />
+          ) : (
+            renderSchritt(an, getBefehlZeilenSchritt(einsatzId, b, befehlSchritte))
+          )),
+      };
+    }
     if (e.art === 'meldung')
       return {
         key,
@@ -265,20 +313,11 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
         ),
       };
     const a = e.auftrag;
-    const schritt = recht.darf ? getZeilenSchritt(einsatzId, a, schritte) : null;
     return {
       key,
       id: key,
       inhalt: <AuftragZeile auftrag={a} bei={beiWem(a)} uhr={standUhr} />,
-      neben: schritt && (
-        <ZeilenTaste
-          an={auftragName(a)}
-          text={schritt.text}
-          gesperrt={recht.gesperrt}
-          laeuft={zeilenSchritte.laeuftAn(schritt.sache)}
-          onClick={() => void zeilenSchritte.run(schritt)}
-        />
-      ),
+      neben: recht.darf && renderSchritt(auftragName(a), getZeilenSchritt(einsatzId, a, schritte)),
       danach: <AuftragZeile auftrag={a} uhr={standUhr} isWeg />,
     };
   };
@@ -286,19 +325,9 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     if (zeilenSchritte.isRuhe()) return;
     const id = Number(ziel.split('-')[1]);
     if (ziel.startsWith('auftrag-')) adresse.openAuftrag(id);
-    else if (ziel.startsWith('befehl-')) void navigate(befehlDetailPfad(einsatzId, id));
+    else if (ziel.startsWith('befehl-')) adresse.openBefehl(id);
     else void navigate(meldungenPfad(einsatzId, { meldung: id }));
   };
-
-  // Der Link auf einen Befehl markiert seine Zeile; sie kann weit unten stehen.
-  const geholt = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (befehlId === null || geholt.current === befehlId) return;
-    const zeile = document.getElementById(`befehl-${befehlId}`);
-    if (!zeile) return;
-    geholt.current = befehlId;
-    zeile.scrollIntoView?.({ block: 'center', behavior: 'instant' });
-  });
 
   const erneut = (query: typeof hauptquery) => ({
     query,
@@ -470,7 +499,9 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     </div>
   );
 
-  const renderErteilen = () => {
+  const renderFormular = () => {
+    if (erteilen.isEntwerfen)
+      return <BefehlEntwerfen key="entwerfen" einsatzId={einsatzId} isOhneNetz={ohneNetz} />;
     if (erteilen.offen === null) return null;
     if (meldungId !== null && !quellmeldung)
       return (
@@ -497,35 +528,59 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     );
   };
 
+  const renderAkte = () => {
+    if (isOhneAuftrag || isOhneBefehl) return null;
+    if (auftragId !== null)
+      return (
+        <AuftragAkte
+          key={`auftrag-${auftragId}`}
+          einsatzId={einsatzId}
+          auftrag={offen.auftrag}
+          zustand={offen.zustand}
+          fehler={offen.fehler}
+          onErneut={offen.erneut}
+          uhr={standUhr}
+          getBearbeiter={bearbeiterVon}
+          recht={recht}
+          schritte={schritte}
+          grundVonZeile={zeilenSchritte.grundVon(auftragWeg(auftragId))}
+        />
+      );
+    if (befehlId === null) return null;
+    return (
+      <BefehlAkte
+        key={`befehl-${befehlId}`}
+        einsatzId={einsatzId}
+        offen={offenerBefehl}
+        geltende={befehl && findGeltende(befehle, befehl)}
+        onFassung={(id) => adresse.openBefehl(id, { ersetzt: true })}
+        uhr={standUhr}
+        isOhneNetz={ohneNetz}
+        recht={recht}
+        schritte={befehlSchritte}
+        grundVonZeile={zeilenSchritte.grundVon(befehlWeg(befehlId))}
+      />
+    );
+  };
+
   return (
     <Seite
-      {...auftraegeAngaben({
-        onClick: () => adresse.openErteilen('frei'),
-        gesperrt: erteilen.gesperrt,
-        laeuft: erteilen.isLadend,
-        ruhig: adresse.offen !== null || erteilen.offen !== null,
-      })}
+      {...auftraegeAngaben(
+        {
+          onClick: () => adresse.openErteilen('frei'),
+          gesperrt: erteilen.gesperrt,
+          laeuft: erteilen.isLadend,
+          ruhig: adresse.offen !== null || erteilen.offen !== null || erteilen.isEntwerfen,
+        },
+        {
+          onWahl: adresse.openEntwerfen,
+          gesperrt: erteilen.isLadend ? 'lädt' : (erteilen.gesperrt ?? recht.gesperrt),
+        },
+      )}
       inhalt={inhalt}
       adresse={platz}
-      zeile={(auftragId !== null && adresse.offen) || undefined}
-      platz={
-        renderErteilen() ??
-        (auftragId === null || isOhneAuftrag ? null : (
-          <AuftragAkte
-            key={auftragId}
-            einsatzId={einsatzId}
-            auftrag={offen.auftrag}
-            zustand={offen.zustand}
-            fehler={offen.fehler}
-            onErneut={offen.erneut}
-            uhr={standUhr}
-            getBearbeiter={bearbeiterVon}
-            recht={recht}
-            schritte={schritte}
-            grundVonZeile={zeilenSchritte.grundVon(auftragWeg(auftragId))}
-          />
-        ))
-      }
+      zeile={adresse.offen ?? undefined}
+      platz={renderFormular() ?? renderAkte()}
     />
   );
 }

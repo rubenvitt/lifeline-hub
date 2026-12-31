@@ -359,14 +359,11 @@ test('Links: aufgehobener Auftrag, Befehl, einer ins Leere', async ({ page }) =>
   );
   await bild(page, 'aufgehoben');
   await page.goto(seite(`?reiter=befehle&befehl=${befehl}`));
-  const zeile = page.getByRole('button', { name: /Einsatzbefehl Nr\. 1/ });
-  await expect(zeile).toHaveAttribute('aria-current', 'true');
-  await bild(page, 'befehl-markiert');
-  await zeile.click();
-  // Die Seite eines Befehls bleibt die bisherige, samt ihrem Licht.
-  await expect(page).toHaveURL(new RegExp(`/auftraege/befehle/${befehl}$`));
-  await expect(page.getByText('Deich sichern').first()).toBeVisible();
-  await bild(page, 'befehl-seite');
+  await expect(page.getByRole('complementary', { name: 'Befehl, Fassung 1' })).toContainText(
+    'Deich sichern',
+  );
+  await expect(page).toHaveURL(new RegExp(`/auftraege\\?befehl=${befehl}$`));
+  await expect(page.locator(`#befehl-${befehl}`)).toHaveAttribute('aria-current', 'true');
   await page.goto(seite('?auftrag=999999'));
   await expect(page.getByText('Diesen Auftrag gibt es in diesem Einsatz nicht.')).toBeVisible();
   await expect(page.getByRole('complementary')).toHaveCount(0);

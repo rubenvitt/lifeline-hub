@@ -320,7 +320,7 @@ export function tasteText(namen: readonly string[]): string {
 }
 
 /** So weit kann die Uhr am Gerät neben der des Servers liegen. */
-const UHR_SPIEL_MIN = 1;
+export const UHR_SPIEL_MIN = 1;
 
 /** Der eigene Auftrag, auf den keine Antwort kam. Der Server kennt keine Kennung für den Versuch. */
 export function findErteilten(

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
-import type { Auftrag } from '../../api/types';
+import type { Auftrag, BefehlKopf } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { auftraegePfad } from '../../routing/deeplinks';
 import {
@@ -10,10 +10,11 @@ import {
   type SachenMarke,
 } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
-import { auftragWeg } from '../kraefte/useRueckwege';
-import { findOhneQuittung, getSchritt } from './schritt';
+import { auftragWeg, befehlWeg } from '../kraefte/useRueckwege';
+import { findOhneQuittung, getBefehlSchritt, getSchritt } from './schritt';
 import type { AuftragSchritte } from './useAuftragSchritte';
-import { auftragName } from './zeilenText';
+import type { BefehlSchritte } from './useBefehlSchritte';
+import { auftragName, befehlName } from './zeilenText';
 
 /** Der eine Schritt, der an der Zeile geht, ohne sie zu öffnen. */
 export interface ZeilenSchritt {
@@ -51,6 +52,24 @@ export function getZeilenSchritt(
     text: 'Quittung eintragen',
     scheitert: `${auftragName(a)}, ${einer.snap_anzeige} nicht quittiert`,
     tu: () => schritte.quittiere(a, [einer.id]),
+  };
+}
+
+/** Wie {@link getZeilenSchritt}. */
+export function getBefehlZeilenSchritt(
+  einsatzId: number,
+  b: BefehlKopf,
+  schritte: BefehlSchritte,
+): ZeilenSchritt | null {
+  const [einer, ...weitere] = findOhneQuittung(b.verteiler);
+  if (getBefehlSchritt(b) !== 'quittung' || weitere.length > 0) return null;
+  return {
+    sache: befehlWeg(b.id),
+    // Ohne den Reiter der alten Seite: Die Adresse öffnet die Akte.
+    pfad: `${auftraegePfad(einsatzId)}?befehl=${b.id}`,
+    text: 'Quittung eintragen',
+    scheitert: `${befehlName(b)}, ${einer.snap_anzeige} nicht quittiert`,
+    tu: () => schritte.quittiere(b, [einer.id]),
   };
 }
 

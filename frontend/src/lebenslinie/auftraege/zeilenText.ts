@@ -25,6 +25,11 @@ const nameEmpfaenger = (an: readonly { snap_anzeige: string }[]): string =>
 export const auftragName = (a: Pick<Auftrag, 'lfd_nr'>): string =>
   a.lfd_nr == null ? 'Auftrag' : `Auftrag ${a.lfd_nr}`;
 
+const BEFEHL_TITEL_MAX = 60;
+/** Ein Befehl hat keine Nummer: Er heißt nach seinem Titel. */
+export const befehlName = ({ titel }: Pick<BefehlKopf, 'titel'>): string =>
+  `Befehl „${titel.length > BEFEHL_TITEL_MAX ? `${titel.slice(0, BEFEHL_TITEL_MAX - 1)}…` : titel}“`;
+
 export interface ZeilenStand {
   art: 'handeln' | 'beachten' | 'ruhig';
   inArbeit?: boolean;

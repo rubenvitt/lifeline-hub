@@ -17,12 +17,13 @@ const ALTE_BEFEHLE_SICHT = { entwurf: true, freigegeben: true } as const;
  * mehr, seine Zeiten stehen in der Akte. Links aus Tagebuch, Hinweisen und Push gelten so weiter.
  */
 export function toNeueAngaben(p: URLSearchParams): void {
-  const isBefehle = !p.has('auftrag') && (p.get('reiter') === 'befehle' || p.has('befehl'));
+  const isBefehle = !p.has('auftrag') && p.get('reiter') === 'befehle';
   const setFrage = (frage: GruppenKey) => {
     if (!p.has('frage')) p.set('frage', frage);
   };
-  if (isBefehle) p.set('art', 'befehle');
-  if (isBefehle && p.has('reiter')) {
+  if (isBefehle) {
+    // Der Link auf einen Befehl meint ihn, nicht den Reiter: Seine Akte geht auf, die Liste bleibt ganz.
+    if (!p.has('befehl')) p.set('art', 'befehle');
     // Beide Reiter standen in einer Adresse; die Filter der Aufträge galten bei den Befehlen nicht.
     for (const name of ['q', 'empf', 'nur', 'richtung', 'sicht']) p.delete(name);
     for (const name of ['q', 'empf']) {
