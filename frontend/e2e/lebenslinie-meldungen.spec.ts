@@ -33,6 +33,17 @@ let ruhig: string;
 /** Je Zustand einer Akte eine Meldung; `durchgang` hat je Breite drei ungelesene zum Abhaken. */
 let zustaende: string;
 const durchgang = {} as Record<390 | 1440, string>;
+/** Je Schirm eine eigene Übung, von der Sofortmeldung bis zum Auftrag. */
+const ABLAUF = [
+  { hand: 'hand', licht: 'tag', breite: 390 },
+  { hand: 'handschuh', licht: 'tag', breite: 390 },
+  { hand: 'handschuh', licht: 'tag', breite: 844 },
+  { hand: 'hand', licht: 'tag', breite: 820 },
+  { hand: 'maus', licht: 'tag', breite: 1440 },
+] as const satisfies Umstaende[];
+const ablauf: string[] = [];
+let fenster: string;
+const ZWOELF = Array.from({ length: 12 }, (_, i) => `Trupp ${String(i + 1).padStart(2, '0')}`);
 const ZUSTAENDE = {
   bestaetigung: { absender: 'Abschnitt Hafen', fuss: ['Empfang bestätigen'] },
   neu: { absender: 'Florian Nord 11-1', fuss: ['Gelesen, nächste', 'Erledigt'] },
@@ -157,6 +168,20 @@ test.beforeAll(async ({ browser }) => {
     await melde(id, 20, 'Trupp Zwei', 'Zweite Meldung.');
     await melde(id, 10, 'Trupp Drei', 'Dritte Meldung.');
   }
+  for (const { breite, hand } of ABLAUF) {
+    const id = await addUebung(`Übung Ablauf ${breite} ${hand}`);
+    ablauf.push(id);
+    for (const [i, trupp] of ZWOELF.entries())
+      await melde(id, 40 - i, trupp, `${trupp} meldet: Lage unverändert.`);
+    await melde(id, 5, 'Abschnitt Hafen', 'Kaimauer gibt nach, ziehen alle Kräfte zurück.', {
+      meldungsart: 'sofortmeldung',
+      prioritaet: 'sofort',
+      bestaetigung_frist_min: 240,
+    });
+  }
+  fenster = await addUebung('Übung zwei Fenster');
+  await melde(fenster, 30, 'Trupp Eins', 'Erste Meldung.');
+  await melde(fenster, 20, 'Trupp Zwei', 'Zweite Meldung.');
   // Gemessen wird ohne Alarmzeile: Sie gehört dem Rahmen und kommt nach dem ersten Bild
   // (`lebenslinie-messung.spec.ts`).
   await benachrichtigungenQuittieren(neu);
@@ -477,5 +502,95 @@ test('ist alles erledigt, steht da, wann zuletzt', async ({ page }) => {
   await expect(page.getByText(/^Nichts offen, zuletzt erledigt \d/)).toBeVisible();
   await bild(page, 'alles-erledigt');
   await page.getByRole('button', { name: 'Erledigte zeigen' }).click();
+  await expect(zeilen(page)).toHaveCount(1);
+});
+
+for (const [i, umstaende] of ABLAUF.entries())
+  test(`Sofortmeldung bis zum Auftrag, dann zwölf neue in dreizehn Griffen: ${umstaende.breite}, ${umstaende.hand}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await ladeInUmstaenden(page, seite('meldungen', ablauf[i]), umstaende);
+    let griffe = 0;
+    const druecke = async (name: string | RegExp) => {
+      await page.getByRole('main').getByRole('button', { name }).first().click();
+      griffe += 1;
+      await liesKurz(page);
+    };
+    const akte = page.getByRole('complementary', { name: 'Abschnitt Hafen' });
+
+    // Zwei Griffe: Der Empfang wird in der Zeile bestätigt, darunter steht die Rückfrage.
+    await druecke('Empfang bestätigen');
+    await druecke('Empfang bestätigen');
+    expect(griffe).toBe(2);
+    await expect(page.getByRole('button', { name: 'Empfang bestätigen' })).toHaveCount(0);
+
+    await druecke(/Abschnitt Hafen/);
+    await expect(akte).toBeVisible();
+    if (await page.getByRole('main').getByRole('button', { name: 'Ich übernehme das' }).count())
+      await druecke('Ich übernehme das');
+    else {
+      await druecke('Mehr');
+      await page.getByRole('menuitem', { name: 'Ich übernehme das' }).click();
+    }
+    await expect(akte.getByText('bei mir', { exact: true })).toBeVisible();
+
+    await akte.getByRole('button', { name: 'Auftrag erteilen' }).click();
+    const dialog = page.getByRole('dialog');
+    const empfaenger = dialog.getByRole('combobox', { name: 'Empfänger', exact: true });
+    await empfaenger.fill('S3');
+    await empfaenger.press('Enter');
+    await dialog.getByRole('button', { name: 'Auftrag erteilen' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(akte.getByRole('region', { name: 'Daraus wurde' })).toContainText('ein Auftrag');
+    await bild(page, `ablauf-auftrag-${umstaende.breite}-${umstaende.hand}`);
+    await page.goBack();
+    await expect(akte).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /^Zuerst/ })).toContainText(
+      /bei mir, Auftrag an S3/,
+    );
+
+    griffe = 0;
+    await druecke(/Trupp 01/);
+    for (const trupp of ZWOELF) {
+      await expect(page.getByRole('complementary', { name: trupp })).toBeVisible();
+      // Der Fuß sperrt ab dem Erscheinen der Meldung, und die kommt erst mit der Antwort des Servers.
+      await liesKurz(page);
+      await druecke(/^Gelesen(, nächste)?$/);
+    }
+    expect(griffe).toBe(13);
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /^Neu\b/ })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('button', { name: /Trupp 12/ })).toBeVisible();
+  });
+
+test('zwei Fenster: ein Link öffnet, Neuladen behält, und fremdes Erledigen steht in der offenen Akte', async ({
+  page,
+  context,
+}) => {
+  const umstaende = { hand: 'hand', licht: 'tag', breite: 390 } as const;
+  await ladeInUmstaenden(page, seite('meldungen', fenster), umstaende);
+  await page.getByRole('button', { name: /Trupp Eins/ }).click();
+  const akte = page.getByRole('complementary', { name: 'Trupp Eins' });
+  await expect(akte).toBeVisible();
+  const link = page.url();
+  await page.reload();
+  await expect(akte).toBeVisible();
+
+  const zweites = await context.newPage();
+  await zweites.goto(link);
+  const drueben = zweites.getByRole('complementary', { name: 'Trupp Eins' });
+  await expect(drueben).toBeVisible();
+  await liesKurz(zweites);
+  await zweites.getByRole('button', { name: 'Erledigt', exact: true }).click();
+  await expect(drueben).toHaveCount(0);
+  await expect(zweites.getByRole('button', { name: /Trupp Zwei/ })).toBeVisible();
+
+  // Hier bleibt sie offen und sagt es; „Zurück“ führt zur Liste, dort ist sie weg.
+  await expect(akte.getByText(/erledigt/i).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Wieder öffnen' })).toBeVisible();
+  await bild(page, 'zwei-fenster');
+  await page.goBack();
+  await expect(akte).toHaveCount(0);
   await expect(zeilen(page)).toHaveCount(1);
 });

@@ -37,8 +37,8 @@ test.beforeEach(async ({ page }) => {
 
 const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 
-/** Kräftetafel, Einheit und Lagekarte haben keinen Seitenkopf aus `EinsatzSeite`. */
-const OHNE_KOPF = ['Kräfte', 'Einheit', 'Lagekarte'];
+/** Die neuen Seiten und die Lagekarte haben keinen Seitenkopf aus `EinsatzSeite`. */
+const OHNE_KOPF = ['Kräfte', 'Einheit', 'Meldungen', 'Lagemeldungen', 'Lagekarte'];
 
 /** Akten tragen ihren Namen im Kopf. Gibt es genau einen Raum oder eine Hilfsstelle, springt die Liste hin. */
 const isAkte = (s: Seite) =>
@@ -165,17 +165,22 @@ for (const dichte of ['komfortabel', 'handschuh'] as const)
       });
   });
 
-test('auch die Kräfte und eine geöffnete Einheit haben genau eine Überschrift der Seite', async ({
+test('auch die neuen Seiten und eine geöffnete Einheit haben genau eine Überschrift der Seite', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const name of ['Kräfte', 'Einheit'])
+  for (const [name, titel] of [
+    ['Kräfte', 'Kräfte'],
+    ['Einheit', 'Betreuungszug Musterstadt'],
+    ['Meldungen', 'Meldungen'],
+    ['Lagemeldungen', 'Lagemeldungen'],
+  ])
     await test.step(name, async () => {
       await ladeInDichte(page, seitenPfad(seite(name), lage), 'komfortabel');
       await seiteSteht(page, seite(name), 'neu');
       // Über die Rolle: Was die offene Akte verdeckt oder nur der Druck zeigt, zählt nicht.
       const h1 = page.getByRole('heading', { level: 1 });
       await expect(h1).toHaveCount(1);
-      await expect(h1).toContainText(name === 'Kräfte' ? 'Kräfte' : 'Betreuungszug Musterstadt');
+      await expect(h1).toContainText(titel);
     });
 });
