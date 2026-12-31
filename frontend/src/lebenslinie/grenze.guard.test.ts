@@ -194,7 +194,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/ungewoehnlichRiegel',
-    namen: ['useBestaetigungsRiegel'],
+    namen: ['useBestaetigungsRiegel', 'createBestaetigungsRiegel'],
     grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
   },
   {

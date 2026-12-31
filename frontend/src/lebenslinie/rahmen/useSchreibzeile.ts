@@ -26,7 +26,6 @@ import { zeitKurz, zeitMitTagwort } from '../../anzeige/zeitDarstellung';
 import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { zukunftGrund } from '../../anzeige/zukunftGrund';
 import { useAuth } from '../../auth/AuthContext';
-import { aktuelleSpeicherKennung } from '../../auth/identitaet';
 import { modulSperre, spiegelGrund } from '../../components/nurAnsicht';
 import { useUngewoehnlich } from '../../components/ungewoehnlich';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
@@ -83,13 +82,13 @@ import {
 } from '../../etb/schnellerfassungModell';
 import { auchInMeldungseingang, wirksameMetadaten } from '../../etb/standardRufname';
 import { useStandardRufname } from '../../etb/useStandardRufname';
-import { queueLaden } from '../../offline/queue';
 import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
 import { useOnline } from '../../offline/useOnline';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
 import { scheiterText, useDismissQuittung, useQuittung } from '../bausteine';
 import { useEintragen, type EintragenVorgabe } from './eintragenKontext';
+import { eingetragenText, ohneNummerText } from './eintragText';
 import { fillBaustein, findLuecken, getLueckenNamen, insertText, type Luecke } from './luecken';
 import type { Ablehnungen } from './useAblehnungen';
 import { showInBlatt } from './showInBlatt';
@@ -478,13 +477,6 @@ export function useSchreibzeile({
   };
 
   /** Am Spiegel kommt auch ein angenommener Eintrag ohne Nummer zurück: Er wartet dann nicht hier. */
-  const isBeantragt = async (kennung: string) =>
-    istSpiegel(einsatz) &&
-    benutzerId !== null &&
-    !(await queueLaden(benutzerId, einsatz.id, aktuelleSpeicherKennung())).some(
-      (a) => a.eintrag.client_id === kennung,
-    );
-
   /** Ein übernommenes Von oder An steht danach unter „Zuletzt verwendet“, wie aus dem ETB. */
   const learnSeite = () => {
     if (bearbeitet !== 'von' && bearbeitet !== 'an') return;
@@ -740,12 +732,10 @@ export function useSchreibzeile({
         const eintrag = await erfassen(anhang_ids.length > 0 ? { ...neu, anhang_ids } : neu);
         melde({
           text: !eintrag
-            ? (await isBeantragt(id))
-              ? 'Beantragt, noch ohne Nummer'
-              : 'Vorgemerkt, noch nicht gesendet'
+            ? await ohneNummerText(einsatz, benutzerId, id)
             : berichtigt
               ? `Nr. ${eintrag.lfd_nr} berichtigt Nr. ${berichtigt.laufende_nummer}`
-              : `Nr. ${eintrag.lfd_nr} eingetragen, ${zeitMitTagwort(eintrag.ereigniszeit, konventionen, serverJetzt())}`,
+              : eingetragenText(eintrag, konventionen),
           handlung:
             eintrag && eintragen && darfBerichtigen(einsatz, eintrag, benutzerId)
               ? { text: 'Berichtigen', onClick: () => eintragen.open({ berichtigt: eintrag }) }

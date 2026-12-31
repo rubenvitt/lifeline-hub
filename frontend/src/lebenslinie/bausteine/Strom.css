@@ -91,6 +91,11 @@
   padding: calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.75);
 }
 
+/* Die Tasten darin stehen gleich unter der Zeile, die selbst eine ist. */
+.ll-strom-offen[data-immer] {
+  padding-block-start: var(--ll-a);
+}
+
 .ll-strom-neuseit {
   display: flex;
   flex-wrap: wrap;

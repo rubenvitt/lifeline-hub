@@ -298,6 +298,17 @@ describe('Strom: Neues wartet', () => {
     expect(zeile(22)).toBeVisible();
   });
 
+  it('was immer unter einer Zeile steht, hält Neues nicht auf', () => {
+    const { update } = show({
+      vorgemerkt: [{ ...eintrag(99), key: 'abgelehnt' }],
+      darunter: (e) => e.key === 'abgelehnt' && <button type="button">Erneut senden</button>,
+    });
+    expect(screen.getAllByRole('button', { name: 'Erneut senden' })).toHaveLength(1);
+    update({ eintraege: reihe(1, 21) });
+    expect(neue()).toBeNull();
+    expect(zeile(21)).toBeVisible();
+  });
+
   it('wer wieder ans Ende rollt, bekommt das Wartende, vom ersten an', async () => {
     const { update } = show();
     await rolleVonHand(200);

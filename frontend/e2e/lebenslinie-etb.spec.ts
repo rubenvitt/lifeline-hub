@@ -43,6 +43,8 @@ let konto: { benutzername: string; passwort: string };
 /** Drei Einträge sind darin neu. */
 let halbGelesen: string;
 let lebend: string;
+/** Hier wird eingetragen, berichtigt und erinnert. */
+let arbeit: string;
 type Eintrag = { id: number; lfd_nr: number };
 /** Nr. 21, eine Anordnung mit Folgeauftrag, weit über dem Ende. */
 let mitAuftrag: Eintrag;
@@ -98,6 +100,8 @@ test.beforeAll(async ({ browser }) => {
   }
   lebend = await addUebung('Übung, in der Neues kommt');
   for (let i = 0; i < 40; i++) await addEintrag(lebend, i);
+  arbeit = await addUebung('Übung mit Arbeit');
+  for (let i = 0; i < 30; i++) await addEintrag(arbeit, i);
   konto = neu;
   await benachrichtigungenQuittieren(konto);
   await page.close();
@@ -247,10 +251,12 @@ for (const umstaende of SCHIRME) {
   });
 }
 
+const HANDSCHUH_QUER: Umstaende = { breite: 844, hand: 'handschuh', licht: 'tag' };
+
 test('844 mit Handschuh: Suche und Filter im Kopf, eine Zeile steht ganz im Bild', async ({
   page,
 }) => {
-  await open(page, { breite: 844, hand: 'handschuh', licht: 'tag' });
+  await open(page, HANDSCHUH_QUER);
   await expect(page.locator('.ll-ort').getByRole('textbox', { name: 'Suche' })).toBeVisible();
   expect((await messeStrom(page)).ganz).toBeGreaterThanOrEqual(1);
 });
@@ -358,3 +364,145 @@ test('ein Verweis hierher zeigt seinen Eintrag offen, auch wenn der Filter ihn a
   await expect(ziel).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(/^Der Eintrag passt nicht zum Filter\./)).toBeVisible();
 });
+
+const text = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
+const isRechner = ({ breite }: Umstaende) => breite >= 1200;
+/** Klappt am Handy das Blatt auf; am Rechner steht die Schreibzeile immer da. */
+const openBlatt = async (page: Page, umstaende: Umstaende) => {
+  if (!isRechner(umstaende))
+    await page
+      .locator('.ll-rahmen-unten')
+      .getByRole('button', { name: /^Eintragen/ })
+      .click();
+};
+const trageEin = async (page: Page, umstaende: Umstaende, inhalt: string) => {
+  await openBlatt(page, umstaende);
+  await text(page).fill(inhalt);
+  await text(page).press('Control+Enter');
+  // Was fehlt, sagt die Zeile, und der Fokus steht dann schon dort.
+  const da = page.locator('[data-zeile]', { hasText: inhalt });
+  for (const [seite, wer] of [
+    ['Von', 'EA Hafen'],
+    ['An', 'ELW 1'],
+  ]) {
+    const fehlt = page.getByText(`${seite} fehlt`, { exact: true });
+    await expect(fehlt.or(da)).toBeVisible();
+    if ((await da.count()) > 0) return;
+    const feld = page.getByRole('combobox', { name: seite, exact: true });
+    await feld.fill(wer);
+    await feld.press('Control+Enter');
+  }
+};
+const quittung = (page: Page) => page.getByRole('status', { name: 'Quittung' });
+const openZeile = async (page: Page, nr: number) => {
+  await zeile(page, nr).scrollIntoViewIfNeeded();
+  await zeile(page, nr).click();
+  await expect(page.getByRole('group', { name: /^Schritte an Nr\. / })).toBeVisible();
+};
+const taste = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+for (const umstaende of [
+  HANDY,
+  { ...HANDY, hand: 'handschuh' },
+  HANDSCHUH_QUER,
+  { breite: 820, hand: 'hand', licht: 'tag' },
+  RECHNER,
+  { ...HANDY, licht: 'nacht' },
+  { ...RECHNER, licht: 'nacht' },
+] satisfies Umstaende[]) {
+  const name = `${umstaende.breite} ${umstaende.hand} ${umstaende.licht}`;
+
+  test(`${name}: Tasten und Erinnerung am offenen Eintrag`, async ({ page }) => {
+    await open(page, umstaende, 'etb', arbeit);
+    await openZeile(page, 30);
+    await expect(taste(page, 'Berichtigen')).toBeInViewport({ ratio: 1 });
+    await bild(page, umstaende, 'tasten');
+    await messe(page, umstaende, 'offener Eintrag mit Tasten');
+    await taste(page, 'Erinnerung').click();
+    const frist = taste(page, 'in 15 Minuten');
+    await expect(frist).toBeInViewport({ ratio: 1 });
+    await bild(page, umstaende, 'erinnerung');
+    await messe(page, umstaende, 'Fristen');
+    const gesendet = page.waitForRequest(
+      (r) => r.method() === 'POST' && r.url().endsWith('/reminders'),
+    );
+    await frist.click();
+    expect((await gesendet).postDataJSON()).toMatchObject({ bezug_typ: 'etb' });
+    await expect(quittung(page)).toHaveText(/^Erinnerung an Nr\. \d+ um /);
+    await expect(zeile(page, 30)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test(`${name}: Vorgemerktes, Abgelehntes erneut senden und verwerfen`, async ({ page }) => {
+    const inhalt = `Kaimauer gibt nach, ${name}`;
+    const li = page.locator('[data-zeile]', { hasText: inhalt });
+    await open(page, umstaende, 'etb', arbeit);
+    await page.context().setOffline(true);
+    await trageEin(page, umstaende, inhalt);
+    await expect(li).toContainText('vorgemerkt');
+    await ruhe(page);
+    await bild(page, umstaende, 'vorgemerkt');
+
+    const weg = `**/api/incidents/${arbeit}/etb`;
+    await page.route(weg, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 422, json: { error: 'Die Zeit liegt in der Zukunft.' } })
+        : route.continue(),
+    );
+    await page.context().setOffline(false);
+    const erneut = li.getByRole('button', { name: 'Erneut senden' });
+    await expect(erneut).toBeVisible({ timeout: 20_000 });
+    await expect(li).toContainText('abgelehnt: Die Zeit liegt in der Zukunft.');
+    // Eben erschienene Tasten nehmen einen Augenblick lang nichts an.
+    await expect(async () => {
+      await erneut.click();
+      await expect(li.getByRole('alert')).toHaveText(
+        'Wieder abgelehnt: Die Zeit liegt in der Zukunft.',
+        { timeout: 500 },
+      );
+    }).toPass();
+    await erneut.scrollIntoViewIfNeeded();
+    await ruhe(page);
+    await bild(page, umstaende, 'abgelehnt');
+    await messe(page, umstaende, 'Abgelehntes');
+
+    await li.getByRole('button', { name: 'Verwerfen' }).click();
+    await expect(li.getByRole('alert').first()).toContainText('Eintrag verwerfen?');
+    await bild(page, umstaende, 'verwerfen');
+    if (umstaende.licht === 'nacht') {
+      // Die Bestätigung nimmt erst nach der Sperre gegen Doppeldruck an.
+      await expect(async () => {
+        const ja = li.getByRole('button', { name: 'Verwerfen' });
+        if ((await ja.count()) > 0) await ja.click();
+        await expect(li).toHaveCount(0, { timeout: 500 });
+      }).toPass();
+      return;
+    }
+    await page.unroute(weg);
+    await li.getByRole('button', { name: 'Behalten' }).click();
+    await erneut.click();
+    await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen, /);
+    await expect(li).toHaveCount(1);
+    await expect(erneut).toHaveCount(0);
+  });
+}
+
+for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
+  test(`berichtigen lässt einen halb getippten Eintrag stehen: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    await open(page, umstaende, 'etb', arbeit);
+    await openBlatt(page, umstaende);
+    await text(page).fill('Pumpe am Hafen fällt');
+    if (!isRechner(umstaende)) await page.keyboard.press('Escape');
+    await openZeile(page, 27);
+    await taste(page, 'Berichtigen').click();
+    await expect(text(page)).toBeFocused();
+    await expect(text(page)).toHaveValue(/\(27\)$/);
+    const neu = `Aggregat läuft wieder, ${umstaende.breite}`;
+    await text(page).fill(neu);
+    await text(page).press('Control+Enter');
+    await expect(quittung(page)).toHaveText(/ berichtigt Nr\. /);
+    await expect(page.locator('[data-zeile]', { hasText: neu })).toHaveCount(1);
+    if (!(await text(page).isVisible())) await openBlatt(page, umstaende);
+    await expect(text(page)).toHaveValue('Pumpe am Hafen fällt');
+  });

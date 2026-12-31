@@ -40,6 +40,7 @@ import { rollSchluessel } from '../../routing/rollGedaechtnis';
 import { etbTyp } from '../../theme/statusFarben';
 import { Seite, Strom, Taste, useQuittung, type StromLage } from '../bausteine';
 import { useEintragen } from '../rahmen/eintragenKontext';
+import { EtbAbgelehnt } from './EtbAbgelehnt';
 import { EtbAuftrag } from './EtbAuftrag';
 import { EtbEintragOffen } from './EtbEintragOffen';
 import { etbAngaben } from './EtbGerippe';
@@ -48,7 +49,7 @@ import { EtbLesestand, MERKEN, neuSeitText } from './EtbLesestand';
 import { EtbSchritte } from './EtbSchritte';
 import { findUngelesenAb, keyVon, tagesKopf, type EtbPosten } from './etbPosten';
 import { EtbZeile } from './EtbZeile';
-import { buildSchritteRecht } from './schritteRecht';
+import { buildErneutRecht, buildSchritteRecht } from './schritteRecht';
 import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
 import './EtbSeite.css';
@@ -124,7 +125,16 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
 
   // Ein Verweis hierher steht für sich, auch in einer Folge von Systemeinträgen.
   const [einzeln, setEinzeln] = useState<ReadonlySet<number>>(() => new Set());
-  const { posten, vorgemerkt, grundeintrag, eigene, unterwegs, benutzerId } = useEtbStrom({
+  const {
+    posten,
+    vorgemerkt,
+    grundeintrag,
+    eigene,
+    unterwegs,
+    benutzerId,
+    erfassen,
+    abgelehntVerwerfen,
+  } = useEtbStrom({
     einsatzId,
     filter,
     ordnung,
@@ -269,7 +279,8 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
         return (
           <p className="ll-etb-offen">
             Auf diesem Gerät eingetragen, {zeitKurz(p.puffer.erstellt_at, konventionen)}. Es hat
-            noch keine Nummer.
+            noch keine Nummer
+            {p.art === 'ausstehend' && !p.puffer.antrag && ' und wird von selbst gesendet'}.
           </p>
         );
       return (
@@ -312,6 +323,24 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       darfFremdeModule,
       berichtige,
     ],
+  );
+
+  const erneut = buildErneutRecht(einsatz, hasEintragen);
+  const darunter = useCallback(
+    (p: EtbPosten): ReactNode =>
+      p.art === 'abgelehnt' &&
+      einsatz && (
+        <EtbAbgelehnt
+          puffer={p.puffer}
+          einsatz={einsatz}
+          konventionen={konventionen}
+          darfSenden={erneut.darf}
+          gesperrt={erneut.gesperrt}
+          erfassen={erfassen}
+          onVerwerfen={abgelehntVerwerfen}
+        />
+      ),
+    [einsatz, konventionen, erneut.darf, erneut.gesperrt, erfassen, abgelehntVerwerfen],
   );
 
   const andere = ordnung === 'nr' ? 'zeit' : 'nr';
@@ -500,6 +529,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                 zeile={zeile}
                 offen={offenerTeil}
                 isOffen={isOffen}
+                darunter={darunter}
                 onOeffnen={(p) => {
                   setZiel(null);
                   setOffen(offen === keyVon(p) ? null : keyVon(p));

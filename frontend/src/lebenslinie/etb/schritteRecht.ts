@@ -59,3 +59,17 @@ export function buildSchritteRecht(
     satz: null,
   };
 }
+
+/**
+ * Etwas Abgelehntes erneut senden: Es fehlt, wo jemand nie eintragen durfte, und sagt im gesperrten
+ * Einsatz, warum es gerade nicht geht.
+ */
+export function buildErneutRecht(
+  einsatz: EinsatzAnzeige | undefined,
+  hasEintragen: boolean,
+): { darf: boolean; gesperrt?: string } {
+  if (hasEintragen) return { darf: true };
+  if (!einsatz || !isEinsatzGesperrt(einsatz) || !hatModulrecht(einsatz, 'etb', 'record'))
+    return { darf: false };
+  return { darf: true, gesperrt: einsatzRechteGrund(einsatz, 'etb') };
+}

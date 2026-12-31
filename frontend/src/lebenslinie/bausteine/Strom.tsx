@@ -43,6 +43,8 @@ export interface StromProps<T> {
   zeile: (eintrag: T, lage: StromLage) => ReactNode;
   /** Was unter der offenen Zeile steht, mit ihren Tasten. */
   offen?: (eintrag: T, lage: StromLage) => ReactNode;
+  /** Was darunter immer steht, etwa die Tasten zu etwas Abgelehntem. Es zählt nicht als offen: Der Strom läuft weiter. */
+  darunter?: (eintrag: T, lage: StromLage) => ReactNode;
   isOffen: (eintrag: T) => boolean;
   /** Druck auf die Zeile, auch auf die offene. */
   onOeffnen: (eintrag: T) => void;
@@ -113,6 +115,7 @@ export function Strom<T>({
   kopfVon,
   zeile,
   offen,
+  darunter,
   isOffen,
   onOeffnen,
   vorgemerkt = NICHTS,
@@ -327,7 +330,7 @@ export function Strom<T>({
   const halt =
     [fokus, amEnde ? null : oberste].find((k) => k != null && alleKeys.includes(k)) ??
     lastOf(alleKeys);
-  const gemeinsam = { offene, halt, ungelesenAb, neuSeit, zeile, offen, onDruck: press };
+  const gemeinsam = { offene, halt, ungelesenAb, neuSeit, zeile, offen, darunter, onDruck: press };
   return (
     <div className="ll-strom" data-wartet={wartend.length > 0 ? '' : undefined}>
       {onAeltere && (
@@ -380,7 +383,7 @@ export function Strom<T>({
 
 interface Gemeinsam<T>
   extends
-    Pick<StromProps<T>, 'zeile' | 'offen' | 'neuSeit'>,
+    Pick<StromProps<T>, 'zeile' | 'offen' | 'darunter' | 'neuSeit'>,
     Required<Pick<StromProps<T>, 'ungelesenAb'>> {
   offene: ReadonlySet<string>;
   halt: string | undefined;
@@ -390,13 +393,14 @@ interface Gemeinsam<T>
 /** Für eine Gruppe nur, was sie betrifft: Sonst zeichneten alle neu, wenn der Halt wandert. */
 function angabenFuer<T>(
   keys: readonly string[],
-  { offene, halt, ungelesenAb, neuSeit, zeile, offen, onDruck }: Gemeinsam<T>,
+  { offene, halt, ungelesenAb, neuSeit, zeile, offen, darunter, onDruck }: Gemeinsam<T>,
 ) {
   const hier: readonly string[] = offene.size > 0 ? keys.filter((key) => offene.has(key)) : NICHTS;
   const isMarkeHier = ungelesenAb !== null && neuSeit !== undefined && keys.includes(ungelesenAb);
   return {
     zeile,
     offen,
+    darunter,
     onDruck,
     offene: hier.length > 0 ? hier : NICHTS,
     halt: halt !== undefined && keys.includes(halt) ? halt : undefined,
@@ -464,6 +468,7 @@ interface StromZeileProps<T> {
   isHalt: boolean;
   zeile: StromProps<T>['zeile'];
   offen: StromProps<T>['offen'];
+  darunter: StromProps<T>['darunter'];
   onDruck: (eintrag: T) => void;
 }
 
@@ -477,10 +482,12 @@ const StromZeile = memo(function StromZeile<T>({
   isHalt,
   zeile,
   offen,
+  darunter,
   onDruck,
 }: StromZeileProps<T>) {
   const lage = { isOffen, isVorgemerkt };
   const teil = isOffen && offen ? offen(eintrag, lage) : null;
+  const immer = darunter?.(eintrag, lage);
   return (
     <li data-zeile={schluessel} data-vorgemerkt={isVorgemerkt ? '' : undefined}>
       <button
@@ -500,6 +507,11 @@ const StromZeile = memo(function StromZeile<T>({
       {teil && (
         <div id={id} className="ll-strom-offen">
           {teil}
+        </div>
+      )}
+      {immer && (
+        <div className="ll-strom-offen" data-immer="">
+          {immer}
         </div>
       )}
     </li>

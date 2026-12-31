@@ -35,7 +35,10 @@ export function useEtbStrom({
   einzeln,
 }: StromProps) {
   const benutzerId = useAuth().benutzer?.id;
-  const { ausstehend, abgelehnt, eigeneClientIds } = useEtbErfassung(einsatzId, benutzerId);
+  const { ausstehend, abgelehnt, eigeneClientIds, erfassen, abgelehntVerwerfen } = useEtbErfassung(
+    einsatzId,
+    benutzerId,
+  );
   const unterwegs = useUnterwegs();
   const antraege = useAntraegeAusCache(einsatzId);
 
@@ -66,5 +69,14 @@ export function useEtbStrom({
     () => new Set([...eigeneClientIds, ...unterwegs]),
     [eigeneClientIds, unterwegs],
   );
-  return { posten, vorgemerkt, grundeintrag, eigene, unterwegs, benutzerId };
+  return {
+    posten,
+    vorgemerkt,
+    grundeintrag,
+    eigene,
+    unterwegs,
+    benutzerId,
+    erfassen,
+    abgelehntVerwerfen,
+  };
 }
