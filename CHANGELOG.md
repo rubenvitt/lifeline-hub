@@ -1,3 +1,43 @@
+## [1.0.0-alpha.281](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.280...v1.0.0-alpha.281) (2026-12-31)
+
+### Eintragen auf allen Seiten
+
+- „Eintragen“ kann auf jeder Seite alles, was auch die Schnellerfassung im Einsatztagebuch kann.
+- Unter „Dazu“ stehen jetzt Meldeweg, Veranlassung und Meldungseingang, außerdem „Datei wählen“, „Textbaustein“ und „Eigene Stelle“.
+  - Was gesetzt ist, bleibt auch zugeklappt sichtbar und lässt sich dort ändern.
+  - Der Meldungseingang kennt weiterhin „an“, „aus“ und die Vorgabe. Fehlt das Recht oder das Modul, steht er auf „aus“, und der Grund wird genannt.
+- „Von“ und „An“ schlagen dieselben Funkrufnamen vor wie im Einsatztagebuch. „/“ und „@“ im Text öffnen dieselbe Auswahl.
+- Lücken in Textbausteinen stehen in eckigen Klammern im Text und lassen sich der Reihe nach füllen. Bei einer offenen Lücke fragt die Sendetaste einmal nach.
+- **Dateien:** Ein Eintrag geht nie ohne seine gewählten Dateien hinaus. Zuerst werden sie hochgeladen, dann entsteht der Eintrag.
+  - Ohne Netz und am Spiegel hält die Zeile an und sagt es.
+  - Scheitert das Hochladen oder lehnt der Server ab, bleiben Text und Dateien stehen. Ein neuer Versuch trägt dieselbe Kennung.
+- **Berichtigen:** Eine Berichtigung ist ein eigener Entwurf mit Bezug auf den ursprünglichen Eintrag.
+  - Sie übernimmt Von, An, Weg und Wortlaut.
+  - Unverändert geht sie nicht hinaus.
+  - Einen begonnenen Eintrag überschreibt sie nie.
+  - Die Quittung eines Eintrags bietet „Berichtigen“ an, wo der Server es erlaubt.
+- **Beiseitelegen:** „Neuer Eintrag“ legt den begonnenen Eintrag beiseite. „1 beiseite“ holt ihn zurück. Liegen mehrere beiseite, stehen sie mit Uhrzeit und Anfang zur Wahl. Jede Zeile dieser Liste lässt sich direkt zurückholen, „Verwerfen“ steht leiser daneben und fragt nach, auch bei abgelehnten Einträgen.
+- **Fehlende Dateien nach dem Neuladen:** Der Entwurf merkt sich die Namen gewählter Dateien. Fehlt nach dem Neuladen eine, steht an derselben Stelle ein angesagter Hinweis, welche es ist. Das Senden hält an, bis die Datei wieder gewählt oder weggelassen ist.
+- **Am Rechner:** „Dazu“, die Liste und die Hinweise öffnen sich über der Zeitlinie statt auf ihr. Die Textbausteine stehen dort, wo die Tab-Taste hinführt.
+
+### Einsatztagebuch
+
+- Entwürfe gehen nicht mehr still verloren und werden nicht mehr halb eingetragen. Das gilt für die Schreibzeile und den Entwurfs-Reiter, die sich dieselben Entwürfe teilen, auch über zwei Fenster hinweg.
+  - Entfernt wird nur die Fassung, die jemand gesehen hat. Hat ein anderes Fenster inzwischen etwas anderes geschrieben, bleibt dieser Wortlaut stehen und erscheint wieder.
+  - Eine Fassung aus dem zweiten Fenster bleibt nach zwei Ablehnungen weiter sendbar.
+  - Nach dem Abmelden schreibt eine späte Antwort nichts mehr, und im Gerätespeicher bleibt kein Löschauftrag zurück.
+- Ein fertiger Upload reißt niemanden mehr aus dem Entwurf, in dem er gerade schreibt. Bisher konnte dabei der halbe Satz als eigener Eintrag hinausgehen, oder es stand gar keine Erfassung mehr da.
+- Ein Doppelklick auf „Senden“ trägt nicht mehr den nächsten Entwurf mit ein.
+- Es entstehen keine doppelten oder falsch zugeordneten Einträge mehr aus Schreibzeile und Reitern, auch nicht nach einem Seitenwechsel.
+  - Die Nummern hochgeladener Dateien stehen schon vor dem Absenden am Entwurf. Nach dem Neuladen erkennt der Server dadurch die Wiederholung.
+  - Die Meldung bei einem Konflikt (409) behauptet nicht mehr, der Eintrag stehe nicht im Einsatztagebuch.
+- Die Dateiwahl gehört dem Entwurf, der beim Druck auf „Senden“ offen war. Ist er inzwischen weg, weist die Seite darauf hin, dass die Datei nicht angehängt ist.
+- Das bisherige Einsatztagebuch hält bei einer fehlenden Datei an, genau wie die Schreibzeile.
+
+### Dokumentation
+
+- Die Anwenderdokumentation erklärt jetzt die Hinweise „Datei fehlt“ und „Entwurf schon eingetragen“ an der Erfassung und was dann zu tun ist.
+
 ## [1.0.0-alpha.280](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.279...v1.0.0-alpha.280) (2026-12-31)
 
 ### Lizenz und Rechtliches
