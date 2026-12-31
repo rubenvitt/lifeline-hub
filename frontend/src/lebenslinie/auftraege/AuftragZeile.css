@@ -48,6 +48,25 @@
   font-size: var(--ll-t1);
 }
 
+/* Quer am Handy zählt jede Zeile Schrift: Was fehlt, steht dort neben den Angaben. So passt mit Handschuh
+   auch ein langer Auftrag samt Taste ins Bild. */
+@media (max-height: 500px) {
+  @container (min-width: 32em) {
+    .ll-auftrag {
+      grid-template-areas: 'zeit text text' 'zeit dazu stand';
+      grid-template-columns: minmax(2.6em, max-content) fit-content(45%) minmax(0, 1fr);
+    }
+
+    .ll-auftrag:not(:has(> .ll-auftrag-stand)) {
+      grid-template-areas: 'zeit text text' 'zeit dazu dazu';
+    }
+
+    .ll-auftrag-stand {
+      margin-block-start: 0;
+    }
+  }
+}
+
 @container (min-width: 44em) {
   .ll-auftrag {
     grid-template-areas: 'zeit text stand' 'zeit dazu stand';

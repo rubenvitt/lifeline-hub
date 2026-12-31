@@ -18,6 +18,8 @@ interface Stand {
   /** Wo quer am Handy der Hinweis der Seite neben ihrem Titel steht; sonst `null`. */
   hinweisOrt: HTMLElement | null;
   hasHinweis: boolean;
+  /** Wo quer am Handy Suche und „Filter“ der Seite neben ihrem Titel stehen; sonst `null`. */
+  suchOrt: HTMLElement | null;
 }
 
 /**
@@ -32,6 +34,7 @@ class PlatzSpeicher {
     isBelegt: false,
     hinweisOrt: null,
     hasHinweis: false,
+    suchOrt: null,
   };
   private raeumer: (() => void) | null = null;
   private readonly hoerer = new Set<() => void>();
@@ -51,6 +54,7 @@ class PlatzSpeicher {
     if (isStatt !== this.stand.isStatt) this.set({ isStatt });
   };
   readonly setHinweisOrt = (hinweisOrt: HTMLElement | null) => this.set({ hinweisOrt });
+  readonly setSuchOrt = (suchOrt: HTMLElement | null) => this.set({ suchOrt });
   /** Solange er steht, weicht die Ortszeile nicht. */
   readonly holdHinweis = () => {
     this.set({ hasHinweis: true });
@@ -132,6 +136,20 @@ export function useHinweisOrt(isDa: boolean): HTMLElement | null {
   const isDort = isDa && ort !== null;
   useLayoutEffect(() => (isDort ? speicher.holdHinweis() : undefined), [speicher, isDort]);
   return ort;
+}
+
+/** Für die Ortszeile: der Ort für Suche und „Filter“. */
+export const useSuchPlatz = () => useSpeicher().setSuchOrt;
+
+const OHNE_RAHMEN = new PlatzSpeicher();
+
+/**
+ * Für die `Fragenleiste`: wohin Suche und „Filter“ quer am Handy gehören. Dort nähmen sie der Liste die
+ * halbe Höhe. `null`: Sie stehen über der Liste, wie auch ohne Rahmen.
+ */
+export function useSuchOrt() {
+  const { subscribe, getStand } = useContext(PlatzContext) ?? OHNE_RAHMEN;
+  return { subscribe, ort: useSyncExternalStore(subscribe, () => getStand().suchOrt) };
 }
 
 /**

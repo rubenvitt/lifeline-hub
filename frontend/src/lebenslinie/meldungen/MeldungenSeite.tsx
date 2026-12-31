@@ -28,7 +28,7 @@ import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { LEERER_FILTER } from '../../lagemeldungen/zeitachse';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
-import { Aufklapper, Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
+import { Aufklapper, Fragenleiste, Seite, Taste, useInsBild, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { Ausstehend, useAusstehende } from './Ausstehend';
 import { ZeileBestaetigen } from './EmpfangBestaetigen';
@@ -193,6 +193,7 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
   const lageGruppen = buildLageGruppen(lageGezeigt);
   const [isEingrenzenOffen, setIsEingrenzenOffen] = useState(false);
   const eingrenzenId = useId();
+  useInsBild(eingrenzenId, isEingrenzenOffen);
   const eingrenzenTaste = useRef<HTMLButtonElement>(null);
 
   const findVerbirgt = (neu: Meldung): Verbirgt[] | null => {
@@ -270,11 +271,12 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
 
   const wurzel = useRef<HTMLDivElement>(null);
   const focusSuche = () => {
-    const feld = wurzel.current?.querySelector<HTMLInputElement>('.ll-fragen-suche input');
+    // Quer am Handy steht sie im Kopf der Seite, nicht in ihrem Inhalt.
+    const feld = document.querySelector<HTMLInputElement>('.ll-fragen-suche input');
     // Steht die Akte an der Stelle der Liste, ist die Suche verborgen.
     if (!feld || feld.closest('[inert]')) return false;
     feld.focus();
-    return true;
+    return document.activeElement === feld;
   };
   /** Ein Kürzel, das in der Akte weitergeht, die es öffnet. */
   const [kuerzel, setKuerzel] = useState<{ ziel: Ziel; taste: SchrittKuerzel } | null>(null);

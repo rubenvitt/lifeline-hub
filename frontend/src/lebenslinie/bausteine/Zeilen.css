@@ -82,8 +82,8 @@
 }
 
 /* Ab hier bleiben dem Text neben der breitesten Taste gut 20em: am Tablet hochkant und am queren Handy,
-   auch mit Handschuh. */
-@container (min-width: 34em) {
+   auch am kleinen (667 px) mit Handschuh. */
+@container (min-width: 32em) {
   .ll-zeilen-liste > li:has(> .ll-zeilen-neben:not([data-nur-spalten])) {
     display: flex;
     flex-wrap: wrap;

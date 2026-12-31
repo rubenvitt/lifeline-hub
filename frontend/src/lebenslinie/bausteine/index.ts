@@ -38,6 +38,7 @@ export { Stand } from './Stand';
 export { Tafel, TafelZielName } from './Tafel';
 export { Taste } from './Taste';
 export { TastenRuheContext } from './tastenRuhe';
+export { useInsBild } from './useInsBild';
 export { focusStelle, showSpalte } from './useTafelSeiten';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';
