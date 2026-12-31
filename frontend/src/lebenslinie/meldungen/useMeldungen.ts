@@ -1,8 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
+import { geladeneDaten } from '../../api/abrufZustand';
 import { listeAuftraege } from '../../api/auftraege';
-import { ApiError } from '../../api/client';
 import {
   abschlussCursor,
   ladeMeldung,
@@ -24,6 +23,8 @@ import {
 import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
+import { vereine } from '../liste/seiten';
+import { useEinzeln } from '../liste/useEinzeln';
 import type { Eingrenzung, FrageKey } from './fragen';
 import type { AuftragStand } from './MeldungZeile';
 
@@ -36,11 +37,6 @@ const SEITEN = {
   getNextPageParam: (letzte: Meldung[]) =>
     letzte.length < MELDUNGEN_SEITE ? undefined : abschlussCursor(letzte[letzte.length - 1]),
 };
-
-/** Zwischen zwei Seiten kann sich der Bestand verschieben: Dann steht eine Meldung in beiden. */
-const vereine = (seiten: Meldung[][] | undefined): Meldung[] => [
-  ...new Map((seiten ?? []).flat().map((m) => [m.id, m])).values(),
-];
 
 /**
  * Die Meldungen der Seite. Die offenen kommen ganz, in jeder Richtung: Aus ihnen zählen die Fragen.
@@ -130,21 +126,14 @@ export function useOffeneMeldung(
   listen: readonly (readonly Meldung[])[],
   isListeLadend: boolean,
 ) {
-  const geladen = id === null ? undefined : listen.flat().find((m) => m.id === id);
-  const einzeln = useQuery({
+  const { ding: meldung, ...stand } = useEinzeln({
+    id,
+    listen,
+    isListeLadend,
     queryKey: einsatzKeys.meldungEinzeln(einsatzId, id ?? 0),
-    queryFn: () => ladeMeldung(einsatzId, id!),
-    enabled: id !== null && !geladen && !isListeLadend,
+    load: (nr) => ladeMeldung(einsatzId, nr),
   });
-  const isNichtGefunden =
-    !geladen && einzeln.error instanceof ApiError && einzeln.error.status === 404;
-  return {
-    meldung: geladen ?? (id === null ? undefined : geladeneDaten(einzeln)),
-    zustand: geladen ? ('daten' as const) : abrufZustand(einzeln),
-    fehler: einzeln.error,
-    erneut: () => void einzeln.refetch(),
-    isNichtGefunden,
-  };
+  return { meldung, ...stand };
 }
 
 /**
