@@ -287,13 +287,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `Rueckfrage`, die den Alarm nennt.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
-- **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
+- **Die Liste der Meldungen rutscht niemandem weg** (`liste/GehalteneZeilen.tsx`,
+  `liste/zielen.ts`):
   - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
     Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
     (`MAUS_RUHE_MS`), erst ihre nächste Bewegung wieder. Nur „Zuerst“ wächst weiter. Zeilen, die
     wegfallen oder die Gruppe wechseln, bleiben an ihrer Stelle und zeigen ihren Stand von jetzt; Zahlen
     sind immer die von jetzt.
-  - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
+  - **Was über dem Finger dazukommt, gleicht `liste/ListenAnker.tsx` aus.** Jede neue Liste nimmt
     `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
   - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, quer am
     Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein
@@ -301,7 +302,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
   - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
     an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
-  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`useRuhigeAnsage.ts`).
+  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`liste/useRuhigeAnsage.ts`).
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht

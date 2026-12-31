@@ -1,0 +1,58 @@
+.ll-listenseite {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-listenseite > * {
+  min-width: 0;
+}
+
+/* Am Handy steht über der ersten Zeile nur der Abstand der Hand, auch wo die Seite mehr Rand hat. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  .ll-listenseite {
+    margin-block-start: min(0px, var(--ll-a) - var(--lfh-seiten-polsterung, 0px));
+  }
+}
+
+/* Ein Satz über die Liste und was sich daran tun lässt. */
+.ll-listenseite-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ll-a) / 2) calc(var(--ll-b) * 0.8);
+}
+
+.ll-listenseite-zeile > p {
+  margin: 0;
+}
+
+/* Ein kurzer Satz bricht um, damit seine Taste daneben bleibt: So beginnt die Liste höher. */
+.ll-listenseite-zeile > p[role='status']:has(+ .ll-taste-platz, + .ll-taste) {
+  flex: 0 1 auto;
+  max-width: calc(100% - 11em);
+}
+
+.ll-listenseite-unten {
+  padding-block-start: var(--ll-a);
+}
+
+/* Was über dem Finger dazukommt, gleicht die Liste selbst aus (`ListenAnker.tsx`); täte es der Browser
+   auch, rückte sie doppelt. */
+.ll-listenseite-liste {
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+/* „3 neue Meldungen“ klebt über der unteren Leiste und nimmt der Liste keinen Platz. */
+.ll-listenseite-neues {
+  position: sticky;
+  bottom: calc(var(--lfh-rahmen-unten, 0px) + var(--ll-a));
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+}
+
+.ll-listenseite-neues .ll-taste {
+  background: var(--ll-hoch);
+}

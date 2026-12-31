@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
 
 const seite = (id: string, ziel = 'meldungen') => `/einsaetze/${id}/${ziel}`;
 const zeilen = (page: Page) => page.locator('.ll-zeilen-zeile');
-const neues = (page: Page) => page.locator('.ll-meldungen-neues button, .ll-ort-hinweis button');
+const neues = (page: Page) => page.locator('.ll-listenseite-neues button, .ll-ort-hinweis button');
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };

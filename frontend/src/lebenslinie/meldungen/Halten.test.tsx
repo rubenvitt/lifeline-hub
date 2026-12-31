@@ -207,7 +207,7 @@ describe('ohne zu zielen', () => {
     legeUnterDasBild();
     renderSeite();
     await zeile(/Trupp 1/);
-    const ansage = document.querySelector('.ll-meldungen-neues [role="status"]')!;
+    const ansage = document.querySelector('.ll-listenseite-neues [role="status"]')!;
     const gesagt: string[] = [];
     new MutationObserver(() => gesagt.push(ansage.textContent ?? '')).observe(ansage, {
       childList: true,

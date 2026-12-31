@@ -20,7 +20,7 @@ interface Anker {
 }
 
 /** „Ältere laden“ rückt mit den neuen Zeilen nach unten: Wer sie drückt, will sie dort sehen, wo es stand. */
-const isNachladen = (element: Element) => element.closest('.ll-meldungen-unten') !== null;
+const isNachladen = (element: Element) => element.closest('.ll-listenseite-unten') !== null;
 
 /**
  * Hält fest, was unter dem Finger steht: Kommt darüber etwas dazu, rollt die Seite um dieselbe Höhe
@@ -148,7 +148,7 @@ export class ListenAnker extends Component<ListenAnkerProps> {
 
   override render() {
     return (
-      <div ref={this.liste} className="ll-meldungen-liste">
+      <div ref={this.liste} className="ll-listenseite-liste">
         <div ref={this.oben} />
         {this.props.children}
         <div ref={this.unten} />

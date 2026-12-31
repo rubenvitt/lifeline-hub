@@ -9,6 +9,7 @@ import { ListenAnker } from './ListenAnker';
 import { useGehalteneZeilen, type HalteGruppe, type HalteZeile } from './useGehalteneZeilen';
 import { useRuhigeAnsage } from './useRuhigeAnsage';
 import '../bausteine/NurVorlesen.css';
+import './Listenseite.css';
 
 interface GehalteneZeilenProps<K extends string> {
   /** Wie die Liste jetzt stünde. Der `key` einer Zeile ist zugleich ihre `id`. */
@@ -172,7 +173,7 @@ function Neues({
     </Taste>
   );
   return (
-    <div className="ll-meldungen-neues">
+    <div className="ll-listenseite-neues">
       <span role="status" className="ll-nur-vorlesen">
         {ansage}
       </span>
