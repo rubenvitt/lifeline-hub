@@ -33,8 +33,8 @@ export const isUngewiss = (e: unknown): boolean =>
 
 /** „Nicht eingetragen“: Der ganze Satz behauptet, es sei nicht geschehen. */
 const BEGINN_NICHT = /^nicht\s/i;
-/** „RK 1 nicht zugeordnet“: Nur das Ende behauptet es, davor steht der Gegenstand. */
-const ENDE_NICHT = /\s+nicht\s+\S+$/i;
+/** „RK 1 nicht zugeordnet“: Nur das Ende ab dem letzten „nicht“ behauptet es, davor steht der Gegenstand. */
+const ENDE_NICHT = /\s+nicht(?:\s+(?!nicht\s)\S+)+$/i;
 
 /**
  * Warum ein Schreiben nicht als gelungen dasteht: „RK 1 nicht zugeordnet: Einsatz ist beendet“. Ohne

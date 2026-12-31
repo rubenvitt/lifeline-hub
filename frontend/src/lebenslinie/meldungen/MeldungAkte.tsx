@@ -3,7 +3,15 @@ import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
 import type { LageMeldung, Meldung } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
-import { Akte, Menue, Rueckfrage, Taste, useAkteEntwurf, Zustandszeile } from '../bausteine';
+import {
+  Akte,
+  Menue,
+  Rueckfrage,
+  scheiterText,
+  Taste,
+  useAkteEntwurf,
+  Zustandszeile,
+} from '../bausteine';
 import type { MenuePunkt } from '../bausteine/Menue';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
@@ -201,7 +209,11 @@ function Geladen({
       ablehnung: (grund, e) =>
         e instanceof NurUebernommen
           ? `${name}: ${e.message}`
-          : `${name} ${vorgang === 'bestaetigen' ? 'nicht bestätigt' : 'nicht übernommen'}: ${grund}`,
+          : scheiterText(
+              `${name} ${vorgang === 'bestaetigen' ? 'nicht bestätigt' : 'nicht übernommen'}`,
+              e,
+              grund,
+            ),
       betrifft: () => sachen,
     });
   const press = async (key: Druck) => {

@@ -107,6 +107,18 @@ export function findVerbleib(v: ReportSuggestion, meldungen: readonly Meldung[])
   return moeglich ? { meldung: moeglich, isSicher: false } : null;
 }
 
+/** So viele stehen höchstens vor den neuen Meldungen. */
+export const VORNE_MAX = 3;
+
+/**
+ * Was von einer Flut dasteht: die ältesten, dazu `geoeffnet`, der zuletzt geöffnete. Zu seiner Zeile
+ * geht der Fokus zurück, wenn die Akte zugeht.
+ */
+export const cutFlut = (
+  liste: readonly ReportSuggestion[],
+  geoeffnet: number | null,
+): ReportSuggestion[] => liste.filter((v, i) => i < VORNE_MAX || v.id === geoeffnet);
+
 export interface ZugangGruppe {
   zugang: NonNullable<ReportSuggestion['access']>;
   vorschlaege: ReportSuggestion[];

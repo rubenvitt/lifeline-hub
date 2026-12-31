@@ -9,7 +9,7 @@ import {
   vonWert,
   type KorrekturWerte,
 } from '../../meldungen/meldungKorrekturKern';
-import { Feld, Klappe, Rueckfrage } from '../bausteine';
+import { Feld, Klappe, Rueckfrage, scheiterText } from '../bausteine';
 import { wahlOptionen } from '../kraefte/wahlOptionen';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { GILT_SOFORT, MeldungAngabe } from './MeldungAngabe';
@@ -131,7 +131,8 @@ export function MeldungAngaben({
                       }),
                     ),
                   ),
-                ablehnung: (grund) => `Nr. ${m.lfd_nr} nicht hochgestuft: ${grund}`,
+                ablehnung: (grund, e) =>
+                  scheiterText(`Nr. ${m.lfd_nr} nicht hochgestuft`, e, grund),
                 betrifft: () => [meldungWeg(m.id)],
               })
             }

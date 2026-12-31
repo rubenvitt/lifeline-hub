@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { MELDUNG_LAGE_ORT_MAX } from '../../api/eingabegrenzen';
-import { fehlerText } from '../../api/client';
 import { ortFelder } from '../../anzeige/ortsfeldFormular';
 import type { OrtsfeldWert } from '../../anzeige/ortsfeldWert';
-import { Feld, Klappe, Taste } from '../bausteine';
+import { Feld, Klappe, scheiterText, Taste } from '../bausteine';
 import { EntwurfZeile } from '../kraefte/EntwurfZeile';
 import { useEntwurf, useHasEntwurf } from '../kraefte/useEntwurf';
 import { meldungWeg } from '../kraefte/useRueckwege';
@@ -63,13 +62,17 @@ function Formular({
             inDieLage(m, { text, ort: ortFelder(ort) }, fremd ?? undefined),
           ),
         ablehnung: (g, e) =>
-          `Nr. ${m.lfd_nr} nicht in die Lage übernommen: ${e instanceof LageKonflikt ? e.message : g}`,
+          scheiterText(
+            `Nr. ${m.lfd_nr} nicht in die Lage übernommen`,
+            e,
+            e instanceof LageKonflikt ? e.message : g,
+          ),
         betrifft: () => [meldungWeg(m.id)],
       });
       verwerfen(() => undefined);
     } catch (e) {
       if (e instanceof LageKonflikt) reject(e.message, { werte: { fremd: e.text } });
-      else reject(`Nicht übernommen: ${fehlerText(e)}`);
+      else reject(scheiterText('Nicht übernommen', e));
     }
   };
 

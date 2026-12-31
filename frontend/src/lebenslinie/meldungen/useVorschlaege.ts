@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
-import { ApiError, fehlerText } from '../../api/client';
+import { ApiError } from '../../api/client';
 import {
   legeMeldungAn,
   listeAbgeschlosseneMeldungen,
   listeMeldungVorschlaege,
   listeOffeneMeldungen,
+  MELDUNGEN_SEITE,
   uebernehmeMeldungVorschlag,
   verwirfMeldungVorschlag,
 } from '../../api/meldungen';
@@ -16,6 +17,7 @@ import type { Meldung, ReportSuggestion, ReportSuggestionList } from '../../api/
 import { useAuth } from '../../auth/AuthContext';
 import { useStandardRufname } from '../../etb/useStandardRufname';
 import { serverJetzt } from '../../offline/serveruhr';
+import { scheiterText } from '../bausteine';
 import { readFrisch } from '../kraefte/readFrisch';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { eingangWeg } from '../kraefte/useRueckwege';
@@ -72,6 +74,8 @@ export function useVerbleib(
       ]);
       return {
         fund: findVerbleib(vorschlag!, listen.flat()),
+        /** Ältere erledigte lädt sie nicht nach: Dort kann eine dazu stehen. */
+        hasAeltere: listen[1].length >= MELDUNGEN_SEITE,
         // Mit der Uhr von jetzt: Die der Seite geht nur alle 30 Sekunden weiter.
         isAbgelaufen: isAbgelaufen(vorschlag!, serverJetzt().toDate()),
       };
@@ -188,7 +192,7 @@ export function useVorschlagSchritte(einsatzId: number, zeit: (utc: string) => s
         if (uebrig > 0)
           throw new ApiError(
             fehler instanceof ApiError ? fehler.status : 0,
-            `${uebrig} von ${vorschlaege.length} nicht verworfen: ${fehlerText(fehler)}`,
+            scheiterText(`${uebrig} von ${vorschlaege.length} nicht verworfen`, fehler),
           );
         const rest =
           schonWeg.size > 0

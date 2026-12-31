@@ -239,7 +239,7 @@ test('zwei prüfen denselben: Der Zweite sieht, was der Erste tat, und es bleibt
   await liesKurz(page);
   await page.locator('.ll-rueckfrage-frage').getByRole('button', { name: 'Verwerfen' }).click();
   await expect(page.getByRole('complementary')).toHaveCount(0);
-  await expect(zweite.getByText(/Eine Meldung wurde nicht daraus\./)).toBeVisible();
+  await expect(zweite.getByText(/Eine Meldung dazu wurde nicht gefunden\./)).toBeVisible();
   await expect(zweite.getByText('Boot wird gebraucht.')).toBeVisible();
   await bild(zweite, 'verworfen-390');
   const meldungen = await page.request.get(`/api/incidents/${zuZweit}/reports`);
@@ -247,15 +247,37 @@ test('zwei prüfen denselben: Der Zweite sieht, was der Erste tat, und es bleibt
   await anderer.close();
 });
 
-test('„Alle verwerfen“ nimmt nur mit, was beim Fragen dastand', async ({ page }) => {
+test('eine Flut lässt „Neu“ im Bild, und „Alle verwerfen“ nimmt nur mit, was beim Fragen dastand', async ({
+  page,
+}) => {
   await gibFrei(flut);
   for (let i = 1; i <= 6; i++)
     await reicheEin({ text: `Test ${i}`, sender_id: '!0001', sender_name: 'West-1' });
   await melde(page, konten[0]);
+  const neu = await page.request.post(`/api/incidents/${flut}/reports`, {
+    data: {
+      absender: 'Trupp Hafen',
+      inhalt: 'Kai ist gesperrt.',
+      meldeweg: 'funk',
+      ereigniszeit: new Date(Date.now() - 60_000).toISOString(),
+    },
+  });
+  expect(neu.ok(), await neu.text()).toBe(true);
+  await ladeInUmstaenden(page, seite(flut), { hand: 'hand', licht: 'tag', breite: 390 });
+  await expect(gruppe(page).locator('.ll-zeilen-zeile')).toHaveCount(3);
+  await bild(page, 'flut-390-hand');
+  for (const name of [/^Alle 6 von/, /Trupp Hafen/])
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: '3 weitere zeigen' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /Test 4/ })).toBeFocused();
+  await bild(page, 'flut-offen-390-hand');
+  await page.getByRole('button', { name: 'Nur drei zeigen' }).click();
   await ladeInUmstaenden(page, seite(flut), { hand: 'handschuh', licht: 'tag', breite: 390 });
+  await bild(page, 'flut-390-handschuh');
   await page.getByRole('button', { name: /^Alle 6 von/ }).click();
   await reicheEin({ text: 'Doch ein Notfall', sender_id: '!0002', sender_name: 'West-2' });
-  await expect(page.getByRole('button', { name: /Doch ein Notfall/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '4 weitere zeigen' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText(/^6 Eingänge von/);
   await liesKurz(page);
   await page

@@ -1,10 +1,11 @@
 import { use, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
+import { MELDUNGEN_SEITE } from '../../api/meldungen';
 import type { Meldung, ReportSuggestion } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { neueClientId } from '../../offline/clientId';
-import { Akte, Rueckfrage, Taste, useAkteEntwurf, Zustandszeile } from '../bausteine';
+import { Akte, Rueckfrage, scheiterText, Taste, useAkteEntwurf, Zustandszeile } from '../bausteine';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
 import { useSchritte } from '../kraefte/SchritteContext';
@@ -118,6 +119,8 @@ function Geladen({
   const fund = verbleib.data?.fund;
   const herkunft = describeHerkunft(v.source);
 
+  const hasAeltere = !!verbleib.data?.hasAeltere;
+
   type Fuss = 'offen' | 'sucht' | 'unbekannt' | 'sicher' | 'moeglich' | 'keine';
   const fuss: Fuss = !isWeg
     ? 'offen'
@@ -182,7 +185,7 @@ function Geladen({
           if (naechster) verwerfen(() => onNaechster(naechster));
           else verwerfen();
         }),
-      ablehnung: (grund) => `Eingang nicht verworfen: ${grund}`,
+      ablehnung: (grund, e) => scheiterText('Eingang nicht verworfen', e, grund),
       betrifft: () => sachen,
     });
 
@@ -226,7 +229,7 @@ function Geladen({
     if (fuss === 'sucht') return null;
     if (fuss === 'unbekannt') return !isOhneNetz && erneut;
     if (sperre) return <p className="ll-akte-folge">{sperre}</p>;
-    if (fuss === 'keine') return neuErfassen(true);
+    if (fuss === 'keine') return neuErfassen(!hasAeltere);
     return (
       <>
         <Taste haupt laeuft={laeuft} onClick={() => void take()}>
@@ -249,11 +252,14 @@ function Geladen({
     unbekannt: `Nicht mehr offen. Ob eine Meldung daraus wurde, ist ${isOhneNetz ? 'ohne Netz nicht zu sehen' : 'nicht geladen'}.`,
     sicher: `Schon übernommen, steht als Nr. ${fund?.meldung.lfd_nr} da.`,
     moeglich: `Nicht mehr offen. Nr. ${fund?.meldung.lfd_nr} kommt aus derselben Quelle und kann daraus entstanden sein.`,
-    keine: `${
-      verbleib.data?.isAbgelaufen
-        ? `Abgelaufen. Ein Eingang verfällt nach ${VERFALL_STUNDEN} Stunden.`
-        : 'Nicht mehr offen: verworfen, oder die Anbindung ist nicht mehr freigegeben.'
-    } Eine Meldung wurde nicht daraus.`,
+    // Was aus ihm wurde, sagt der Server nicht: Hier steht nur, was die Suche ergab.
+    keine: hasAeltere
+      ? `Nicht mehr offen. Unter den offenen und den jüngsten ${MELDUNGEN_SEITE} erledigten Meldungen wurde keine dazu gefunden.`
+      : `${
+          verbleib.data?.isAbgelaufen
+            ? `Abgelaufen. Ein Eingang verfällt nach ${VERFALL_STUNDEN} Stunden.`
+            : 'Nicht mehr offen.'
+        } Eine Meldung dazu wurde nicht gefunden.`,
   };
   const name = v.source.sender_name?.trim();
   const tasten = renderTasten();

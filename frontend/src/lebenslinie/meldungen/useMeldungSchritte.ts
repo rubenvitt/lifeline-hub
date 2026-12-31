@@ -5,17 +5,21 @@ import type { Meldung } from '../../api/types';
 import { isVergeben } from '../../meldungen/meldungKennzahlen';
 import { returnUebernahme, startUebernahme } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
+import { isUngewiss } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { useMeldungSpeicher } from './useMeldungSpeicher';
 
+/** Der erste Schritt gelang, der Eintrag „in Arbeit“ danach nicht oder ungewiss. */
+export const ohneInArbeitText = (gelungen: string, e: unknown): string =>
+  isUngewiss(e)
+    ? `${gelungen}. In Arbeit: ${fehlerText(e)}`
+    : `${gelungen}, aber nicht als in Arbeit eingetragen: ${fehlerText(e)}`;
+
 /** Die Person hat die Meldung, aber ihr Status blieb. Sagt selbst alles, ohne Satz davor. */
 export class NurUebernommen extends ApiError {
   constructor(grund: unknown) {
-    super(
-      grund instanceof ApiError ? grund.status : 0,
-      `Übernommen, aber nicht als in Arbeit eingetragen: ${fehlerText(grund)}`,
-    );
+    super(grund instanceof ApiError ? grund.status : 0, ohneInArbeitText('Übernommen', grund));
     this.name = 'NurUebernommen';
   }
 }

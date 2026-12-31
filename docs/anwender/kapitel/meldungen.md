@@ -266,8 +266,9 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
 8. Unter „Nicht geprüft“ steht, was ein Fremdsystem geschickt hat. Einen Eingang öffnen, lesen und „Als
    Meldung übernehmen“ oder „Verwerfen“ wählen. Übernommen wird er ohne Formular; falsche Angaben danach
    an der Meldung unter „Berichtigen“ ändern.
-9. Kommen von einem Fremdsystem zu viele, unter den Zeilen „Alle … von … verwerfen“ wählen und bestätigen.
-   Verworfen wird nur, was beim Fragen dastand; was danach eintrifft, bleibt stehen.
+9. Von mehr als drei Eingängen stehen die ältesten drei da; „… weitere zeigen“ öffnet den Rest. Kommen von
+   einem Fremdsystem zu viele, darunter „Alle … von … verwerfen“ wählen und bestätigen. Verworfen
+   wird nur, was beim Fragen dastand; was danach eintrifft, bleibt stehen.
 
 Hat unten nicht jeder Schritt Platz, steht der Rest unter „Mehr“. Was aus der Meldung geworden ist, steht unter „Daraus wurde“ mit
 dem Weg dorthin. Dort stehen auch „Vom Auftrag lösen“ und „Aus der Lage nehmen“. Hat jemand anderes
@@ -276,8 +277,8 @@ fremden Stand und überschreibt ihn erst mit einem zweiten Druck. Ohne Netz sind
 getippter Text bleibt, und „Patient anlegen“ geht weiter.
 
 Hat jemand anderes einen geöffneten Eingang schon übernommen, nennt die Seite die Nummer der Meldung und
-öffnet sie auf Wunsch. Wurde er verworfen oder ist er nach 12 Stunden abgelaufen, bleibt der Text stehen
-und lässt sich mit „Als neue Meldung erfassen“ doch noch aufnehmen.
+öffnet sie auf Wunsch. Findet sie keine Meldung dazu, etwa weil er verworfen wurde oder nach 12 Stunden
+abgelaufen ist, bleibt der Text stehen und lässt sich mit „Als neue Meldung erfassen“ doch noch aufnehmen.
 
 ### Eine unangemeldet eingetroffene Einheit übernehmen
 

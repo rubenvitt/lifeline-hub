@@ -7,7 +7,7 @@ import {
   lagemeldungenPfad,
   personDetailPfad,
 } from '../../routing/deeplinks';
-import { Rueckfrage, Taste, Verweis } from '../bausteine';
+import { Rueckfrage, scheiterText, Taste, Verweis } from '../bausteine';
 import { AkteTeil } from '../kraefte/AkteTeil';
 import { useHandlung } from '../kraefte/useHandlung';
 import { meldungWeg } from '../kraefte/useRueckwege';
@@ -113,7 +113,8 @@ export function Daraus({ lage, recht, folgen, eintrag }: DarausProps) {
                   senden({
                     vorgang: 'aus-der-lage',
                     send: () => wege.track(sachen, () => folgen.ausDerLage(m)),
-                    ablehnung: (grund) => `Nr. ${m.lfd_nr} nicht aus der Lage genommen: ${grund}`,
+                    ablehnung: (grund, e) =>
+                      scheiterText(`Nr. ${m.lfd_nr} nicht aus der Lage genommen`, e, grund),
                     betrifft: () => sachen,
                   })
                 }

@@ -59,12 +59,15 @@ interface Stand {
       | 'loese'
       | 'erinnere'
       | 'einheit'
+      | 'abweisen'
       | 'uebernimm'
       | 'verwirf'
       | 'erfasse',
       string
     >
   >;
+  /** Dieser Schritt bekommt keine Antwort: Ob er geschah, weiß nur der Server. */
+  ohneAntwort?: keyof Stand['ablehnung'];
   /** Offene Eingänge von Fremdsystemen, älteste zuerst. */
   vorschlaege: ReportSuggestion[];
   /** Wie viele über die gelieferten hinaus offen sind. */
@@ -111,6 +114,7 @@ async function schreibe(
 ): Promise<Response> {
   stand.schritte.push(`${was} ${ziel}`);
   await stand.halt;
+  if (stand.ohneAntwort === was) return HttpResponse.error();
   const grund = stand.ablehnung[was];
   if (grund) return HttpResponse.json({ error: grund }, { status: 409 });
   const antwort = tu();
@@ -196,6 +200,7 @@ export const resetStand = () => {
   stand.schritte = [];
   stand.ablehnung = {};
   stand.halt = undefined;
+  stand.ohneAntwort = undefined;
   stand.einheiten = [];
   stand.auftraege = [];
   stand.vorschlaege = [];
@@ -346,6 +351,9 @@ export const resetStand = () => {
         stand.einheiten = stand.einheiten.map((e) => ({ ...e, nicht_uebernommen_seit: null }));
         return stand.einheiten[0];
       }),
+    ),
+    http.post(`${API}/units/:id/reject`, ({ params }) =>
+      schreibe('abweisen', `${params.id}`, () => null),
     ),
     http.get(`${API}/sectors`, () => HttpResponse.json([{ id: 5, name: 'Nord' }])),
     http.get(`${API}/tasks`, () => {

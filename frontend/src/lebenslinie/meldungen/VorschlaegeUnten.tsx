@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { zahlText } from '../../anzeige/zahl';
 import { fehlerText } from '../../api/client';
-import { Rueckfrage, Taste, useAblehnungen, Zustandszeile } from '../bausteine';
+import { Aufklapper, Rueckfrage, Taste, useAblehnungen, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { eingangWeg } from '../kraefte/useRueckwege';
 import { eingaengeText, type Vorschlaege, type VorschlagSchritte } from './useVorschlaege';
 import { groupByZugang, type ZugangGruppe } from './vorschlaege';
 import type { ReportSuggestion } from '../../api/types';
+import type { Ziel } from './ziel';
 
 interface VorschlaegeUntenProps {
   vorschlaege: Vorschlaege;
-  /** Was dasteht; mit einer Suche nicht alle. */
+  /** Was die Suche trifft, ohne Suche alle; auch, was eingeklappt ist. */
   gezeigt: readonly ReportSuggestion[];
+  /** Die Taste einer Flut und die erste Zeile, die sie zeigt; `null`: Es sind nicht mehr, als davor Platz haben. */
+  flut: { eingeklappt: number; zeile: Ziel; onWechsel: () => void } | null;
   isSuchend: boolean;
   isOhneNetz: boolean;
   /** Darf die Person sie verwerfen? */
@@ -26,6 +30,7 @@ interface VorschlaegeUntenProps {
 export function VorschlaegeUnten({
   vorschlaege: { query, zustand, weitere, jeZugang },
   gezeigt,
+  flut,
   isSuchend,
   isOhneNetz,
   darf,
@@ -72,7 +77,7 @@ export function VorschlaegeUnten({
       </>
     );
   const gruppen = darf ? groupByZugang(gezeigt) : [];
-  if (!alt && !grund && gruppen.length === 0 && (weitere === 0 || isSuchend)) return null;
+  if (!alt && !grund && !flut && gruppen.length === 0 && (weitere === 0 || isSuchend)) return null;
   return (
     <>
       {alt && (
@@ -81,7 +86,18 @@ export function VorschlaegeUnten({
           {erneut}
         </>
       )}
-      {weitere > 0 && !isSuchend && (
+      {flut && (
+        <Aufklapper
+          offen={flut.eingeklappt === 0}
+          flaeche={flut.zeile}
+          onUmschalten={flut.onWechsel}
+        >
+          {flut.eingeklappt === 0
+            ? 'Nur drei zeigen'
+            : `${flut.eingeklappt === 1 ? '1 weiteren' : `${zahlText(flut.eingeklappt)} weitere`} zeigen`}
+        </Aufklapper>
+      )}
+      {weitere > 0 && !isSuchend && !flut?.eingeklappt && (
         <p>{weitere} weitere stehen hier, sobald ältere geprüft sind.</p>
       )}
       {grund && <p role="alert">{grund}</p>}

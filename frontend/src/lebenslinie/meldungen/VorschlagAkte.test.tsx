@@ -11,7 +11,7 @@ import { benutzerFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
 import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
-import { BESTAETIGT, meldung, SOFORT, vor, vorschlag } from './meldungFixture';
+import { BESTAETIGT, erledigt, meldung, SOFORT, vor, vorschlag } from './meldungFixture';
 import {
   akte,
   amHandy,
@@ -408,7 +408,7 @@ describe('Zwei prüfen denselben Eingang', () => {
     await tu();
     await waitForFuss('Als neue Meldung erfassen');
     expect(screen.getByRole('complementary')).toHaveTextContent(
-      'Nicht mehr offen: verworfen, oder die Anbindung ist nicht mehr freigegeben. Eine Meldung wurde nicht daraus.',
+      'Nicht mehr offen. Eine Meldung dazu wurde nicht gefunden.',
     );
     expect(quittung()).toBe('');
   });
@@ -426,7 +426,7 @@ describe('Zwei prüfen denselben Eingang', () => {
     const a = screen.getByRole('complementary');
     expect(a).toHaveTextContent('Funktext 1');
     expect(a).toHaveTextContent(
-      'Abgelaufen. Ein Eingang verfällt nach 12 Stunden. Eine Meldung wurde nicht daraus.',
+      'Abgelaufen. Ein Eingang verfällt nach 12 Stunden. Eine Meldung dazu wurde nicht gefunden.',
     );
     await druecke('Als neue Meldung erfassen');
     await akte('Nord-1');
@@ -496,6 +496,100 @@ describe('Zwei prüfen denselben Eingang', () => {
     await druecke('Erneut laden');
     await waitForFuss('Als neue Meldung erfassen');
   });
+
+  it('sind nicht alle erledigten geladen, sagt sie nur, wo sie gesucht hat, und drängt nicht', async () => {
+    renderSeite('meldungen?eingang=1');
+    await waitForFuss(...OFFEN);
+    // Ein anderer nahm ihn und hakte ihn ab, danach kamen hundert weitere.
+    const daraus = uebernimmtAnders(stand.vorschlaege[0], erledigt('08:00'));
+    const juengere = Array.from({ length: 100 }, (_, i) => meldung(200 + i, erledigt('11:00')));
+    stand.meldungen = [...stand.meldungen, ...juengere];
+    await meldeLive();
+    await waitForFuss('Als neue Meldung erfassen');
+    expect(hell()).toBeUndefined();
+    const a = screen.getByRole('complementary');
+    expect(a).toHaveTextContent(
+      'Nicht mehr offen. Unter den offenen und den jüngsten 100 erledigten Meldungen wurde keine dazu gefunden.',
+    );
+    expect(a).not.toHaveTextContent(/Abgelaufen|verworfen/);
+    expect(stand.meldungen).toContain(daraus);
+  });
+});
+
+describe('Eine Flut', () => {
+  const VIELE = Array.from({ length: 200 }, (_, i) => vorschlag(i + 1, { sent_at: vor(5) }));
+  const zeilen = async () => (await gruppe()).querySelectorAll('.ll-zeilen-zeile');
+  beforeEach(() => {
+    stand.vorschlaege = VIELE;
+  });
+
+  it('lässt vor „Neu“ nur drei Zeilen stehen und nennt den Rest an einer Taste', async () => {
+    renderSeite();
+    expect(await zeilen()).toHaveLength(3);
+    expect(within(await gruppe()).getByRole('heading')).toHaveTextContent('Nicht geprüft 200');
+    const mehr = await taste('197 weitere zeigen');
+    expect(mehr).toHaveAttribute('aria-expanded', 'false');
+    expect(await taste('Alle 200 von „Brücke Nord“ verwerfen')).toBeInTheDocument();
+  });
+
+  it('aufgeklappt bleibt sie es, auch über Akte und Frage hinweg, und geht wieder zu', async () => {
+    renderSeite();
+    await druecke('197 weitere zeigen');
+    expect(await zeilen()).toHaveLength(200);
+    await userEvent.click(await zeile(/^.*Funktext 150/));
+    await druecke('Schließen');
+    expect(await zeilen()).toHaveLength(200);
+    await druecke(/^neu/);
+    await druecke(/^neu/);
+    expect(await zeilen()).toHaveLength(200);
+    await druecke('Nur drei zeigen');
+    expect(await zeilen()).toHaveLength(3);
+  });
+
+  it('„Alle verwerfen“ nimmt auch die eingeklappten, genau so viele, wie sie nennt', async () => {
+    stand.vorschlaege = VIELE.slice(0, 6);
+    renderSeite();
+    await druecke('Alle 6 von „Brücke Nord“ verwerfen');
+    await druecke('Alle 6 von „Brücke Nord“ verwerfen');
+    await waitFor(() => expect(stand.schritte).toHaveLength(6));
+    await waitFor(() => expect(quittung()).toContain('6 Eingänge von „Brücke Nord“ verworfen'));
+  });
+
+  it('die Suche zeigt jeden Treffer', async () => {
+    renderSeite();
+    await gruppe();
+    await userEvent.type(screen.getByRole('textbox', { name: /Suche/ }), 'funktext 19');
+    // 19, 119 und 190 bis 199.
+    await waitFor(async () => expect(await zeilen()).toHaveLength(12));
+    expect(screen.queryByRole('button', { name: /weitere zeigen/ })).toBeNull();
+  });
+
+  it('einer aus dem Link steht da und nimmt nach dem Schließen den Fokus', async () => {
+    renderSeite('meldungen?eingang=150');
+    await akte('Knoten „Nord-150“');
+    expect(await zeilen()).toHaveLength(4);
+    expect(await zeile(/Funktext 150/)).toHaveAttribute('aria-current', 'true');
+    expect(await taste('196 weitere zeigen')).toBeInTheDocument();
+    await druecke('Schließen');
+    await waitFor(async () => expect(await zeile(/Funktext 150/)).toHaveFocus());
+  });
+
+  it('sagt erst aufgeklappt, dass darüber hinaus noch mehr offen sind', async () => {
+    stand.weitereVorschlaege = 40;
+    renderSeite();
+    const g = await gruppe();
+    expect(within(g).getByRole('heading')).toHaveTextContent('Nicht geprüft 240');
+    expect(g).not.toHaveTextContent('stehen hier, sobald');
+    expect(await taste('Diese 200 von „Brücke Nord“ verwerfen')).toBeInTheDocument();
+    await druecke('197 weitere zeigen');
+    expect(g).toHaveTextContent('40 weitere stehen hier, sobald ältere geprüft sind.');
+  });
+
+  it('ein einzelner Rest steht in der Einzahl', async () => {
+    stand.vorschlaege = VIELE.slice(0, 4);
+    renderSeite();
+    expect(await taste('1 weiteren zeigen')).toBeInTheDocument();
+  });
 });
 
 describe('Alle eines Zugangs verwerfen', () => {
@@ -526,7 +620,7 @@ describe('Alle eines Zugangs verwerfen', () => {
     await druecke('Alle 3 von „Brücke Nord“ verwerfen');
     stand.vorschlaege = [...stand.vorschlaege, vorschlag(5)];
     await meldeLive();
-    await zeile(/Funktext 5/);
+    await taste('2 weitere zeigen');
     expect(screen.getByRole('alert')).toHaveTextContent('3 Eingänge von „Brücke Nord“ verwerfen?');
     await druecke('Alle 3 von „Brücke Nord“ verwerfen');
     await waitFor(() =>

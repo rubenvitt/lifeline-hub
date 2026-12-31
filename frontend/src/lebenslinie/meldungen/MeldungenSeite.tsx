@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -42,7 +50,7 @@ import { useVorschlaege, useVorschlagSchritte } from './useVorschlaege';
 import { VorschlaegeUnten } from './VorschlaegeUnten';
 import { VorschlagAkte } from './VorschlagAkte';
 import { VorschlagZeile } from './VorschlagZeile';
-import { findVorschlaege } from './vorschlaege';
+import { cutFlut, findVorschlaege, VORNE_MAX } from './vorschlaege';
 import { eingangZiel, meldungZiel, type Ziel } from './ziel';
 import './MeldungenSeite.css';
 
@@ -150,6 +158,24 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   const vorschlagSchritte = useVorschlagSchritte(einsatzId, zeit);
   const hasVorschlaege = frage === null && !hinweis;
   const gezeigteVorschlaege = hasVorschlaege ? findVorschlaege(vorschlaege.liste, suchtext) : [];
+  const [isFlutOffen, setIsFlutOffen] = useState(false);
+  const [geoeffnet, setGeoeffnet] = useState(eingangId);
+  if (eingangId !== null && eingangId !== geoeffnet) setGeoeffnet(eingangId);
+  const vorne =
+    isFlutOffen || isSuchend ? gezeigteVorschlaege : cutFlut(gezeigteVorschlaege, geoeffnet);
+  const ersteVerdeckte = isSuchend ? undefined : gezeigteVorschlaege[VORNE_MAX];
+  /** Mit der Tastatur geht es an der Stelle der Taste weiter, sie selbst rückt ans Ende. */
+  const flutZeile = useRef<Ziel | null>(null);
+  const toggleFlut = () => {
+    if (!isFlutOffen && ersteVerdeckte) flutZeile.current = eingangZiel(ersteVerdeckte.id);
+    setIsFlutOffen(!isFlutOffen);
+    setGeoeffnet(eingangId);
+  };
+  useLayoutEffect(() => {
+    if (!isFlutOffen || !flutZeile.current) return;
+    document.getElementById(flutZeile.current)?.focus({ preventScroll: true });
+    flutZeile.current = null;
+  }, [isFlutOffen]);
   const naechsterEingang = vorschlaege.liste.find((v) => v.id !== eingangId);
   /** Die Meldung, die eben aus einem Eingang wurde: Nach ihr kommt der nächste Eingang. */
   const [ausEingang, setAusEingang] = useState<number | null>(null);
@@ -232,7 +258,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       vorschlaege.zustand === 'fehler'
         ? null
         : gezeigteVorschlaege.length + (isSuchend ? 0 : vorschlaege.weitere),
-    zeilen: gezeigteVorschlaege.map((v) => ({
+    zeilen: vorne.map((v) => ({
       key: eingangZiel(v.id),
       id: eingangZiel(v.id),
       inhalt: <VorschlagZeile vorschlag={v} zeit={zeit} />,
@@ -241,6 +267,15 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       <VorschlaegeUnten
         vorschlaege={vorschlaege}
         gezeigt={gezeigteVorschlaege}
+        flut={
+          ersteVerdeckte
+            ? {
+                eingeklappt: gezeigteVorschlaege.length - vorne.length,
+                zeile: eingangZiel(ersteVerdeckte.id),
+                onWechsel: toggleFlut,
+              }
+            : null
+        }
         isSuchend={isSuchend}
         isOhneNetz={ohneNetz}
         darf={darf}

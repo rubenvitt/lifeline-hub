@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { fehlerText } from '../../api/client';
 import type { Meldung } from '../../api/types';
-import { Rueckfrage, useAblehnungen } from '../bausteine';
+import { Rueckfrage, scheiterText, useAblehnungen } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { ENDGUELTIG } from '../kraefte/zuordnen';
@@ -61,7 +60,7 @@ export function ZeileBestaetigen({
     } catch (e) {
       if (!isDa.current)
         melde({
-          text: `Nr. ${m.lfd_nr} nicht bestätigt: ${fehlerText(e)}`,
+          text: scheiterText(`Nr. ${m.lfd_nr} nicht bestätigt`, e),
           ziel,
           vorgang: 'bestaetigen',
           marke: merke(sachen),

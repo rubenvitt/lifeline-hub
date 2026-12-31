@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
-import { fehlerText } from '../../api/client';
 import { legeErinnerungAn } from '../../api/erinnerungen';
 import {
   erteileAuftragAusMeldung,
@@ -18,6 +17,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import { AngabeKonflikt, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
+import { ohneInArbeitText } from './useMeldungSchritte';
 import { useMeldungSpeicher } from './useMeldungSpeicher';
 
 /** Was jemand für die Lage eingegeben hat. */
@@ -126,7 +126,7 @@ export function useMeldungFolgen(einsatzId: number) {
           show(await setzeMeldungStatus(einsatzId, m.id, 'in_bearbeitung'));
         } catch (e) {
           // Der Auftrag steht: Lehnte es hier ab, erteilte jemand einen zweiten.
-          melde({ text: `${text}, aber nicht als in Arbeit eingetragen: ${fehlerText(e)}` });
+          melde({ text: ohneInArbeitText(text, e) });
         }
       }),
       verknuepfe: thenReload(async (m: Meldung, auftragId: number) => {

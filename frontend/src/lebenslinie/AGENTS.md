@@ -290,9 +290,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
     sie; nur der Modulzähler des Servers tut es.
+  - **Eine Flut verdrängt nichts Neues:** Höchstens drei Eingänge stehen vor „Neu“ (`cutFlut`), dazu der
+    geöffnete; der Rest steht hinter einer Taste, die ihn zählt. Die Suche zeigt jeden Treffer.
   - **Was mit einem geschah, wird nachgesehen, nicht vermutet** (`findVerbleib`): Der Server sagt bei 409
     nur, dass er nicht mehr offen ist. „Schon übernommen“ steht nur da, wenn Quelle, Zeit und Wortlaut
-    einer Meldung passen; sonst heißt es, sie kann daraus entstanden sein.
+    einer Meldung passen; sonst heißt es, sie kann daraus entstanden sein. Findet sich keine, steht nur
+    das da, nie, es sei keine daraus geworden; fehlen ältere erledigte, auch, wo gesucht wurde.
   - **Aus einem Eingang wird nur eine Meldung:** Je geöffneter Akte gilt eine `client_id`, beim
     Neuerfassen eine auf jedem Gerät gleiche (`toErsatzClientId`), und davor wird frisch nachgesehen.
   - **„Alle … verwerfen“ schickt die Kennungen, die beim Fragen dastanden**, einzeln. Der Sammelweg des

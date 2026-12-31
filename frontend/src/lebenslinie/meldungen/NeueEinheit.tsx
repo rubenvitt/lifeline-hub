@@ -1,6 +1,6 @@
 import type { Einheit } from '../../api/types';
 import { einheitDetailPfad } from '../../routing/deeplinks';
-import { Rueckfrage, Taste, Verweis } from '../bausteine';
+import { Rueckfrage, scheiterText, Taste, Verweis } from '../bausteine';
 import { useHandlung } from '../kraefte/useHandlung';
 import { einheitWeg } from '../kraefte/useRueckwege';
 import { useUebernahme } from '../kraefte/useUebernahme';
@@ -66,7 +66,7 @@ export function NeueEinheit({
             senden({
               vorgang: 'einheit-abweisen',
               send: () => wege.track(sachen, abweisen),
-              ablehnung: (grund) => `${name} nicht abgewiesen: ${grund}`,
+              ablehnung: (grund, e) => scheiterText(`${name} nicht abgewiesen`, e, grund),
               betrifft,
             })
           }
