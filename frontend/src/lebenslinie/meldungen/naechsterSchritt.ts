@@ -43,15 +43,18 @@ export interface Bearbeiter {
 /** So nennt der Server eine Übernahme ohne Stelle. */
 const OHNE_STELLE = 'ohne Stelle';
 
+export const toBearbeiter = ({ role, user_name, mine, since }: UebernahmeAnzeige): Bearbeiter => ({
+  wer: role === OHNE_STELLE ? user_name : role,
+  isIch: mine,
+  seit: since,
+});
+
 export function getBearbeiter(
   m: Meldung,
   uebernahme: UebernahmeAnzeige | undefined,
   benutzerId: number | undefined,
 ): Bearbeiter | null {
-  if (uebernahme) {
-    const { role, user_name, mine, since } = uebernahme;
-    return { wer: role === OHNE_STELLE ? user_name : role, isIch: mine, seit: since };
-  }
+  if (uebernahme) return toBearbeiter(uebernahme);
   if (!hasBearbeiter(m)) return null;
   return {
     wer: m.bearbeiter_name || 'jemand anders',

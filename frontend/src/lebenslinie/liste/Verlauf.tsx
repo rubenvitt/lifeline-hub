@@ -21,8 +21,9 @@ export function Verlauf({
         .filter((e): e is { at: string; was: string } => !!e.at)
         .reverse()
         .sort((a, b) => b.at.localeCompare(a.at))
-        .map(({ at, was }) => (
-          <li key={was}>
+        .map(({ at, was }, i) => (
+          // Zwei gleichnamige Stellen quittieren mit demselben Wort.
+          <li key={i}>
             <span>{zeit(at)}</span> <span>{was}</span>
           </li>
         ))}
