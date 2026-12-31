@@ -65,10 +65,10 @@
 - Produces: `useSchreibzeile` liefert zusätzlich `dazu: { meldeweg, veranlassung, eingang: { isMoeglich, isAn, isVorgabe } }`, `changeMeldeweg(weg | undefined)`, `changeVeranlassung(text)`, `changeEingang(isAn)`; `getGesetztes(werte): DazuFeld[]` mit `DazuFeld = 'meldeweg' | 'veranlassung' | 'eingang' | 'dateien'`; `SchreibDazu({ zeile, form })`.
 - Consumes: `auchInMeldungseingang`, `meldungseingangVorgabe` (`etb/standardRufname.ts`), `isEingangMoeglich` (`etb/eintragPruefung.ts`).
 
-- [ ] **Step 1:** Tests in `useSchreibzeile.test.tsx`: gewählter Meldeweg, Veranlassung (höchstens 500 Zeichen) und „Meldungseingang aus“ stehen im gesendeten Eintrag; ohne Anfassen wird die Vorgabe gesendet wie bisher; nach dem Senden steht der Meldungseingang wieder auf Vorgabe; Wechsel der Art ändert die Vorgabe, nicht die eigene Wahl.
-- [ ] **Step 2:** Tests in `Schreibzeile.test.tsx`: „Dazu“ klappt auf, gesetzte Felder stehen auch zugeklappt offen da; „Eingang“ fehlt, wo `isEingangMoeglich` falsch ist; Mitarbeit bekommt nur Meldung und Lage.
-- [ ] **Step 3:** Rot sehen, bauen. Am Handy im Blatt unter dem Text, am Rechner in der Zeile als eine Taste, die eine Reihe darüber öffnet. `describeWeitere` entfällt, soweit die Felder jetzt selbst dastehen.
-- [ ] **Step 4:** Im Browser ansehen: 390 × 844, 360 × 800, 844 × 390, 1440 × 900, beide Hände. Die Sendetaste bleibt mit aufgeklapptem „Dazu“ sichtbar. Commit.
+- [x] **Step 1:** Tests in `useSchreibzeile.test.tsx`: gewählter Meldeweg, Veranlassung (höchstens 500 Zeichen) und „Meldungseingang aus“ stehen im gesendeten Eintrag; ohne Anfassen wird die Vorgabe gesendet wie bisher; nach dem Senden steht der Meldungseingang wieder auf Vorgabe; Wechsel der Art ändert die Vorgabe, nicht die eigene Wahl.
+- [x] **Step 2:** Tests in `Schreibzeile.test.tsx`: „Dazu“ klappt auf, gesetzte Felder stehen auch zugeklappt offen da; „Eingang“ fehlt, wo `isEingangMoeglich` falsch ist; Mitarbeit bekommt nur Meldung und Lage.
+- [x] **Step 3:** Rot sehen, bauen. Am Handy im Blatt unter dem Text, am Rechner in der Zeile als eine Taste, die eine Reihe darüber öffnet. `describeWeitere` entfällt, soweit die Felder jetzt selbst dastehen.
+- [x] **Step 4:** Im Browser ansehen: 390 × 844, 360 × 800, 844 × 390, 1440 × 900, beide Hände. Die Sendetaste bleibt mit aufgeklapptem „Dazu“ sichtbar. Commit.
 
 ### Task 2: Dateien, Textbausteine, Vorschläge, eigene Stelle
 
@@ -81,9 +81,9 @@
 
 - Produces: `zeile.dateien: { liste, isErlaubt, grund: string | null, add(dateien), remove(index) }` über `EntwurfsDateienContext`; `zeile.stelle: { wert, change(wert) }` über `useStandardRufname`.
 
-- [ ] **Step 1:** Tests: höchstens 10 Dateien, je höchstens 25 MiB, sonst Grund an der Stelle; ohne Netz und am Spiegel gesperrt mit Grund; Dateien gewählt und Netz weg → Senden hält an und sagt es, der Eintrag geht nicht ohne sie; Hochladen scheitert → Entwurf und Dateien bleiben.
-- [ ] **Step 2:** Tests: Vorschläge für Von und An aus denselben Quellen wie auf der alten Seite (`stammdaten/vorschlagsquellen.ts`); eigene Stelle setzen und ändern im Blatt; ohne Stelle werden beide Felder gefragt; Textbaustein einsetzen, seine Lücken lassen sich nacheinander füllen; `/` und `@` tun dasselbe wie auf der alten Seite.
-- [ ] **Step 3:** Bauen, Kerne aus `etb/` ohne deren Oberfläche nutzen; was in `Schnellerfassung.tsx` steckt und gebraucht wird, als `.ts` herauslösen, ohne ihr Verhalten zu ändern (eigener `refactor`-Commit, ihre Tests bleiben unverändert grün). Commit.
+- [x] **Step 1:** Tests: höchstens 10 Dateien, je höchstens 25 MiB, sonst Grund an der Stelle; ohne Netz und am Spiegel gesperrt mit Grund; Dateien gewählt und Netz weg → Senden hält an und sagt es, der Eintrag geht nicht ohne sie; Hochladen scheitert → Entwurf und Dateien bleiben.
+- [x] **Step 2:** Tests: Vorschläge für Von und An aus denselben Quellen wie auf der alten Seite (`stammdaten/vorschlagsquellen.ts`); eigene Stelle setzen und ändern im Blatt; ohne Stelle werden beide Felder gefragt; Textbaustein einsetzen, seine Lücken lassen sich nacheinander füllen; `/` und `@` tun dasselbe wie auf der alten Seite.
+- [x] **Step 3:** Bauen, Kerne aus `etb/` ohne deren Oberfläche nutzen; was in `Schnellerfassung.tsx` steckt und gebraucht wird, als `.ts` herauslösen, ohne ihr Verhalten zu ändern (eigener `refactor`-Commit, ihre Tests bleiben unverändert grün). Commit.
 
 ### Task 3: Beiseitelegen und Berichtigen
 
@@ -96,17 +96,17 @@
 - Produces: `useEintragen(): { open(vorgabe?: { berichtigt: EtbEintrag }): void } | null`, vom Rahmen gestellt, `null` wo niemand eintragen darf. Darüber öffnen Seiten das Blatt (`?neu=1`, „Berichtigen“).
 - Produces: ein Entwurf kann eine Berichtigung sein (`berichtigt: { id, laufende_nummer } | null`); alte gespeicherte Entwürfe ohne das Feld lesen sich als `null`.
 
-- [ ] **Step 1:** Tests am Speicher: alter Bestand ohne Feld; Berichtigung neben begonnenem Eintrag, beide überleben Neuladen; die alte `Schnellerfassung` zeigt eine Berichtigung aus dem Speicher nicht als gewöhnlichen Eintrag und sendet sie nicht als solchen.
-- [ ] **Step 2:** Tests an der Zeile: „Berichtigt Nr. 184“ steht im Kopf; Von, An, Weg und Wortlaut übernommen; unverändert nicht sendbar mit Grund; gesendet als `typ: berichtigung` mit Bezug; Abbrechen führt zum begonnenen Eintrag zurück; Mitarbeit nur Eigenes und nicht in der Lage.
-- [ ] **Step 3:** Tests: „Neuer Eintrag“ legt beiseite, „1 beiseite“ nennt die Zahl und führt zurück; Verwerfen eines beiseitegelegten fragt nach. Die Quittung eines Eintrags bietet „Berichtigen“.
-- [ ] **Step 4:** Bauen. Commit.
+- [x] **Step 1:** Tests am Speicher: alter Bestand ohne Feld; Berichtigung neben begonnenem Eintrag, beide überleben Neuladen; die alte `Schnellerfassung` zeigt eine Berichtigung aus dem Speicher nicht als gewöhnlichen Eintrag und sendet sie nicht als solchen.
+- [x] **Step 2:** Tests an der Zeile: „Berichtigt Nr. 184“ steht im Kopf; Von, An, Weg und Wortlaut übernommen; unverändert nicht sendbar mit Grund; gesendet als `typ: berichtigung` mit Bezug; Abbrechen führt zum begonnenen Eintrag zurück; Mitarbeit nur Eigenes und nicht in der Lage.
+- [x] **Step 3:** Tests: „Neuer Eintrag“ legt beiseite, „1 beiseite“ nennt die Zahl und führt zurück; Verwerfen eines beiseitegelegten fragt nach. Die Quittung eines Eintrags bietet „Berichtigen“.
+- [x] **Step 4:** Bauen. Commit.
 
 ### Task 4: Nachweise für „Eintragen“
 
-- [ ] **Step 1:** e2e in `lebenslinie-schreibzeile.spec.ts`: Eintrag mit Weg, Datei und Veranlassung am Handy; Berichtigen neben begonnenem Eintrag; ohne Netz vormerken; Tastatur am Rechner (Tab in der Folge Zeit, Art, Von, An, Weg, Text).
-- [ ] **Step 2:** Griffe zählen: einfacher Eintrag weiter 3. In der App ansehen (Skill `verify`), hell und dunkel, alle Größen, Handschuh, quer.
-- [ ] **Step 3:** Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku nach Mitänderungsregel, Bilder vorher und nachher.
-- [ ] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten (Anlass: Schreiben ohne Netz), PR gegen `alpha` mit Label `voll`.
+- [x] **Step 1:** e2e in `lebenslinie-schreibzeile.spec.ts`: Eintrag mit Weg, Datei und Veranlassung am Handy; Berichtigen neben begonnenem Eintrag; ohne Netz vormerken; Tastatur am Rechner (Tab in der Folge Zeit, Art, Von, An, Weg, Text).
+- [x] **Step 2:** Griffe zählen: einfacher Eintrag weiter 3. In der App ansehen (Skill `verify`), hell und dunkel, alle Größen, Handschuh, quer.
+- [x] **Step 3:** Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku nach Mitänderungsregel, Bilder vorher und nachher.
+- [x] **Step 4:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten (Anlass: Schreiben ohne Netz), PR gegen `alpha` mit Label `voll`.
 
 ---
 
