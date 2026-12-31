@@ -11,6 +11,7 @@ function renderDateien(over: Partial<Dateien> = {}) {
     liste: [],
     isErlaubt: true,
     grund: null,
+    choose: vi.fn(),
     add: vi.fn(),
     remove: vi.fn(),
     clear: vi.fn(),
@@ -30,21 +31,12 @@ function renderDateien(over: Partial<Dateien> = {}) {
   return dateien;
 }
 const wahl = () => screen.getByRole('button', { name: 'Datei wählen' });
-const eingabe = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
 describe('SchreibDateien', () => {
-  it('die Taste öffnet die Auswahl, mehrere auf einmal gehen in einem Zug hinein', async () => {
+  it('die Taste öffnet die Auswahl', async () => {
     const dateien = renderDateien();
-    const click = vi.spyOn(eingabe(), 'click');
     await userEvent.click(wahl());
-    expect(click).toHaveBeenCalledOnce();
-    await userEvent.upload(eingabe(), [datei('a.jpg'), datei('b.jpg')]);
-    expect(vi.mocked(dateien.add).mock.calls[0][0]).toEqual([
-      expect.objectContaining({ name: 'a.jpg' }),
-      expect.objectContaining({ name: 'b.jpg' }),
-    ]);
-    // Sonst ließe sich dieselbe nach dem Entfernen nicht wieder wählen.
-    expect(eingabe().value).toBe('');
+    expect(dateien.choose).toHaveBeenCalledOnce();
   });
 
   it('gesperrt steht der Grund an der Taste, und sie öffnet nichts; Entfernen geht weiter', async () => {
@@ -53,9 +45,8 @@ describe('SchreibDateien', () => {
       grund: 'Braucht Netz',
       liste: [datei('a.jpg'), datei('b.jpg')],
     });
-    const click = vi.spyOn(eingabe(), 'click');
     await userEvent.click(wahl());
-    expect(click).not.toHaveBeenCalled();
+    expect(dateien.choose).not.toHaveBeenCalled();
     expect(wahl()).toHaveAccessibleDescription('Braucht Netz');
     await userEvent.click(screen.getByRole('button', { name: 'Entfernen b.jpg' }));
     expect(dateien.remove).toHaveBeenCalledWith(1);

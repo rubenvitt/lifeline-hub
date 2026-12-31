@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { DOKUMENT_ACCEPT } from '../../api/dokumente';
+import { describeFehlende } from '../../etb/entwuerfe/entwurfModell';
 import { formatGroesse } from '../../karten/formatGroesse';
 import { Taste } from '../bausteine';
 import type { useSchreibzeile } from './useSchreibzeile';
@@ -15,7 +15,6 @@ interface SchreibDateienProps {
 
 /** Die Dateien des Entwurfs. Hinaus geht der Eintrag nur mit ihnen (`useSchreibzeile`). */
 export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDateienProps) {
-  const wahl = useRef<HTMLInputElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
   const { liste, isErlaubt, grund, fehlen, halt } = dateien;
   /** Die gedrückte Taste verschwindet mit ihrer Datei; der Fokus soll es nicht. */
@@ -32,8 +31,7 @@ export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDatei
           role={halt === null ? undefined : 'alert'}
           className="ll-schreibdateien-fehlen"
         >
-          {halt ??
-            `Nach dem Neuladen ${fehlen.length === 1 ? 'fehlt' : 'fehlen'}: ${fehlen.join(', ')}`}
+          {halt ?? describeFehlende(fehlen)}
         </strong>
       )}
       <Taste
@@ -42,7 +40,7 @@ export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDatei
           taste(el);
         }}
         gesperrt={isErlaubt ? undefined : (grund ?? undefined)}
-        onClick={() => wahl.current?.click()}
+        onClick={dateien.choose}
       >
         Datei wählen
       </Taste>
@@ -52,19 +50,6 @@ export function SchreibDateien({ dateien, taste, onFocus, onBlur }: SchreibDatei
           {grund}
         </span>
       )}
-      <input
-        ref={wahl}
-        type="file"
-        multiple
-        hidden
-        accept={DOKUMENT_ACCEPT}
-        onChange={(e) => {
-          const gewaehlt = Array.from(e.target.files ?? []);
-          // Nach dem Entfernen soll sich dieselbe Datei wieder wählen lassen.
-          e.target.value = '';
-          if (gewaehlt.length > 0) dateien.add(gewaehlt);
-        }}
-      />
       {liste.length > 0 && (
         <ul aria-label="Dateien" className="ll-schreibdateien-liste">
           {liste.map((d, i) => (

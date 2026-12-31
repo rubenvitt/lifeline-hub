@@ -15,6 +15,11 @@ interface Bezug {
   original: Original;
 }
 
+/** Eine Datei des Entwurfs, die schon beim Server liegt, unter ihrer Nummer dort. */
+export interface HochgeladeneDatei extends Pick<File, 'name' | 'size' | 'lastModified'> {
+  anhang_id: number;
+}
+
 /** Serialisierbarer Entwurf, wie er in IndexedDB liegt. `ereigniszeit` ist ISO-String. */
 export interface EtbEntwurf {
   id: string;
@@ -40,16 +45,31 @@ export interface EtbEntwurf {
   nur_protokollieren?: boolean;
   /**
    * Berichtigt der Entwurf einen Eintrag? Nur die Schreibzeile der Lebenslinie schreibt und zeigt
-   * solche; `typ` ist dann `berichtigung`. Fehlt bei älteren Entwürfen, wie auch die beiden nächsten.
+   * solche; `typ` ist dann `berichtigung`. Fehlt bei älteren Entwürfen, wie auch alle Felder danach.
    */
   berichtigt?: Bezug | null;
   /** Liegt er beiseite, seit wann; `wartet`: Er kommt nach dem Senden von selbst zurück. */
   beiseite?: { seit: string; wartet: boolean } | null;
-  /** Die Namen seiner Dateien. Sie selbst liegen nur im Speicher der Seite. */
+  /** Die Namen aller seiner Dateien. Sie selbst liegen nur im Speicher der Seite. */
   datei_namen?: string[];
+  /**
+   * Welche davon schon oben sind. Mit denselben Nummern gesendet, erkennt der Server nach einem Neuladen
+   * denselben Eintrag wieder (`ist_derselbe_eintrag` in `crates/lifeline-einsatz/src/etb/repo.rs`).
+   */
+  hochgeladen?: HochgeladeneDatei[];
+  /** Aus ihm steht schon ein Eintrag im ETB, mit anderem Inhalt (409). Noch einmal gesendet, sind es zwei. */
+  schon_im_etb?: boolean;
   erstellt_at: string;
   geaendert_at: string;
 }
+
+/**
+ * Zustand am Entwurf, neben Wortlaut und Angaben. Er wird für sich gespeichert (`patchZustand` in
+ * `entwurfStore.ts`), damit ein zweites Fenster mit älterem Wortlaut ihn ändern kann, ohne diesen
+ * zurückzuschreiben.
+ */
+export const ZUSTANDSFELDER = ['beiseite', 'datei_namen', 'hochgeladen'] as const;
+export type EntwurfZustand = Pick<EtbEntwurf, (typeof ZUSTANDSFELDER)[number]>;
 
 /** Compose-Werte, wie die Schnellerfassung sie intern hält (mit dayjs). */
 export interface EntwurfWerte {
@@ -124,6 +144,18 @@ export function istLeer(w: EntwurfWerte): boolean {
 /** Trägt der Entwurf etwas? Eine Berichtigung immer, auch wenn ihr Text gerade leer ist. */
 export const isBegonnen = (e: EtbEntwurf): boolean => Boolean(e.berichtigt) || !istLeer(zuWerte(e));
 
+/** Bleibt er gespeichert? Auch ohne Text, solange eine Datei an ihm hängt oder ihm fehlt. */
+export const isBehaltenswert = (e: EtbEntwurf): boolean =>
+  isBegonnen(e) || Boolean(e.datei_namen?.length);
+
+const describeFehlt = (namen: readonly string[]) => (namen.length === 1 ? 'fehlt' : 'fehlen');
+/** Der Satz zu Dateien, die der Entwurf nach dem Neuladen nicht mehr hat, für beide Erfassungen. */
+export const describeFehlende = (namen: readonly string[]): string =>
+  `Nach dem Neuladen ${describeFehlt(namen)}: ${namen.join(', ')}`;
+/** Und warum er so nicht hinausgeht. `nicht`: „Nicht eingetragen“ oder „Nicht erfasst“. */
+export const describeDateiHalt = (nicht: string, namen: readonly string[]): string =>
+  `${nicht}: ${namen.join(', ')} ${describeFehlt(namen)}`;
+
 /**
  * Der Entwurf einer Berichtigung: Wortlaut, Von, An und Weg des Eintrags. Zeit und Veranlassung
  * gehören zum neuen Eintrag und beginnen leer, wie in der `Schnellerfassung`.
@@ -156,7 +188,7 @@ export function isUnveraendert(e: EtbEntwurf): boolean {
   );
 }
 
-/** Welche gemerkten Namen unter den gewählten fehlen. Gleiche Namen zählen einzeln (`image.jpg`). */
+/** Welche `gemerkt`en Namen unter den gewählten fehlen. Gleiche Namen zählen einzeln (`image.jpg`). */
 export function findVermisste(gemerkt: readonly string[] = [], gewaehlt: readonly string[]) {
   const da = [...gewaehlt];
   return gemerkt.filter((name) => {

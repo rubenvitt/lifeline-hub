@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { werteZuPatch, type EntwurfWerte } from '../../etb/entwuerfe/entwurfModell';
 
 interface Ablehnung {
@@ -12,27 +12,12 @@ const readInhalt = (werte: EntwurfWerte) => JSON.stringify(werteZuPatch(werte));
 /**
  * Was aus den gesendeten Entwürfen wurde. Der Rahmen hält es, nicht die Schreibzeile: Auf Seiten ohne
  * sie (ETB, Einstellungen, Druck) gibt es sie nicht, und die Antwort kann gerade dort eintreffen. Nach
- * einem Neuladen ist es weg, der Entwurf steht dann als begonnen da.
+ * einem Neuladen ist es weg, der Entwurf steht dann als begonnen da. Was noch hinausgeht, führt
+ * `etb/entwuerfe/unterwegs.ts` für alle Flächen.
  */
 export function useAblehnungen() {
   const [alle, setAlle] = useState<ReadonlyMap<string, Ablehnung>>(new Map());
-  /**
-   * Entwürfe, die hinausgehen, angenommen oder verworfen sind. Eine neue Zeile findet sie noch im Gerätespeicher;
-   * sie darf sie weder zeigen noch ändern, sonst stünde derselbe Eintrag zweimal im Tagebuch.
-   */
-  const [abgegeben, setAbgegeben] = useState<ReadonlySet<string>>(new Set());
-  /** Gilt schon zwischen zwei Drücken vor dem nächsten Rendern. */
-  const jetzt = useRef(abgegeben);
-  const change = (neu: ReadonlySet<string>) => {
-    jetzt.current = neu;
-    setAbgegeben(neu);
-  };
   return {
-    abgegeben,
-    isAbgegeben: (id: string) => jetzt.current.has(id),
-    begin: (id: string) => change(new Set(jetzt.current).add(id)),
-    /** Nicht angenommen: Der Entwurf gehört wieder der Zeile. */
-    retract: (id: string) => change(new Set([...jetzt.current].filter((andere) => andere !== id))),
     findGrund: (id: string | null, werte: EntwurfWerte): string | null => {
       const ablehnung = id === null ? undefined : alle.get(id);
       return ablehnung?.inhalt === readInhalt(werte) ? ablehnung.grund : null;

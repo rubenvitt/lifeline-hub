@@ -5,10 +5,27 @@ import type { NeuerEintrag } from '../../api/etb';
 import type { EinsatzAnzeige, EtbBaustein } from '../../api/types';
 import Schnellerfassung, { nurUebernahme, VERSAND_RUHE, type Versand } from '../Schnellerfassung';
 import type { MetadatenWerte } from '../schnellerfassungModell';
-import { entwurfLabel, istLeer, zuWerte, type EntwurfWerte } from './entwurfModell';
+import {
+  entwurfLabel,
+  istLeer,
+  zuWerte,
+  type EntwurfWerte,
+  type EtbEntwurf,
+} from './entwurfModell';
 import type { StandardRufnameZugriff } from '../useStandardRufname';
 import { useEtbEntwuerfe } from './useEtbEntwuerfe';
-import { useEntwurfsDateien, type EntwurfsDateien } from './useEntwurfsDateien';
+import { releaseAnhaenge } from '../anhaenge';
+import { isDateiwahlOffen } from '../dateiwahl';
+import { isKennungKonflikt } from '../kennungKonflikt';
+import { beginUnterwegs, isUnterwegs, retractUnterwegs, useUnterwegs } from './unterwegs';
+import {
+  dropDateien,
+  replaceDateien,
+  toZustand,
+  useEntwurfsDateien,
+  type DateiStand,
+  type EntwurfsDateien,
+} from './useEntwurfsDateien';
 import { useEntwurfsVersand, type EntwurfsVersand } from './useEntwurfsVersand';
 import { IconKreuz, IconWarndreieck } from '../../icons';
 import { useAuth } from '../../auth/AuthContext';
@@ -45,9 +62,6 @@ interface EtbEntwurfsTabsProps {
 function istRuhe(v: Versand) {
   return !v.sendet && v.fortschritt == null && v.hinweis == null && v.ablehnung == null;
 }
-
-/** Stabile leere Liste: ein frisches `[]` je Render wäre für die Schnellerfassung jedes Mal neu. */
-const KEINE_DATEIEN: File[] = [];
 
 /**
  * Deutsche Namen für „+“, × und das Überlaufmenü. antd reicht kein Locale an die Reiter, und
@@ -125,7 +139,7 @@ export default function EtbEntwurfsTabs({
     schliessFehler,
     schliessFehlerVerwerfen,
     entwurfAktualisieren,
-    entwurfFesthalten,
+    setDateien,
     entwurfNeuAusweisen,
     aktivenSetzen,
   } = useEtbEntwuerfe(benutzerId, einsatzId);
@@ -179,7 +193,21 @@ export default function EtbEntwurfsTabs({
    * kurz die Reiterleiste. Lehnt der Server ab, steht er wieder als Reiter da.
    */
   const [abgegeben, setAbgegeben] = useState<ReadonlySet<string>>(() => new Set());
-  const sichtbar = entwuerfe.filter((e) => e.id === aktiverId || !abgegeben.has(e.id));
+  /** Was die Schreibzeile gesendet hat, oder diese Leiste, bevor man die Seite verließ, steht hier nicht. */
+  const unterwegs = useUnterwegs();
+  const isVerborgen = (id: string) =>
+    abgegeben.has(id) || (unterwegs.has(id) && !versandJe[id]?.sendet);
+  const sichtbar = entwuerfe.filter((e) => e.id === aktiverId || !isVerborgen(e.id));
+  /** Angenommen oder unter neuer id: Diese kommen nicht zurück. */
+  const vorbei = useRef(new Set<string>());
+
+  /** Ändert die Dateien eines Entwurfs und merkt es ihm an. */
+  const changeDateien = (e: EtbEntwurf, aendern: (bisher: DateiStand) => DateiStand) =>
+    setDateien(e.id, toZustand(dateien.change(e, aendern)));
+  const hasDateien = (e: EtbEntwurf | undefined) => {
+    const stand = e && dateien.getStand(e);
+    return stand != null && stand.dateien.length + stand.fehlen.length > 0;
+  };
   /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
   const kette = useRef<Promise<unknown>>(Promise.resolve());
   /** Was gerade offen ist, für eine Antwort, die später kommt. */
@@ -193,7 +221,7 @@ export default function EtbEntwurfsTabs({
     jetzt.current = {
       aktiverId,
       werte: aktiverEntwurfJetzt ? zuWerte(aktiverEntwurfJetzt) : null,
-      hatDateien: (dateien.je[aktiverId ?? '']?.length ?? 0) > 0,
+      hatDateien: hasDateien(aktiverEntwurfJetzt),
     };
   });
 
@@ -231,12 +259,13 @@ export default function EtbEntwurfsTabs({
         if (versandJe[targetKey]?.sendet) return;
         // Die Rückfrage steht HIER und nicht am Icon: auch Entf auf dem Reiter läuft über `onEdit`.
         const entwurf = entwuerfe.find((e) => e.id === targetKey);
-        const hatDateien = (dateien.je[targetKey]?.length ?? 0) > 0;
+        const stand = entwurf && dateien.getStand(entwurf);
+        const hatDateien = stand != null && stand.dateien.length + stand.fehlen.length > 0;
         if ((entwurf && !istLeer(zuWerte(entwurf))) || hatDateien) setVerwerfenId(targetKey);
         else verwerfen(targetKey);
       }
     },
-    [neuerEntwurf, werteBehalten, uebernahme, versandJe, entwuerfe, dateien.je, verwerfen],
+    [neuerEntwurf, werteBehalten, uebernahme, versandJe, entwuerfe, dateien, verwerfen],
   );
 
   /**
@@ -249,19 +278,21 @@ export default function EtbEntwurfsTabs({
     sichtbar.length === 1 &&
     aktiverEntwurf != null &&
     istLeer(zuWerte(aktiverEntwurf)) &&
-    (dateien.je[aktiverEntwurf.id]?.length ?? 0) === 0 &&
+    !hasDateien(aktiverEntwurf) &&
+    !aktiverEntwurf.schon_im_etb &&
     istRuhe(versandJe[aktiverEntwurf.id] ?? VERSAND_RUHE);
 
   const items = sichtbar.map((e) => ({
     key: e.id,
-    label: versandJe[e.id]?.ablehnung ? (
-      // Abgelehnt, während schon der nächste offen war: Der Reiter sagt es.
-      <span aria-label={`${entwurfLabel(e)}, nicht erfasst`}>
-        <IconWarndreieck /> {entwurfLabel(e)}
-      </span>
-    ) : (
-      entwurfLabel(e)
-    ),
+    label:
+      versandJe[e.id]?.ablehnung || e.schon_im_etb ? (
+        // Abgelehnt, während schon der nächste offen war: Der Reiter sagt es.
+        <span aria-label={`${entwurfLabel(e)}, nicht erfasst`}>
+          <IconWarndreieck /> {entwurfLabel(e)}
+        </span>
+      ) : (
+        entwurfLabel(e)
+      ),
     // Solange er sendet, lässt sich ein Entwurf nicht schließen: der Versand liefe trotzdem
     // durch, und ein verworfener Entwurf stünde danach als Eintrag im Tagebuch.
     closable: !versandJe[e.id]?.sendet,
@@ -295,15 +326,20 @@ export default function EtbEntwurfsTabs({
               try {
                 await erfassen(eintrag); // wirft bei fachlicher Ablehnung → Entwurf bleibt
               } catch (err) {
+                // Verfallen ihre Nummern, fehlt eine Datei, die nur ihre Nummer hatte.
+                changeDateien(e, (bisher) =>
+                  dropDateien(bisher, releaseAnhaenge(bisher.dateien, err)),
+                );
                 // 409: die Entwurfs-id steht als client_id schon für einen anderen Eintrag (ein
                 // zweiter Browser-Tab hat diesen Entwurf gesendet). Wortlaut und Dateien bleiben,
                 // der Entwurf bekommt eine neue id. Den Grund setzt die Schnellerfassung an die
                 // Erfassung.
                 let abgelehnt = e.id;
                 if (err instanceof ApiError && err.status === 409) {
-                  const neu = await entwurfNeuAusweisen(e.id);
+                  const neu = entwurfNeuAusweisen(e.id, isKennungKonflikt(err));
                   if (neu) {
                     umgezogen.current.set(e.id, neu);
+                    vorbei.current.add(e.id);
                     dateien.umhaengen(e.id, neu);
                     versandUmhaengen(e.id, neu);
                     abgelehnt = neu;
@@ -317,6 +353,8 @@ export default function EtbEntwurfsTabs({
                   offen !== abgelehnt &&
                   werte &&
                   !hatDateien &&
+                  // Für ihn wählt gerade jemand eine Datei.
+                  !isDateiwahlOffen() &&
                   nichtsEigenes(werte, gesendet)
                 ) {
                   aktivenSetzen(abgelehnt);
@@ -330,6 +368,7 @@ export default function EtbEntwurfsTabs({
                   return rest;
                 });
               }
+              vorbei.current.add(e.id);
               // Die Dateien sind jetzt am Eintrag — sie gehen mit dem Entwurf.
               dateienVerwerfen(e.id);
               // Der Eintrag steht schon: scheitert nur das Räumen des Entwurfs (Plattenfehler), ist
@@ -346,22 +385,28 @@ export default function EtbEntwurfsTabs({
           einsatz={einsatz}
           rufname={rufname}
           initialWerte={zuWerte(e)}
-          // Mit Dateien bleibt auch ein geleerter Entwurf gespeichert (LFH-748, D2).
-          onWerteChange={(w) =>
-            entwurfAktualisieren(e.id, w, { festhalten: (dateien.je[e.id]?.length ?? 0) > 0 })
-          }
+          onWerteChange={(w) => entwurfAktualisieren(e.id, w)}
           werteBehalten={werteBehalten}
           onWerteBehaltenChange={onWerteBehaltenChange}
           // Die Entwurfs-id ist der Idempotenzschlüssel: sie überlebt den Remount beim
           // Tabwechsel, ein zweites Absenden während des ersten dedupliziert der Server.
           clientId={e.id}
-          dateien={dateien.je[e.id] ?? KEINE_DATEIEN}
+          dateien={dateien.getStand(e).dateien}
           onDateienChange={(d) => {
-            dateien.setzen(e.id, d);
-            if (d.length > 0) entwurfFesthalten(e.id);
+            // Nach dem Senden leert die Erfassung sie; der Entwurf ist dann schon weg.
+            if (!isUnterwegs(e.id)) changeDateien(e, (bisher) => replaceDateien(bisher, d));
           }}
+          onHochgeladen={() => changeDateien(e, (bisher) => bisher)}
+          fehlen={dateien.getStand(e).fehlen}
+          onWeglassen={() => changeDateien(e, (bisher) => ({ ...bisher, fehlen: [] }))}
+          schonImEtb={e.schon_im_etb ?? false}
           versand={versandJe[e.id] ?? VERSAND_RUHE}
-          onVersandChange={(a) => versandAendern(e.id, a)}
+          onVersandChange={(a) => {
+            // Schon beim Hochladen: Auch dann darf ihn keine andere Fläche senden.
+            if (a.sendet) beginUnterwegs(e.id);
+            else if (a.sendet === false && !vorbei.current.has(e.id)) retractUnterwegs(e.id);
+            versandAendern(e.id, a);
+          }}
           eingeklappt={eingeklappt}
           startFokus={!einklappbar}
           onWeitererEntwurf={() => neuerEntwurf(werteBehalten ? uebernahme : {})}

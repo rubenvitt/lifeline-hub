@@ -100,6 +100,10 @@ async function weitererEntwurf() {
   await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(vorher + 1));
 }
 
+/** Lehnt ab wie der Server: nicht, bevor der nächste Entwurf steht. */
+const rejectSpaeter = (grund: Error) =>
+  new Promise<void>((_, reject) => setTimeout(() => reject(grund)));
+
 describe('EtbEntwurfsTabs', () => {
   it('eine Berichtigung aus der Schreibzeile steht hier nicht und geht von hier nie hinaus', async () => {
     const jetzt = new Date().toISOString();
@@ -485,13 +489,18 @@ describe('EtbEntwurfsTabs', () => {
     );
   });
 
-  it('LFH-117: der Entwurfsspeicher nimmt keine Dateien auf', async () => {
+  it('LFH-117: der Entwurfsspeicher nimmt keine Dateien auf, nur ihre Namen', async () => {
     renderMitProviders(<EtbEntwurfsTabs {...props()} />);
     await screen.findByPlaceholderText(/Inhalt/);
-    await userEvent.upload(dateiEingabe(), new File(['x'], 'foto-b.jpg', { type: 'image/jpeg' }));
+    await userEvent.upload(
+      dateiEingabe(),
+      new File(['bildinhalt'], 'foto-b.jpg', { type: 'image/jpeg' }),
+    );
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), 'Foto');
     await waitFor(async () => expect((await entwuerfeLaden(ich.id, 7))[0]?.inhalt).toBe('Foto'));
-    expect(JSON.stringify(await entwuerfeLaden(ich.id, 7))).not.toContain('foto-b.jpg');
+    const [gespeichert] = await entwuerfeLaden(ich.id, 7);
+    expect(gespeichert).toMatchObject({ datei_namen: ['foto-b.jpg'], hochgeladen: [] });
+    expect(JSON.stringify(gespeichert)).not.toContain('bildinhalt');
   });
 
   it('LFH-117: ein geschlossener Entwurf nimmt seine Dateien mit', async () => {
@@ -717,7 +726,7 @@ describe('EtbEntwurfsTabs', () => {
       'client_id bereits für einen anderen Eintrag verwendet: dieser Wortlaut ist nicht erfasst.';
     const erfassen = vi
       .fn<(e: NeuerEintrag) => Promise<void>>()
-      .mockRejectedValueOnce(new ApiError(409, konflikt))
+      .mockImplementationOnce(() => rejectSpaeter(new ApiError(409, konflikt)))
       .mockResolvedValue(undefined);
     server.use(
       http.post('/api/incidents/7/etb/attachments', () =>
@@ -747,10 +756,10 @@ describe('EtbEntwurfsTabs', () => {
     expect(erfassen.mock.calls[0][0].client_id).toBe(alteId);
 
     // Der Hinweis steht AN der Erfassung, nicht nur im Toast.
-    expect(await screen.findByText(new RegExp(konflikt.slice(0, 40)))).toBeInTheDocument();
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf steht schon/)).toBeVisible();
     await waitFor(() => expect(aktiveEntwurfsId()).not.toBe(alteId));
     const neueId = aktiveEntwurfsId();
-    expect(screen.getAllByRole('tab', { hidden: true })).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('tab', { hidden: true })).toHaveLength(1));
     expect(screen.getByPlaceholderText(/Inhalt/)).toHaveValue('Wortlaut aus Tab 2');
     expect(screen.getByRole('list', { name: 'Gewählte Anhänge' })).toHaveTextContent('foto.jpg');
     await waitFor(async () =>
@@ -759,9 +768,11 @@ describe('EtbEntwurfsTabs', () => {
 
     // Der nächste Versuch geht mit der NEUEN id raus und kann gelingen.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Erfassen$/ })).not.toHaveClass('ant-btn-loading'),
+      expect(screen.getByRole('button', { name: /[Ee]rfassen$/ })).not.toHaveClass(
+        'ant-btn-loading',
+      ),
     );
-    fireEvent.click(screen.getByRole('button', { name: /Erfassen$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /[Ee]rfassen$/ }));
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(2));
     expect(erfassen.mock.calls[1][0].client_id).toBe(neueId);
   });
@@ -771,7 +782,7 @@ describe('EtbEntwurfsTabs', () => {
       'client_id bereits für einen anderen Eintrag verwendet: dieser Wortlaut ist nicht erfasst.';
     const erfassen = vi
       .fn<(e: NeuerEintrag) => Promise<void>>()
-      .mockRejectedValueOnce(new ApiError(409, konflikt));
+      .mockImplementationOnce(() => rejectSpaeter(new ApiError(409, konflikt)));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
     renderMitProviders(<EtbEntwurfsTabs {...props({ erfassen })} />);
@@ -794,7 +805,7 @@ describe('EtbEntwurfsTabs', () => {
     await userEvent.type(screen.getByPlaceholderText(/Inhalt/), '{Enter}');
     await waitFor(() => expect(erfassen).toHaveBeenCalledTimes(1));
 
-    expect(await screen.findByText(new RegExp(konflikt.slice(0, 40)))).toBeInTheDocument();
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf/)).toBeVisible();
     expect(screen.queryByText(/AbortError|abort/i)).toBeNull();
     await waitFor(() => expect(aktiveEntwurfsId()).not.toBe(alteId));
     const neueId = aktiveEntwurfsId();

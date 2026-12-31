@@ -1,6 +1,15 @@
 import { IconAuge, IconBueroklammer, IconKreuz, IconWarndreieck } from '../icons';
 import { Alert, Button, Checkbox, type InputRef, type RefSelectProps } from 'antd';
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { DOKUMENT_ACCEPT } from '../api/dokumente';
 import { ApiError, AusgangUnbekannt, fehlerText } from '../api/client';
@@ -17,6 +26,7 @@ import { serienKuerzel } from '../components/Erfassung';
 import { ETB_INHALT_MAX } from '../api/eingabegrenzen';
 import UploadFortschrittAnzeige from '../components/UploadFortschritt';
 import {
+  Knopfreihe,
   Schnellerfassungszeile,
   Textstufe,
   monoStil,
@@ -49,10 +59,13 @@ import {
   AnhangFehler,
   releaseAnhaenge,
   uploadAnhaenge,
+  type AnhangDatei,
   type AnhangFortschritt,
 } from './anhaenge';
 import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
+import { beginDateiwahl } from './dateiwahl';
 import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
+import { describeSchonImEtb, isKennungKonflikt } from './kennungKonflikt';
 import {
   baueEintrag,
   einheitAusSchluessel,
@@ -73,12 +86,13 @@ import {
   parseZeitBefehl,
   zukunftsVerstoss,
 } from './schnellerfassungModell';
-import type { EntwurfWerte } from './entwuerfe/entwurfModell';
+import { describeDateiHalt, describeFehlende, type EntwurfWerte } from './entwuerfe/entwurfModell';
 import type { Dayjs } from 'dayjs';
 import { berichtigungTitel } from './zeitachseModell';
 import { neueClientId } from '../offline/clientId';
 import { serverJetzt } from '../offline/serveruhr';
 import { useUngewoehnlich } from '../components/ungewoehnlich';
+import { useBestaetigungsRiegel } from '../components/ungewoehnlichRiegel';
 import { zukunftGrund } from '../anzeige/zukunftGrund';
 import { anderesJahrGrund } from '../anzeige/anderesJahrGrund';
 import { useZeitEingabe, type ZeitHinweis } from '../anzeige/ZeitpunktEingabe';
@@ -122,8 +136,15 @@ interface Props {
    * führt die Schnellerfassung die Liste selbst (Berichtigung). Dateien gehen nie in den
    * Entwurfsspeicher — der ist JSON.
    */
-  dateien?: File[];
-  onDateienChange?: (dateien: File[]) => void;
+  dateien?: AnhangDatei[];
+  onDateienChange?: (dateien: AnhangDatei[]) => void;
+  /** Eine Datei ist oben, der Eintrag noch nicht: Der Entwurf merkt sich ihre Nummer. */
+  onHochgeladen?: () => void;
+  /** Dateien, die dem Entwurf seit einem Neuladen fehlen. Mit ihnen geht er nicht hinaus. */
+  fehlen?: string[];
+  onWeglassen?: () => void;
+  /** Aus diesem Entwurf steht schon ein anderer Eintrag im ETB (`EtbEntwurf.schon_im_etb`). */
+  schonImEtb?: boolean;
   /**
    * Idempotenzschlüssel dieses Entwurfs. `EtbEntwurfsTabs` reicht die Entwurfs-id: sie überlebt
    * den Remount beim Tabwechsel, und ein zweites Absenden desselben Entwurfs dedupliziert der
@@ -295,6 +316,10 @@ export default function Schnellerfassung({
   onWerteBehaltenChange,
   dateien: dateienVonAussen,
   onDateienChange,
+  onHochgeladen,
+  fehlen = [],
+  onWeglassen,
+  schonImEtb,
   clientId,
   versand: versandVonAussen,
   onVersandChange,
@@ -314,9 +339,9 @@ export default function Schnellerfassung({
   const [vorschauGewaehlt, setVorschauGewaehlt] = useState(false);
   const textRef = useRef<TextAreaRef>(null);
   const dateiEingabe = useRef<HTMLInputElement>(null);
-  const [eigeneDateien, setEigeneDateien] = useState<File[]>([]);
+  const [eigeneDateien, setEigeneDateien] = useState<AnhangDatei[]>([]);
   const dateien = dateienVonAussen ?? eigeneDateien;
-  function setzeDateien(neu: File[]) {
+  function setzeDateien(neu: AnhangDatei[]) {
     if (onDateienChange) onDateienChange(neu);
     else setEigeneDateien(neu);
   }
@@ -341,6 +366,19 @@ export default function Schnellerfassung({
   const setFortschritt = (f: Versand['fortschritt']) => aendereVersand({ fortschritt: f });
   /** Eigener Schlüssel ohne Aufrufer-id: stabil über Fehlversuche, neu nach jedem Erfolg. */
   const eigeneClientId = useRef<string>(neueClientId());
+  // Ohne Entwurf (Berichtigung) merkt sie sich selbst, zu welchem Eintrag schon eine im ETB steht.
+  const [konfliktZuId, setKonfliktZuId] = useState<number | null>(null);
+  const isSchonImEtb = schonImEtb ?? konfliktZuId === (berichtigungZu?.id ?? 0);
+  const schonRiegel = useBestaetigungsRiegel();
+  const lockSchon = useEffectEvent(() => {
+    if (isSchonImEtb) schonRiegel.angefragt();
+  });
+  useLayoutEffect(() => lockSchon(), [isSchonImEtb]);
+  const [erfassenWort, trotzdemWort] = berichtigungZu
+    ? ['Berichtigung erfassen', 'Trotzdem Berichtigung erfassen']
+    : ['Erfassen', 'Trotzdem erfassen'];
+  /** Ein Absenden hielt an, weil eine Datei fehlt. */
+  const [isDateiHalted, setIsDateiHalted] = useState(false);
   const menuRef = useRef<SlashMenuHandle>(null);
   // Was oben am Fenster klebt (Rahmen samt Übungsband, ETB-Köpfe): darüber geht das „/“-Menü nicht
   // hinaus (LLH-1847).
@@ -828,6 +866,12 @@ export default function Schnellerfassung({
     }
   }
 
+  function openDateiwahl() {
+    if (!dateiEingabe.current) return;
+    beginDateiwahl(dateiEingabe.current);
+    dateiEingabe.current.click();
+  }
+
   /** Dateiwahl: Was nicht geht, wird mit Grund abgewiesen (`addAnhaenge`). */
   function dateienGewaehlt(liste: FileList | null) {
     const { dateien: neu, gruende } = addAnhaenge(dateien, Array.from(liste ?? []));
@@ -844,7 +888,7 @@ export default function Schnellerfassung({
    */
   async function ladeAnhaengeHoch(): Promise<number[] | null> {
     try {
-      return await uploadAnhaenge(einsatz.id, dateien, setFortschritt);
+      return await uploadAnhaenge(einsatz.id, dateien, setFortschritt, onHochgeladen);
     } catch (e) {
       if (!(e instanceof AnhangFehler)) throw e;
       setAnhangHinweis(uploadFehlerHinweis(e.datei, e.cause));
@@ -914,6 +958,9 @@ export default function Schnellerfassung({
       else fokusFeld('ereigniszeit');
       return;
     }
+    // Eine Datei fehlt seit dem Neuladen: Ohne sie ginge ein anderer Eintrag hinaus als der begonnene.
+    setIsDateiHalted(fehlen.length > 0);
+    if (fehlen.length > 0) return;
     // Ereigniszeit in der Zukunft (LLH-2276) oder in einem anderen Jahr (LLH-2710): ungewöhnlich,
     // nicht verboten. Ebenso VOR Upload und Warteschlange, nach der Serveruhr. Der erste Druck
     // sendet nicht, der Fokus geht ins Feld Zeit, der Knopf heißt dann „Trotzdem erfassen …“; der
@@ -922,6 +969,8 @@ export default function Schnellerfassung({
       fokusFeld('ereigniszeit');
       return;
     }
+    // Ein zweiter Eintrag aus demselben Entwurf entsteht nicht mit dem zweiten Klick eines Doppelklicks.
+    if (isSchonImEtb && schonRiegel.gesperrt()) return;
     // Nur der UPLOAD braucht Netz. Mit Dateien in der Liste wird ohne Verbindung abgewiesen, ohne
     // etwas zu leeren — ein Eintrag ohne die gewählten Dateien wäre eine stille Auslassung.
     // Über der Höchstzahl gar nicht erst hochladen: das Erfassen scheiterte mit 400, und die
@@ -966,10 +1015,13 @@ export default function Schnellerfassung({
         if (e instanceof ApiError && e.status === 409) eigeneClientId.current = neueClientId();
         // Jede Ablehnung: der Wortlaut bleibt, der Grund steht AN der Erfassung, kein Toast
         // (LFH-1077). Netzfehler kommen hier nicht an, die nimmt die Offline-Queue.
-        aendereVersand({ ablehnung: fehlerText(e, 'Senden fehlgeschlagen') });
+        // Dass aus dem Entwurf schon ein Eintrag im ETB steht, trägt er selbst.
+        if (isKennungKonflikt(e)) setKonfliktZuId(berichtigungZu?.id ?? 0);
+        else aendereVersand({ ablehnung: fehlerText(e, 'Senden fehlgeschlagen') });
         throw e;
       }
       eigeneClientId.current = neueClientId();
+      setKonfliktZuId(null);
       setInhalt('');
       // Die Dateiliste geht immer — auch mit „Werte behalten": eine Datei gehört zu genau
       // einem Eintrag (`nurUebernahme` kennt keine Dateien).
@@ -1051,12 +1103,14 @@ export default function Schnellerfassung({
       ? zeitMitTagwort(metadaten.ereigniszeit, konventionen, jetzt)
       : null;
   // Nach der ersten Anfrage einer ungewöhnlichen Zeit „Trotzdem …“ (LLH-2276, LLH-2710).
-  const knopfWort = berichtigungZu
-    ? `${ungewoehnlich.bereit ? 'Trotzdem ' : ''}Berichtigung erfassen`
-    : ungewoehnlich.bereit
-      ? 'Trotzdem erfassen'
-      : 'Erfassen';
+  const knopfWort = ungewoehnlich.bereit || isSchonImEtb ? trotzdemWort : erfassenWort;
   const knopfText = zeitAmKnopf && !berichtigungZu ? `${knopfWort} als ${zeitAmKnopf}` : knopfWort;
+  /** Warum er nicht im ETB steht: abgelehnt, oder aus dem Entwurf steht dort schon ein anderer. */
+  const grund =
+    ablehnung ?? (isSchonImEtb ? describeSchonImEtb('Nicht erfasst', trotzdemWort) : null);
+  // Schmal wüchse die Leiste mit Grund und fehlender Datei über das halbe Fenster (LFH-373): Erst der
+  // Grund, der sie nennt; die Knöpfe zu ihr bringt der Halt beim nächsten Druck.
+  const isEinHinweis = istSchmal && !!grund && fehlen.length > 0;
 
   // „Vorschau“ nur, wenn der Inhalt Formatierung trägt (Spec „Entwurfsreiter und Vorschau nur bei
   // Bedarf“); ohne Formatierung schließt sie von selbst.
@@ -1286,7 +1340,7 @@ export default function Schnellerfassung({
             <IconBueroklammer />
           </span>
         ),
-        onClick: () => dateiEingabe.current?.click(),
+        onClick: openDateiwahl,
         children: 'Anhang',
       })}
       <input
@@ -1656,14 +1710,64 @@ export default function Schnellerfassung({
           }
         />
       )}
-      {ablehnung && (
+      {fehlen.length > 0 && !eingeklappt && (!isEinHinweis || isDateiHalted) && (
+        <Alert
+          // Mit dem Halt ein neues Element, damit er vorgelesen wird.
+          key={isDateiHalted ? 'halt' : 'fehlt'}
+          type={isDateiHalted ? 'error' : 'warning'}
+          showIcon
+          data-lfh="etb-datei-fehlt"
+          style={{ marginTop: token.marginXS }}
+          title={
+            // Schmal stehen die Knöpfe unter dem Satz; neben ihm bliebe ihm eine Wortbreite.
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: token.marginXS,
+              }}
+            >
+              <span style={{ flex: '1 1 14em' }}>
+                {isDateiHalted
+                  ? describeDateiHalt('Nicht erfasst', fehlen)
+                  : describeFehlende(fehlen)}
+              </span>
+              <Knopfreihe>
+                <Button disabled={!online || sendet || anGrenze} onClick={openDateiwahl}>
+                  Datei wählen
+                </Button>
+                <Button
+                  disabled={sendet}
+                  onClick={() => {
+                    onWeglassen?.();
+                    fokusInsFeld();
+                  }}
+                >
+                  Weglassen
+                </Button>
+              </Knopfreihe>
+            </div>
+          }
+        />
+      )}
+      {grund && !(isEinHinweis && isDateiHalted) && (
         // Eine Zeile wie der Dateihinweis: die angepinnte Leiste hat ein Höhenbudget (≤ 50 %).
         <Alert
           type="error"
           showIcon
           data-lfh="etb-ablehnung"
           style={{ marginTop: token.marginXS }}
-          title={ablehnung}
+          title={
+            isEinHinweis ? (
+              <>
+                {grund}
+                <div>{describeFehlende(fehlen)}</div>
+              </>
+            ) : (
+              grund
+            )
+          }
         />
       )}
 

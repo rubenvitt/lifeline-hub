@@ -1,5 +1,10 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { isBegonnen, type EtbEntwurf } from './entwurfModell';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
+import {
+  isBehaltenswert,
+  ZUSTANDSFELDER,
+  type EntwurfZustand,
+  type EtbEntwurf,
+} from './entwurfModell';
 import { neueClientId } from '../../offline/clientId';
 import { aktuelleSpeicherKennung, vorDemKonto, wirksameKennung } from '../../auth/identitaet';
 import {
@@ -68,21 +73,41 @@ interface Vorlaufeintrag {
   entwurf: EtbEntwurf | null;
 }
 
-function vorlaufLesen(id: string): Vorlaufeintrag | null {
-  const roh = sicherLesen(VORLAUF_PRAEFIX + id);
+/**
+ * Dasselbe für den Zustand am Entwurf ({@link patchZustand}), unter eigenem Schlüssel: Der Vorlauf oben
+ * trägt eine ganze Fassung, und die kann einem anderen Fenster gehören. `neu` ist die ganze Fassung eines
+ * Entwurfs, der noch nie gespeichert war; ohne sie legt das Nachtragen nichts an.
+ */
+const ZUSTAND_PRAEFIX = 'lifeline-etb-entwuerfe-zustand:';
+
+interface Zustandsauftrag {
+  stand: string;
+  patch: Partial<EntwurfZustand>;
+  neu?: EtbEntwurf;
+}
+
+function readObjekt<T extends object>(schluessel: string): T | null {
+  const roh = sicherLesen(schluessel);
   try {
     const wert: unknown = roh ? JSON.parse(roh) : null;
-    return wert && typeof wert === 'object' ? (wert as Vorlaufeintrag) : null;
+    return wert && typeof wert === 'object' ? (wert as T) : null;
   } catch {
     return null;
   }
 }
+const vorlaufLesen = (id: string) => readObjekt<Vorlaufeintrag>(VORLAUF_PRAEFIX + id);
+const readZustand = (id: string) => readObjekt<Zustandsauftrag>(ZUSTAND_PRAEFIX + id);
 
 /** Alle Entwurfs-ids mit offenem Vorlauf, gleich aus welchem Tab. */
-function vorlaufIds(): string[] {
+function vorlaufIds(praefix = VORLAUF_PRAEFIX): string[] {
   return sicherSchluessel()
-    .filter((k) => k.startsWith(VORLAUF_PRAEFIX))
-    .map((k) => k.slice(VORLAUF_PRAEFIX.length));
+    .filter((k) => k.startsWith(praefix))
+    .map((k) => k.slice(praefix.length));
+}
+
+function removeVorlauf(): void {
+  for (const praefix of [VORLAUF_PRAEFIX, ZUSTAND_PRAEFIX])
+    for (const id of vorlaufIds(praefix)) sicherEntfernen(praefix + id);
 }
 
 /** Synchron — muss vor dem ersten `await` des Schreibauftrags stehen. */
@@ -96,6 +121,36 @@ function vormerken(id: string, entwurf: EtbEntwurf | null): string {
 function quittieren(id: string, stand: string): void {
   if (vorlaufLesen(id)?.stand !== stand) return;
   sicherEntfernen(VORLAUF_PRAEFIX + id);
+}
+
+function acknowledgeZustand(id: string, stand: string): void {
+  if (readZustand(id)?.stand === stand) sicherEntfernen(ZUSTAND_PRAEFIX + id);
+}
+
+type Store = IDBPObjectStore<EntwurfDB, ['entwuerfe'], 'entwuerfe', 'readwrite'>;
+
+/** Eine Fassung mit dem Zustand, der auf der Platte steht: Ihn kann ein anderes Fenster geändert haben. */
+function withZustand(entwurf: EtbEntwurf, platte: EtbEntwurf | undefined): EtbEntwurf {
+  if (!platte) return entwurf;
+  const neu = { ...entwurf };
+  for (const feld of ZUSTANDSFELDER) {
+    if (platte[feld] === undefined) delete neu[feld];
+    else Object.assign(neu, { [feld]: platte[feld] });
+  }
+  return neu;
+}
+
+/** Ändert nur den Zustand der Fassung auf der Platte. Ist sie weg, bleibt sie weg, außer er ist `neu`. */
+async function applyZustand(
+  store: Store,
+  id: string,
+  { patch, neu }: Pick<Zustandsauftrag, 'patch' | 'neu'>,
+): Promise<void> {
+  const platte = (await store.get(id)) ?? neu;
+  if (!platte) return;
+  const stand = { ...platte, ...patch };
+  if (isBehaltenswert(stand)) await store.put(stand);
+  else await store.delete(id);
 }
 
 let dbPromise: Promise<IDBPDatabase<EntwurfDB>> | null = null;
@@ -144,7 +199,11 @@ async function vorlaufNachtragen(d: IDBPDatabase<EntwurfDB>): Promise<void> {
     const eintrag = vorlaufLesen(id);
     return eintrag ? [{ id, ...eintrag }] : [];
   });
-  if (offen.length === 0) return;
+  const zustaende = vorlaufIds(ZUSTAND_PRAEFIX).flatMap((id) => {
+    const auftrag = readZustand(id);
+    return auftrag ? [{ id, ...auftrag }] : [];
+  });
+  if (offen.length === 0 && zustaende.length === 0) return;
   const tx = d.transaction('entwuerfe', 'readwrite');
   for (const { id, entwurf } of offen) {
     if (entwurf === null) {
@@ -152,10 +211,14 @@ async function vorlaufNachtragen(d: IDBPDatabase<EntwurfDB>): Promise<void> {
       continue;
     }
     const platte = await tx.store.get(id);
-    if (!platte || platte.geaendert_at <= entwurf.geaendert_at) await tx.store.put(entwurf);
+    if (!platte || platte.geaendert_at <= entwurf.geaendert_at)
+      await tx.store.put(withZustand(entwurf, platte));
   }
+  // Danach: Der Zustand gilt der Fassung, die nun auf der Platte steht.
+  for (const { id, ...auftrag } of zustaende) await applyZustand(tx.store, id, auftrag);
   await tx.done;
   for (const { id, stand } of offen) quittieren(id, stand);
+  for (const { id, stand } of zustaende) acknowledgeZustand(id, stand);
 }
 
 /** Ab wann ein leerer Entwurf als liegen geblieben gilt (LFH-941, design.md D8). */
@@ -185,8 +248,8 @@ async function leereAufraeumen(
     const zuletzt = Date.parse(e.geaendert_at ?? e.erstellt_at);
     // Ein offener Vorlauf heißt: ein anderer Tab schreibt gerade an diesem Entwurf. Er gewinnt,
     // `vormerken(id, null)` überschriebe sonst seinen Auftrag (LFH-521).
-    const isLeer = !isBegonnen(e) && !e.datei_namen?.length;
-    if (isLeer && zuletzt < grenze && !vorlaufLesen(e.id)) {
+    const isOffen = vorlaufLesen(e.id) !== null || readZustand(e.id) !== null;
+    if (!isBehaltenswert(e) && zuletzt < grenze && !isOffen) {
       gemerkt.push({ id: e.id, stand: vormerken(e.id, null) });
       await cursor.delete();
     } else {
@@ -242,20 +305,58 @@ export async function entwuerfeLaden(
     .sort((a, b) => a.erstellt_at.localeCompare(b.erstellt_at));
 }
 
-/** Speichert den Entwurf; er trägt die Speicherkennung des Tabs, sobald sie bekannt ist
- *  (LLH-2205). Eine vorhandene Kennung bleibt: ein Tab, der die Kennung noch nicht kennt, zeigt
- *  auch Entwürfe einer anderen Instanz, und Speichern bände sie sonst an die eigene. */
-export async function entwurfSpeichern(eingabe: EtbEntwurf): Promise<void> {
+/** Eine vorhandene Kennung bleibt: ein Tab, der die Kennung noch nicht kennt, zeigt auch Entwürfe
+ *  einer anderen Instanz, und Speichern bände sie sonst an die eigene (LLH-2205). */
+function withKennung(entwurf: EtbEntwurf): EtbEntwurf {
   const kennung = aktuelleSpeicherKennung();
-  const entwurf = kennung && !eingabe.instanz ? { ...eingabe, instanz: kennung } : eingabe;
+  return kennung && !entwurf.instanz ? { ...entwurf, instanz: kennung } : entwurf;
+}
+
+/** Speichert Wortlaut und Angaben des Entwurfs; er trägt die Speicherkennung des Tabs, sobald sie
+ *  bekannt ist (LLH-2205). Liegt er schon auf der Platte, gilt der Zustand dort ({@link patchZustand}). */
+export async function entwurfSpeichern(eingabe: EtbEntwurf): Promise<void> {
+  const entwurf = withKennung(eingabe);
   const stand = vormerken(entwurf.id, entwurf);
-  const d = await db();
-  await d.put('entwuerfe', entwurf);
+  const tx = (await db()).transaction('entwuerfe', 'readwrite');
+  const save = async () => {
+    await tx.store.put(withZustand(entwurf, await tx.store.get(entwurf.id)));
+  };
+  await Promise.all([save(), tx.done]);
   quittieren(entwurf.id, stand);
+}
+
+/**
+ * Ändert nur den Zustand am Entwurf, in einer Transaktion auf der Fassung, die auf der Platte liegt: Der
+ * Wortlaut dort kann jünger sein als der in diesem Fenster. Hat ein anderes Fenster den Entwurf gesendet
+ * oder verworfen, legt das hier ihn nicht wieder an; `neu` ist die ganze Fassung eines Entwurfs, den
+ * dieses Fenster noch nie gespeichert hat. Bleibt nichts übrig, das sich zu behalten lohnt, geht er.
+ *
+ * Synchron vermerkt wie jeder Schreibauftrag: Die Nummer einer hochgeladenen Datei steht fest, bevor der
+ * Eintrag hinausgeht. Jede offene Fläche dieses Tabs erfährt es über {@link ZUSTAND_EREIGNIS}.
+ */
+export async function patchZustand(
+  id: string,
+  patch: Partial<EntwurfZustand>,
+  neu?: EtbEntwurf,
+): Promise<void> {
+  const offen = readZustand(id);
+  const anlage = neu ?? offen?.neu;
+  const auftrag: Zustandsauftrag = {
+    stand: neueClientId(),
+    patch: { ...offen?.patch, ...patch },
+    ...(anlage ? { neu: withKennung(anlage) } : {}),
+  };
+  sicherSchreiben(ZUSTAND_PRAEFIX + id, JSON.stringify(auftrag));
+  window.dispatchEvent(new CustomEvent(ZUSTAND_EREIGNIS, { detail: { id, patch } }));
+  const tx = (await db()).transaction('entwuerfe', 'readwrite');
+  await Promise.all([applyZustand(tx.store, id, auftrag), tx.done]);
+  acknowledgeZustand(id, auftrag.stand);
 }
 
 export async function entwurfEntfernen(id: string): Promise<void> {
   const stand = vormerken(id, null);
+  // Ein offener Zustand mit der ganzen Fassung legte ihn beim nächsten Laden wieder an.
+  sicherEntfernen(ZUSTAND_PRAEFIX + id);
   const d = await db();
   await d.delete('entwuerfe', id);
   quittieren(id, stand);
@@ -265,7 +366,7 @@ export async function entwurfEntfernen(id: string): Promise<void> {
  *  einem Plattenfehler — `geraetRaeumen` protokolliert ihn und räumt die übrigen Orte. */
 export async function entwuerfeRaeumen(): Promise<void> {
   // Gesperrter Speicher liefert keine Schlüssel: dann liegt dort auch kein Merker.
-  for (const id of vorlaufIds()) sicherEntfernen(VORLAUF_PRAEFIX + id);
+  removeVorlauf();
   for (const k of sicherSchluessel()) {
     if (k.startsWith(AKTIV_PRAEFIX)) sicherEntfernen(k);
   }
@@ -369,13 +470,16 @@ export async function entwuerfeAltbestandUebernehmen(
 
 /** Nur für Tests: leert den Store (fake-indexeddb persistiert sonst zwischen Tests). */
 export async function entwuerfeLeerenFuerTests(): Promise<void> {
-  for (const id of vorlaufIds()) sicherEntfernen(VORLAUF_PRAEFIX + id);
+  removeVorlauf();
   const d = await db();
   await d.clear('entwuerfe');
 }
 
 /** Ein Entwurf hat eine neue id (`detail`: die alte und der Entwurf), für jede offene Erfassung. */
 export const ENTWURF_ERSETZT_EREIGNIS = 'lfh:etb-entwurf-ersetzt';
+
+/** Der Zustand eines Entwurfs hat sich geändert (`detail`: seine id und was), für jede offene Erfassung. */
+export const ZUSTAND_EREIGNIS = 'lfh:etb-entwurf-zustand';
 
 /** Ein von außen angelegter Entwurf (`detail`: der Entwurf), für die offene Erfassung. */
 export const ENTWURF_ANGELEGT_EREIGNIS = 'lfh:etb-entwurf-angelegt';

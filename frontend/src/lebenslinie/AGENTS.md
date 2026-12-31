@@ -493,9 +493,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Seiten öffnen „Eintragen“ nur über `useEintragen()`** (`eintragenKontext.ts`): `open()` für einen
     Eintrag, `open({ berichtigt })` für eine Berichtigung. `null` heißt, hier trägt niemand ein, und die
     Taste der Seite fehlt. So ist es heute auch auf der Seite des ETB.
-  - **Was hinausgeht, angenommen oder verworfen ist, gehört der Zeile nicht mehr** (`abgegeben` in
-    `useAblehnungen.ts`), auch wenn der Gerätespeicher es noch kennt und die Zeile inzwischen neu
-    aufgebaut ist. Sonst stünde derselbe Eintrag zweimal im Tagebuch.
+  - **Was hinausgeht, angenommen oder verworfen ist, gehört keiner Fläche mehr**
+    (`etb/entwuerfe/unterwegs.ts`, Regel in `etb/AGENTS.md`), auch wenn der Gerätespeicher es noch kennt
+    und die Zeile inzwischen neu aufgebaut ist. Sonst stünde derselbe Eintrag zweimal im Tagebuch.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
     Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
@@ -513,12 +513,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     der Eintrag sich ändert, auch im ETB, oder die Zeile ihn noch einmal sendet. Die Quittung mit dem
     Grund geht nach zehn Sekunden. Der Rahmen hält sie je Entwurf (`useAblehnungen.ts`), denn auf Seiten
     ohne die Zeile gibt es diese nicht. Grenzen: Eine zweite Ablehnung im ETB ändert den genannten Grund
-    nicht, nach einem Konflikt (409) dort steht der Entwurf als begonnen da, ebenso nach Neuladen oder
-    dem Weg über Einsatzliste oder anderen Einsatz. Kommt die Antwort erst dort an, sagt es niemand.
+    nicht; nach Neuladen oder dem Weg über Einsatzliste oder anderen Einsatz steht der Entwurf als
+    begonnen da. Nur dass aus ihm schon ein Eintrag im ETB steht (409), trägt er selbst. Kommt die
+    Antwort erst dort an, sagt es niemand.
   - **Was der Entwurf nicht speichert, hält der Rahmen**, je Entwurf: gewählte Dateien
     (`EntwurfsDateienContext`, `etb/entwuerfe/useEntwurfsDateien.ts`) und eine unlesbare Zeit. Nach
-    einem Neuladen ist beides weg. Der Entwurf merkt sich aber die Namen der Dateien (`datei_namen`):
-    Dann steht „Nach dem Neuladen fehlt: …“ da, auch zugeklappt, und „Eintragen“ hält an, bis jemand
+    einem Neuladen ist beides weg. Der Entwurf merkt sich aber die Namen der Dateien (`datei_namen`) und
+    die Nummern der schon hochgeladenen (`hochgeladen`, `etb/AGENTS.md`): Diese sind weiter da. Fehlt eine,
+    steht „Nach dem Neuladen fehlt: …“ da, auch zugeklappt, und „Eintragen“ hält an, bis jemand
     sie wieder wählt oder „Weglassen“ drückt. Der Halt (`dateien.halt`) ersetzt den Satz an seiner
     Stelle und wird angesagt; am Text steht er nicht noch einmal.
   - **Ein Eintrag geht nie ohne seine gewählten Dateien hinaus** (`dateiSperre`, `SchreibDateien.tsx`):
@@ -526,6 +528,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
     Hochladen oder wird der Eintrag abgelehnt, bleiben Text und Dateien stehen; nach einem
     Teilausfall lädt der nächste Versuch nur den Rest.
+  - **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (`openDateiwahl`, `etb/dateiwahl.ts`),
+    auch wenn die Dateien erst ankommen, nachdem er beiseitelag. Solange sie offen ist
+    (`isDateiwahlOffen`), schließt eine Antwort das Blatt nicht, und ein abgelehnter Eintrag wartet mit
+    „Zeigen“. Ist der Entwurf schon hinaus, sagt die Quittung, dass die Datei nicht angehängt ist.
   - **Die eigene Stelle** (`useEigeneStelle.ts`, unter „Dazu“) ist dieselbe Einstellung wie im ETB, hier
     ein Name für Von und An. Sie kommt erst beim Senden in den Eintrag, nie in den Entwurf. Ohne sie
     fragt die Zeile beide Felder.

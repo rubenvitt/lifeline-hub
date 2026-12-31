@@ -287,14 +287,34 @@ Ableitungen in `etb/zeitachseModell.ts`)
   Entwurf, nie eine gemeinsame Tabelle — Tabs überschrieben sich; Quittung per `stand`);
   `entwuerfeLaden` trägt nach, jüngere Plattenfassung gewinnt.
   Nachweis `e2e/etb-entwurf-tabs.spec.ts`: ausstehend beim Reload und gespeichert getrennt.
-- **Drei Felder am Entwurf kennt nur die Schreibzeile** (`lebenslinie/AGENTS.md`): `berichtigt`,
-  `beiseite` und `datei_namen`; ältere Entwürfe ohne sie gelten als `null` und keine. Die Reiter hier
-  erhalten sie beim Speichern. Eine Berichtigung zeigen sie nicht (`mitBerichtigungen` in
-  `useEtbEntwuerfe`): Sie ginge sonst als gewöhnlicher Eintrag hinaus.
+- **Zustand am Entwurf wird für sich geschrieben** (`patchZustand`, `ZUSTANDSFELDER` in
+  `entwurfModell.ts`): `beiseite`, `datei_namen`, `hochgeladen` ändern in einer Transaktion nur sich an
+  der Fassung auf der Platte. Der Wortlaut dort kann aus einem anderen Fenster jünger sein, und ein dort
+  gesendeter Entwurf entsteht nicht neu. Umgekehrt lässt `entwurfSpeichern` den Zustand auf der Platte
+  stehen. Eigener Vorlauf `lifeline-etb-entwuerfe-zustand:<id>`. Tippen zwei Fenster am selben Entwurf,
+  gilt weiter die letzte Fassung.
+- **Der Entwurf ist ein Vertrag mit älteren Versionen:** nur optionale Felder dazu, die Version der
+  IndexedDB bleibt; ohne sie verhält er sich wie zuvor. `berichtigt` und `beiseite` kennt nur die
+  Schreibzeile (`lebenslinie/AGENTS.md`). Die Reiter zeigen eine Berichtigung nicht (`mitBerichtigungen`
+  in `useEtbEntwuerfe`): Sie ginge sonst als gewöhnlicher Eintrag hinaus.
+- **Was hinausgeht, zeigt und ändert keine Fläche** (`etb/entwuerfe/unterwegs.ts`, je Tab, über Seiten-
+  und Einsatzwechsel): ab dem Druck, also schon beim Hochladen, bis zur Ablehnung. Jede Fläche, die
+  Entwürfe zeigt oder sendet, meldet es dort und fragt dort nach.
+- **Dateien eines Entwurfs ändern nur über `change`** (`useEntwurfsDateien.ts`) und stehen danach am
+  Entwurf (`toZustand`): alle Namen, von den hochgeladenen auch die Nummer, gesichert, bevor der Eintrag
+  hinausgeht. Nach einem Neuladen geht er mit denselben Nummern hinaus, nur so erkennt der Server die
+  Wiederholung. Lehnt er sie ab (400/422) oder hängen sie schon am anderen Eintrag (409, nächster
+  Punkt), verfallen sie, und die Datei fehlt. Mit einer fehlenden Datei sendet keine Fläche; „Datei
+  wählen“ und „Weglassen“ stehen daneben, im schmalen ETB neben einem anderen Grund erst mit dem
+  nächsten Druck (halbe Fensterhöhe).
+- **Steht aus dem Entwurf schon ein anderer Eintrag im ETB** (409, `kennungKonflikt.ts`; der Text des
+  Servers ist der Vertrag), bekommt er eine neue id und das Feld `schon_im_etb`: Beide Flächen sagen es,
+  die Taste heißt „Trotzdem …“ und legt einen zweiten an, nie mit dem zweiten Klick eines Doppelklicks.
 - **Nach dem Absenden geht es gleich im nächsten Entwurf weiter** (LLH-2685, wie die
   Schreibzeile, `lebenslinie/AGENTS.md`): `EtbEntwurfsTabs` öffnet beim Übergeben an den Server
   einen anderen offenen oder einen neuen Entwurf (Übernahme und Typ schon jetzt), der gesendete
-  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist. Gesendet wird in Reihe
+  bleibt ohne Reiter im Speicher (`abgegeben`), bis die Antwort da ist (unter einer offenen Dateiwahl
+  kehrt er nicht von selbst zurück). Gesendet wird in Reihe
   (`kette`), doppelt nie (client_id = Entwurfs-id). Abgelehnt kehrt er zurück, solange der
   offene nichts Eigenes trägt (`nichtsEigenes`), sonst steht er als Reiter mit Warnzeichen
   daneben. Während eines Uploads bleibt die Erfassung gesperrt (`readOnly={sendet}`).

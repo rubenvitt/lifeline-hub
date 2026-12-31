@@ -663,11 +663,11 @@ describe('Schnellerfassung – Sendezustand (LFH-117, Review)', () => {
     renderMitProviders(<Schnellerfassung {...p} />);
     await userEvent.type(feld(), 'Text{Enter}');
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(konflikt)).toBeInTheDocument();
     // Genau einmal, an der Erfassung (LFH-1077): früher stand er zusätzlich im Toast.
-    expect(screen.getAllByText(konflikt)).toHaveLength(1);
+    expect(await screen.findByText(/^Nicht erfasst: Aus diesem Entwurf steht schon/)).toBeVisible();
+    expect(screen.queryByText(konflikt)).toBeNull();
     expect(feld()).toHaveValue('Text');
-    const knopf = screen.getByRole('button', { name: /Erfassen$/ });
+    const knopf = screen.getByRole('button', { name: /Trotzdem erfassen$/ });
     await waitFor(() => expect(knopf).not.toHaveClass('ant-btn-loading'));
     fireEvent.click(knopf);
     await waitFor(() => expect(p.erfassen).toHaveBeenCalledTimes(2));

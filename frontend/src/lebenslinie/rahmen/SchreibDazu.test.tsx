@@ -22,6 +22,7 @@ function renderDazu({
       liste: [],
       isErlaubt: true,
       grund: null,
+      choose: vi.fn(),
       add: vi.fn(),
       remove: vi.fn(),
       clear: vi.fn(),

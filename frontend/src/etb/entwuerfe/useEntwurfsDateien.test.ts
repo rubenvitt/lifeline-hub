@@ -1,58 +1,93 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useEigeneEntwurfsDateien } from './useEntwurfsDateien';
+import type { HochgeladeneDatei } from './entwurfModell';
+import {
+  dropDateien,
+  replaceDateien,
+  toZustand,
+  useEigeneEntwurfsDateien,
+  type DateiStand,
+} from './useEntwurfsDateien';
 
-const datei = (name: string) => new File(['a'], name);
+const datei = (name: string) => new File(['a'], name, { lastModified: 1 });
+const oben = (name: string, anhang_id: number): HochgeladeneDatei => ({
+  name,
+  size: 1,
+  lastModified: 1,
+  anhang_id,
+});
+type Entwurf = Parameters<ReturnType<typeof useEigeneEntwurfsDateien>['getStand']>[0];
 
-/** Was dem Entwurf fehlt, wenn er sich `gemerkt` hat. */
-function render() {
+function render(entwurf: Entwurf = { id: 'e' }) {
   const { result } = renderHook(() => useEigeneEntwurfsDateien());
+  const change = (aendern: (bisher: DateiStand) => DateiStand) => {
+    let stand: DateiStand;
+    act(() => (stand = result.current.change(entwurf, aendern)));
+    return toZustand(stand!);
+  };
   return {
-    fehlt: (gemerkt: string[], id = 'e') => result.current.findVermisste(id, gemerkt),
-    setzen: (namen: string[], vermisst?: string[]) =>
-      act(() => result.current.setzen('e', namen.map(datei), vermisst)),
+    namen: (e = entwurf) => {
+      const { dateien, fehlen } = result.current.getStand(e);
+      return { da: dateien.map((d) => d.name), fehlen };
+    },
+    change,
+    waehle: (...namen: string[]) => change((bisher) => replaceDateien(bisher, namen.map(datei))),
     umhaengen: () => act(() => result.current.umhaengen('e', 'f')),
     verwerfen: () => act(() => result.current.verwerfen('e')),
   };
 }
 
-describe('Fehlende Dateien eines Entwurfs', () => {
-  it('nach dem Neuladen fehlt jede, die er sich gemerkt hat, bis sie wieder gewählt ist', () => {
-    const d = render();
-    expect(d.fehlt(['a.jpg', 'b.jpg'])).toEqual(['a.jpg', 'b.jpg']);
-    // Aus dem ETB gewählt, das den Rest nicht kennt.
-    d.setzen(['b.jpg']);
-    expect(d.fehlt(['a.jpg', 'b.jpg'])).toEqual(['a.jpg']);
+describe('Dateien eines Entwurfs', () => {
+  it('nach dem Neuladen fehlt jede, die nicht oben war, bis sie wieder gewählt ist', () => {
+    const d = render({
+      id: 'e',
+      datei_namen: ['a.jpg', 'b.jpg', 'oben.pdf'],
+      hochgeladen: [oben('oben.pdf', 33)],
+    });
+    expect(d.namen()).toEqual({ da: ['oben.pdf'], fehlen: ['a.jpg', 'b.jpg'] });
+    d.change((bisher) => replaceDateien(bisher, [...bisher.dateien, datei('b.jpg')]));
+    expect(d.namen()).toEqual({ da: ['oben.pdf', 'b.jpg'], fehlen: ['a.jpg'] });
   });
 
-  it('was im ETB entfernt wird, fehlt danach nicht', () => {
-    const d = render();
-    d.setzen(['a.jpg'], []);
-    d.setzen([]);
-    expect(d.fehlt(['a.jpg'])).toEqual([]);
+  it('was entfernt wird, fehlt danach nicht, und der Entwurf vergisst es', () => {
+    const d = render({ id: 'e', datei_namen: ['oben.pdf'], hochgeladen: [oben('oben.pdf', 33)] });
+    expect(d.waehle('a.jpg')).toEqual({ datei_namen: ['a.jpg'], hochgeladen: [] });
+    expect(d.waehle()).toEqual({ datei_namen: [], hochgeladen: [] });
+    expect(d.namen()).toEqual({ da: [], fehlen: [] });
   });
 
-  it('im ETB neu gewählt, fehlt sie nicht mehr; eine andere ändert daran nichts', () => {
-    const d = render();
-    d.setzen([], ['a.jpg']);
-    d.setzen(['b.jpg']);
-    expect(d.fehlt(['a.jpg'])).toEqual(['a.jpg']);
-    d.setzen(['b.jpg', 'a.jpg']);
-    expect(d.fehlt(['a.jpg'])).toEqual([]);
-    // Eine schon gewählte zählt nicht noch einmal.
-    d.setzen(['b.jpg'], ['b.jpg']);
-    d.setzen(['b.jpg', 'c.jpg']);
-    expect(d.fehlt([])).toEqual(['b.jpg']);
+  it('eine andere Wahl ändert nichts an dem, was fehlt; eine schon gewählte zählt nicht noch einmal', () => {
+    const d = render({ id: 'e', datei_namen: ['a.jpg'] });
+    d.waehle('b.jpg');
+    expect(d.namen().fehlen).toEqual(['a.jpg']);
+    d.waehle('b.jpg', 'a.jpg');
+    expect(d.namen().fehlen).toEqual([]);
+    d.change((bisher) => ({ ...bisher, fehlen: ['b.jpg'] }));
+    d.waehle('b.jpg', 'a.jpg', 'c.jpg');
+    expect(d.namen().fehlen).toEqual(['b.jpg']);
+  });
+
+  it('nimmt der Server die Nummern nicht mehr, fehlt, wovon nur die Nummer da war', () => {
+    const d = render({ id: 'e', datei_namen: ['oben.pdf'], hochgeladen: [oben('oben.pdf', 33)] });
+    d.change((bisher) => replaceDateien(bisher, [...bisher.dateien, datei('a.jpg')]));
+    const zustand = d.change((bisher) =>
+      dropDateien(
+        bisher,
+        bisher.dateien.filter((x) => x instanceof File),
+      ),
+    );
+    expect(d.namen()).toEqual({ da: ['a.jpg'], fehlen: ['oben.pdf'] });
+    expect(zustand).toEqual({ datei_namen: ['a.jpg', 'oben.pdf'], hochgeladen: [] });
   });
 
   it('zieht mit der neuen id um und geht mit dem Entwurf', () => {
     const d = render();
-    d.setzen([], ['a.jpg']);
+    d.waehle('a.jpg');
     d.umhaengen();
-    expect(d.fehlt([], 'f')).toEqual(['a.jpg']);
-    expect(d.fehlt([], 'e')).toEqual([]);
-    d.setzen([], ['a.jpg']);
+    expect(d.namen({ id: 'f' }).da).toEqual(['a.jpg']);
+    expect(d.namen().da).toEqual([]);
+    d.waehle('a.jpg');
     d.verwerfen();
-    expect(d.fehlt([])).toEqual([]);
+    expect(d.namen().da).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import {
   entwuerfeLaden,
   entwuerfeLeerenFuerTests,
   entwurfSpeichern,
+  patchZustand,
 } from '../../etb/entwuerfe/entwurfStore';
 import { queueLaden, queueLeerenFuerTests } from '../../offline/queue';
 import { serverJetzt } from '../../offline/serveruhr';
@@ -24,7 +25,11 @@ import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite, setzeViewportHoehe, setzeZeigerGrob } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
 import { Akte, Angabe, Seite, Taste } from '../bausteine';
-import { useEntwurfsDateien } from '../../etb/entwuerfe/useEntwurfsDateien';
+import {
+  replaceDateien,
+  toZustand,
+  useEntwurfsDateien,
+} from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEintragen } from './eintragenKontext';
 import Rahmen from './Rahmen';
 
@@ -121,13 +126,17 @@ function AlteSeite() {
 
 /** Wählt Dateien am Entwurf `e-1`, wie die Seite des ETB. */
 function Tagebuch() {
-  const { je, setzen } = useEntwurfsDateien();
-  const namen = (je['e-1'] ?? []).map((d) => d.name);
+  const { getStand, change } = useEntwurfsDateien();
+  const namen = getStand({ id: 'e-1' }).dateien.map((d) => d.name);
+  const waehle = () => {
+    const stand = change({ id: 'e-1' }, (bisher) =>
+      replaceDateien(bisher, [new File(['a'], 'a.jpg'), new File(['b'], 'b.jpg')]),
+    );
+    void patchZustand('e-1', toZustand(stand));
+  };
   return (
     <>
-      <button onClick={() => setzen('e-1', [new File(['a'], 'a.jpg'), new File(['b'], 'b.jpg')])}>
-        Dateien wählen
-      </button>
+      <button onClick={waehle}>Dateien wählen</button>
       <output aria-label="Dateien">{namen.join(' ')}</output>
       <AlteSeite />
     </>
@@ -1135,11 +1144,13 @@ describe('„Dazu“', () => {
 });
 
 describe('Dateien unter „Dazu“', () => {
-  const waehle = (...namen: string[]) =>
-    userEvent.upload(
+  const waehle = async (...namen: string[]) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Datei wählen' }));
+    await userEvent.upload(
       document.querySelector<HTMLInputElement>('input[type="file"]')!,
       namen.map((n) => new File(['a'], n, { type: 'image/jpeg', lastModified: 1 })),
     );
+  };
   const openBlatt = async () => {
     setzeViewportBreite(390);
     setzeViewportHoehe(844);
