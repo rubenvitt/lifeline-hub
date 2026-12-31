@@ -308,6 +308,25 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was der Rahmen unten zusätzlich deckt** (Blatt, wachsender Text, Bildschirmtastatur), misst
     `rahmen/useUntenVerdeckt.ts`. Bekommt der Rahmen unten eine neue Fläche, die sich über die Seite
     legt, kommt sie dort dazu.
+- **Das Tagebuch** (`etb/`, Adresse `/etb`, Weiche `pages/EtbWeiche.tsx`; `/etb/druck` bleibt die
+  bisherige Druckseite). Liste, Fenster, Zählung, Sprung, Lesemarke und Nachträge sind die Hooks aus
+  `src/etb/`, dieselben wie auf der alten Seite: Eine neue Regel gehört dorthin.
+  - **Suche und Filter kleben über dem Strom** (`EtbLeiste.tsx`): Er beginnt am Ende, eine Leiste an
+    seinem Anfang sähe niemand. Der erste Eintrag steht am Handy höchstens bei 300 px, auch bei 360x800
+    ohne Netz. Darum stehen dort höchstens zwei Hinweise mit Taste, neben einem Satz einer; der Rest
+    steht in der Fläche. Quer am Handy steht die Leiste in der Ortszeile, alle Hinweise in der Fläche.
+  - **Die Fläche liegt über dem Strom und schiebt ihn nicht.** Solange sie offen ist, ist er `inert`:
+    Ein Druck daneben schließt sie und trifft keine Zeile.
+  - **Ein Sprung (`?eintrag=`) auf einen Eintrag außerhalb des Filters hebt den Filter auf**, sagt es und
+    bietet „Filter wieder setzen“ an. Behauptet wird es nur, wenn der Server gesucht hat
+    (`onAusserhalb` in `etb/useEtbSprung.ts`), nie nach einer Störung.
+  - **Die Lesemarke rückt nur mit „Als gelesen merken“.** Fehlt die Linie im Strom (Filter, nach Zeit,
+    Marke vor dem Geladenen), steht dasselbe darüber, mit „Zur Stelle“. Beim Öffnen wartet der Strom auf
+    die Marke, einen Versuch lang: Käme sie danach, rückte alles.
+  - **Was offen ist, merkt sich die Seite je Verlaufseintrag:** Zurück aus einem Auftrag steht dieselbe
+    Zeile an derselben Stelle offen, auch gefiltert und nach Zeit.
+  - **Zeit, Nummer, Art, Von und An brechen um und enden nie mit „…“.** Gekürzt wird nur der Text, auf
+    drei Zeilen, und geöffnet steht er ganz da.
 - **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
   - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
     Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
@@ -580,8 +599,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Alarm steht in `ALARM_BEZUG`, verglichen über die Sache (`Alarm.bezuege`), nie über die Zeit. Eine neue Quelle der Marken steht auch in `naechsteMarkenKeys`, sonst
     bleibt sie nach einer Unterbrechung „nicht aktuell“.
   - Was sie zeichnet, liest niemand vor: Jede neue Angabe steht auch in `describeZeitlinie`.
-- **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man außerhalb des ETB
-  einträgt. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
+- **Die Schreibzeile** (`rahmen/Schreibzeile.tsx`) ist der eine Ort, an dem man im neuen Rahmen
+  einträgt, auch auf der Seite des ETB. Sie benutzt Entwurf, Prüfung und Sendeweg des ETB (`useSchreibzeile.ts`) und hat nichts
   davon selbst: eine neue Regel für Einträge gehört nach `etb/` (`etb/eintragPruefung.ts`).
   - **Nach Enter schreibt man sofort weiter** (LLH-2685, Ausnahme von „Solange gespeichert wird …“):
     Die Zeile steht gleich auf einem neuen Entwurf, der gesendete bleibt im Gerätespeicher, bis der
@@ -603,12 +622,12 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Taste.
   - **Seiten öffnen „Eintragen“ nur über `useEintragen()`** (`eintragenKontext.ts`): `open()` für einen
     Eintrag, `open({ berichtigt })` für eine Berichtigung. `null` heißt, hier trägt niemand ein, und die
-    Taste der Seite fehlt. So ist es heute auch auf der Seite des ETB.
+    Taste der Seite fehlt.
   - **Was hinausgeht, angenommen oder verworfen ist, gehört keiner Fläche mehr**
     (`etb/entwuerfe/unterwegs.ts`, Regel in `etb/AGENTS.md`), auch wenn der Gerätespeicher es noch kennt
     und die Zeile inzwischen neu aufgebaut ist. Sonst stünde derselbe Eintrag zweimal im Tagebuch.
   - **„Eintragen“ hängt nicht an der Höhe.** Es fehlt nur ohne Schreibrecht, im abgeschlossenen
-    Einsatz, am Gerät, auf der Seite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
+    Einsatz, am Gerät, auf der Druckseite des ETB und wo `hasZeitlinie` nein sagt. Wo es steht, rechnet
     `planeUnten` (`schreibzeileKern.ts`): am Rechner die Zeile; wird der Schirm niedriger, weicht erst die Zeitlinie,
     dann wird aus der Zeile eine Taste im Kopf; sonst neben „Als Nächstes“ oder bei den Bereichen, wo
     es Festes nicht höher macht. Wer an Kopf, Zeitlinie oder Zeile die Höhe ändert, misst die

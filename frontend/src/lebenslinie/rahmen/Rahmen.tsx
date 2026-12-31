@@ -42,6 +42,7 @@ import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../ba
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
 import { KraefteGerippe } from '../kraefte/KraefteGerippe';
+import { EtbGerippe } from '../etb/EtbGerippe';
 import { MeldungenGerippe } from '../meldungen/MeldungenGerippe';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
@@ -86,6 +87,7 @@ const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
   if (!isNeueSeite(ort)) return null;
   const modul = modulAusPfad(ort.pathname)?.key;
   if (modul === 'meldungen') return <MeldungenGerippe sicht="meldungen" />;
+  if (modul === 'etb') return <EtbGerippe />;
   if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
   return <KraefteGerippe />;
 };
@@ -217,7 +219,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const isAlteSeite = useIsAlteSeite();
   const { licht: gewaehlt, hand } = useUmstaende();
   const licht = lichtImRahmen(gewaehlt, isAlteSeite);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const viewport = useViewport();
   const { istSchmal, istRechner } = viewport;
   const isHandy = isAmHandy(viewport);
@@ -267,7 +270,8 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
     hasLinie: isZeitlinienSeite && !(istSchmal && einsatz?.abgeschlossen_at),
     hasEintragen:
       isZeitlinienSeite &&
-      modul?.key !== 'etb' &&
+      // Die Druckseite des Tagebuchs ist keine Seite zum Schreiben.
+      (modul?.key !== 'etb' || isNeueSeite(location)) &&
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
