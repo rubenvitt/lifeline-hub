@@ -1,8 +1,9 @@
-// Fähigkeiten der macOS-Hülle (LFH-817, desktop-huelle: „Die Hülle meldet, ob sie Passkeys
-// ausführen kann“). Im WKWebView scheitert jeder Passkey nach 4 ms mit `NotAllowedError`, obwohl
+// Fähigkeiten der Hülle auf macOS und Linux (LFH-817, desktop-huelle: „Die Hülle meldet, ob sie
+// Passkeys ausführen kann“). Im WKWebView scheitert jeder Passkey nach 4 ms mit `NotAllowedError`, obwohl
 // `getClientCapabilities()` ihn meldet (LFH-783, Fakt 2) — die Seite kann es nicht selbst
 // erkennen, ohne einen Versuch scheitern zu lassen. Gelesen wird die Kennung im Frontend nur in
 // `frontend/src/huelle/faehigkeiten.ts`; dort gilt allein `passkey: false` als Sperre.
+// WebKitGTK (Linux) hat WebAuthn gar nicht: `navigator.credentials` fehlt (gemessen mit 2.54.3).
 //
 // „Im Browser anmelden“ (LFH-818): startet die Anmeldung im Systembrowser über den Command
 // `anmeldung_im_browser`. Das Ergebnis meldet die Hülle später als Ereignis

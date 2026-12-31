@@ -538,4 +538,8 @@ Vorgaben für alle Endgeräte (Bildschirmsperre, Gemeinschaftsgeräte, Verlust) 
   App längst erledigt ist. Die App kann sie dort nicht entfernen.
 - **Mitteilungen, nicht gemessen:** auf echten Geräten unter macOS und Windows, besonders der
   Klick auf eine ältere Mitteilung aus der Mitteilungszentrale bzw. dem Info-Center.
-- **Linux:** Die Hülle wird dort übersetzt (Tests), aber nicht ausgeliefert.
+- **Linux:** Die Hülle wird dort übersetzt (Tests), aber nicht ausgeliefert. Wer sie selbst baut:
+  WebKitGTK kann keine Passkeys (gemessen mit 2.54.3), deshalb steht auch dort „Im Browser
+  anmelden“. Die Bestätigungsseite öffnet im Standardbrowser, zurück geht es über
+  `lifeline://anmeldung`. Dafür muss das Schema `lifeline` auf die Hülle zeigen (`.desktop`-Datei mit
+  `MimeType=x-scheme-handler/lifeline;` und `Exec=… %u`), sonst kommt die Anmeldung nicht an.
