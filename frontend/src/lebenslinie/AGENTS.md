@@ -326,6 +326,20 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     die Marke, einen Versuch lang: Käme sie danach, rückte alles.
   - **Was offen ist, merkt sich die Seite je Verlaufseintrag:** Zurück aus einem Auftrag steht dieselbe
     Zeile an derselben Stelle offen, auch gefiltert und nach Zeit.
+  - **Die Tasten am offenen Eintrag stehen in `schritteRecht.ts`:** Was der Server ablehnte, fehlt; im
+    gesperrten Einsatz sagt ein Satz, warum. Hell ist nur die erste. Die Fristen der Erinnerung bleiben
+    nach dem Druck stehen, sonst träfe der zweite eines Doppeldrucks die nächste Zeile.
+  - **Abgelehntes trägt seine Tasten an der geschlossenen Zeile** (`darunter` am `Strom`; zählt nicht als
+    offen, der Strom läuft weiter). Erneut gesendet wird mit neuer Kennung, und dass es läuft, steht auf
+    Modulebene (`etb/entwuerfe/unterwegs.ts`). Tasten, die eben erschienen oder nachrückten, nehmen einen
+    Augenblick lang nichts an.
+  - **`?neu=1` verlässt die Adresse sofort** (`useNeuAuftrag.ts`) und wartet auf das Recht; eine
+    Filteränderung baut die Adresse neu und nähme ihn sonst mit.
+  - **Gegliedert stehen nur freigegebene Lageberichte und Befehle** (`isGegliedert`), geschlossen derselbe
+    Text ohne Zeichen (`MarkdownText`). Jeder andere Eintrag steht Zeichen für Zeichen da.
+  - **Wer einen Eintrag angenommen bekommt, bestätigt ihn mit `useEintragQuittung`**
+    (`rahmen/etbSicht.ts`): Es fragt das offene Tagebuch, ob er dort zu sehen ist, sonst führt „Ansehen“
+    hin. Ob er zum Filter passt, entscheidet nur der Server; ohne Antwort behauptet niemand etwas.
   - **Zeit, Nummer, Art, Von und An brechen um und enden nie mit „…“.** Gekürzt wird nur der Text, auf
     drei Zeilen, und geöffnet steht er ganz da.
 - **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
