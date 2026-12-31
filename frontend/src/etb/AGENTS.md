@@ -293,6 +293,12 @@ Ableitungen in `etb/zeitachseModell.ts`)
   gesendeter Entwurf entsteht nicht neu. Umgekehrt lässt `entwurfSpeichern` den Zustand auf der Platte
   stehen. Eigener Vorlauf `lifeline-etb-entwuerfe-zustand:<id>`. Tippen zwei Fenster am selben Entwurf,
   gilt weiter die letzte Fassung.
+- **Entfernt wird nur die Fassung, die jemand sah** (`entwurfEntfernen(gesehen)`; `fassung` wechselt
+  zufällig mit jeder Änderung an Wortlaut und Angaben, verglichen wird sie mit `geaendert_at` und den
+  Dateinamen). Steht auf der Platte oder im Vorlauf eine andere, aus einem zweiten Fenster, bleibt sie
+  und erscheint wieder; war die gesehene gesendet, in derselben Transaktion mit neuer id und
+  `schon_im_etb`. Im Zweifel ein Entwurf zu viel. Eigener Vorlauf `lifeline-etb-entwuerfe-entfernt:<id>`,
+  nachgetragen nach den Fassungen. Nachweis mit zwei Fenstern: `e2e/lebenslinie-schreibzeile.spec.ts`.
 - **Der Entwurf ist ein Vertrag mit älteren Versionen:** nur optionale Felder dazu, die Version der
   IndexedDB bleibt; ohne sie verhält er sich wie zuvor. `berichtigt` und `beiseite` kennt nur die
   Schreibzeile (`lebenslinie/AGENTS.md`). Die Reiter zeigen eine Berichtigung nicht (`mitBerichtigungen`
@@ -300,6 +306,12 @@ Ableitungen in `etb/zeitachseModell.ts`)
 - **Was hinausgeht, zeigt und ändert keine Fläche** (`etb/entwuerfe/unterwegs.ts`, je Tab, über Seiten-
   und Einsatzwechsel): ab dem Druck, also schon beim Hochladen, bis zur Ablehnung. Jede Fläche, die
   Entwürfe zeigt oder sendet, meldet es dort und fragt dort nach.
+- **Eine Antwort, die nach dem Abhängen kommt, ordnet nur den gesendeten Entwurf:** Sie wählt keinen
+  aktiven und schließt keinen anderen, denn daran schreibt inzwischen eine andere Fläche. Nach dem
+  Abmelden schreibt sie nichts mehr (`countRaeumungen`).
+- **Nach dem Absenden ruht das Senden kurz, in allen Flächen gemeinsam** (`sendeRiegel` in
+  `unterwegs.ts`): Dort steht schon der nächste Entwurf, und der zweite Druck eines Doppeldrucks trüge
+  ihn halb fertig ein. Tippen gibt es sofort frei.
 - **Dateien eines Entwurfs ändern nur über `change`** (`useEntwurfsDateien.ts`) und stehen danach am
   Entwurf (`toZustand`): alle Namen, von den hochgeladenen auch die Nummer, gesichert, bevor der Eintrag
   hinausgeht. Nach einem Neuladen geht er mit denselben Nummern hinaus, nur so erkennt der Server die
@@ -318,6 +330,9 @@ Ableitungen in `etb/zeitachseModell.ts`)
   (`kette`), doppelt nie (client_id = Entwurfs-id). Abgelehnt kehrt er zurück, solange der
   offene nichts Eigenes trägt (`nichtsEigenes`), sonst steht er als Reiter mit Warnzeichen
   daneben. Während eines Uploads bleibt die Erfassung gesperrt (`readOnly={sendet}`).
+- **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (`openDateiwahl`, `dateiwahl.ts`, mit
+  eigenem Eingabefeld außerhalb der Fläche). Ist er beim Eintreffen der Dateien schon hinaus oder weg,
+  sagt die Seite „… nicht angehängt“.
 - **ETB-Entwürfe gehören der Person, die sie schreibt** (LFH-767): `benutzer_id` am Entwurf,
   gelesen nur über den Index `by-benutzer-einsatz`, Aktiv-Merker `aktivSchluessel(benutzer,
 einsatz)`. Abmelden und die Anmeldung eines anderen löschen sie, ein Sitzungsende (401) nicht

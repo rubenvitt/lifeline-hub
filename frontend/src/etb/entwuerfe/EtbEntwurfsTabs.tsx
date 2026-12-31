@@ -14,10 +14,16 @@ import {
 } from './entwurfModell';
 import type { StandardRufnameZugriff } from '../useStandardRufname';
 import { useEtbEntwuerfe } from './useEtbEntwuerfe';
-import { releaseAnhaenge } from '../anhaenge';
+import { addAnhaenge, releaseAnhaenge } from '../anhaenge';
 import { isDateiwahlOffen } from '../dateiwahl';
 import { isKennungKonflikt } from '../kennungKonflikt';
-import { beginUnterwegs, isUnterwegs, retractUnterwegs, useUnterwegs } from './unterwegs';
+import {
+  beginUnterwegs,
+  isUnterwegs,
+  retractUnterwegs,
+  sendeRiegel,
+  useUnterwegs,
+} from './unterwegs';
 import {
   dropDateien,
   replaceDateien,
@@ -204,26 +210,45 @@ export default function EtbEntwurfsTabs({
   /** Ändert die Dateien eines Entwurfs und merkt es ihm an. */
   const changeDateien = (e: EtbEntwurf, aendern: (bisher: DateiStand) => DateiStand) =>
     setDateien(e.id, toZustand(dateien.change(e, aendern)));
+  /** Was die Dateiwahl brachte, gehört dem Entwurf, der beim Druck offen war. */
+  const addDateien = (e: EtbEntwurf, gewaehlt: File[]): boolean => {
+    if (isUnterwegs(e.id)) return false;
+    changeDateien(e, (bisher) => {
+      const { dateien: neu, gruende } = addAnhaenge(bisher.dateien, gewaehlt);
+      versandAendern(e.id, { hinweis: gruende.length > 0 ? gruende.join(' · ') : null });
+      return replaceDateien(bisher, neu);
+    });
+    return true;
+  };
   const hasDateien = (e: EtbEntwurf | undefined) => {
     const stand = e && dateien.getStand(e);
     return stand != null && stand.dateien.length + stand.fehlen.length > 0;
   };
   /** Einer nach dem anderen: Die Nummern folgen den Drücken. */
   const kette = useRef<Promise<unknown>>(Promise.resolve());
-  /** Was gerade offen ist, für eine Antwort, die später kommt. */
+  /** Was gerade offen ist, für eine Antwort, die später kommt; `null`, wenn es die Leiste nicht mehr gibt. */
   const aktiverEntwurfJetzt = entwuerfe.find((e) => e.id === aktiverId);
   const jetzt = useRef<{
-    aktiverId: string | null;
-    werte: EntwurfWerte | null;
+    aktiverId: string;
+    werte: EntwurfWerte;
     hatDateien: boolean;
-  }>({ aktiverId: null, werte: null, hatDateien: false });
+  } | null>(null);
   useLayoutEffect(() => {
-    jetzt.current = {
-      aktiverId,
-      werte: aktiverEntwurfJetzt ? zuWerte(aktiverEntwurfJetzt) : null,
-      hatDateien: hasDateien(aktiverEntwurfJetzt),
-    };
+    jetzt.current = aktiverEntwurfJetzt
+      ? {
+          aktiverId: aktiverEntwurfJetzt.id,
+          werte: zuWerte(aktiverEntwurfJetzt),
+          hatDateien: hasDateien(aktiverEntwurfJetzt),
+        }
+      : null;
   });
+  // Abgehängt ist nichts mehr offen: Was zuletzt hier stand, hat inzwischen vielleicht die Schreibzeile.
+  useLayoutEffect(
+    () => () => {
+      jetzt.current = null;
+    },
+    [],
+  );
 
   // Nur über die eigenen Entwürfe: der gehobene Zustand überlebt den Einsatzwechsel (`EtbPage`
   // montiert dabei nicht neu), ein noch sendender Entwurf des alten Einsatzes sperrte sonst hier.
@@ -317,6 +342,8 @@ export default function EtbEntwurfsTabs({
             const andere = sichtbar.filter((x) => x.id !== e.id);
             if (andere.length > 0) aktivenSetzen(andere[andere.length - 1].id);
             else neuerEntwurf(naechsteMetadaten, naechsterTyp);
+            // Mit Dateien erst nach dem Hochladen: Ab jetzt steht der nächste hier.
+            sendeRiegel.angefragt();
 
             const gesendet = zuWerte(e);
             setAbgegeben((alt) => new Set(alt).add(e.id));
@@ -347,18 +374,17 @@ export default function EtbEntwurfsTabs({
                 }
                 // Steht im offenen Entwurf noch nichts Eigenes, kommt der abgelehnte zurück; sonst
                 // steht er als eigener Reiter daneben.
-                const { aktiverId: offen, werte, hatDateien } = jetzt.current;
+                const offen = jetzt.current;
                 if (
                   offen &&
-                  offen !== abgelehnt &&
-                  werte &&
-                  !hatDateien &&
+                  offen.aktiverId !== abgelehnt &&
+                  !offen.hatDateien &&
                   // Für ihn wählt gerade jemand eine Datei.
                   !isDateiwahlOffen() &&
-                  nichtsEigenes(werte, gesendet)
+                  nichtsEigenes(offen.werte, gesendet)
                 ) {
                   aktivenSetzen(abgelehnt);
-                  void entwurfSchliessen(offen);
+                  void entwurfSchliessen(offen.aktiverId);
                 }
                 throw err;
               } finally {
@@ -374,7 +400,11 @@ export default function EtbEntwurfsTabs({
               // Der Eintrag steht schon: scheitert nur das Räumen des Entwurfs (Plattenfehler), ist
               // das kein Sendefehler. `entwurfSchliessen` wirft dann nicht, der Grund steht an der
               // Leiste statt als Ablehnung an der Erfassung (LFH-1139).
-              await entwurfSchliessen(e.id, naechsteMetadaten, naechsterTyp);
+              await entwurfSchliessen(e.id, {
+                isGesendet: true,
+                metadaten: naechsteMetadaten,
+                typ: naechsterTyp,
+              });
             })();
             kette.current = lauf.catch(() => undefined);
             await lauf;
@@ -396,6 +426,7 @@ export default function EtbEntwurfsTabs({
             // Nach dem Senden leert die Erfassung sie; der Entwurf ist dann schon weg.
             if (!isUnterwegs(e.id)) changeDateien(e, (bisher) => replaceDateien(bisher, d));
           }}
+          onDateienGewaehlt={(gewaehlt) => addDateien(e, gewaehlt)}
           onHochgeladen={() => changeDateien(e, (bisher) => bisher)}
           fehlen={dateien.getStand(e).fehlen}
           onWeglassen={() => changeDateien(e, (bisher) => ({ ...bisher, fehlen: [] }))}

@@ -59,6 +59,11 @@ export interface EtbEntwurf {
   hochgeladen?: HochgeladeneDatei[];
   /** Aus ihm steht schon ein Eintrag im ETB, mit anderem Inhalt (409). Noch einmal gesendet, sind es zwei. */
   schon_im_etb?: boolean;
+  /**
+   * Wechselt mit jeder Änderung an Wortlaut und Angaben, zufällig. Entfernt wird nur die Fassung, die
+   * jemand sah (`isGesehen` in `entwurfStore.ts`). Fehlt an älteren Entwürfen.
+   */
+  fassung?: string;
   erstellt_at: string;
   geaendert_at: string;
 }

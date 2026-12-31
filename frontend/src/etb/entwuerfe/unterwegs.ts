@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 
 /**
  * Entwürfe, die dieser Tab gesendet, angenommen oder verworfen hat. Bis die Antwort da ist, liegen sie
@@ -33,5 +34,15 @@ const subscribe = (listener: () => void) => {
 export const useUnterwegs = (): ReadonlySet<string> =>
   useSyncExternalStore(subscribe, () => unterwegs);
 
+/**
+ * Einer für alle Flächen, auf Modulebene: Nach dem Absenden steht dort, wo eben die Taste war, schon der
+ * nächste Entwurf, oft mit einer neuen Taste. Der zweite Druck eines Doppeldrucks trüge ihn halb fertig
+ * ein. Wer inzwischen getippt hat, meint den nächsten Druck (`freigeben`).
+ */
+export const sendeRiegel = createBestaetigungsRiegel();
+
 /** Vor jedem Test (`src/test/setup.ts`) und für ein nachgestelltes Neuladen. */
-export const resetUnterwegsFuerTests = (): void => change(new Set());
+export const resetUnterwegsFuerTests = (): void => {
+  change(new Set());
+  sendeRiegel.freigeben();
+};

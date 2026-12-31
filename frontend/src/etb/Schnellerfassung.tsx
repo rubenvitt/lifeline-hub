@@ -1,5 +1,5 @@
 import { IconAuge, IconBueroklammer, IconKreuz, IconWarndreieck } from '../icons';
-import { Alert, Button, Checkbox, type InputRef, type RefSelectProps } from 'antd';
+import { Alert, App, Button, Checkbox, type InputRef, type RefSelectProps } from 'antd';
 import {
   useEffect,
   useEffectEvent,
@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { DOKUMENT_ACCEPT } from '../api/dokumente';
 import { ApiError, AusgangUnbekannt, fehlerText } from '../api/client';
 import { ETB_ANHAENGE_MAX, type NeuerEintrag } from '../api/etb';
 import { formatGroesse } from '../karten/formatGroesse';
@@ -63,7 +62,7 @@ import {
   type AnhangFortschritt,
 } from './anhaenge';
 import BausteinPlatzhalterModal from './BausteinPlatzhalterModal';
-import { beginDateiwahl } from './dateiwahl';
+import { describeNichtAngehaengt, openDateiwahl } from './dateiwahl';
 import { checkEintrag, isEingangMoeglich } from './eintragPruefung';
 import { describeSchonImEtb, isKennungKonflikt } from './kennungKonflikt';
 import {
@@ -87,6 +86,7 @@ import {
   zukunftsVerstoss,
 } from './schnellerfassungModell';
 import { describeDateiHalt, describeFehlende, type EntwurfWerte } from './entwuerfe/entwurfModell';
+import { sendeRiegel } from './entwuerfe/unterwegs';
 import type { Dayjs } from 'dayjs';
 import { berichtigungTitel } from './zeitachseModell';
 import { neueClientId } from '../offline/clientId';
@@ -138,6 +138,12 @@ interface Props {
    */
   dateien?: AnhangDatei[];
   onDateienChange?: (dateien: AnhangDatei[]) => void;
+  /**
+   * Was die Dateiwahl brachte. Der Aufrufer hängt es an den Entwurf, der beim Druck offen war; hier kann
+   * inzwischen ein anderer stehen. `false`: Den gibt es nicht mehr. Fehlt er, gehört es zu dieser
+   * Erfassung (Berichtigung).
+   */
+  onDateienGewaehlt?: (dateien: File[]) => boolean;
   /** Eine Datei ist oben, der Eintrag noch nicht: Der Entwurf merkt sich ihre Nummer. */
   onHochgeladen?: () => void;
   /** Dateien, die dem Entwurf seit einem Neuladen fehlen. Mit ihnen geht er nicht hinaus. */
@@ -316,6 +322,7 @@ export default function Schnellerfassung({
   onWerteBehaltenChange,
   dateien: dateienVonAussen,
   onDateienChange,
+  onDateienGewaehlt,
   onHochgeladen,
   fehlen = [],
   onWeglassen,
@@ -328,6 +335,7 @@ export default function Schnellerfassung({
   onWeitererEntwurf,
 }: Props) {
   const navigate = useNavigate();
+  const { message } = App.useApp();
   const { token, rollen } = useRollen();
   const online = useOnline();
   // Unter `md` steht das Feld auf eigener Zeile: zwischen Typ-Präfix und „Erfassen" bliebe es
@@ -338,7 +346,6 @@ export default function Schnellerfassung({
   const einzeilig = istNiedrigBei(token.controlHeight) && !istSchmal;
   const [vorschauGewaehlt, setVorschauGewaehlt] = useState(false);
   const textRef = useRef<TextAreaRef>(null);
-  const dateiEingabe = useRef<HTMLInputElement>(null);
   const [eigeneDateien, setEigeneDateien] = useState<AnhangDatei[]>([]);
   const dateien = dateienVonAussen ?? eigeneDateien;
   function setzeDateien(neu: AnhangDatei[]) {
@@ -377,6 +384,14 @@ export default function Schnellerfassung({
   const [erfassenWort, trotzdemWort] = berichtigungZu
     ? ['Berichtigung erfassen', 'Trotzdem Berichtigung erfassen']
     : ['Erfassen', 'Trotzdem erfassen'];
+  /** Nimmt sie noch Dateien an? Die Wahl kann enden, wenn der Eintrag schon hinausgeht oder zu ist. */
+  const isOffen = useRef(false);
+  useLayoutEffect(() => {
+    isOffen.current = !sendet;
+    return () => {
+      isOffen.current = false;
+    };
+  }, [sendet]);
   /** Ein Absenden hielt an, weil eine Datei fehlt. */
   const [isDateiHalted, setIsDateiHalted] = useState(false);
   const menuRef = useRef<SlashMenuHandle>(null);
@@ -866,20 +881,19 @@ export default function Schnellerfassung({
     }
   }
 
-  function openDateiwahl() {
-    if (!dateiEingabe.current) return;
-    beginDateiwahl(dateiEingabe.current);
-    dateiEingabe.current.click();
-  }
-
   /** Dateiwahl: Was nicht geht, wird mit Grund abgewiesen (`addAnhaenge`). */
-  function dateienGewaehlt(liste: FileList | null) {
-    const { dateien: neu, gruende } = addAnhaenge(dateien, Array.from(liste ?? []));
+  function dateienGewaehlt(gewaehlt: File[]): boolean {
+    if (!isOffen.current) return false;
+    const { dateien: neu, gruende } = addAnhaenge(dateien, gewaehlt);
     setAnhangHinweis(gruende.length > 0 ? gruende.join(' · ') : null);
     setzeDateien(neu);
-    // Dieselbe Datei soll sich nach dem Entfernen erneut wählen lassen.
-    if (dateiEingabe.current) dateiEingabe.current.value = '';
+    return true;
   }
+  const chooseDateien = () =>
+    openDateiwahl((gewaehlt) => {
+      if (!(onDateienGewaehlt ?? dateienGewaehlt)(gewaehlt))
+        message.error(describeNichtAngehaengt(gewaehlt));
+    });
 
   /**
    * Lädt die gewählten Dateien nacheinander hoch (eine je Anfrage) und liefert ihre IDs in
@@ -897,7 +911,7 @@ export default function Schnellerfassung({
   }
 
   async function absenden() {
-    if (sendet) return;
+    if (sendet || sendeRiegel.gesperrt()) return;
     // Alles VOR Upload und Warteschlange, in der Folge von `checkEintrag`. Text, Felder und Anhänge
     // bleiben stehen; der Grund steht am Feld bzw. in der Fußzeile, der Fokus geht dorthin.
     const halt = checkEintrag({
@@ -988,6 +1002,7 @@ export default function Schnellerfassung({
     // bekannt ist: eine vorgehende Geräteuhr datierte den Eintrag sonst zu spät (LFH-895,
     // `openspec/changes/archive/2026-10-04-lfh-895-ereigniszeit-serveruhr/design.md`, D1/D2).
     const jetztIso = serverJetzt().toISOString();
+    sendeRiegel.angefragt();
     aendereVersand({ sendet: true, hinweis: null, ablehnung: null });
     try {
       const anhangIds = await ladeAnhaengeHoch();
@@ -1040,7 +1055,11 @@ export default function Schnellerfassung({
       setNurProtokollieren(undefined);
       setVeranlassungOffen(false);
       setMenuOffen(false);
-      if (berichtigungZu) onBerichtigungAbbrechen();
+      if (berichtigungZu) {
+        // Jetzt erst steht an dieser Stelle der nächste Entwurf.
+        sendeRiegel.angefragt();
+        onBerichtigungAbbrechen();
+      }
       setFokusNachErfassen((n) => n + 1);
     } catch {
       // Abgelehnt: der Grund steht schon an der Erfassung (`ablehnung`), der Wortlaut bleibt im
@@ -1313,8 +1332,8 @@ export default function Schnellerfassung({
   const einheitenTreffer =
     menuModus === 'at' ? filterAtEintraege(menuFilter, funkrufnamen, typ) : null;
 
-  // „+ Anhang“: ein antd-Knopf plus unsichtbare Dateieingabe statt antds `Upload` — der wickelte
-  // den Knopf in ein zweites `role="button"` mit eigenem Tabstopp.
+  // „+ Anhang“: ein antd-Knopf und eine eigene Dateiwahl (`dateiwahl.ts`) statt antds `Upload` — der
+  // wickelte den Knopf in ein zweites `role="button"` mit eigenem Tabstopp.
   const anGrenze = dateien.length >= ETB_ANHAENGE_MAX;
   // Zweiter Kanal neben dem Grau (WCAG 1.4.1), in wenigen Wörtern statt eines Satzes (LFH-1078):
   // ohne Netz „offline“, sonst der Zähler „3/10“, sobald Dateien gewählt sind — an der Grenze ist
@@ -1340,19 +1359,9 @@ export default function Schnellerfassung({
             <IconBueroklammer />
           </span>
         ),
-        onClick: openDateiwahl,
+        onClick: chooseDateien,
         children: 'Anhang',
       })}
-      <input
-        ref={dateiEingabe}
-        type="file"
-        multiple
-        hidden
-        disabled={!online || sendet}
-        accept={DOKUMENT_ACCEPT}
-        data-lfh="etb-anhang-eingabe"
-        onChange={(e) => dateienGewaehlt(e.target.files)}
-      />
       {/* In `text2`, nicht `Typography` „secondary": der hält am Tag den 7 : 1-Boden auf dem Grund
          der Erfassung nicht (e2e `etb-anhang-pruefliste`). */}
       {anhangGrund != null && (
@@ -1457,6 +1466,7 @@ export default function Schnellerfassung({
     <div
       className="etb-erfassung-card"
       data-lfh="etb-erfassung"
+      onInput={sendeRiegel.freigeben}
       // Das erste leere Pflichtfeld, für Fokuswege von außen (`EtbPage`, `?neu=1`).
       // Ohne Standard „rufname“, wenn die Abfrage eine fehlende Seite füllt (LLH-1764).
       data-startfeld={
@@ -1734,7 +1744,7 @@ export default function Schnellerfassung({
                   : describeFehlende(fehlen)}
               </span>
               <Knopfreihe>
-                <Button disabled={!online || sendet || anGrenze} onClick={openDateiwahl}>
+                <Button disabled={!online || sendet || anGrenze} onClick={chooseDateien}>
                   Datei wählen
                 </Button>
                 <Button

@@ -528,8 +528,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Spiegel hält die Zeile an und sagt es; wer ohne sie eintragen will, entfernt sie. Scheitert das
     Hochladen oder wird der Eintrag abgelehnt, bleiben Text und Dateien stehen; nach einem
     Teilausfall lädt der nächste Versuch nur den Rest.
-  - **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (`openDateiwahl`, `etb/dateiwahl.ts`),
-    auch wenn die Dateien erst ankommen, nachdem er beiseitelag. Solange sie offen ist
+  - **Die Dateiwahl gehört dem Entwurf, der beim Druck offen war** (Regel in `etb/AGENTS.md`), auch wenn
+    die Dateien erst ankommen, nachdem er beiseitelag. Solange sie offen ist
     (`isDateiwahlOffen`), schließt eine Antwort das Blatt nicht, und ein abgelehnter Eintrag wartet mit
     „Zeigen“. Ist der Entwurf schon hinaus, sagt die Quittung, dass die Datei nicht angehängt ist.
   - **Die eigene Stelle** (`useEigeneStelle.ts`, unter „Dazu“) ist dieselbe Einstellung wie im ETB, hier

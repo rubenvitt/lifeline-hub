@@ -2,7 +2,7 @@ import { modulName } from '../einsatz/modulRegistry';
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { HandyRahmen } from '../test/HandyRahmen';
 import { act, Fragment, useEffect, type ReactElement } from 'react';
@@ -16,6 +16,10 @@ import {
 import { EINSATZ_STREAM_EVENTS, einsatzKeys } from '../api/queryKeys';
 import { sendeBreitenAenderung, setzeViewportBreite } from '../test/viewport';
 import { entwuerfeLaden, entwuerfeLeerenFuerTests } from '../etb/entwuerfe/entwurfStore';
+import {
+  setzeUngewoehnlichSperre,
+  UNGEWOEHNLICH_SPERRE_MS,
+} from '../components/ungewoehnlichRiegel';
 import { queueEinreihen, queueLaden, queueLeerenFuerTests } from '../offline/queue';
 import EtbPage from './EtbPage';
 import type { EtbEintragAnzeige } from '../api/types';
@@ -1661,8 +1665,9 @@ describe('EtbPage – Kopf und Typ-Segmente zeigen die exakte Zahl (kwc2yszv)', 
 });
 
 describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
-  function dateiEingabe(): HTMLInputElement {
-    const el = document.querySelector<HTMLInputElement>('input[data-lfh="etb-anhang-eingabe"]');
+  async function openWahl(): Promise<HTMLInputElement> {
+    await userEvent.click(screen.getByRole('button', { name: 'Anhang' }));
+    const el = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!el) throw new Error('Dateieingabe fehlt');
     return el;
   }
@@ -1675,7 +1680,7 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     // Eingefügt statt getippt: jeder Tastendruck zeichnet die Erfassung neu (LFH-672).
     await user.click(feld);
     await user.paste('Zwei Fotos vom Deich');
-    await user.upload(dateiEingabe(), new File(['x'], 'foto-a.jpg', { type: 'image/jpeg' }));
+    await user.upload(await openWahl(), new File(['x'], 'foto-a.jpg', { type: 'image/jpeg' }));
     expect(screen.getByRole('list', { name: 'Gewählte Anhänge' })).toHaveTextContent('foto-a.jpg');
     await waitFor(async () =>
       expect((await entwuerfeLaden(admin.id, 7))[0]?.inhalt).toBe('Zwei Fotos vom Deich'),
@@ -1697,7 +1702,7 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     const user = userEvent.setup();
     await screen.findByText('Erste Meldung');
     await screen.findByPlaceholderText(/Inhalt/);
-    await user.upload(dateiEingabe(), new File(['x'], 'foto-b.jpg', { type: 'image/jpeg' }));
+    await user.upload(await openWahl(), new File(['x'], 'foto-b.jpg', { type: 'image/jpeg' }));
     // Ein Entwurf ohne Text läge sonst nur im Speicher: nach dem Abbrechen käme ein neuer mit neuer
     // id, und die Dateien hingen an keinem Reiter mehr.
     await waitFor(async () => expect(await entwuerfeLaden(admin.id, 7)).toHaveLength(1));
@@ -1719,7 +1724,7 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     const user = userEvent.setup();
     await screen.findByText('Erste Meldung');
     const feld = await screen.findByPlaceholderText(/Inhalt/);
-    await user.upload(dateiEingabe(), new File(['x'], 'foto-c.jpg', { type: 'image/jpeg' }));
+    await user.upload(await openWahl(), new File(['x'], 'foto-c.jpg', { type: 'image/jpeg' }));
     await user.type(feld, 'Deich');
     await waitFor(async () => expect((await entwuerfeLaden(admin.id, 7))[0]?.inhalt).toBe('Deich'));
     await user.clear(feld);
@@ -1735,6 +1740,48 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     );
   });
 
+  it('der zweite Druck eines Doppeldrucks auf „Berichtigung erfassen“ trägt den Entwurf dahinter nicht ein', async () => {
+    const gesendet: string[] = [];
+    let antworte = () => {};
+    const antwort = new Promise<void>((resolve) => (antworte = resolve));
+    setup('/einsaetze/7/etb', [
+      http.post('/api/incidents/7/etb', async ({ request }) => {
+        const { inhalt } = (await request.json()) as { inhalt: string };
+        gesendet.push(inhalt);
+        await antwort;
+        return HttpResponse.json({ ...eintrag, id: 9, lfd_nr: 9, inhalt }, { status: 201 });
+      }),
+    ]);
+    const user = userEvent.setup();
+    await screen.findByText('Erste Meldung');
+    const feld = await screen.findByPlaceholderText(/Inhalt/);
+    await setzeVon(user);
+    await user.click(feld);
+    await user.paste('Halber Sa');
+    await waitFor(async () => expect(await entwuerfeLaden(admin.id, 7)).toHaveLength(1));
+    await waehleZeilenaktion(user, 'Berichtigen');
+    await screen.findByText(/Berichtigung zu Nr\./);
+    await user.click(screen.getByPlaceholderText(/Inhalt/));
+    await user.paste('Richtig');
+
+    setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
+    let uhr = 1000;
+    const stopp = vi.spyOn(performance, 'now').mockImplementation(() => uhr);
+    onTestFinished(() => stopp.mockRestore());
+    await user.click(screen.getByRole('button', { name: /^Berichtigung erfassen/ }));
+    await waitFor(() => expect(gesendet).toHaveLength(1));
+    // Der Server braucht länger als der Riegel; der Entwurf steht erst mit der Antwort da.
+    uhr += UNGEWOEHNLICH_SPERRE_MS;
+    antworte();
+    const erfassen = await screen.findByRole('button', { name: /^Erfassen/ });
+    await user.click(erfassen);
+    await act(() => new Promise((r) => setTimeout(r, 30)));
+    expect(gesendet).toHaveLength(1);
+    uhr += UNGEWOEHNLICH_SPERRE_MS;
+    await user.click(erfassen);
+    await waitFor(() => expect(gesendet[1]).toBe('Halber Sa'));
+  });
+
   // LFH-748 (D3): der Sendezustand lag in den Entwurfs-Reitern und ging mit der Berichtigung.
   it('lässt den Grund eines gescheiterten Uploads über eine Berichtigung stehen', async () => {
     setup('/einsaetze/7/etb', [
@@ -1746,7 +1793,7 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     await screen.findByText('Erste Meldung');
     const feld = await screen.findByPlaceholderText(/Inhalt/);
     await setzeVon(user);
-    await user.upload(dateiEingabe(), new File(['x'], 'foto-d.jpg', { type: 'image/jpeg' }));
+    await user.upload(await openWahl(), new File(['x'], 'foto-d.jpg', { type: 'image/jpeg' }));
     await user.type(feld, 'Foto{Enter}');
     expect(await screen.findByText(/Speicher des Servers ist voll/)).toBeInTheDocument();
 
@@ -1807,7 +1854,7 @@ describe('EtbPage – Anhänge an der Erfassung (LFH-117, Review C1)', () => {
     await screen.findByText('Erste Meldung');
     const feld = await screen.findByPlaceholderText(/Inhalt/);
     await setzeVon(user);
-    await user.upload(dateiEingabe(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await user.upload(await openWahl(), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
     await user.type(feld, 'Foto{Enter}');
     await screen.findByText('Lädt hoch (1/1) …');
 

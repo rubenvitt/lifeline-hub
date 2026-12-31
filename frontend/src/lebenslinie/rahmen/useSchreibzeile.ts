@@ -41,7 +41,7 @@ import {
   type AnhangFortschritt,
 } from '../../etb/anhaenge';
 import { darfBerichtigen } from '../../etb/berichtigen';
-import { isDateiwahlOffen, openDateiwahl } from '../../etb/dateiwahl';
+import { describeNichtAngehaengt, isDateiwahlOffen, openDateiwahl } from '../../etb/dateiwahl';
 import {
   describeDateiHalt,
   entwurfLabel,
@@ -55,6 +55,7 @@ import {
   beginUnterwegs,
   isUnterwegs as isEntwurfUnterwegs,
   retractUnterwegs,
+  sendeRiegel,
   useUnterwegs,
 } from '../../etb/entwuerfe/unterwegs';
 import {
@@ -409,6 +410,7 @@ export function useSchreibzeile({
     neu: Partial<Omit<EntwurfWerte, 'metadaten'>> & { metadaten?: MetadatenWerte },
   ) => {
     if (!id || isEntwurfUnterwegs(id)) return;
+    sendeRiegel.freigeben();
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(id);
@@ -436,12 +438,10 @@ export function useSchreibzeile({
    */
   const addDateien = (e: EtbEntwurf, gewaehlt: File[]) => {
     const isWeg = isEntwurfUnterwegs(e.id);
-    if (isWeg || istSpiegel(einsatz)) {
-      const namen = gewaehlt.map((d) => d.name).join(', ');
+    if (isWeg || istSpiegel(einsatz))
       return melde({
-        text: `${namen} nicht angehängt: ${isWeg ? 'Der Eintrag ist nicht mehr offen' : 'Nicht am Spiegel'}`,
+        text: describeNichtAngehaengt(gewaehlt, isWeg ? undefined : 'Nicht am Spiegel'),
       });
-    }
     dismissQuittung?.();
     setPruefung(null);
     ablehnungen.forget(e.id);
@@ -566,8 +566,12 @@ export function useSchreibzeile({
     }))
     .sort((a, b) => b.seit.localeCompare(a.seit));
 
-  /** Entfernt einen Entwurf für immer. Er gilt gleich als weg (`unterwegs.ts`), nicht erst, wenn der Gerätespeicher es sagt. */
-  const close = (weg: string) => void entwuerfe.entwurfSchliessen(weg);
+  /**
+   * Entfernt einen Entwurf, so wie er hier steht. Er gilt gleich als weg (`unterwegs.ts`), nicht erst, wenn
+   * der Gerätespeicher es sagt; hat ein anderes Fenster ihn weitergeschrieben, kommt dessen Fassung wieder.
+   */
+  const close = (weg: string, isGesendet = false) =>
+    void entwuerfe.entwurfSchliessen(weg, { isGesendet });
   /** Verlässt den Entwurf, der hier steht: Er liegt beiseite, oder er entfällt, wenn nichts verloren geht. */
   const layAside = (wartet: boolean) => {
     const { id: hier, isEntbehrlich } = jetzt.current;
@@ -643,7 +647,7 @@ export function useSchreibzeile({
   };
 
   const submit = async () => {
-    if (!entwurf || !id || isEntwurfUnterwegs(id)) return;
+    if (!entwurf || !id || isEntwurfUnterwegs(id) || sendeRiegel.gesperrt()) return;
     dismissQuittung?.();
     if (isOhneAenderung) return halt('text', OHNE_AENDERUNG);
     const zeitDeutung = isZeitOffen ? deute(zeitRoh) : null;
@@ -714,6 +718,7 @@ export function useSchreibzeile({
     // Strg+Enter sendet auch aus „Von“, ohne es zu verlassen.
     learnSeite();
     beginUnterwegs(id);
+    sendeRiegel.angefragt();
     setZahlUnterwegs((zahl) => zahl + 1);
     setPruefung(null);
     ablehnungen.forget(id);
@@ -745,7 +750,7 @@ export function useSchreibzeile({
               ? { text: 'Berichtigen', onClick: () => eintragen.open({ berichtigt: eintrag }) }
               : undefined,
         });
-        close(id);
+        close(id, true);
         dateien.verwerfen(id);
         // Unter einer offenen Dateiwahl schlösse sonst das Blatt, für dessen Entwurf jemand wählt.
         onEingetragen(!jetzt.current.isLeer || isDateiwahlOffen());

@@ -48,6 +48,7 @@ import { ladeInDichte, SUBPIXEL } from './trefflaeche-kern';
 //  • `useUnterwegs` in `EtbEntwurfsTabs.tsx` immer leer → „mit Datei unterwegs, währenddessen ins ETB“
 //  • `uploadAnhaenge` ohne `onHochgeladen` → „neu geladen, bevor die Antwort da war“
 //  • `isDateiwahlOffen` immer falsch → „am Handy die Dateiwahl offen“
+//  • `isGesehen` in `entwurfStore.ts` immer wahr → „zwei Fenster am selben Entwurf“
 //  • die Dateien gehen hoch, der Eintrag aber ohne ihre Nummern → „Meldeweg, Datei und Veranlassung“
 
 interface Fall {
@@ -1074,6 +1075,45 @@ for (const fall of [
     await expect(text(page)).toHaveValue('');
     expect(await readEintraege(page, `Damm hält ${wert}`)).toBe(0);
   });
+
+test('zwei Fenster am selben Entwurf: Was das eine umschrieb, nimmt das andere nicht weg', async ({
+  page,
+  context,
+}) => {
+  const taste = (seite: Page, name: string) =>
+    seite.getByRole('button', { name, exact: true }).first();
+  await open(page, 'einsatzdaten', RECHNER);
+  await von(page).fill('EA Nord');
+  await text(page).fill('Damm zwei Fenster');
+  await senden(page).click();
+  await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
+  await taste(page, 'Berichtigen').click();
+  await expect(text(page)).toHaveValue('Damm zwei Fenster');
+
+  // Das zweite zeigt die Berichtigung noch unverändert, das erste schreibt sie um.
+  const zweites = await context.newPage();
+  await ohneDevtoolsKnopf(zweites);
+  await open(zweites, 'einsatzdaten', RECHNER);
+  await expect(text(zweites)).toHaveValue('Damm zwei Fenster');
+  await text(page).fill('Damm zwei Fenster, gebrochen');
+  await taste(zweites, 'Abbrechen').click();
+  await expect(taste(zweites, '1 beiseite')).toBeVisible();
+  await page.reload();
+  await expect(text(page)).toHaveValue('Damm zwei Fenster, gebrochen');
+
+  // Nun sendet das zweite, was es sieht, während das erste weiterschreibt.
+  await taste(zweites, '1 beiseite').click();
+  await expect(text(zweites)).toHaveValue('Damm zwei Fenster, gebrochen');
+  await text(page).fill('Damm zwei Fenster, bei km 4 gebrochen');
+  await senden(zweites).click();
+  await expect(quittung(zweites)).toHaveText(/^Nr\. \d+ berichtigt Nr\. \d+/);
+  await page.reload();
+  await expect(text(page)).toHaveValue('Damm zwei Fenster, bei km 4 gebrochen');
+  await expect(page.getByRole('alert')).toContainText('steht schon ein Eintrag im ETB');
+  expect(await readEintraege(page, 'Damm zwei Fenster, gebrochen')).toBe(1);
+  expect(await readEintraege(page, 'Damm zwei Fenster, bei km 4 gebrochen')).toBe(0);
+  await zweites.close();
+});
 
 for (const fall of [
   RECHNER,

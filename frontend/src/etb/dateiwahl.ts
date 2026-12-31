@@ -12,7 +12,7 @@ export const isDateiwahlOffen = (): boolean => isOffen;
  * der Seite. Ein älterer Browser meldet das Abbrechen nicht, und unter der offenen Wahl kommt auf der
  * Seite nichts an.
  */
-export function beginDateiwahl(eingabe: HTMLInputElement): void {
+function beginDateiwahl(eingabe: HTMLInputElement): void {
   isOffen = true;
   const ende = new AbortController();
   const end = () => {
@@ -25,6 +25,12 @@ export function beginDateiwahl(eingabe: HTMLInputElement): void {
   document.addEventListener('pointerdown', end, { signal, capture: true });
   document.addEventListener('keydown', end, { signal, capture: true });
 }
+
+/** Der Satz, wenn die Dateien ankommen, ihr Entwurf aber schon hinausgeht oder weg ist. */
+export const describeNichtAngehaengt = (
+  dateien: readonly File[],
+  grund = 'Der Eintrag ist nicht mehr offen',
+): string => `${dateien.map((d) => d.name).join(', ')} nicht angehängt: ${grund}`;
 
 let letzte: HTMLInputElement | null = null;
 

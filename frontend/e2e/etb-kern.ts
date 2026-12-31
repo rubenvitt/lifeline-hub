@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type FileChooser, type Page } from '@playwright/test';
 
 /**
  * Adresse des ETB mit eingeblendeten Systemeinträgen (kwc2yszv D6): in der Vorgabe sind sie aus,
@@ -41,4 +41,11 @@ export async function etbVonSetzen(page: Page, von = 'Florian Süd 1') {
   await expect(page.getByTitle(`„${von}“ als Freitext übernehmen`)).toBeVisible();
   await feld.press('Enter');
   await expect(page.getByPlaceholder(/Inhalt/)).toBeFocused();
+}
+
+/** Hängt Dateien über „Anhang“ an: Das Eingabefeld gibt es nur, solange die Dateiwahl offen ist. */
+export async function waehleAnhaenge(page: Page, dateien: Parameters<FileChooser['setFiles']>[0]) {
+  const auswahl = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Anhang', exact: true }).click();
+  await (await auswahl).setFiles(dateien);
 }

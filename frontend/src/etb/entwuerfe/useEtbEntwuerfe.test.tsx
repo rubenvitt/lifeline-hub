@@ -3,9 +3,15 @@ import { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as entwurfStore from './entwurfStore';
-import { entwuerfeLaden, entwuerfeLeerenFuerTests, entwurfSpeichern } from './entwurfStore';
+import {
+  aktivSchluessel,
+  entwuerfeLaden,
+  entwuerfeLeerenFuerTests,
+  entwuerfeRaeumen,
+  entwurfSpeichern,
+} from './entwurfStore';
 import type { EtbEntwurf } from './entwurfModell';
-import { beginUnterwegs } from './unterwegs';
+import { beginUnterwegs, isUnterwegs, resetUnterwegsFuerTests } from './unterwegs';
 import { useEtbEntwuerfe } from './useEtbEntwuerfe';
 
 /** Angemeldete Person (LFH-767): Der Hook lädt und schreibt nur ihre Entwürfe. */
@@ -129,7 +135,7 @@ describe('useEtbEntwuerfe', () => {
     const { result } = renderHook(() => useEtbEntwuerfe(ICH, 7));
     await waitFor(() => expect(result.current.entwuerfe).toHaveLength(1));
     await act(async () => {
-      await result.current.entwurfSchliessen('x', {}, 'anordnung');
+      await result.current.entwurfSchliessen('x', { typ: 'anordnung' });
     });
     expect(result.current.entwuerfe[0].typ).toBe('anordnung');
   });
@@ -582,5 +588,171 @@ describe('Zwei Fenster', () => {
     zu.mockRestore();
     await act(() => a.current.entwurfSchliessen('vorhanden'));
     expect(await entwuerfeLaden(ICH, 7)).toMatchObject([{ id: neu, datei_namen: ['a.jpg'] }]);
+  });
+
+  /** Beide haben ihn offen; A schreibt weiter, B weiß davon nichts und zeigt noch „Bestand“. */
+  const writeInA = async () => {
+    await entwurfSpeichern(entwurf());
+    const a = await open();
+    const b = await open();
+    changeElsewhere(() =>
+      a.current.entwurfAktualisieren('vorhanden', {
+        inhalt: 'Bestand, Damm bei km 4 gebrochen',
+        typ: 'meldung',
+        metadaten: {},
+      }),
+    );
+    await settle();
+    expect(b.current.entwuerfe[0].inhalt).toBe('Bestand');
+    return b;
+  };
+  const A = { inhalt: 'Bestand, Damm bei km 4 gebrochen' };
+
+  it('in A weitergeschrieben, in B verworfen: Die Fassung aus A bleibt und erscheint in B', async () => {
+    const b = await writeInA();
+    await act(() => b.current.entwurfSchliessen('vorhanden'));
+    expect(await entwuerfeLaden(ICH, 7)).toMatchObject([{ id: 'vorhanden', ...A }]);
+    expect(b.current.entwuerfe.find((e) => e.id === 'vorhanden')).toMatchObject(A);
+    expect(b.current.aktiverId).not.toBe('vorhanden');
+    expect(isUnterwegs('vorhanden')).toBe(false);
+    // Nun hat B sie gesehen.
+    await act(() => b.current.entwurfSchliessen('vorhanden'));
+    expect(await entwuerfeLaden(ICH, 7)).toEqual([]);
+  });
+
+  it('in A weitergeschrieben, in B gesendet: Die Fassung aus A bekommt eine neue Kennung', async () => {
+    const b = await writeInA();
+    await act(() => b.current.entwurfSchliessen('vorhanden', { isGesendet: true }));
+    const [rest, ...mehr] = await entwuerfeLaden(ICH, 7);
+    expect(mehr).toEqual([]);
+    expect(rest).toMatchObject({ ...A, schon_im_etb: true });
+    expect(rest.id).not.toBe('vorhanden');
+    expect(b.current.entwuerfe).toContainEqual(rest);
+    expect([b.current.aktiverId === rest.id, isUnterwegs(rest.id)]).toEqual([false, false]);
+  });
+
+  it('in A weitergeschrieben, in B leer geräumt: Die Fassung aus A bleibt', async () => {
+    const b = await writeInA();
+    changeElsewhere(() =>
+      b.current.entwurfAktualisieren('vorhanden', { inhalt: '', typ: 'meldung', metadaten: {} }),
+    );
+    await settle();
+    expect(await entwuerfeLaden(ICH, 7)).toMatchObject([A]);
+  });
+
+  it('in A gesendet und weitergeschrieben, in B 409: Beide Fassungen stehen mit neuer Kennung da', async () => {
+    const b = await writeInA();
+    let neu: string | null = null;
+    act(() => {
+      neu = b.current.entwurfNeuAusweisen('vorhanden', true);
+    });
+    await settle();
+    const alle = await entwuerfeLaden(ICH, 7);
+    expect(alle.map((e) => e.inhalt).sort()).toEqual(['Bestand', A.inhalt]);
+    expect(alle.every((e) => e.schon_im_etb)).toBe(true);
+    expect(alle.map((e) => e.id)).not.toContain('vorhanden');
+    expect(b.current.entwuerfe.map((e) => e.id).sort()).toEqual(alle.map((e) => e.id).sort());
+    expect(b.current.aktiverId).toBe(neu);
+  });
+});
+
+describe('Nach dem Abhängen, nach dem Abmelden, beim Laden', () => {
+  const MERKER = aktivSchluessel(ICH, 7);
+  const open = () => renderHook(() => useEtbEntwuerfe(ICH, 7));
+  const loaded = async () => {
+    const ansicht = open();
+    await waitFor(() => expect(ansicht.result.current.entwuerfe).not.toHaveLength(0));
+    return ansicht;
+  };
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 30)));
+
+  it('abgehängt wählt sie keinen Entwurf mehr, schließt aber den gesendeten', async () => {
+    await entwurfSpeichern(entwurf());
+    await entwurfSpeichern(entwurf({ id: 'zweiter' }));
+    const alt = await loaded();
+    act(() => alt.result.current.aktivenSetzen('zweiter'));
+    alt.unmount();
+    alt.result.current.aktivenSetzen('vorhanden');
+    alt.result.current.neuerEntwurf();
+    await alt.result.current.entwurfSchliessen('vorhanden', { isGesendet: true });
+    expect(localStorage.getItem(MERKER)).toBe('zweiter');
+    expect((await entwuerfeLaden(ICH, 7)).map((e) => e.id)).toEqual(['zweiter']);
+  });
+
+  it('bleibt dabei eine andere Fassung stehen, erfährt es die Fläche, die jetzt offen ist', async () => {
+    await entwurfSpeichern(entwurf());
+    const alt = await loaded();
+    alt.unmount();
+    beginUnterwegs('vorhanden');
+    const neu = await loaded();
+    await entwurfSpeichern(entwurf({ inhalt: 'Damm', fassung: 'dort' }));
+    await act(() => alt.result.current.entwurfSchliessen('vorhanden', { isGesendet: true }));
+    expect(neu.result.current.entwuerfe).toContainEqual(
+      expect.objectContaining({ inhalt: 'Damm', schon_im_etb: true }),
+    );
+  });
+
+  it('nach dem Abmelden schreibt eine späte Antwort nichts mehr', async () => {
+    await entwurfSpeichern(entwurf());
+    const alt = await loaded();
+    alt.unmount();
+    await entwuerfeRaeumen();
+    const { current } = alt.result;
+    current.setDateien('vorhanden', { datei_namen: ['a.jpg'], hochgeladen: [] });
+    current.entwurfAktualisieren('vorhanden', { inhalt: 'X', typ: 'meldung', metadaten: {} });
+    expect(current.entwurfNeuAusweisen('vorhanden', true)).toBeNull();
+    await current.entwurfSchliessen('vorhanden', { isGesendet: true });
+    await settle();
+    expect(await entwuerfeLaden(ICH, 7)).toEqual([]);
+    expect(localStorage.length).toBe(0);
+  });
+
+  /** Der Bestand ist gelesen, aber noch nicht angezeigt. */
+  const holdLaden = () => {
+    const echt = entwurfStore.entwuerfeLaden;
+    let release = () => {};
+    const warten = new Promise<void>((r) => (release = r));
+    const spion = vi.spyOn(entwurfStore, 'entwuerfeLaden').mockImplementationOnce(async (...a) => {
+      const alle = await echt(...a);
+      await warten;
+      return alle;
+    });
+    return { release, spion };
+  };
+
+  it('eine 409 genau beim Laden: Der Entwurf steht mit seiner neuen Kennung da', async () => {
+    await entwurfSpeichern(entwurf());
+    const alt = await loaded();
+    alt.unmount();
+    beginUnterwegs('vorhanden');
+    const { release } = holdLaden();
+    const neu = open();
+    await settle();
+    const id = alt.result.current.entwurfNeuAusweisen('vorhanden', true)!;
+    release();
+    await waitFor(() => expect(neu.result.current.entwuerfe).not.toHaveLength(0));
+    expect(neu.result.current.entwuerfe).toContainEqual(
+      expect.objectContaining({ id, inhalt: 'Bestand', schon_im_etb: true }),
+    );
+  });
+
+  it('ebenso ein Zustand, der dabei wechselt, und einer, der wieder offen ist', async () => {
+    await entwurfSpeichern(entwurf());
+    const alt = await loaded();
+    alt.unmount();
+    beginUnterwegs('vorhanden');
+    const { release } = holdLaden();
+    const neu = open();
+    await settle();
+    alt.result.current.setDateien('vorhanden', { datei_namen: ['a.jpg'], hochgeladen: [] });
+    // Zurückgegeben: Ob er zu sehen ist, fragt die Fläche beim Zeichnen.
+    resetUnterwegsFuerTests();
+    release();
+    await waitFor(() => expect(neu.result.current.entwuerfe).toHaveLength(1));
+    expect(neu.result.current.entwuerfe[0]).toMatchObject({
+      id: 'vorhanden',
+      datei_namen: ['a.jpg'],
+    });
+    expect(neu.result.current.aktiverId).toBe('vorhanden');
   });
 });
