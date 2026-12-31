@@ -42,7 +42,10 @@ pub struct AuftragDaten<'a> {
     pub weg: Option<&'a str>,
     pub prioritaet: &'a str,
     pub richtung: &'a str,
+    /// Quittierfrist.
     pub frist_at: Option<&'a str>,
+    /// Erledigungsfrist (LLH-2743).
+    pub erledigungsfrist_at: Option<&'a str>,
     pub erteilt_at: &'a str,
     pub empfaenger: Vec<EmpfaengerEingabe>,
 }
@@ -78,14 +81,46 @@ macro_rules! bearbeitungsstatus_sql {
     };
 }
 
-/// Überfällig: nicht aufgehoben, Frist abgelaufen und mindestens ein Empfänger hat nicht
-/// quittiert. Trägt EIN `?` für `jetzt`. EINMAL definiert für [`ANZEIGE_SELECT`] und den
-/// Modulzähler [`zaehlen`] (LFH-935). Ein aufgehobener Auftrag erwartet keine Quittung mehr
-/// (LLH-1098).
+/// Der Zeitpunkt `jetzt` als Spalte `jz.jetzt` (LLH-2743): EIN `?` hinter `FROM auftrag a`, damit
+/// die Fristfragmente unten ihn mehrfach lesen, ohne je Vorkommen einen Platzhalter zu tragen.
+macro_rules! jetzt_join_sql {
+    () => {
+        " CROSS JOIN (SELECT ? AS jetzt) jz"
+    };
+}
+
+/// Quittierfrist überschritten: nicht aufgehoben, Frist abgelaufen und mindestens ein Empfänger
+/// hat nicht quittiert. Liest `jz.jetzt` ([`jetzt_join_sql`]). Ein aufgehobener Auftrag erwartet
+/// keine Quittung mehr (LLH-1098).
+macro_rules! quittierfrist_ueberschritten_sql {
+    () => {
+        "(a.aufgehoben_at IS NULL AND a.frist_at IS NOT NULL AND a.frist_at <= jz.jetzt \
+          AND EXISTS (SELECT 1 FROM auftrag_empfaenger ae WHERE ae.auftrag_id = a.id AND ae.quittiert_at IS NULL))"
+    };
+}
+
+/// Erledigungsfrist überschritten (LLH-2743): nicht aufgehoben, Frist abgelaufen und weder
+/// vollzogen noch abgenommen. Liest `jz.jetzt` und die Vollzugs-Achse `ks`.
+macro_rules! erledigungsfrist_ueberschritten_sql {
+    () => {
+        "(a.aufgehoben_at IS NULL AND a.abgenommen_at IS NULL \
+          AND a.erledigungsfrist_at IS NOT NULL AND a.erledigungsfrist_at <= jz.jetzt \
+          AND COALESCE(ks.vollzug_status, 'offen') IN ('offen', 'in_arbeit'))"
+    };
+}
+
+/// Überfällig: eine der beiden Fristen ist überschritten. EINMAL definiert für
+/// [`ANZEIGE_SELECT`], den Modulzähler [`zaehlen`] (LFH-935) und die Alarm-Ursache. Braucht
+/// [`jetzt_join_sql`] und [`vollzug_join_sql`] in der Abfrage.
 macro_rules! ist_ueberfaellig_sql {
     () => {
-        "(a.aufgehoben_at IS NULL AND a.frist_at IS NOT NULL AND a.frist_at <= ? \
-          AND EXISTS (SELECT 1 FROM auftrag_empfaenger ae WHERE ae.auftrag_id = a.id AND ae.quittiert_at IS NULL))"
+        concat!(
+            "(",
+            quittierfrist_ueberschritten_sql!(),
+            " OR ",
+            erledigungsfrist_ueberschritten_sql!(),
+            ")"
+        )
     };
 }
 
@@ -99,6 +134,19 @@ macro_rules! ist_berichtigbar_sql {
             bearbeitungsstatus_sql!(),
             " = 'offen' AND NOT EXISTS (SELECT 1 FROM auftrag_empfaenger aq \
                WHERE aq.auftrag_id = a.id AND aq.quittiert_at IS NOT NULL))"
+        )
+    };
+}
+
+/// Fristen änderbar (LLH-2743, Ruben 30.12.2026): offen oder in Bearbeitung, auch nach der
+/// ersten Quittung. Aufgehoben, vollzogen und abgenommen schließen es aus. EINMAL definiert für
+/// das Feld `fristen_aenderbar` und die Prüfung in [`berichtigen_tx`].
+macro_rules! fristen_aenderbar_sql {
+    () => {
+        concat!(
+            "(",
+            bearbeitungsstatus_sql!(),
+            " IN ('offen', 'in_arbeit'))"
         )
     };
 }
@@ -130,6 +178,7 @@ pub(crate) async fn has_alarm_ursache_tx(
 ) -> Result<bool, AppError> {
     Ok(sqlx::query_scalar(concat!(
         "SELECT EXISTS (SELECT 1 FROM auftrag a",
+        jetzt_join_sql!(),
         vollzug_join_sql!(),
         " WHERE a.id = ? AND ",
         ist_ueberfaellig_sql!(),
@@ -137,8 +186,8 @@ pub(crate) async fn has_alarm_ursache_tx(
         bearbeitungsstatus_sql!(),
         " IN ('offen', 'in_arbeit'))"
     ))
-    .bind(auftrag_id)
     .bind(jetzt)
+    .bind(auftrag_id)
     .fetch_one(&mut *conn)
     .await?)
 }
@@ -162,7 +211,7 @@ pub async fn record_handlung_tx(
 /// `jetzt` wird als ERSTER `?` gebunden (computed columns vor WHERE), dann WHERE.
 const ANZEIGE_SELECT: &str = concat!(
     "SELECT a.id, a.einsatz_id, a.lfd_nr, a.auftrag_text, a.absicht, a.lage, a.ort, a.ort_lat, a.ort_lon, a.zeit, a.mittel, \
-            a.verbindung, a.sicherheit, a.weg, a.prioritaet, a.richtung, a.frist_at, a.erteilt_at, a.in_arbeit_at, \
+            a.verbindung, a.sicherheit, a.weg, a.prioritaet, a.richtung, a.frist_at, a.erledigungsfrist_at, a.erteilt_at, a.in_arbeit_at, \
             a.vollzugsmeldung, a.abgenommen_at, a.abgenommen_von_id, a.etb_anordnung_id, \
             a.quell_etb_eintrag_id, \
             (SELECT m.id FROM meldung m WHERE m.auftrag_id = a.id ORDER BY m.id LIMIT 1) AS meldung_id, \
@@ -172,6 +221,10 @@ const ANZEIGE_SELECT: &str = concat!(
             ks.vollzogen_at AS vollzogen_at, ks.vollzogen_von_id AS vollzogen_von_id, \
             (SELECT COUNT(*) FROM auftrag_empfaenger ae WHERE ae.auftrag_id = a.id) AS empfaenger_anzahl, \
             (SELECT COUNT(*) FROM auftrag_empfaenger ae WHERE ae.auftrag_id = a.id AND ae.quittiert_at IS NOT NULL) AS quittiert_anzahl, ",
+    quittierfrist_ueberschritten_sql!(),
+    " AS quittierfrist_ueberschritten, ",
+    erledigungsfrist_ueberschritten_sql!(),
+    " AS erledigungsfrist_ueberschritten, ",
     ist_ueberfaellig_sql!(),
     " AS ist_ueberfaellig, ",
     bearbeitungsstatus_sql!(),
@@ -181,9 +234,12 @@ const ANZEIGE_SELECT: &str = concat!(
      a.aufhebungsgrund, ",
     ist_berichtigbar_sql!(),
     " AS berichtigbar, ",
+    fristen_aenderbar_sql!(),
+    " AS fristen_aenderbar, ",
     crate::uebung::spieler::gespielt_von_sql!("ks.vollzogen_von_id"),
     " AS played_by \
      FROM auftrag a",
+    jetzt_join_sql!(),
     vollzug_join_sql!()
 );
 
@@ -212,6 +268,7 @@ pub async fn zaehlen(
         " AS bearbeitungsstatus, ",
         ist_ueberfaellig_sql!(),
         " AS ist_ueberfaellig, COUNT(*) AS anzahl FROM auftrag a",
+        jetzt_join_sql!(),
         vollzug_join_sql!(),
         " WHERE a.einsatz_id = ? GROUP BY 1, 2"
     );
@@ -706,8 +763,9 @@ pub async fn anlegen_tx(
     let auftrag_id: i64 = sqlx::query_scalar(
         "INSERT INTO auftrag \
            (einsatz_id, lfd_nr, auftrag_text, absicht, lage, ort, ort_lat, ort_lon, zeit, mittel, \
-            verbindung, sicherheit, weg, prioritaet, richtung, frist_at, erteilt_at, erstellt_von_id) \
-         SELECT ?, COALESCE(MAX(lfd_nr) + 1, ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? \
+            verbindung, sicherheit, weg, prioritaet, richtung, frist_at, erledigungsfrist_at, erteilt_at, \
+            erstellt_von_id) \
+         SELECT ?, COALESCE(MAX(lfd_nr) + 1, ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? \
          FROM auftrag WHERE einsatz_id = ? \
          RETURNING id",
     )
@@ -727,6 +785,7 @@ pub async fn anlegen_tx(
     .bind(daten.prioritaet)
     .bind(daten.richtung)
     .bind(daten.frist_at)
+    .bind(daten.erledigungsfrist_at)
     .bind(daten.erteilt_at)
     .bind(ersteller_id)
     .bind(einsatz_id)
@@ -1159,6 +1218,14 @@ pub async fn melde_vollzug_tx(
     )
     .await?;
     link_etb_tx(&mut *conn, etb_id, auftrag_id).await?;
+    // Vollzogen ist er erledigt: die Erledigungsfrist mahnt nicht mehr (LLH-2743).
+    crate::erinnerung::repo::schliesse_offene_auto_tx(
+        &mut *conn,
+        crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+        auftrag_id,
+        jetzt,
+    )
+    .await?;
     record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
     Ok(etb_id)
 }
@@ -1203,6 +1270,310 @@ pub async fn nimm_ab(
     Ok(())
 }
 
+/// Öffnet die Auto-Frist `bezug` eines Auftrags nach einer Rücknahme wieder (LLH-2743) und
+/// richtet sie auf `frist`. Eine wieder geöffnete behält ihre Auslösung: die Rücknahme ist eine
+/// Korrektur, kein neuer Anlass. Nur eine inzwischen verschobene Frist löst zur neuen Zeit erneut
+/// aus, wie nach einer Berichtigung ([`crate::erinnerung::repo::setze_auto_frist_tx`]).
+#[allow(clippy::too_many_arguments)]
+async fn frist_wieder_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    von_id: i64,
+    bezug: &str,
+    auftrag_id: i64,
+    titel: &str,
+    frist: &str,
+    jetzt: &str,
+) -> Result<(), AppError> {
+    crate::erinnerung::repo::oeffne_letzte_auto_tx(&mut *conn, bezug, auftrag_id, jetzt).await?;
+    let faellig: Option<String> = sqlx::query_scalar(
+        "SELECT faellig_at FROM erinnerung \
+         WHERE quelle = 'auto_frist' AND status = 'offen' AND bezug_typ = ? AND bezug_id = ?",
+    )
+    .bind(bezug)
+    .bind(auftrag_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if faellig.as_deref() != Some(frist) {
+        crate::erinnerung::repo::setze_auto_frist_tx(
+            &mut *conn, einsatz_id, von_id, bezug, auftrag_id, titel, frist,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Schreibt den Vermerk einer Rücknahme ins ETB (LLH-2743): Systemeintrag, erfasst von der
+/// Person, die zurücknimmt, mit Rückverweis auf den Auftrag. Unabhängig vom Auto-ETB-Schalter wie
+/// Aufheben und Berichtigen: die Rücknahme ändert, was das Tagebuch schon festhält.
+async fn ruecknahme_vermerk_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    von_id: i64,
+    etb_startwert: i64,
+    inhalt: &str,
+) -> Result<i64, AppError> {
+    let etb_id =
+        crate::etb::system_audit_tx(&mut *conn, einsatz_id, von_id, etb_startwert, inhalt).await?;
+    link_etb_tx(&mut *conn, etb_id, auftrag_id).await?;
+    Ok(etb_id)
+}
+
+fn aufgehoben_keine_ruecknahme() -> AppError {
+    AppError::UnprocessableEntity("Der Auftrag ist aufgehoben".into())
+}
+
+/// Nimmt die Quittung einer Empfänger-Zeile zurück (LLH-2743) und liefert den ETB-Vermerk.
+///
+/// 422 am aufgehobenen Auftrag, an einer unquittierten Zeile und an einer Zeile, die die
+/// Helfer-App angenommen, abgelehnt oder erledigt hat: deren Antwort gilt (Ruben 30.12.). Fehlt
+/// danach wieder eine Quittung, mahnt die Quittierfrist erneut. 404 für eine fremde Zeile.
+#[allow(clippy::too_many_arguments)]
+pub async fn quittung_zuruecknehmen_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    empfaenger_id: i64,
+    von_id: i64,
+    etb_startwert: i64,
+    stil: Zeitstil,
+    jetzt: &str,
+) -> Result<i64, AppError> {
+    use super::AuftragBearbeitungsstatus as S;
+    let (status, lfd_nr, _) = stand_in_tx(&mut *conn, einsatz_id, auftrag_id).await?;
+    if status == S::Aufgehoben {
+        return Err(aufgehoben_keine_ruecknahme());
+    }
+    let (quittiert_at, helfer_antwort, anzeige): (Option<String>, bool, String) = sqlx::query_as(
+        "SELECT quittiert_at, \
+                angenommen_at IS NOT NULL OR abgelehnt_at IS NOT NULL OR erledigt_at IS NOT NULL, \
+                snap_anzeige \
+         FROM auftrag_empfaenger WHERE id = ? AND auftrag_id = ?",
+    )
+    .bind(empfaenger_id)
+    .bind(auftrag_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    let Some(quittiert_at) = quittiert_at else {
+        return Err(AppError::UnprocessableEntity(
+            "Die Zeile ist nicht quittiert".into(),
+        ));
+    };
+    if helfer_antwort {
+        return Err(AppError::UnprocessableEntity(
+            "Die Antwort aus der Helfer-App lässt sich nicht zurücknehmen".into(),
+        ));
+    }
+    // Die Bedingungen stehen noch einmal im UPDATE: eine gleichzeitige Antwort der Helfer-App
+    // fällt nicht zwischen Prüfen und Schreiben.
+    let getroffen = sqlx::query(
+        "UPDATE auftrag_empfaenger SET quittiert_at = NULL, quittiert_von_id = NULL \
+         WHERE id = ? AND quittiert_at IS NOT NULL AND angenommen_at IS NULL \
+           AND abgelehnt_at IS NULL AND erledigt_at IS NULL",
+    )
+    .bind(empfaenger_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if getroffen == 0 {
+        return Err(AppError::UnprocessableEntity(
+            "Die Quittung hat sich inzwischen geändert".into(),
+        ));
+    }
+    let frist: Option<String> = sqlx::query_scalar("SELECT frist_at FROM auftrag WHERE id = ?")
+        .bind(auftrag_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    if let Some(frist) = frist {
+        frist_wieder_tx(
+            &mut *conn,
+            einsatz_id,
+            von_id,
+            OBJEKT_AUFTRAG,
+            auftrag_id,
+            &super::quittierfrist_titel(lfd_nr),
+            &frist,
+            jetzt,
+        )
+        .await?;
+    }
+    let inhalt = super::etb_text::quittung_zurueckgenommen(
+        lfd_nr,
+        &anzeige,
+        &stil.mit_stellen().zeitpunkt_text(&quittiert_at),
+    );
+    let etb_id = ruecknahme_vermerk_tx(
+        &mut *conn,
+        einsatz_id,
+        auftrag_id,
+        von_id,
+        etb_startwert,
+        &inhalt,
+    )
+    .await?;
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
+    Ok(etb_id)
+}
+
+/// Nimmt die Vollzugsmeldung zurück (LLH-2743) und liefert den ETB-Vermerk: der Auftrag steht
+/// wieder „In Bearbeitung“, wenn er es vorher war, sonst offen; die Vollzugsmeldung ist geleert,
+/// die Erledigungsfrist mahnt wieder. Die ETB-Meldung des Vollzugs bleibt stehen.
+///
+/// 422 am aufgehobenen, am abgenommenen (erst die Abnahme zurücknehmen) und am nicht vollzogenen
+/// Auftrag. Die Bedingung steht im schreibenden `UPDATE` (Muster LLH-1681).
+pub async fn vollzug_zuruecknehmen_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    von_id: i64,
+    etb_startwert: i64,
+    stil: Zeitstil,
+    jetzt: &str,
+) -> Result<i64, AppError> {
+    use super::AuftragBearbeitungsstatus as S;
+    let (status, lfd_nr, _) = stand_in_tx(&mut *conn, einsatz_id, auftrag_id).await?;
+    match status {
+        S::Aufgehoben => return Err(aufgehoben_keine_ruecknahme()),
+        S::Abgenommen => {
+            return Err(AppError::UnprocessableEntity(
+                "Der Auftrag ist abgenommen: zuerst die Abnahme zurücknehmen".into(),
+            ))
+        }
+        S::Offen | S::InArbeit => {
+            return Err(AppError::UnprocessableEntity(
+                "Der Auftrag ist nicht vollzogen".into(),
+            ))
+        }
+        S::Vollzogen => {}
+    }
+    let gemeldet: Option<String> = sqlx::query_scalar(
+        "SELECT vollzogen_at FROM kommunikation_status WHERE objekt_typ = ? AND objekt_id = ?",
+    )
+    .bind(OBJEKT_AUFTRAG)
+    .bind(auftrag_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .flatten();
+    let zurueck = sqlx::query(
+        "UPDATE kommunikation_status \
+         SET vollzug_status = CASE WHEN (SELECT in_arbeit_at FROM auftrag WHERE id = ?) IS NULL \
+                                   THEN ? ELSE ? END, \
+             vollzogen_at = NULL, vollzogen_von_id = NULL \
+         WHERE objekt_typ = ? AND objekt_id = ? AND vollzug_status = ? \
+           AND NOT EXISTS (SELECT 1 FROM auftrag a WHERE a.id = ? \
+                           AND (a.aufgehoben_at IS NOT NULL OR a.abgenommen_at IS NOT NULL))",
+    )
+    .bind(auftrag_id)
+    .bind(VOLLZUG_OFFEN)
+    .bind(VOLLZUG_IN_ARBEIT)
+    .bind(OBJEKT_AUFTRAG)
+    .bind(auftrag_id)
+    .bind(VOLLZUG_VOLLZOGEN)
+    .bind(auftrag_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    if zurueck == 0 {
+        return Err(AppError::UnprocessableEntity(
+            "Der Auftrag ist nicht vollzogen".into(),
+        ));
+    }
+    let erledigungsfrist: Option<String> = sqlx::query_scalar(
+        "UPDATE auftrag SET vollzugsmeldung = NULL WHERE id = ? RETURNING erledigungsfrist_at",
+    )
+    .bind(auftrag_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if let Some(frist) = erledigungsfrist {
+        frist_wieder_tx(
+            &mut *conn,
+            einsatz_id,
+            von_id,
+            crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+            auftrag_id,
+            &super::erledigungsfrist_titel(lfd_nr),
+            &frist,
+            jetzt,
+        )
+        .await?;
+    }
+    let zeit = gemeldet
+        .as_deref()
+        .map(|g| stil.mit_stellen().zeitpunkt_text(g))
+        .unwrap_or_else(|| "ohne Zeit".into());
+    let inhalt = super::etb_text::vollzug_zurueckgenommen(lfd_nr, &zeit);
+    let etb_id = ruecknahme_vermerk_tx(
+        &mut *conn,
+        einsatz_id,
+        auftrag_id,
+        von_id,
+        etb_startwert,
+        &inhalt,
+    )
+    .await?;
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
+    Ok(etb_id)
+}
+
+/// Nimmt die Abnahme zurück (LLH-2743) und liefert den ETB-Vermerk: der Auftrag ist wieder
+/// vollzogen und wartet auf die Abnahme. 422 am aufgehobenen und am nicht abgenommenen Auftrag;
+/// die Bedingung steht im schreibenden `UPDATE`.
+pub async fn abnahme_zuruecknehmen_tx(
+    conn: &mut sqlx::SqliteConnection,
+    einsatz_id: i64,
+    auftrag_id: i64,
+    von_id: i64,
+    etb_startwert: i64,
+    stil: Zeitstil,
+    jetzt: &str,
+) -> Result<i64, AppError> {
+    use super::AuftragBearbeitungsstatus as S;
+    let (status, lfd_nr, _) = stand_in_tx(&mut *conn, einsatz_id, auftrag_id).await?;
+    match status {
+        S::Aufgehoben => return Err(aufgehoben_keine_ruecknahme()),
+        S::Abgenommen => {}
+        S::Offen | S::InArbeit | S::Vollzogen => {
+            return Err(AppError::UnprocessableEntity(
+                "Der Auftrag ist nicht abgenommen".into(),
+            ))
+        }
+    }
+    let abgenommen: Option<String> =
+        sqlx::query_scalar("SELECT abgenommen_at FROM auftrag WHERE id = ?")
+            .bind(auftrag_id)
+            .fetch_one(&mut *conn)
+            .await?;
+    let zurueck = sqlx::query(
+        "UPDATE auftrag SET abgenommen_at = NULL, abgenommen_von_id = NULL \
+         WHERE id = ? AND abgenommen_at IS NOT NULL AND aufgehoben_at IS NULL",
+    )
+    .bind(auftrag_id)
+    .execute(&mut *conn)
+    .await?
+    .rows_affected();
+    let Some(abgenommen) = abgenommen.filter(|_| zurueck > 0) else {
+        return Err(AppError::UnprocessableEntity(
+            "Der Auftrag ist nicht abgenommen".into(),
+        ));
+    };
+    let inhalt = super::etb_text::abnahme_zurueckgenommen(
+        lfd_nr,
+        &stil.mit_stellen().zeitpunkt_text(&abgenommen),
+    );
+    let etb_id = ruecknahme_vermerk_tx(
+        &mut *conn,
+        einsatz_id,
+        auftrag_id,
+        von_id,
+        etb_startwert,
+        &inhalt,
+    )
+    .await?;
+    record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
+    Ok(etb_id)
+}
 /// Bearbeitungsstatus und Nummer eines Auftrags des Einsatzes, in der Transaktion gelesen
 /// (LLH-1098). `NotFound` für einen unbekannten oder einsatzfremden Auftrag.
 async fn stand_in_tx(
@@ -1356,13 +1727,13 @@ pub async fn aufheben_tx(
         jetzt,
     )
     .await?;
-    crate::erinnerung::repo::schliesse_offene_auto_tx(
-        &mut *conn,
+    for bezug in [
         crate::kommunikation::OBJEKT_AUFTRAG,
-        auftrag_id,
-        jetzt,
-    )
-    .await?;
+        crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+    ] {
+        crate::erinnerung::repo::schliesse_offene_auto_tx(&mut *conn, bezug, auftrag_id, jetzt)
+            .await?;
+    }
     record_handlung_tx(&mut *conn, auftrag_id, jetzt).await?;
     Ok(etb_id)
 }
@@ -1433,6 +1804,7 @@ struct BerichtigungsStand {
     auftrag_text: String,
     prioritaet: String,
     frist_at: Option<String>,
+    erledigungsfrist_at: Option<String>,
     absicht: Option<String>,
     lage: Option<String>,
     ort: Option<String>,
@@ -1493,8 +1865,11 @@ pub async fn berichtigen_tx(
     use super::etb_text::Aenderung;
     use super::AuftragBearbeitungsstatus as S;
     let (status, lfd_nr, berichtigbar) = stand_in_tx(&mut *conn, einsatz_id, auftrag_id).await?;
-    if !berichtigbar {
-        return Err(AppError::UnprocessableEntity(
+    // Nach der ersten Quittung bleiben bis zum Vollzug die beiden Fristen änderbar (LLH-2743);
+    // jede andere Änderung weist die Prüfung unten nach dem Vergleich ab.
+    let nur_fristen = !berichtigbar && matches!(status, S::Offen | S::InArbeit);
+    let nicht_berichtigbar = || {
+        AppError::UnprocessableEntity(
             match status {
                 S::Aufgehoben => "Der Auftrag ist aufgehoben",
                 S::Offen => {
@@ -1505,10 +1880,13 @@ pub async fn berichtigen_tx(
                 }
             }
             .into(),
-        ));
+        )
+    };
+    if !berichtigbar && !nur_fristen {
+        return Err(nicht_berichtigbar());
     }
     let alt: BerichtigungsStand = sqlx::query_as(
-        "SELECT auftrag_text, prioritaet, frist_at, absicht, lage, ort, ort_lat, ort_lon, zeit, \
+        "SELECT auftrag_text, prioritaet, frist_at, erledigungsfrist_at, absicht, lage, ort, ort_lat, ort_lon, zeit, \
                 mittel, verbindung, sicherheit, weg FROM auftrag WHERE id = ?",
     )
     .bind(auftrag_id)
@@ -1585,6 +1963,16 @@ pub async fn berichtigen_tx(
         }
         _ => None,
     };
+    let erledigungsfrist = match &b.erledigungsfrist_at {
+        Some(f) if *f != alt.erledigungsfrist_at => {
+            aenderungen.push(Aenderung::Erledigungsfrist {
+                neu: frist_text(f, stil.mit_stellen()),
+                vorher: frist_text(&alt.erledigungsfrist_at, stil.mit_stellen()),
+            });
+            Some(f.clone())
+        }
+        _ => None,
+    };
     // Koordinate des Ziels (LLH-1114, design.md D3/D4): hängt am Text — ohne Text kein Punkt,
     // ein geleerter Text leert ihn mit. Ein neuer Punkt ist eine Änderung von „Ziel/Ort“.
     let alt_punkt = alt.ort_lat.zip(alt.ort_lon);
@@ -1610,19 +1998,35 @@ pub async fn berichtigen_tx(
             schema[i] = n.clone();
         }
     }
+    if nur_fristen
+        && (neue_empfaenger.is_some()
+            || aenderungen.iter().any(|a| {
+                !matches!(
+                    a,
+                    Aenderung::Frist { .. } | Aenderung::Erledigungsfrist { .. }
+                )
+            }))
+    {
+        return Err(nicht_berichtigbar());
+    }
     if aenderungen.is_empty() && neue_empfaenger.is_none() {
         return Ok(Berichtigt::default());
     }
 
     let frist_wert = frist.clone().unwrap_or(alt.frist_at.clone());
+    let erledigungsfrist_wert = erledigungsfrist
+        .clone()
+        .unwrap_or(alt.erledigungsfrist_at.clone());
+    super::eingabe::pruefe_fristfolge(frist_wert.as_deref(), erledigungsfrist_wert.as_deref())?;
     sqlx::query(
-        "UPDATE auftrag SET auftrag_text = ?, prioritaet = ?, frist_at = ?, absicht = ?, lage = ?, \
-           ort = ?, ort_lat = ?, ort_lon = ?, zeit = ?, mittel = ?, verbindung = ?, sicherheit = ?, \
-           weg = ? WHERE id = ?",
+        "UPDATE auftrag SET auftrag_text = ?, prioritaet = ?, frist_at = ?, \
+           erledigungsfrist_at = ?, absicht = ?, lage = ?, ort = ?, ort_lat = ?, ort_lon = ?, \
+           zeit = ?, mittel = ?, verbindung = ?, sicherheit = ?, weg = ? WHERE id = ?",
     )
     .bind(&text)
     .bind(&prioritaet)
     .bind(&frist_wert)
+    .bind(&erledigungsfrist_wert)
     .bind(&schema[0])
     .bind(&schema[1])
     .bind(&schema[2])
@@ -1694,8 +2098,18 @@ pub async fn berichtigen_tx(
         None => alte_namen,
     };
 
+    // Nach der ersten Quittung (LLH-2743) mahnt die Quittierfrist nur, solange noch eine Quittung
+    // fehlt: haben alle quittiert, ist ihre Erinnerung erledigt und bleibt es.
+    let quittung_fehlt: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM auftrag_empfaenger \
+                        WHERE auftrag_id = ? AND quittiert_at IS NULL)",
+    )
+    .bind(auftrag_id)
+    .fetch_one(&mut *conn)
+    .await?;
     if let Some(f) = &frist {
         match f {
+            Some(_) if !quittung_fehlt => {}
             Some(f) => {
                 crate::erinnerung::repo::setze_auto_frist_tx(
                     &mut *conn,
@@ -1712,6 +2126,32 @@ pub async fn berichtigen_tx(
                 crate::erinnerung::repo::schliesse_offene_auto_tx(
                     &mut *conn,
                     crate::kommunikation::OBJEKT_AUFTRAG,
+                    auftrag_id,
+                    jetzt,
+                )
+                .await?;
+            }
+        }
+    }
+    // Erledigungsfrist (LLH-2743): berichtigt wird nur vor dem Vollzug, die Erinnerung gilt also.
+    if let Some(f) = &erledigungsfrist {
+        match f {
+            Some(f) => {
+                crate::erinnerung::repo::setze_auto_frist_tx(
+                    &mut *conn,
+                    einsatz_id,
+                    von_id,
+                    crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
+                    auftrag_id,
+                    &super::erledigungsfrist_titel(lfd_nr),
+                    f,
+                )
+                .await?;
+            }
+            None => {
+                crate::erinnerung::repo::schliesse_offene_auto_tx(
+                    &mut *conn,
+                    crate::kommunikation::OBJEKT_AUFTRAG_ERLEDIGUNG,
                     auftrag_id,
                     jetzt,
                 )
@@ -1809,6 +2249,7 @@ mod tests {
             prioritaet: super::super::PRIO_NORMAL,
             richtung: super::super::RICHTUNG_INTERN,
             frist_at: frist,
+            erledigungsfrist_at: None,
             erteilt_at: "2026-06-11 09:00:00",
             empfaenger: empf,
         }

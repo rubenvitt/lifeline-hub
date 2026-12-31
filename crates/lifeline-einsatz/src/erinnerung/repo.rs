@@ -42,6 +42,7 @@ const ANZEIGE_SELECT: &str = concat!(
             CASE e.bezug_typ \
               WHEN 'meldung' THEN (SELECT lfd_nr FROM meldung WHERE id = e.bezug_id) \
               WHEN 'auftrag' THEN (SELECT lfd_nr FROM auftrag WHERE id = e.bezug_id) \
+              WHEN 'auftrag_erledigung' THEN (SELECT lfd_nr FROM auftrag WHERE id = e.bezug_id) \
               WHEN 'etb' THEN (SELECT lfd_nr FROM etb_eintrag WHERE id = e.bezug_id) \
             END AS bezug_lfd_nr, \
             ks.quittiert_at AS quittiert_at, ks.quittiert_von_id AS quittiert_von_id, \

@@ -556,6 +556,12 @@ const EINSATZABSCHNITT: &[(&str, &str)] = &[
         "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/acknowledge",
     ),
     ("POST", "/api/incidents/{id}/tasks/{aid}/execution"),
+    // Was das Gerät setzt, nimmt es auch zurück (LLH-2743): Quittung der eigenen Zeile, Vollzug.
+    (
+        "POST",
+        "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo",
+    ),
+    ("POST", "/api/incidents/{id}/tasks/{aid}/execution/undo"),
     ("GET", "/api/incidents/{id}/orders"),
     ("GET", "/api/incidents/{id}/orders/{bid}"),
     (
@@ -736,6 +742,12 @@ const EINHEIT: &[(&str, &str)] = &[
         "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/acknowledge",
     ),
     ("POST", "/api/incidents/{id}/tasks/{aid}/execution"),
+    // Was das Gerät setzt, nimmt es auch zurück (LLH-2743): Quittung der eigenen Zeile, Vollzug.
+    (
+        "POST",
+        "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo",
+    ),
+    ("POST", "/api/incidents/{id}/tasks/{aid}/execution/undo"),
     ("GET", "/api/incidents/{id}/reports"),
     ("POST", "/api/incidents/{id}/reports"),
     // Kontakte am Handy (LLH-1580, Konzept LLH-1571 S2): die Personen mit versorgender Einheit =
@@ -1277,6 +1289,11 @@ mod tests {
                 "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/acknowledge",
             ),
             ("POST", "/api/incidents/{id}/tasks/{aid}/execution"),
+            (
+                "POST",
+                "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo",
+            ),
+            ("POST", "/api/incidents/{id}/tasks/{aid}/execution/undo"),
             ("POST", "/api/incidents/{id}/reports"),
             ("GET", "/api/incidents/{id}/zones"),
         ] {
@@ -1293,6 +1310,7 @@ mod tests {
             ("POST", "/api/incidents/{id}/units/{eid}/status/undo"),
             ("POST", "/api/incidents/{id}/tasks"),
             ("POST", "/api/incidents/{id}/tasks/{aid}/accept"),
+            ("POST", "/api/incidents/{id}/tasks/{aid}/accept/undo"),
             // Aufheben und Berichtigen gehören der Führung (LLH-1098).
             ("POST", "/api/incidents/{id}/tasks/{aid}/void"),
             ("PATCH", "/api/incidents/{id}/tasks/{aid}"),
@@ -1348,6 +1366,11 @@ mod tests {
                 "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/acknowledge",
             ),
             ("POST", "/api/incidents/{id}/tasks/{aid}/execution"),
+            (
+                "POST",
+                "/api/incidents/{id}/tasks/{aid}/recipients/{empf}/undo",
+            ),
+            ("POST", "/api/incidents/{id}/tasks/{aid}/execution/undo"),
             ("GET", "/api/incidents/{id}/reports"),
             ("POST", "/api/incidents/{id}/reports"),
             ("GET", "/api/incidents/{id}/persons"),

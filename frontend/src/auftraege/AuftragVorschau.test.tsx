@@ -59,6 +59,9 @@ const auftrag = (over: Partial<Auftrag> = {}): Auftrag => ({
   ist_ueberfaellig: false,
   bearbeitungsstatus: 'offen',
   berichtigbar: true,
+  fristen_aenderbar: true,
+  quittierfrist_ueberschritten: false,
+  erledigungsfrist_ueberschritten: false,
   empfaenger: [
     empfaenger(),
     empfaenger({ id: 2, snap_anzeige: 'EA Süd', quittiert_at: '2026-06-11 09:02:00' }),

@@ -705,6 +705,7 @@ pub async fn abruf(
                 prioritaet: None,
                 richtung: None,
                 frist_at: None,
+                erledigungsfrist_at: None,
                 erteilt_at: None,
                 empfaenger: vec![crate::auftrag::EmpfaengerEingabeReq {
                     empfaenger_typ: typ.as_str().into(),

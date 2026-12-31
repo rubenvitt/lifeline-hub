@@ -1497,6 +1497,7 @@ mod tests {
             prioritaet: "normal",
             richtung: "intern",
             frist_at: None,
+            erledigungsfrist_at: None,
             erteilt_at: "2026-06-12 10:00:00",
             empfaenger: vec![crate::auftrag::repo::EmpfaengerEingabe {
                 empfaenger_typ: "funktion".into(),

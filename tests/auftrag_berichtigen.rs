@@ -124,7 +124,7 @@ async fn frist_und_prioritaet_berichtigen_nennt_beide_im_etb() {
         .unwrap_or_else(|| panic!("{a:?}"));
     assert_eq!(
         berichtigt["inhalt"],
-        "Auftrag #1 geändert: Priorität sofort (vorher normal), Frist 121600okt99 (vorher 121500okt99)."
+        "Auftrag #1 geändert: Priorität sofort (vorher normal), Quittierfrist 121600okt99 (vorher 121500okt99)."
     );
     assert_eq!(berichtigt["an"], "Logistiktrupp");
     assert_eq!(berichtigt["auftrag_id"], aid);
@@ -389,7 +389,7 @@ async fn frist_fuehrt_die_erinnerung_nach() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(auto_erinnerung(&pool, aid).await, None, "geschlossen");
     assert!(inhalte(&anordnungen(&app, &admin, e).await)
-        .contains(&"Auftrag #1 geändert: Frist keine (vorher 121600okt99).".to_string()));
+        .contains(&"Auftrag #1 geändert: Quittierfrist keine (vorher 121600okt99).".to_string()));
 
     let (s, _) = patch(&app, &admin, e, aid, json!({ "frist_at": FRIST })).await;
     assert_eq!(s, StatusCode::OK);
@@ -536,8 +536,9 @@ async fn aufgeloeste_empfaenger_einheit_haelt_die_berichtigung_nicht_auf() {
     assert_eq!(s, StatusCode::OK, "{j}");
     assert_eq!(j["frist_at"], "2099-10-12 14:00:00");
     assert_eq!(j["empfaenger"][0]["snap_anzeige"], "Logistiktrupp 1");
-    assert!(inhalte(&anordnungen(&app, &admin, e).await)
-        .contains(&"Auftrag #1 geändert: Frist 121600okt99 (vorher 121500okt99).".to_string()));
+    assert!(inhalte(&anordnungen(&app, &admin, e).await).contains(
+        &"Auftrag #1 geändert: Quittierfrist 121600okt99 (vorher 121500okt99).".to_string()
+    ));
 
     // Kommt ein Empfänger hinzu, wird nur er geprüft; der bisherige bleibt mit seiner Anzeige.
     let mut liste = bisher.as_array().unwrap().clone();
@@ -642,7 +643,7 @@ async fn zwei_aufgeloeste_einheiten_sind_keine_empfaenger_aenderung() {
         .collect();
     assert_eq!(
         geaendert,
-        ["Auftrag #1 geändert: Frist 121600okt99 (vorher 121500okt99)."]
+        ["Auftrag #1 geändert: Quittierfrist 121600okt99 (vorher 121500okt99)."]
     );
 }
 
@@ -768,8 +769,9 @@ async fn frist_steht_in_der_zone_des_einsatzes_nicht_der_organisation() {
     .await;
     assert_eq!(s, StatusCode::OK, "{j}");
     assert!(
-        inhalte(&anordnungen(&app, &admin, e).await)
-            .contains(&"Auftrag #1 geändert: Frist 122300okt99 (vorher 122200okt99).".to_string()),
+        inhalte(&anordnungen(&app, &admin, e).await).contains(
+            &"Auftrag #1 geändert: Quittierfrist 122300okt99 (vorher 122200okt99).".to_string()
+        ),
         "{:?}",
         inhalte(&anordnungen(&app, &admin, e).await)
     );

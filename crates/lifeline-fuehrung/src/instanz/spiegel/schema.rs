@@ -91,6 +91,7 @@ pub const VERWEISE_OHNE_FK: &[VerweisOhneFk] = &[
                 ("etb", "etb_eintrag"),
                 ("meldung", "meldung"),
                 ("auftrag", "auftrag"),
+                ("auftrag_erledigung", "auftrag"),
                 ("abloesung", "einsatz_abloesung"),
                 ("abloesung_vorwarnung", "einsatz_abloesung"),
                 ("abloesung_planung", "einsatz_abloesung"),

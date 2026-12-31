@@ -18,6 +18,8 @@ mod auftrag_aufheben;
 mod auftrag_berichtigen;
 #[path = "../auftrag_blaettern.rs"]
 mod auftrag_blaettern;
+#[path = "../auftrag_erledigungsfrist.rs"]
+mod auftrag_erledigungsfrist;
 #[path = "../auftrag_erteilen_freigabe.rs"]
 mod auftrag_erteilen_freigabe;
 #[path = "../auftrag_ziel_koordinate.rs"]

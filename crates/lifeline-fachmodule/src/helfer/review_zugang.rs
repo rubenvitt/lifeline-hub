@@ -603,6 +603,7 @@ pub async fn beispielauftrag(state: &AppState, kopplung_id: i64) -> Result<Optio
             prioritaet: crate::auftrag::PRIO_NORMAL,
             richtung: crate::kommunikation::Richtung::Intern.as_str(),
             frist_at: None,
+            erledigungsfrist_at: None,
             erteilt_at: &jetzt,
             empfaenger: vec![crate::auftrag::repo::EmpfaengerEingabe {
                 empfaenger_typ: crate::auftrag::EMPF_PERSON.to_string(),

@@ -90,7 +90,11 @@ pub struct NeuerAuftrag {
     pub prioritaet: Option<String>,
     /// Richtung intern/extern (LFH-87); Default 'intern'.
     pub richtung: Option<String>,
+    /// Quittierfrist.
     pub frist_at: Option<String>,
+    /// Erledigungsfrist (LLH-2743): nicht vor der Quittierfrist (422).
+    #[serde(default)]
+    pub erledigungsfrist_at: Option<String>,
     /// Optional: Erteilzeitpunkt (mündlich/per Funk nachträglich). Default = jetzt.
     pub erteilt_at: Option<String>,
     pub empfaenger: Vec<EmpfaengerEingabeReq>,
@@ -375,6 +379,7 @@ pub struct ValidierterAuftrag {
     prioritaet: String,
     richtung: String,
     frist_at: Option<String>,
+    erledigungsfrist_at: Option<String>,
     erteilt_at: String,
     empfaenger: Vec<repo::EmpfaengerEingabe>,
 }
@@ -395,6 +400,7 @@ impl ValidierterAuftrag {
             prioritaet: &self.prioritaet,
             richtung: &self.richtung,
             frist_at: self.frist_at.as_deref(),
+            erledigungsfrist_at: self.erledigungsfrist_at.as_deref(),
             erteilt_at: &self.erteilt_at,
             empfaenger: self.empfaenger.clone(),
         }
@@ -451,13 +457,25 @@ pub async fn validate_neuer_auftrag(
     };
     // Frist: expliziter Request-Wert; sonst (LFH-133) aus Default-Quittierfrist abgeleitet
     // (Erteilzeit + Minuten); ohne beides keine Frist (heutiges Verhalten).
+    let erledigungsfrist = trimme(&req.erledigungsfrist_at)
+        .map(|f| parse_zeit(f, "Erledigungsfrist"))
+        .transpose()?;
     let frist = match trimme(&req.frist_at) {
         Some(f) => Some(parse_zeit(f, "Frist")?),
-        None => default_quittierung_frist_min.and_then(|min| frist_aus_minuten(&erteilt, min)),
+        // Die Vorgabe rückt nie hinter die Erledigungsfrist (LLH-2743): wer bis 10 Minuten
+        // erledigt haben will, will nicht erst nach der Org-Vorgabe von 30 Minuten quittiert sehen.
+        None => default_quittierung_frist_min
+            .and_then(|min| frist_aus_minuten(&erteilt, min))
+            .map(|f| match &erledigungsfrist {
+                Some(e) if *e < f => e.clone(),
+                _ => f,
+            }),
     };
 
-    // Nach allen Feldfehlern (400): Koordinate des Ziels als Zusammenhang (422).
+    // Nach allen Feldfehlern (400): Koordinate des Ziels und Reihenfolge der Fristen als
+    // Zusammenhang (422).
     let ort_punkt = ziel_punkt(ort.as_deref(), req.ort_lat, req.ort_lon)?;
+    pruefe_fristfolge(frist.as_deref(), erledigungsfrist.as_deref())?;
 
     let empfaenger = validate_empfaenger_liste(pool, einsatz_id, &req.empfaenger, &[]).await?;
 
@@ -475,9 +493,24 @@ pub async fn validate_neuer_auftrag(
         prioritaet: prioritaet.to_string(),
         richtung: richtung.to_string(),
         frist_at: frist,
+        erledigungsfrist_at: erledigungsfrist,
         erteilt_at: erteilt,
         empfaenger,
     })
+}
+
+/// Die Erledigungsfrist liegt nicht vor der Quittierfrist (LLH-2743), sonst 422. Beide im
+/// kanonischen Format (`zeit::FORMAT`), dort ordnet der Textvergleich richtig.
+pub(crate) fn pruefe_fristfolge(
+    quittierfrist: Option<&str>,
+    erledigungsfrist: Option<&str>,
+) -> Result<(), AppError> {
+    match (quittierfrist, erledigungsfrist) {
+        (Some(q), Some(e)) if e < q => Err(AppError::UnprocessableEntity(
+            "Die Erledigungsfrist liegt vor der Quittierfrist".into(),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Koordinate des Ziels (LLH-1114, design.md D3): ein Paar im gültigen Bereich und nur neben einem
@@ -509,6 +542,9 @@ pub struct AuftragPatch {
     pub prioritaet: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub frist_at: Option<Option<String>>,
+    /// Erledigungsfrist (LLH-2743), wie `frist_at`.
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub erledigungsfrist_at: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub absicht: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
@@ -555,6 +591,7 @@ pub struct ValidierteBerichtigung {
     pub empfaenger: Option<Vec<repo::EmpfaengerEingabe>>,
     pub prioritaet: Option<String>,
     pub frist_at: Option<Option<String>>,
+    pub erledigungsfrist_at: Option<Option<String>>,
     pub schema: [Option<Option<String>>; 8],
     /// Koordinate des Ziels: `None` = unverändert, `Some(None)` = entfernen. Gegen den Text prüft
     /// erst die Transaktion (der Text kann unverändert bleiben).
@@ -602,13 +639,17 @@ pub async fn validate_berichtigung(
         }
         p => p.map(str::to_string),
     };
-    let frist_at = match &req.frist_at {
-        None => None,
-        Some(f) => Some(match trimme(f) {
-            Some(f) => Some(parse_zeit(f, "Frist")?),
+    let frist_feld = |feld: &Option<Option<String>>, name| -> Result<_, AppError> {
+        Ok(match feld {
             None => None,
-        }),
+            Some(f) => Some(match trimme(f) {
+                Some(f) => Some(parse_zeit(f, name)?),
+                None => None,
+            }),
+        })
     };
+    let frist_at = frist_feld(&req.frist_at, "Frist")?;
+    let erledigungsfrist_at = frist_feld(&req.erledigungsfrist_at, "Erledigungsfrist")?;
     let ort_punkt = match (req.ort_lat, req.ort_lon) {
         (None, None) => None,
         (Some(la), Some(lo)) => {
@@ -633,6 +674,7 @@ pub async fn validate_berichtigung(
         empfaenger,
         prioritaet,
         frist_at,
+        erledigungsfrist_at,
         schema,
         ort_punkt,
     })
