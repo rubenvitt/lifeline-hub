@@ -11,6 +11,16 @@
   unicode-bidi: isolate;
 }
 
+/* Was noch nicht gesendet ist, steht in denselben Spalten, aber ohne Taste. */
+.ll-ausstehend {
+  display: grid;
+  gap: var(--ll-a);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Den Namen wählt die Quelle: Er bekommt eine Zeile, nicht mehr. */
 .ll-eingang > .ll-meldung-von > span {
   display: -webkit-box;

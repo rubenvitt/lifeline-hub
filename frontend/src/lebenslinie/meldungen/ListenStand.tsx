@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
 import { Taste, Zustandszeile } from '../bausteine';
@@ -46,6 +47,41 @@ export function OhneListe({
       <Zustandszeile zustand="nichtGeladen" text={was} />
       {erneut.query.error != null && <p>{fehlerText(erneut.query.error)}</p>}
       {!isOhneNetz && <Erneut {...erneut} />}
+    </div>
+  );
+}
+
+/** Beim Hinabblättern fielen die neuesten aus der Liste (`listenFenster.ts`): Hier kommen sie zurück. */
+export function ZuDenNeuesten({
+  show,
+  isOhneNetz,
+}: {
+  /** Antwortet, ob es gelang. */
+  show: () => Promise<boolean>;
+  isOhneNetz: boolean;
+}) {
+  const [laeuft, setLaeuft] = useState(false);
+  const [isGescheitert, setIsGescheitert] = useState(false);
+  const press = async () => {
+    setLaeuft(true);
+    setIsGescheitert(false);
+    try {
+      setIsGescheitert(!(await show()));
+    } finally {
+      setLaeuft(false);
+    }
+  };
+  return (
+    <div className="ll-meldungen-zeile">
+      <Taste
+        laeuft={laeuft}
+        laeuftText="Lädt"
+        gesperrt={isOhneNetz ? 'ohne Netz' : undefined}
+        onClick={() => void press()}
+      >
+        Zu den neuesten
+      </Taste>
+      {isGescheitert && <p role="alert">Die neuesten ließen sich nicht laden.</p>}
     </div>
   );
 }

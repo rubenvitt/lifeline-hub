@@ -250,10 +250,13 @@ test('„Bis hier eingearbeitet“ lässt offen, was nach der Frage kam', async 
   const taste = page.getByRole('button', { name: 'Bis hier eingearbeitet' });
   await taste.click();
   await bringeInDieLage(id, 5, 'Trupp Drei', 'Kam dazwischen.');
-  await expect(zeilen(page)).toHaveCount(3);
+  const offen = page.getByRole('region', { name: /^Noch einarbeiten/ });
+  // Der Zeiger steht auf der Liste: Die dritte zählt schon, wartet aber noch.
+  await expect(offen.getByRole('heading')).toHaveText('Noch einarbeiten 3');
+  await expect(zeilen(page)).toHaveCount(2);
+  await expect(page.getByRole('button', { name: '1 neue Lagemeldung' })).toBeVisible();
   await liesKurz(page);
   await taste.click();
-  const offen = page.getByRole('region', { name: /^Noch einarbeiten/ });
   await expect(offen.locator('.ll-zeilen-zeile')).toHaveCount(1);
   await expect(offen).toContainText('Trupp Drei');
   await bild(page, 'bis-hier-danach');

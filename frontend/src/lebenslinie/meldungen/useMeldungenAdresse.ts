@@ -18,6 +18,10 @@ import { eingangZiel, meldungZiel, toAngabe, type Ziel } from './ziel';
 /** Zwei Adressen, eine Seite: „Lagemeldungen“ ist die Frage „Lage“ mit eigenem Menüpunkt. */
 export type Sicht = 'meldungen' | 'lage';
 
+/** Was die Haupttaste anlegt. Nur in der Sicht „Lage“ ist es gleich eine Lagemeldung. */
+export type ErfassenArt = 'meldung' | 'lagemeldung';
+const ERFASSEN_ERLAUBT: Record<ErfassenArt, true> = { meldung: true, lagemeldung: true };
+
 const FRAGE_ERLAUBT: Record<Exclude<FrageKey, 'lage'>, true> = {
   neu: true,
   ohne_bearbeiter: true,
@@ -25,12 +29,22 @@ const FRAGE_ERLAUBT: Record<Exclude<FrageKey, 'lage'>, true> = {
   erledigt: true,
 };
 
+/** Was im Platz offen ist; höchstens eines davon gilt, in dieser Folge. */
+export const PLATZ_ANGABEN = ['erfassen', 'meldung', 'eingang'] as const;
+
 /** Grenzt nur die Sicht „Lage“ ein und geht mit ihr. */
 const LAGE_ANGABEN = ['von', 'bis', 'ort', 'herkunft'] as const;
 
+const FILTER_ANGABEN = {
+  frage: ['frage', 'sicht'],
+  nur: ['nur'],
+  richtung: ['richtung'],
+  lage: LAGE_ANGABEN,
+} as const;
+
 /**
- * Was die Seite aus ihrer Adresse liest: die Frage, was ein Link eingrenzt, und die offene Meldung
- * oder der offene Eingang (`?eingang=`).
+ * Was die Seite aus ihrer Adresse liest: die Frage, was ein Link eingrenzt, und was im Platz offen ist,
+ * eine Meldung, ein Eingang (`?eingang=`) oder das Formular (`?erfassen=`).
  * Links der alten Seite gelten weiter; geschrieben wird nur `?frage=`.
  */
 export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
@@ -58,12 +72,16 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
   };
 
   const ohneAkte = new URLSearchParams(suche);
-  for (const name of ['meldung', 'eingang']) ohneAkte.delete(name);
+  for (const name of PLATZ_ANGABEN) ohneAkte.delete(name);
   const grund = createPath({ pathname: location.pathname, search: `${ohneAkte}` });
   const platz = usePlatzAdresse(grund);
-  const meldungId = parseRouteId(suche.get('meldung') ?? undefined) ?? null;
-  const hasMeldung = suche.has('meldung');
-  const eingangId = hasMeldung ? null : (parseRouteId(suche.get('eingang') ?? undefined) ?? null);
+  const [erfassen = null] = useAdressWahl('erfassen', ERFASSEN_ERLAUBT);
+  const hasMeldung = erfassen === null && suche.has('meldung');
+  const meldungId = hasMeldung ? (parseRouteId(suche.get('meldung') ?? undefined) ?? null) : null;
+  const eingangId =
+    erfassen !== null || hasMeldung
+      ? null
+      : (parseRouteId(suche.get('eingang') ?? undefined) ?? null);
 
   const setFrage = (neu: FrageKey | null) => {
     const naechste = new URLSearchParams(suche);
@@ -85,6 +103,11 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
       aendere((p) => {
         for (const name of ['nur', 'richtung', ...LAGE_ANGABEN]) p.delete(name);
       }),
+    /** Hebt auf, was eine neue Meldung verbirgt. */
+    clearFilter: (was: readonly ('frage' | 'nur' | 'richtung' | 'lage')[]) =>
+      aendere((p) => {
+        for (const teil of was) for (const name of FILTER_ANGABEN[teil]) p.delete(name);
+      }),
     lageFilter,
     /** Ändert die genannten Angaben, die übrigen bleiben. */
     setLageFilter: (neu: Partial<Record<(typeof LAGE_ANGABEN)[number], string | undefined>>) =>
@@ -104,6 +127,13 @@ export function useMeldungenAdresse(einsatzId: number, sicht: Sicht) {
       platz.open(`?${toAngabe(ziel)}`, optionen),
     /** Die Adresse, unter der es mit den Filtern von jetzt aufgeht. */
     adresseVon: (ziel: Ziel) => `${grund}${ohneAkte.size > 0 ? '&' : '?'}${toAngabe(ziel)}`,
+    /** Das offene Formular. */
+    erfassen,
+    /** Öffnet es, statt dessen, was offen ist: „Zurück“ führt dann zur Liste. */
+    openErfassen: (art: ErfassenArt) =>
+      platz.open(`?erfassen=${art}`, {
+        ersetzt: erfassen !== null || hasMeldung || eingangId !== null,
+      }),
     /** `id` aus `?meldung=`; `null` auch, wenn dort keine Nummer steht. */
     meldungId,
     hasMeldung,

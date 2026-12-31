@@ -20,7 +20,7 @@ import { server } from '../../test/server';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
-import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider, Taste } from '../bausteine';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import { meldung } from './meldungFixture';
@@ -477,11 +477,22 @@ function Umgebung() {
   stand.client = useQueryClient();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const seite = useAngemeldeteSeite();
   stand.geh = (ziel) => void (typeof ziel === 'number' ? navigate(ziel) : navigate(ziel));
   return (
     <>
       <p data-testid="adresse">{decodeURIComponent(pathname + search)}</p>
-      <p data-testid="titel">{useAngemeldeteSeite()?.titel}</p>
+      <p data-testid="titel">{seite?.titel}</p>
+      {seite?.haupt && (
+        <Taste
+          haupt={!seite.haupt.ruhig}
+          gesperrt={seite.haupt.gesperrt}
+          laeuft={seite.haupt.laeuft}
+          onClick={seite.haupt.onClick}
+        >
+          {seite.haupt.text}
+        </Taste>
+      )}
       <QuittungPlatz />
       <AblehnungPlatz onOeffnen={(ziel) => navigate(ziel)} />
     </>
@@ -517,6 +528,11 @@ export const renderSeite = (ziel = 'meldungen', client?: QueryClient) =>
 export const ort = () => screen.getByTestId('adresse').textContent!.replace('/einsaetze/7/', '');
 export const akte = (absender: string) => screen.findByRole('complementary', { name: absender });
 /** „Neu 1: Trupp 1“ je Gruppe, in der Folge am Schirm. */
+/** Was unten in der Akte steht. */
+export const fuss = () =>
+  [...document.querySelectorAll('.ll-akte-fuss button')].map((e) => e.textContent);
+/** Die gefüllte Taste darunter. */
+export const hell = () => document.querySelector('.ll-akte-fuss .ll-taste-haupt')?.textContent;
 export const gruppen = () =>
   [...document.querySelectorAll<HTMLElement>('.ll-zeilen-gruppe')].map((g) => {
     const wer = [...g.querySelectorAll('.ll-zeilen-zeile')].map(

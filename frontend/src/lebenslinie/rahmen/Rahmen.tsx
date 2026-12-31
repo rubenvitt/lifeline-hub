@@ -64,7 +64,7 @@ import { Ortszeile } from './Ortszeile';
 import { Eintragen, Schreibzeile } from './Schreibzeile';
 import { isZu, planeUnten } from './schreibzeileKern';
 import { useIsPlatzStatt, useOpenAkte } from './PlatzContext';
-import { SeitenAnkunft, SeiteProvider, useIsAlteSeite } from './SeiteContext';
+import { SeitenAnkunft, SeiteProvider, useAngemeldeteSeite, useIsAlteSeite } from './SeiteContext';
 import { Umstaende } from './Umstaende';
 import { Unten } from './Unten';
 import { useAblehnungen } from './useAblehnungen';
@@ -84,6 +84,17 @@ const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
   if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
   return <KraefteGerippe />;
 };
+
+/** Die Haupttaste einer neuen Seite, die am Handy beim Daumen steht (`SeitenTaste.isUnten`). */
+function HauptUnten() {
+  const haupt = useAngemeldeteSeite()?.haupt;
+  if (!haupt?.isUnten || haupt.gesperrt) return null;
+  return (
+    <Taste haupt={!haupt.ruhig} laeuft={haupt.laeuft} onClick={haupt.onClick}>
+      {haupt.text}
+    </Taste>
+  );
+}
 
 /** Sagt der Seite, wer sie trägt. Ein Bauteil für sich, damit sein Wert erst mit seinen Teilen wechselt. */
 function SeitenRahmen({
@@ -291,7 +302,9 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
         className="ll-rahmen-haupt"
         data-ort={wo}
         data-weicht={isEintragenOffen || blatt?.art === 'alarme' ? '' : undefined}
-      />
+      >
+        <HauptUnten />
+      </div>
     );
 
   const bereicheProps = { bereiche, aktuell, offen, onNavigate: go, onBlatt: toggleModule };
@@ -508,7 +521,11 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
                         {eintragen('leiste')}
                       </BereicheAmHandschuh>
                     ) : (
-                      <Bereiche ort="unten" isKurz={istSchmal} {...bereicheProps} />
+                      <Bereiche
+                        ort="unten"
+                        isKurz={istSchmal || hand === 'handschuh'}
+                        {...bereicheProps}
+                      />
                     )}
                     {haupt('leiste')}
                     {!istRechner && !isHandschuhAmHandy && eintragen('leiste')}

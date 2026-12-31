@@ -1,14 +1,26 @@
 import { modulName } from '../../einsatz/modulRegistry';
 import { Fragenleiste, Seite, Zustandszeile } from '../bausteine';
-import type { SeitenAngaben } from '../rahmen/SeiteContext';
+import type { SeitenAngaben, SeitenTaste } from '../rahmen/SeiteContext';
 import { buildFragen } from './fragen';
-import type { Sicht } from './useMeldungenAdresse';
+import type { ErfassenArt, Sicht } from './useMeldungenAdresse';
 import './MeldungenSeite.css';
 
+/** Was in dieser Sicht erfasst wird. */
+export const artVon = (sicht: Sicht): ErfassenArt => (sicht === 'lage' ? 'lagemeldung' : 'meldung');
+/** So heißt die Haupttaste und das Formular, das sie öffnet. */
+export const ERFASSEN: Record<ErfassenArt, string> = {
+  meldung: 'Meldung erfassen',
+  lagemeldung: 'Lagemeldung erfassen',
+};
+
 /** Was die Seite dem Rahmen sagt, auch solange sie lädt. */
-export const meldungenAngaben = (sicht: Sicht): SeitenAngaben => ({
+export const meldungenAngaben = (
+  sicht: Sicht,
+  haupt: Omit<SeitenTaste, 'text' | 'isUnten'>,
+): SeitenAngaben => ({
   titel: modulName(sicht === 'lage' ? 'lagemeldungen' : 'meldungen'),
   form: 'handlung',
+  haupt: { ...haupt, text: ERFASSEN[artVon(sicht)], isUnten: true },
 });
 
 const LADEND = buildFragen({ offene: 'laden', lage: 'laden', erledigt: 'laden' });
@@ -18,7 +30,7 @@ const nichts = () => undefined;
 export function MeldungenGerippe({ sicht }: { sicht: Sicht }) {
   return (
     <Seite
-      {...meldungenAngaben(sicht)}
+      {...meldungenAngaben(sicht, { laeuft: true, onClick: nichts })}
       inhalt={
         <div className="ll-meldungen" aria-busy="true">
           <Fragenleiste

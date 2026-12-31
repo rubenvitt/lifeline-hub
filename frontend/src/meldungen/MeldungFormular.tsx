@@ -261,9 +261,13 @@ export default function MeldungFormular({
   const [weitereOffen, setWeitereOffen] = useState(false);
 
   // Sofort (Art oder Priorität) ⇒ Bestätigungspflicht automatisch an; abwählbar.
+  // Nur beim Wechsel auf Sofort: Kommt das Formular aus einer verborgenen `Activity` zurück, läuft der
+  // Effekt noch einmal und schaltete eine abgewählte Pflicht wieder ein.
   const istSofort = meldungsart === 'sofortmeldung' || prioritaet === 'sofort';
+  const warSofortRef = useRef(false);
   useEffect(() => {
-    if (istSofort) form.setFieldValue('bestaetigung_pflicht', true);
+    if (istSofort && !warSofortRef.current) form.setFieldValue('bestaetigung_pflicht', true);
+    warSofortRef.current = istSofort;
   }, [istSofort, form]);
 
   // Eigene Stelle nach Art vorbelegen (LLH-1759, wie `VORGABE_JE_TYP` im ETB). Ein Feld gehört der

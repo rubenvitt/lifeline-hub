@@ -31,7 +31,8 @@ interface OrtszeileProps {
  * Titel der Seite, Module des Bereichs, Tasten der Seite. Sie rollt mit dem Inhalt; am Handy, auch
  * quer, ist sie ein Streifen des Rahmens, klebt am Kopf und weicht beim Rollen nach unten
  * (`useWeichen.ts`). Dort steht nur eine Haupttaste, die gerade geht: Mit dem Grund ihrer Sperre
- * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Für die Module gilt
+ * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Mit `isUnten` steht sie
+ * beim Daumen (`Rahmen.tsx`). Für die Module gilt
  * „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
  * Titel öffnet das Modulblatt. Eine alte Seite hat ihren Titel selbst, dort stehen nur die Module.
  */
@@ -72,7 +73,8 @@ export function Ortszeile({
 
   const punkte = bereiche.find((b) => b.key === aktuell)!.punkte;
   const gesperrteHaupt = isHandy && seite?.haupt?.gesperrt ? seite.haupt : null;
-  const hauptTaste = gesperrteHaupt ? undefined : seite?.haupt;
+  const isHauptUnten = isHandy && seite?.haupt?.isUnten;
+  const hauptTaste = gesperrteHaupt || isHauptUnten ? undefined : seite?.haupt;
   const mehr = [
     ...(gesperrteHaupt
       ? [

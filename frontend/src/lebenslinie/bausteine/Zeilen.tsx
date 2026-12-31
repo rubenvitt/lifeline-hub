@@ -10,11 +10,11 @@ import {
 import { zahlText } from '../../anzeige/zahl';
 import './Zeilen.css';
 
-interface ZeilenGruppe<K extends string | number> {
+export interface ZeilenGruppe<K extends string | number> {
   key: string;
   titel: string;
-  /** Steht am Titel; `null`: nicht bekannt. */
-  zahl: number | null;
+  /** Steht am Titel; `null`: nicht bekannt. Fehlt sie, zählt die Gruppe nicht mit. */
+  zahl?: number | null;
   /** Steht unter ihren Zeilen: was für die ganze Gruppe gilt, oder warum keine dasteht. */
   unten?: ReactNode;
   zeilen: readonly {
@@ -91,7 +91,13 @@ export function Zeilen<K extends string | number>({
       {gruppen.map(({ key, titel, zahl, zeilen, unten: darunter }) => (
         <section key={key} className="ll-zeilen-gruppe" aria-labelledby={`${id}-${key}`}>
           <h2 id={`${id}-${key}`} className="ll-zeilen-kopf">
-            {titel} <span className="ll-zeilen-zahl">{zahl === null ? '—' : zahlText(zahl)}</span>
+            {titel}
+            {zahl !== undefined && (
+              <>
+                {' '}
+                <span className="ll-zeilen-zahl">{zahl === null ? '—' : zahlText(zahl)}</span>
+              </>
+            )}
           </h2>
           <ul className="ll-zeilen-liste">
             {zeilen.map((z) => (

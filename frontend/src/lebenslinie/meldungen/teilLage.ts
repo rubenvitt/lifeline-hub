@@ -19,3 +19,6 @@ export interface TeilLage {
   wege: Rueckwege;
   senden: Senden;
 }
+
+/** `data-teil` von „In die Lage“ (`Klappe`): Dorthin springt das Kürzel L. */
+export const TEIL_IN_DIE_LAGE = 'in-die-lage';

@@ -50,6 +50,32 @@ describe('Fragenleiste', () => {
     expect(frage('Ausfall 0')).not.toHaveAttribute('aria-disabled');
   });
 
+  test.each([
+    [null, 'ohne'],
+    ['neu', 'neu'],
+  ])('sperrt ein Grund mehrere, steht er einmal da und gilt für jede: gestellt %s', (aktiv, wo) => {
+    const G = 'Keine Berechtigung';
+    render(
+      <Fragenleiste
+        fragen={[
+          { key: 'neu', text: 'neu', zahl: null, gesperrt: G },
+          { key: 'ohne', text: 'ohne Bearbeiter', zahl: null, gesperrt: G },
+          { key: 'lage', text: 'Lage', zahl: 2 },
+        ]}
+        aktiv={aktiv}
+        onFrage={() => undefined}
+        suche={{ beispiel: 'Absender', wert: '', onWert: () => undefined }}
+      />,
+    );
+    for (const name of [/^neu/, /ohne Bearbeiter/])
+      expect(frage(name)).toHaveAccessibleDescription(G);
+    const sichtbar = screen.getAllByText(G).filter((e) => !e.hidden);
+    expect(sichtbar).toHaveLength(1);
+    expect(sichtbar[0].closest('.ll-fragen-platz')).toContainElement(
+      frage(wo === 'neu' ? /^neu/ : /ohne Bearbeiter/),
+    );
+  });
+
   test('lädt nur eine Frage noch, steht es an ihr; lädt alles, nur „—“', () => {
     const leiste = (isAllesLadend: boolean) => (
       <Fragenleiste

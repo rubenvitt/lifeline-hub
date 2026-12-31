@@ -12,6 +12,7 @@ import { erledigt, meldung, PFLICHT_OFFEN } from './meldungFixture';
 import {
   akte,
   EINGEARBEITET,
+  fuss,
   gruppen,
   lageVon,
   ort,
@@ -52,7 +53,6 @@ afterEach(() => {
 
 const taste = (name: string | RegExp) => screen.findByRole('button', { name });
 const druecke = async (name: string | RegExp) => userEvent.click(await taste(name));
-const fuss = () => [...document.querySelectorAll('.ll-akte-fuss button')].map((e) => e.textContent);
 const waitForFuss = (...texte: string[]) => waitFor(() => expect(fuss()).toEqual(texte));
 const waitForGruppen = (...texte: string[]) => waitFor(() => expect(gruppen()).toEqual(texte));
 const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
@@ -295,7 +295,8 @@ describe('Bis hier eingearbeitet', () => {
     stand.meldungen = [...stand.meldungen, spaeter];
     stand.lagemeldungen = [...stand.lagemeldungen, lageVon(spaeter)];
     await act(() => stand.client.invalidateQueries());
-    await waitForGruppen('Noch einarbeiten 3: Trupp 1, Trupp 2, Trupp 4', 'In der Lage 1: Trupp 3');
+    // Der Zeiger steht noch auf der Liste: Die dritte wartet.
+    await waitForGruppen('Noch einarbeiten 3: Trupp 1, Trupp 2', 'In der Lage 1: Trupp 3');
     expect(screen.getByText('2 Lagemeldungen als eingearbeitet eintragen?')).toBeVisible();
     await druecke(BIS_HIER);
     await waitFor(() => expect(stand.schritte).toEqual(['alleEingearbeitet 1 2']));
@@ -366,7 +367,7 @@ describe('Rechte', () => {
     for (const name of ['neu', 'ohne Bearbeiter', 'in Arbeit', 'erledigt'])
       expect(await taste(name)).toHaveAccessibleDescription('Keine Berechtigung');
     // Auch „Lage“ wegzunehmen führte nur dorthin, wo nichts zu sehen ist.
-    await druecke(/^Lage/);
+    await druecke(/^Lage \d/);
     expect(ort()).toBe('lagemeldungen');
     await druecke(/Deich Nord/);
     const offen = await akte('Trupp 1');

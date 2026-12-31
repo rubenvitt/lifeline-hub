@@ -1,8 +1,17 @@
-import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  use,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
 import type { LageMeldung, Meldung } from '../../api/types';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import {
   Akte,
   Menue,
@@ -23,6 +32,7 @@ import { useLetzterStand } from '../kraefte/useLetzterStand';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { ENDGUELTIG } from '../kraefte/zuordnen';
 import { useUmstaende } from '../rahmen/useUmstaende';
+import { DRUCK, isDruck, type Druck } from './druck';
 import { EmpfangBestaetigen } from './EmpfangBestaetigen';
 import { MeldungDialoge, type OffenerDialog } from './MeldungDialoge';
 import { MeldungInDerLage } from './MeldungInDerLage';
@@ -30,8 +40,9 @@ import { MeldungTeile } from './MeldungTeile';
 import { MeldungVerlauf } from './MeldungVerlauf';
 import { MeldungStand, type AuftragStand } from './MeldungZeile';
 import { addEinarbeiten, type Bearbeiter, type Schritt, type SchrittKey } from './naechsterSchritt';
-import type { TeilLage } from './teilLage';
+import { TEIL_IN_DIE_LAGE, type TeilLage } from './teilLage';
 import type { Ziel } from './ziel';
+import { useKuerzel, type SchrittKuerzel } from './useKuerzel';
 import { useMeldungFolgen } from './useMeldungFolgen';
 import { NurUebernommen, type MeldungSchritte } from './useMeldungSchritte';
 import type { Sicht } from './useMeldungenAdresse';
@@ -69,30 +80,17 @@ interface MeldungAkteProps {
   onNaechste: (ziel: Ziel, von: number) => void;
   /** Von welcher „Gelesen, nächste“ hierher führte. */
   vorige: number | null;
+  /** Ein Kürzel auf ihrer Zeile, das erst hier weitergeht. Gilt einmal, danach ruft sie `onKuerzel`. */
+  kuerzel: { taste: SchrittKuerzel } | null;
+  onKuerzel: () => void;
 }
 
-/** Schritte mit einem Druck. Was dahinter kommt, steht je Schritt an der Taste. */
-type Druck = 'einarbeiten' | 'lesen' | 'uebernehmen' | 'erledigen' | 'oeffnen';
-const DRUCK: Record<
-  Druck,
-  {
-    text: string;
-    /** `null`: ein Schritt an der Lage, nicht an der Meldung. */
-    tu: keyof Omit<MeldungSchritte, 'uebernimmVon'> | null;
-    scheitert: string;
-  }
-> = {
-  einarbeiten: {
-    text: 'Eingearbeitet',
-    tu: null,
-    scheitert: 'nicht als eingearbeitet eingetragen',
-  },
-  lesen: { text: 'Gelesen', tu: 'lies', scheitert: 'nicht als gelesen eingetragen' },
-  uebernehmen: { text: 'Ich übernehme das', tu: 'uebernimm', scheitert: 'nicht übernommen' },
-  erledigen: { text: 'Erledigt', tu: 'erledige', scheitert: 'nicht als erledigt eingetragen' },
-  oeffnen: { text: 'Wieder öffnen', tu: 'oeffneWieder', scheitert: 'nicht wieder geöffnet' },
+/** Steht im Tooltip der Taste; „In die Lage“ hat L (`useKuerzel.ts`, `hilfe/tastenkuerzel.ts`). */
+const KUERZEL_AN: Partial<Record<SchrittKey, string>> = {
+  lesen: 'G',
+  erledigen: 'E',
+  auftrag: 'A',
 };
-const isDruck = (key: SchrittKey): key is Druck => key in DRUCK;
 /** Womit sie in dieser Sicht getan ist: Danach steht die nächste da. */
 const FUEHRT_WEITER: Record<Sicht, readonly Druck[]> = {
   meldungen: ['lesen', 'erledigen'],
@@ -146,6 +144,8 @@ function Geladen({
   naechste,
   onNaechste,
   vorige,
+  kuerzel,
+  onKuerzel,
 }: MeldungAkteProps & {
   meldung: Meldung;
   /** Sie steht noch da, aber ob sie noch so ist, weiß gerade niemand. */
@@ -254,6 +254,39 @@ function Geladen({
     else verwerfen(() => onNaechste(ziel, m.id));
   };
 
+  const [lageStelle, setLageStelle] = useState<{ offen: boolean }>();
+  useEffect(() => {
+    if (!lageStelle) return;
+    flaeche.current
+      ?.querySelector<HTMLElement>(`[data-teil="${TEIL_IN_DIE_LAGE}"] textarea`)
+      ?.focus();
+  }, [lageStelle, flaeche]);
+  const runKuerzel = (taste: SchrittKuerzel) => {
+    if (sperre || laeuft || isUnbekannt || dialog) return;
+    // Auf die Bestätigung wartet, wer gemeldet hat: Kein Kürzel geht an ihr vorbei.
+    if (fuss.includes('bestaetigen')) return focusFuss();
+    const hat = (key: Druck) => fuss.includes(key) || mehr.includes(key);
+    if (taste === 'g' && hat('lesen')) void press('lesen');
+    if (taste === 'e' && hat('erledigen')) void press('erledigen');
+    const isErteilbar = recht.darf && !recht.erteilen && !isOhneNetz && !hasGeltendenAuftrag(m);
+    if (taste === 'a' && isErteilbar) openDialog('erteilen');
+    if (taste === 'l' && recht.darf && !m.lagerelevant) setLageStelle({ offen: true });
+  };
+  useKuerzel(
+    () => flaeche.current?.closest('.ll-akte'),
+    (taste) => {
+      if (taste === '/') return false;
+      runKuerzel(taste);
+      return true;
+    },
+  );
+  const runVonZeile = useEffectEvent(() => {
+    if (!kuerzel) return;
+    onKuerzel();
+    runKuerzel(kuerzel.taste);
+  });
+  useEffect(() => runVonZeile(), [kuerzel]);
+
   const textVon = (key: Druck) =>
     `${DRUCK[key].text}${key === NENNT_NAECHSTE[sicht] && naechste !== null ? ', nächste' : ''}`;
   const renderTaste = (key: SchrittKey, isErste: boolean): ReactNode => {
@@ -285,6 +318,8 @@ function Geladen({
         <Taste
           key={key}
           haupt={haupt}
+          kuerzel={KUERZEL_AN[key]}
+          isKuerzelImTipp
           gesperrt={recht.erteilen}
           laeuft={laeuft || isUnbekannt}
           onClick={() => openDialog('erteilen')}
@@ -294,7 +329,14 @@ function Geladen({
       );
     if (!isDruck(key)) return null;
     return (
-      <Taste key={key} haupt={haupt} laeuft={laeuft || isUnbekannt} onClick={() => void press(key)}>
+      <Taste
+        key={key}
+        haupt={haupt}
+        kuerzel={KUERZEL_AN[key]}
+        isKuerzelImTipp
+        laeuft={laeuft || isUnbekannt}
+        onClick={() => void press(key)}
+      >
         {textVon(key)}
       </Taste>
     );
@@ -398,6 +440,7 @@ function Geladen({
           zeit={zeit}
           isAuftragImFuss={isAuftragImFuss}
           onDialog={openDialog}
+          lageStelle={lageStelle}
         />
         <MeldungVerlauf meldung={m} bearbeiter={bearbeiter} lage={lage} zeit={zeit} />
       </div>

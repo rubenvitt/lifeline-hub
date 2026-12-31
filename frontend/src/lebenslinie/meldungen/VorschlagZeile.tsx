@@ -10,9 +10,12 @@ import './VorschlagZeile.css';
 export function VorschlagZeile({
   vorschlag: v,
   zeit,
+  isWeg = false,
 }: {
   vorschlag: ReportSuggestion;
   zeit: (utc: string) => string;
+  /** Jemand hat ihn eben übernommen oder verworfen. */
+  isWeg?: boolean;
 }) {
   const { weg, wer, signatur } = describeHerkunft(v.source);
   return (
@@ -23,7 +26,7 @@ export function VorschlagZeile({
       </span>
       <span className="ll-meldung-text">{v.text}</span>
       <span className="ll-meldung-stand">
-        <span>{['nicht geprüft', weg, signatur].join(', ')}</span>
+        <span>{[isWeg ? 'nicht mehr offen' : 'nicht geprüft', weg, signatur].join(', ')}</span>
       </span>
     </span>
   );

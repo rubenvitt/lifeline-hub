@@ -2,7 +2,7 @@
 titel: Lagemeldungen
 gruppen: [fuehrung]
 reihenfolge: 450
-quellen: [frontend/src/pages/LagemeldungenPage.tsx, crates/lifeline-fachmodule/src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/meldungen/LageListe.tsx, frontend/src/lebenslinie/meldungen/LageZeile.tsx, frontend/src/lebenslinie/meldungen/LageEingrenzen.tsx, frontend/src/lebenslinie/meldungen/BisHierEingearbeitet.tsx, frontend/src/lebenslinie/meldungen/LageAkte.tsx, frontend/src/lebenslinie/meldungen/LageAkteTeil.tsx, frontend/src/lebenslinie/meldungen/LageAendern.tsx, frontend/src/lebenslinie/meldungen/lageSicht.ts, frontend/src/lebenslinie/meldungen/useLage.ts]
+quellen: [frontend/src/pages/LagemeldungenPage.tsx, crates/lifeline-fachmodule/src/geocoding/marker.rs, frontend/src/einsatz/useModulZaehler.ts, crates/lifeline-fachmodule/src/einsatz/zaehler.rs, frontend/src/lagemeldungen/zeitachse.ts, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/anzeige/zeitfenster.ts, frontend/src/meldungen/LagerelevantModal.tsx, frontend/src/meldungen/MeldungKarte.tsx, frontend/src/meldungen/MeldungFormular.tsx, src/routes/meldung.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/api/queryKeys.ts, frontend/src/meldungen/LageAngabenBearbeiten.tsx, frontend/src/pages/lagekarte/Inspector.tsx, src/routes/meldung_korrektur.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, frontend/src/meldungen/BerichtigtMarke.tsx, crates/lifeline-einsatz/src/benachrichtigung/text.rs, frontend/src/anzeige/EinsatzOrtsfeld.tsx, frontend/src/pages/lagekarte/marker.ts, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/meldungen/LageListe.tsx, frontend/src/lebenslinie/meldungen/LageZeile.tsx, frontend/src/lebenslinie/meldungen/LageEingrenzen.tsx, frontend/src/lebenslinie/meldungen/BisHierEingearbeitet.tsx, frontend/src/lebenslinie/meldungen/LageAkte.tsx, frontend/src/lebenslinie/meldungen/LageAkteTeil.tsx, frontend/src/lebenslinie/meldungen/LageAendern.tsx, frontend/src/lebenslinie/meldungen/lageSicht.ts, frontend/src/lebenslinie/meldungen/useLage.ts, frontend/src/lebenslinie/meldungen/ErfassenAkte.tsx]
 ---
 
 ## Überblick
@@ -126,6 +126,10 @@ Lagemeldungen, Text und Ort ändern mit Schreibrecht in den Meldungen:
    steht das über der Liste; „Nachtrag zeigen“ nimmt es dazu.
 6. „Text und Ort ändern“ aufklappen, ändern und „Ändern“ wählen. Hat jemand anderes dieselbe Angabe
    inzwischen geändert, nennt die Seite sie und ersetzt sie erst mit „Trotzdem ändern“.
+
+„Lagemeldung erfassen“, am Handy unten, öffnet das bekannte Formular neben der Liste oder an deren Stelle.
+Nach „Erfassen“ steht wieder die Liste da, mit der neuen unter „Noch einarbeiten“. Es braucht Schreibrecht
+in den Meldungen.
 
 „Gelesen“ und „Eingearbeitet“ sind zweierlei: Das eine gilt für die Meldung, das andere für die Lage. Wer
 nur die Lagemeldungen lesen darf, sieht hier Text und Ort für die Lage, nicht den Wortlaut der Meldung.

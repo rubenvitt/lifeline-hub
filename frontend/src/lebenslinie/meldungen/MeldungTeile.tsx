@@ -20,6 +20,8 @@ interface MeldungTeileProps {
   /** Steht „Auftrag erteilen“ schon unten, steht es nicht noch einmal hier. */
   isAuftragImFuss: boolean;
   onDialog: (art: OffenerDialog['art']) => void;
+  /** Klappt „In die Lage“ auf. */
+  lageStelle?: { offen: boolean };
 }
 
 /**
@@ -34,6 +36,7 @@ export function MeldungTeile({
   zeit,
   isAuftragImFuss,
   onDialog,
+  lageStelle,
 }: MeldungTeileProps) {
   const { meldung: m, gesperrt, laeuft } = lage;
   const neueEinheit = einheiten?.find(
@@ -71,7 +74,14 @@ export function MeldungTeile({
         </div>
       )}
       <div className="ll-meldung-teile">
-        {recht.darf && <InDieLage lage={lage} adresse={adresse} inDieLage={folgen.inDieLage} />}
+        {recht.darf && (
+          <InDieLage
+            lage={lage}
+            adresse={adresse}
+            inDieLage={folgen.inDieLage}
+            stelle={lageStelle}
+          />
+        )}
         {recht.darfBerichtigen && (stellen.length > 0 || m.empfaenger_funktion != null) && (
           <Weitergeben lage={lage} berichtige={folgen.berichtige} stellen={stellen} />
         )}

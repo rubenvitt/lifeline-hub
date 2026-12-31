@@ -16,7 +16,9 @@ import {
   akte,
   amHandy,
   API,
+  fuss,
   gruppen,
+  hell,
   ort,
   renderSeite,
   resetStand,
@@ -40,9 +42,7 @@ afterEach(() => {
 const zeile = (name: RegExp) => screen.findByRole('button', { name });
 const taste = (name: string | RegExp) => screen.findByRole('button', { name });
 const druecke = async (name: string | RegExp) => userEvent.click(await taste(name));
-const fuss = () => [...document.querySelectorAll('.ll-akte-fuss button')].map((e) => e.textContent);
 const waitForFuss = (...texte: string[]) => waitFor(() => expect(fuss()).toEqual(texte));
-const hell = () => document.querySelector('.ll-akte-fuss .ll-taste-haupt')?.textContent;
 const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
 const gruppe = () => screen.findByRole('region', { name: /^Nicht geprüft/ });
 /** Der Server meldet, dass sich an den Eingängen etwas geändert hat. */

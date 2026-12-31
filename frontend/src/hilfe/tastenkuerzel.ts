@@ -63,6 +63,19 @@ const IN_LISTEN: KuerzelGruppe = {
   eintraege: [{ tasten: ['/'], wirkung: 'Ins Suchfeld springen' }],
 };
 
+/** Gelten auf der Seite des neuen Rahmens (`lebenslinie/meldungen/useKuerzel.ts`), in Liste und Akte. */
+const MELDUNGEN: KuerzelGruppe = {
+  titel: 'Meldungen, neue Oberfläche',
+  modulKey: 'meldungen',
+  eintraege: [
+    { tasten: ['G'], wirkung: 'Gelesen' },
+    { tasten: ['L'], wirkung: 'In die Lage' },
+    { tasten: ['A'], wirkung: 'Auftrag erteilen' },
+    { tasten: ['E'], wirkung: 'Erledigt' },
+    { tasten: ['/'], wirkung: 'Ins Suchfeld springen' },
+  ],
+};
+
 function module(apple: boolean): KuerzelGruppe[] {
   return [
     {
@@ -75,6 +88,8 @@ function module(apple: boolean): KuerzelGruppe[] {
         { tasten: ['@'], wirkung: 'Funkrufname für Von oder An' },
       ],
     },
+    MELDUNGEN,
+    { ...MELDUNGEN, titel: 'Lagemeldungen, neue Oberfläche', modulKey: 'lagemeldungen' },
     {
       titel: 'Fernmeldeskizze',
       modulKey: 'fernmeldewesen',

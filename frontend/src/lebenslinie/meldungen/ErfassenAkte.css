@@ -1,0 +1,16 @@
+/* Der Fuß des Formulars klebt über der unteren Leiste der Seite. Die Akte endet schon darüber. */
+.ll-meldung-erfassen {
+  --lfh-rahmen-unten: 0px;
+}
+
+/* Neben der Liste ist der Platz schmal, das Formular misst aber das Fenster. */
+.ll-meldung-erfassen {
+  container-type: inline-size;
+}
+
+@container (max-width: 32em) {
+  .ll-meldung-erfassen .ant-row:not(.ant-form-item-row) > .ant-col {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}

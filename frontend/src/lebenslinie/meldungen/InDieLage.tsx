@@ -7,7 +7,7 @@ import { EntwurfZeile } from '../kraefte/EntwurfZeile';
 import { useEntwurf, useHasEntwurf } from '../kraefte/useEntwurf';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { OrtFeld } from './OrtFeld';
-import { inDieLageZiel, type TeilLage } from './teilLage';
+import { inDieLageZiel, TEIL_IN_DIE_LAGE, type TeilLage } from './teilLage';
 import { LageKonflikt, type MeldungFolgen } from './useMeldungFolgen';
 
 interface InDieLageProps {
@@ -15,6 +15,8 @@ interface InDieLageProps {
   /** Die Adresse der Akte: Darunter bleibt das Getippte. */
   adresse: string;
   inDieLage: MeldungFolgen['inDieLage'];
+  /** Jedes neue Objekt klappt sie auf (Kürzel L). */
+  stelle?: { offen: boolean };
 }
 
 interface Eingaben {
@@ -39,6 +41,7 @@ function Formular({
   lage: { einsatzId, meldung: m, gesperrt, laeuft, wege, senden },
   adresse,
   inDieLage,
+  stelle,
   hasEntwurf,
 }: InDieLageProps & { hasEntwurf: boolean }) {
   const { werte, grund, seitVorher, change, reject, verwerfen } = useEntwurf<Eingaben>(
@@ -75,7 +78,7 @@ function Formular({
   };
 
   return (
-    <Klappe titel="In die Lage" offen={isOffen}>
+    <Klappe titel="In die Lage" offen={isOffen} stelle={stelle} teil={TEIL_IN_DIE_LAGE}>
       <div className="ll-formular">
         <EntwurfZeile
           seit={seitVorher}

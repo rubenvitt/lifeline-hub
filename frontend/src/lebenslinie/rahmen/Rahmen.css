@@ -112,7 +112,8 @@
   grid-column-end: 3;
 }
 
-/* Am Handy die Haupttaste einer alten Seite (`components/HauptPlatz.tsx`), hochkant an der Stelle der
+/* Am Handy die Haupttaste einer alten Seite (`components/HauptPlatz.tsx`) oder einer neuen, die sie dort
+   haben will (`SeitenTaste.isUnten`), hochkant an der Stelle der
    Zeitlinie, quer zwischen Bereichen und „Eintragen“, mit Handschuh hochkant vor beiden. */
 .ll-rahmen-haupt {
   position: relative;
@@ -174,6 +175,7 @@
 
 /* Die Taste füllt die Reihe, am geteilten Knopf sein erster Teil; der Grund einer Sperre steht daneben. */
 .ll-rahmen-haupt > :not(.ant-typography),
+.ll-rahmen-haupt > .ll-taste-platz > .ll-taste,
 .ll-rahmen-haupt [data-lfh='geteilter-knopf'] > *,
 .ll-rahmen-haupt [data-lfh='geteilter-knopf'] > * > :first-child {
   flex: 1 1 auto;
@@ -387,6 +389,17 @@
   .ll-taste {
     visibility: hidden;
   }
+}
+
+/* Ein Formular aus einer alten Seite (`meldungen/ErfassenAkte.tsx`) bleibt nach dem Speichern offen: Ohne
+   sie stünde es nur leer da. Sie nimmt eigene Höhe, sonst läge sie auf „Erfassen“. */
+.ll-rahmen:has([data-vorn] .ll-akte[data-handy] .ll-meldung-erfassen)
+  .ll-rahmen-unten
+  > .ll-rahmen-quittung[data-platz]:not(:has(> [data-leer])) {
+  position: relative;
+  inset: auto;
+  grid-area: 1 / 1 / auto / -1;
+  min-height: var(--ll-reihe);
 }
 
 .ll-rahmen-quittung:has(> [data-leer]) {

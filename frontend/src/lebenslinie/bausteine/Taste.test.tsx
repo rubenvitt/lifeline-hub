@@ -151,6 +151,18 @@ describe('Taste', () => {
     expect(screen.getByRole('button', { name: 'Verschieben' })).toHaveFocus();
   });
 
+  test('ein Kürzel im Tooltip kostet die Taste keine Breite', () => {
+    render(
+      <Taste kuerzel="G" isKuerzelImTipp onClick={vi.fn()}>
+        Gelesen
+      </Taste>,
+    );
+    const taste = screen.getByRole('button', { name: 'Gelesen' });
+    expect(taste).toHaveAttribute('title', 'Kürzel G');
+    expect(taste).toHaveAttribute('aria-keyshortcuts', 'G');
+    expect(taste.textContent).toBe('Gelesen');
+  });
+
   test('das Kürzel steht da, gehört aber nicht zum Namen', () => {
     render(
       <Taste kuerzel="Strg+Enter" onClick={vi.fn()}>

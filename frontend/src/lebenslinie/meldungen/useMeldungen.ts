@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
 import { listeAuftraege } from '../../api/auftraege';
@@ -15,6 +15,12 @@ import {
 } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Meldung } from '../../api/types';
+import {
+  kopfVerlassen,
+  LISTEN_MAX_SEITEN,
+  useKopfBeimVerlassen,
+  zumKopf,
+} from '../../components/listenFenster';
 import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
@@ -24,6 +30,8 @@ import type { AuftragStand } from './MeldungZeile';
 const KEINE: readonly Meldung[] = [];
 
 const SEITEN = {
+  // Ältere laden schiebt die neueste Seite hinaus; zurück geht es über `showNeueste`.
+  maxPages: LISTEN_MAX_SEITEN,
   initialPageParam: undefined as AbschlussCursor | undefined,
   getNextPageParam: (letzte: Meldung[]) =>
     letzte.length < MELDUNGEN_SEITE ? undefined : abschlussCursor(letzte[letzte.length - 1]),
@@ -62,22 +70,30 @@ export function useMeldungen(
     queryFn: () => ladeMeldungKennzahlen(einsatzId),
     enabled: frage === 'erledigt',
   });
+  const queryClient = useQueryClient();
+  const erledigteKey = einsatzKeys.meldungenPhase(einsatzId, 'abgeschlossen', richtung);
+  const loadErledigte = (vor?: AbschlussCursor) =>
+    listeAbgeschlosseneMeldungen(einsatzId, richtungFilter, vor);
   const erledigte = useInfiniteQuery({
     ...SEITEN,
-    queryKey: einsatzKeys.meldungenPhase(einsatzId, 'abgeschlossen', richtung),
-    queryFn: ({ pageParam }) => listeAbgeschlosseneMeldungen(einsatzId, richtungFilter, pageParam),
+    queryKey: erledigteKey,
+    queryFn: ({ pageParam }) => loadErledigte(pageParam),
     // Ist nichts mehr offen, sagt die Seite, wann zuletzt etwas erledigt wurde.
     enabled: frage === 'erledigt' || (offene.data?.length === 0 && !!zahlen.data?.erledigt),
   });
   // Der Zähler „Bestätigung überfällig“ zählt auch erledigte, also zeigt sein Link sie.
   const hasUeberfaellige = nur === 'bestaetigung';
+  const ueberfaelligeKey = einsatzKeys.meldungenBestaetigungUeberfaellig(einsatzId, richtung);
+  const loadUeberfaellige = (vor?: AbschlussCursor) =>
+    listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter, vor);
   const ueberfaellige = useInfiniteQuery({
     ...SEITEN,
-    queryKey: einsatzKeys.meldungenBestaetigungUeberfaellig(einsatzId, richtung),
-    queryFn: ({ pageParam }) =>
-      listeErledigteBestaetigungUeberfaellig(einsatzId, richtungFilter, pageParam),
+    queryKey: ueberfaelligeKey,
+    queryFn: ({ pageParam }) => loadUeberfaellige(pageParam),
     enabled: hasUeberfaellige,
   });
+  useKopfBeimVerlassen(erledigteKey, frage === 'erledigt');
+  useKopfBeimVerlassen(ueberfaelligeKey, hasUeberfaellige);
 
   const erledigteListe = useMemo(() => vereine(erledigte.data?.pages), [erledigte.data]);
   const ueberfaelligeListe = useMemo(
@@ -86,8 +102,21 @@ export function useMeldungen(
   );
   return {
     offene: { query: offene, liste: geladeneDaten(offene) ?? KEINE },
-    erledigte: { query: erledigte, liste: erledigteListe },
-    ueberfaellige: { query: ueberfaellige, liste: ueberfaelligeListe },
+    erledigte: {
+      query: erledigte,
+      liste: erledigteListe,
+      /** Lädt die Seite mit den neuesten; `null`, solange sie dasteht. */
+      showNeueste: kopfVerlassen(erledigte.data)
+        ? () => zumKopf(queryClient, erledigteKey, loadErledigte)
+        : null,
+    },
+    ueberfaellige: {
+      query: ueberfaellige,
+      liste: ueberfaelligeListe,
+      showNeueste: kopfVerlassen(ueberfaellige.data)
+        ? () => zumKopf(queryClient, ueberfaelligeKey, loadUeberfaellige)
+        : null,
+    },
     zahlen,
     /** Zahl der erledigten ohne Eingrenzung. */
     erledigtGesamt: geladeneDaten(zahlenAlle)?.erledigt ?? null,

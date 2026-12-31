@@ -17,7 +17,17 @@ import {
   PFLICHT_OFFEN,
   SOFORT,
 } from './meldungFixture';
-import { akte, amHandy, gruppen, ort, renderSeite, resetStand, stand } from './meldungenUmgebung';
+import {
+  akte,
+  amHandy,
+  fuss,
+  gruppen,
+  hell,
+  ort,
+  renderSeite,
+  resetStand,
+  stand,
+} from './meldungenUmgebung';
 
 // Die geöffnete Meldung mit ihrem nächsten Schritt. Welcher es ist, prüft `naechsterSchritt.test.ts`,
 // was ein Schritt schreibt, `useMeldungSchritte.test.tsx`.
@@ -45,9 +55,7 @@ afterEach(() => {
 
 const taste = (name: string | RegExp) => screen.findByRole('button', { name });
 const druecke = async (name: string | RegExp) => userEvent.click(await taste(name));
-const fuss = () => [...document.querySelectorAll('.ll-akte-fuss button')].map((e) => e.textContent);
 const waitForFuss = (...texte: string[]) => waitFor(() => expect(fuss()).toEqual(texte));
-const hell = () => document.querySelector('.ll-akte-fuss .ll-taste-haupt')?.textContent;
 const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
 
 describe('Fuß der Akte', () => {

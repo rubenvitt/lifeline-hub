@@ -69,6 +69,17 @@ export function Fragenleiste({
     onFrage(key === aktiv ? null : key);
   };
 
+  const readGrund = ({ laedt, gesperrt, zahl }: (typeof fragen)[number]) =>
+    laedt ? 'lädt' : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+  /**
+   * Sperrt derselbe Grund mehrere Fragen, steht er sichtbar nur an einer, der gestellten oder der
+   * letzten; vorgelesen an jeder.
+   */
+  const isGrundAnderswo = (grund: string, i: number) => {
+    const gleiche = fragen.filter((f) => !f.laedt && readGrund(f) === grund);
+    return (gleiche.find((f) => f.key === aktiv) ?? gleiche[gleiche.length - 1]) !== fragen[i];
+  };
+
   // Lädt alles, hält „—“ die Größe; lädt nur eine noch, sagt sie es.
   const ladend = fragen.every((f) => f.laedt) ? '—' : 'lädt';
 
@@ -76,10 +87,9 @@ export function Fragenleiste({
     <div className="ll-fragen">
       <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
         <div id={id} role="group" aria-label="Filter" className="ll-fragen-gruppe">
-          {fragen.map(({ key, text, zahl, gesperrt, unvollstaendig, laedt }, i) => {
-            const grund = laedt
-              ? 'lädt'
-              : (gesperrt ?? (zahl === null ? 'nicht geladen' : undefined));
+          {fragen.map((frage, i) => {
+            const { key, text, zahl, unvollstaendig, laedt } = frage;
+            const grund = readGrund(frage);
             const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
             const isAktiv = key === aktiv;
             // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
@@ -116,7 +126,10 @@ export function Fragenleiste({
                   </span>
                 </button>
                 {(grund ?? mindest) && (
-                  <span id={`${id}-${i}`} hidden={laedt || mindest !== undefined}>
+                  <span
+                    id={`${id}-${i}`}
+                    hidden={laedt || grund === undefined || isGrundAnderswo(grund, i)}
+                  >
                     {grund ?? mindest}
                   </span>
                 )}

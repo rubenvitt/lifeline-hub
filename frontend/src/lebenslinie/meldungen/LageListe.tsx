@@ -5,8 +5,11 @@ import { isStandVeraltet } from '../../api/abrufZustand';
 import { useLetzteLagebesprechung } from '../../lagebesprechung/useLetzteLagebesprechung';
 import { serverJetzt } from '../../offline/serveruhr';
 import type { RichtungFilter } from '../../routing/deeplinks';
-import { Taste, Zeilen, Zustandszeile } from '../bausteine';
+import { Taste, Zustandszeile } from '../bausteine';
+import { Ausstehend, type AusstehendeGruppe } from './Ausstehend';
 import { BisHierEingearbeitet } from './BisHierEingearbeitet';
+import { GehalteneZeilen } from './GehalteneZeilen';
+import { GRUPPE_TITEL } from './gruppen';
 import { LageEingrenzen } from './LageEingrenzen';
 import {
   describeLageFilter,
@@ -17,6 +20,8 @@ import {
 } from './lageSicht';
 import { LageZeile } from './LageZeile';
 import { AlterStand, OhneListe } from './ListenStand';
+import { nenntNeues } from './neues';
+import type { HalteGruppe } from './useGehalteneZeilen';
 import type { LageSchritte, Lagemeldungen } from './useLage';
 import type { MeldungenAdresse } from './useMeldungenAdresse';
 import { meldungZiel, type Ziel } from './ziel';
@@ -43,6 +48,12 @@ interface LageListeProps {
   standText: (query: { dataUpdatedAt: number }) => string;
   aktiv: Ziel | null;
   arbeiteAlleEin: LageSchritte['arbeiteAlleEin'];
+  /** Was hier erfasst ist und der Server noch nicht hat. */
+  ausstehende: readonly AusstehendeGruppe[];
+  /** Siehe `GehalteneZeilen`. */
+  bekannte: ReadonlySet<Ziel>;
+  ansicht: string;
+  schritt: string;
 }
 
 /** Die Sicht „Lage“: was noch einzuarbeiten ist und was schon in der Lage steht. */
@@ -63,6 +74,10 @@ export function LageListe({
   standText,
   aktiv,
   arbeiteAlleEin,
+  ausstehende,
+  bekannte,
+  ansicht,
+  schritt,
 }: LageListeProps) {
   const { zeitzone: zone, zeitdarstellung: darstellung } = useAnzeigeKonventionen().konventionen;
   const { von: letzteLb, stand: besprechung } = useLetzteLagebesprechung(einsatzId);
@@ -80,48 +95,68 @@ export function LageListe({
     von: letzteLb,
     abgehaltenAt: besprechung?.abgehalten_at,
   });
-  const einarbeiten = toEinarbeiten(gruppen);
   const erneut = { query, isOhneNetz, onErneut: () => void query.refetch() };
 
   const renderListe = (): ReactNode => {
     if (zustand !== 'daten') return <OhneListe zustand={zustand} was="Lagemeldungen" {...erneut} />;
-    if (gruppen.length > 0)
-      return (
-        <Zeilen<Ziel>
-          gruppen={gruppen.map(({ key, titel, eintraege }) => ({
-            key,
-            titel,
-            zahl: eintraege.length,
-            zeilen: eintraege.map((l) => ({
-              key: meldungZiel(l.meldung_id),
-              id: meldungZiel(l.meldung_id),
-              inhalt: <LageZeile eintrag={l} zeit={zeit} />,
-            })),
-            // Eine allein ist in ihrer Akte mit einem Druck eingearbeitet.
-            unten: key === 'einarbeiten' && darf && eintraege.length > 1 && (
-              <BisHierEingearbeitet
-                {...einarbeiten}
-                gesperrt={isOhneNetz ? 'ohne Netz' : undefined}
-                adresse={adresse.grund}
-                arbeiteAlleEin={arbeiteAlleEin}
-              />
-            ),
-          }))}
-          aktiv={aktiv}
-          onWahl={(ziel) => adresse.open(ziel)}
-        />
-      );
+    const zeilen: HalteGruppe<Ziel>[] = [
+      ...(isSuchend || hinweis ? [] : ausstehende).map((gruppe) => ({
+        key: gruppe.key,
+        titel: GRUPPE_TITEL[gruppe.key],
+        zeilen: [],
+        unten: <Ausstehend gruppe={gruppe} zeit={zeit} />,
+      })),
+      ...gruppen.map(({ key, titel, eintraege }) => ({
+        key,
+        titel,
+        zahl: eintraege.length,
+        zeilen: eintraege.map((l) => ({
+          key: meldungZiel(l.meldung_id),
+          id: meldungZiel(l.meldung_id),
+          inhalt: <LageZeile eintrag={l} zeit={zeit} />,
+        })),
+        unten: (wartend: ReadonlySet<Ziel>) => {
+          const stehen = eintraege.filter((l) => !wartend.has(meldungZiel(l.meldung_id)));
+          // Eine allein ist in ihrer Akte mit einem Druck eingearbeitet.
+          if (key !== 'einarbeiten' || !darf || stehen.length < 2) return null;
+          return (
+            <BisHierEingearbeitet
+              {...toEinarbeiten([{ key, titel, eintraege: stehen }])}
+              gesperrt={isOhneNetz ? 'ohne Netz' : undefined}
+              adresse={adresse.grund}
+              arbeiteAlleEin={arbeiteAlleEin}
+            />
+          );
+        },
+      })),
+    ];
     return (
-      <div className="ll-meldungen-zeile">
-        {liste.length > 0 ? (
-          <Zustandszeile zustand="gefiltertLeer" text="Lagemeldungen" />
-        ) : (
-          <p>
-            Noch keine Meldung in der Lage.
-            {hasMeldungen && ' In einer Meldung „In die Lage“ wählen.'}
-          </p>
-        )}
-      </div>
+      <GehalteneZeilen<Ziel>
+        gruppen={zeilen}
+        // Nichts in der Lage eilt so, dass es sich vordrängt.
+        sofort=""
+        alle={liste.map((l) => meldungZiel(l.meldung_id))}
+        bekannte={bekannte}
+        ansicht={[ansicht, richtung, ...Object.values(filter)].join('|')}
+        schritt={schritt}
+        nennt={(neue, weitere) => nenntNeues(neue, weitere, 'Lagemeldung')}
+        aktiv={aktiv}
+        onWahl={(ziel) => adresse.open(ziel)}
+        leer={
+          gruppen.length === 0 && (
+            <div className="ll-meldungen-zeile">
+              {liste.length > 0 ? (
+                <Zustandszeile zustand="gefiltertLeer" text="Lagemeldungen" />
+              ) : (
+                <p>
+                  Noch keine Meldung in der Lage.
+                  {hasMeldungen && ' In einer Meldung „In die Lage“ wählen.'}
+                </p>
+              )}
+            </div>
+          )
+        }
+      />
     );
   };
 
@@ -151,7 +186,7 @@ export function LageListe({
         <div className="ll-meldungen-zeile">
           <p role="status">
             {nachtraege.length === 1 ? '1 Nachtrag fehlt' : `${nachtraege.length} Nachträge fehlen`}{' '}
-            hier: geschehen vor {zeitraumZeit(letzteLb, bezug)}, erst danach in die Lage gekommen.
+            hier: geschehen vor {zeitraumZeit(letzteLb, bezug)}.
           </p>
           <Taste onClick={() => setLageFilter({ von: getNachtragVon(nachtraege), bis: undefined })}>
             {nachtraege.length === 1 ? 'Nachtrag zeigen' : 'Nachträge zeigen'}

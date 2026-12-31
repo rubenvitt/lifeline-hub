@@ -287,6 +287,24 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `Rueckfrage`, die den Alarm nennt.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
+  - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
+    Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Nur „Zuerst“ wächst weiter. Zeilen, die
+    wegfallen oder die Gruppe wechseln, bleiben an ihrer Stelle und zeigen ihren Stand von jetzt; Zahlen
+    sind immer die von jetzt.
+  - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
+    `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
+  - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, ein Druck
+    darauf, ein Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
+    („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
+  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`useRuhigeAnsage.ts`).
+- **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
+  `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
+  neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
+  hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends.
+- **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
+  Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
+  sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
 - **Die Sicht „Lage“** (`/lagemeldungen`, dieselbe Seite; `lageSicht.ts`, `LageListe.tsx`):
   - **„Eingearbeitet“ ist nicht „gelesen“:** Es hängt an der Lagemeldung und am Recht in den
     Lagemeldungen, „Gelesen“ an der Meldung und am Recht dort. Keins setzt das andere. In dieser Sicht
@@ -333,6 +351,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Untereinander wäre mit Handschuh „Behalten“ nicht zu erreichen.
   - `ersetztHaupt` an der `Akte` nimmt die Haupttaste der Ortszeile weg, wenn das Formular dieselbe ist
     („Einheit bilden“), in jeder Breite.
+  - `isUnten` an der Haupttaste einer neuen Seite stellt sie am Handy in die Reihe von „Als Nächstes“, das
+    ihr weicht; gesperrt steht sie wie jede andere mit Grund unter „Mehr“.
 - **Der Fuß eines Formulars nimmt höchstens ein Drittel der Akte**, auch nach einer Ablehnung und mit
   Handschuh (`FormularFuss.tsx`, e2e in `lebenslinie-handy.spec.ts`): eine Zeile Meldung, die Folge, die
   Haupttaste und, wenn es etwas zu zeigen gibt, „Ansehen“. **Die Meldung verdrängt die Folge nie:** Solange

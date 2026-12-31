@@ -7,17 +7,31 @@ import {
 } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 
-export type GruppenKey = 'zuerst' | 'ungeprueft' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
+type MeldungGruppe = 'zuerst' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
+/**
+ * „Nicht geprüft“ hält Eingänge (`vorschlaege.ts`), „Nicht gesendet“ und „Beantragt“, was der Server noch
+ * nicht hat (`Ausstehend.tsx`). Alle drei sind keine Meldungen.
+ */
+export type GruppenKey = MeldungGruppe | 'ungeprueft' | 'nichtGesendet' | 'beantragt';
 
 export interface Gruppe {
-  key: GruppenKey;
+  key: MeldungGruppe;
   meldungen: Meldung[];
 }
 
-/** So stehen sie untereinander. „Nicht geprüft“ hält Eingänge, keine Meldungen (`vorschlaege.ts`). */
+const FOLGE_MELDUNGEN: readonly MeldungGruppe[] = [
+  'zuerst',
+  'neu',
+  'gelesen',
+  'arbeit',
+  'erledigt',
+];
+/** So stehen sie untereinander. */
 const FOLGE: readonly GruppenKey[] = [
   'zuerst',
   'ungeprueft',
+  'nichtGesendet',
+  'beantragt',
   'neu',
   'gelesen',
   'arbeit',
@@ -27,6 +41,8 @@ const FOLGE: readonly GruppenKey[] = [
 export const GRUPPE_TITEL: Record<GruppenKey, string> = {
   zuerst: 'Zuerst',
   ungeprueft: 'Nicht geprüft',
+  nichtGesendet: 'Nicht gesendet',
+  beantragt: 'Beantragt',
   neu: 'Neu',
   gelesen: 'Gelesen, ohne Bearbeiter',
   arbeit: 'In Arbeit',
@@ -38,7 +54,7 @@ export const GRUPPE_TITEL: Record<GruppenKey, string> = {
  * hat sie noch nicht getan. Der Status „in Bearbeitung“ allein sagt nicht, dass sich jemand kümmert;
  * es zählt, wer sie oder den Auftrag daraus hat.
  */
-function gruppeVon(m: Meldung, jetzt: Date): GruppenKey {
+function gruppeVon(m: Meldung, jetzt: Date): MeldungGruppe {
   if (!m.ist_offen) return 'erledigt';
   if (istSofort(m) || isBestaetigungUeberfaellig(m, jetzt)) return 'zuerst';
   if (isUnbearbeitet(m)) return 'neu';
@@ -57,9 +73,9 @@ const vergleicheErledigte = (a: Meldung, b: Meldung): number =>
 
 /** Die Liste in ihren Gruppen, ohne die leeren. */
 export function buildGruppen(meldungen: readonly Meldung[], jetzt: Date): Gruppe[] {
-  const je = new Map<GruppenKey, Meldung[]>(FOLGE.map((key) => [key, []]));
+  const je = new Map<MeldungGruppe, Meldung[]>(FOLGE_MELDUNGEN.map((key) => [key, []]));
   for (const m of meldungen) je.get(gruppeVon(m, jetzt))!.push(m);
-  return FOLGE.map((key) => ({
+  return FOLGE_MELDUNGEN.map((key) => ({
     key,
     meldungen: je.get(key)!.sort(key === 'erledigt' ? vergleicheErledigte : vergleicheOffene),
   })).filter((g) => g.meldungen.length > 0);

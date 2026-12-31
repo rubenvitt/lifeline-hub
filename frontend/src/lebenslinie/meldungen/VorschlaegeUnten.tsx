@@ -24,6 +24,7 @@ interface VorschlaegeUntenProps {
   /** Die Adresse der Liste, für eine Ablehnung, die erst nach dem Verlassen kommt. */
   adresse: string;
   verwirfAlle: VorschlagSchritte['verwirfAlle'];
+  onErneut: () => void;
 }
 
 /** Unter den Zeilen von „Nicht geprüft“: warum welche fehlen, und wie man eine Flut loswird. */
@@ -37,6 +38,7 @@ export function VorschlaegeUnten({
   alt,
   adresse,
   verwirfAlle,
+  onErneut,
 }: VorschlaegeUntenProps) {
   const { wege } = useSchritte();
   const { melde, merke, meldeGelungen } = useAblehnungen();
@@ -64,7 +66,7 @@ export function VorschlaegeUnten({
   };
 
   const erneut = !isOhneNetz && (
-    <Taste laeuft={query.isFetching} laeuftText="Lädt" onClick={() => void query.refetch()}>
+    <Taste laeuft={query.isFetching} laeuftText="Lädt" onClick={onErneut}>
       Erneut laden
     </Taste>
   );
