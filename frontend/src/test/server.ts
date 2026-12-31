@@ -263,6 +263,18 @@ export const server = setupServer(
    */
   http.get('/api/incidents/:einsatzId/units/timeline', () => HttpResponse.json([])),
   http.get('/api/incidents/:einsatzId/personnel/timeline', () => HttpResponse.json([])),
+  /**
+   * Helferstunden (LLH-2115): niemand mit Zeitachse. Das Paneel fragt sie auf der Seite
+   * „Einsatzdaten“ nach dem Abschluss ab; Tests mit Zeilen überschreiben per `server.use()`.
+   */
+  http.get('/api/incidents/:einsatzId/personnel/volunteer-hours', () =>
+    HttpResponse.json({
+      closed_at: '2026-12-01 18:00:00',
+      minutes: 0,
+      persons: [],
+      without_timeline: 0,
+    }),
+  ),
   // Grenzwerte der Einstufung (LLH-730): die Vorgaben des Schichtplans, wie ohne eigenen Wert.
   http.get('/api/incidents/:einsatzId/:modul/timeline/limits', () =>
     HttpResponse.json({
