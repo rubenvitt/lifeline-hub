@@ -8,6 +8,7 @@ import '../styles/rollen.css';
 import '../styles/seite.css';
 import Bildmarke from '../components/Bildmarke.astro';
 import DokuSuche from '../components/DokuSuche.astro';
+import { LIZENZ_KOMMENTAR, TDM_KENNUNG } from '../daten/lizenz';
 
 interface Props {
   titel: string;
@@ -20,9 +21,11 @@ const inArchitektur = Astro.url.pathname.startsWith('/architektur');
 ---
 
 <!doctype html>
+<Fragment set:html={LIZENZ_KOMMENTAR} />
 <html lang="de" data-theme="dark">
   <head>
     <meta charset="utf-8" />
+    <Fragment set:html={TDM_KENNUNG} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{titel}</title>
     <meta name="description" content={beschreibung} />
@@ -90,7 +93,10 @@ const inArchitektur = Astro.url.pathname.startsWith('/architektur');
           <Bildmarke groesse={18} />
           <span class="wortmarke">lifeline-hub</span>
         </div>
-        <p>Alle Rechte vorbehalten. Quelltext einsehbar, keine Open-Source-Lizenz.</p>
+        <p>
+          Alle Rechte vorbehalten. Quelltext einsehbar, keine Open-Source-Lizenz. Text und Data
+          Mining vorbehalten: <a href="/lizenz.txt">Lizenz</a>
+        </p>
         <p>
           Schriften Archivo und JetBrains Mono unter SIL Open Font License 1.1:{' '}
           <a href="/schriften/lizenzen/OFL-Archivo.txt">Archivo</a>{' · '}
