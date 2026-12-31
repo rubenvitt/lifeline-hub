@@ -259,8 +259,8 @@ Für System-Admins, je Person:
    ![Neue Oberfläche mit dem Blatt „Umstände“: Licht mit Tag, Dämmerung und Nacht, Hand mit Maus, Finger und Handschuh, darunter die Helligkeit; oben die fünf Bereiche, unten Zeitlinie und Schreibzeile](../bilder/einsatz-oberflaeche/neue-oberflaeche.png)
 
 4. Kommt ein Alarm, steht er rot unter dem Kopf: „Öffnen“ führt zur Sache, „Gesehen“ nimmt die
-   Zeile weg. Am Handy ohne Handschuh öffnet die ganze Zeile die Sache, und „Gesehen“ steht hinter
-   der Glocke.
+   Zeile weg. Am Handy ist sie eine Zeile mit dem Anfang des Texts; ein Druck auf sie öffnet die
+   Alarme, dort stehen der ganze Text, „Öffnen“ und „Gesehen“.
 5. Wer sich kümmert, wählt oben die Glocke und beim Alarm „Ich übernehme das“. Das geht mit
    Schreibrecht im Modul der Sache. Dauert es länger, unter „Noch dran“ „15 min“, „30 min“ oder
    „60 min“ wählen; „Abgeben“ macht den Alarm wieder frei.

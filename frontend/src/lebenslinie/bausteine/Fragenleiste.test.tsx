@@ -133,6 +133,20 @@ describe('Fragenleiste', () => {
     expect(uebernehmen).toHaveBeenCalledTimes(1);
   });
 
+  test('Pfeil runter und hoch in der Suche gehen zum nächsten und vorigen Treffer', async () => {
+    const pfeil = vi.fn();
+    render(
+      <Fragenleiste
+        fragen={FRAGEN}
+        aktiv={null}
+        onFrage={vi.fn()}
+        suche={{ wert: 'San', onWert: vi.fn(), onPfeil: pfeil }}
+      />,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), '{ArrowDown}{ArrowUp}');
+    expect(pfeil.mock.calls).toEqual([[1], [-1]]);
+  });
+
   test('was noch lädt, ist „—“ und lässt sich nicht stellen', async () => {
     const onFrage = vi.fn();
     render(

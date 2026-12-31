@@ -11,7 +11,15 @@ import { FormularFuss, kurzText } from './FormularFuss';
 const FOLGE = 'Fehlt dann bei Betreuung: 83-1. Ein ETB-Eintrag. Lässt sich nicht zurücknehmen.';
 const ENDGUELTIG = 'Lässt sich nicht zurücknehmen.';
 
-function Formular({ meldung, hatMehr }: { meldung?: string; hatMehr: boolean }) {
+function Formular({
+  meldung,
+  hatMehr,
+  isImFormular,
+}: {
+  meldung?: string;
+  hatMehr: boolean;
+  isImFormular?: boolean;
+}) {
   const flaeche = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -20,7 +28,13 @@ function Formular({ meldung, hatMehr }: { meldung?: string; hatMehr: boolean }) 
         {hatMehr && <div tabIndex={-1} data-folgen="" data-testid="folgen" />}
       </div>
       <footer data-testid="fuss">
-        <FormularFuss flaeche={flaeche} meldung={meldung} folge={FOLGE} hatMehrFolgen={hatMehr}>
+        <FormularFuss
+          flaeche={flaeche}
+          meldung={meldung}
+          folge={FOLGE}
+          hatMehrFolgen={hatMehr}
+          isFolgeImFormular={isImFormular}
+        >
           <button type="button">Bilden</button>
         </FormularFuss>
       </footer>
@@ -31,12 +45,13 @@ const renderFuss = (
   { isHandy = false, dichte }: { isHandy?: boolean; dichte?: string },
   meldung?: string,
   hatMehr = false,
+  isImFormular = false,
 ) => {
   if (dichte) localStorage.setItem('lifeline-hub.dichte', dichte);
   render(
     <ThemeModeProvider>
       <PlatzLageContext.Provider value={{ isStatt: isHandy, isHandy }}>
-        <Formular meldung={meldung} hatMehr={hatMehr} />
+        <Formular meldung={meldung} hatMehr={hatMehr} isImFormular={isImFormular} />
       </PlatzLageContext.Provider>
     </ThemeModeProvider>,
   );
@@ -71,6 +86,12 @@ describe('Der Fuß eines Formulars', () => {
     expect(screen.getByRole('textbox')).toHaveFocus();
     await userEvent.click(ansehen);
     expect(screen.getByTestId('folgen')).toHaveFocus();
+  });
+
+  it('steht die Folge im Formular, bleibt im Fuß nur ihr Ende', () => {
+    renderFuss({ dichte: 'handschuh' }, undefined, false, true);
+    expect(screen.getByTestId('fuss')).toHaveTextContent(ENDGUELTIG);
+    expect(screen.queryByText(FOLGE)).toBeNull();
   });
 });
 

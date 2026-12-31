@@ -39,7 +39,7 @@ interface AlarmzeileProps {
  * Einsatz (LLH-2728); die anderen zeigen die Zahl im Kopf, und die Karte nebenan rückt nicht.
  */
 export function Alarmzeile({ einsatzId, licht, hand, isHandy }: AlarmzeileProps) {
-  const { ungesehen, zustand, reload, open, see } = useAlarmeImRahmen();
+  const { ungesehen, zustand, reload, open, see, showBlatt } = useAlarmeImRahmen();
   const isOhneNetz = useOhneVerbindung();
   const alarm = useGezeigter(ungesehen);
   const zeile = useRef<HTMLDivElement>(null);
@@ -75,6 +75,9 @@ export function Alarmzeile({ einsatzId, licht, hand, isHandy }: AlarmzeileProps)
         ?.focus({ preventScroll: true });
     handlung(alarm);
   };
+  const showAlarme = () => {
+    if (!riegel.gesperrt()) showBlatt();
+  };
   const { uebernahme } = alarm;
   const inhalt = (
     <>
@@ -106,11 +109,12 @@ export function Alarmzeile({ einsatzId, licht, hand, isHandy }: AlarmzeileProps)
     ...wurzel,
   };
 
-  // Mit dem Daumen ohne Handschuh: Die ganze Zeile öffnet, „Gesehen“ steht im Blatt.
-  if (isHandy && hand !== 'handschuh')
+  // Am Handy eine Zeile, damit sie beim Tippen nur um eine Zeile schiebt (Regel 12): Ein Druck zeigt
+  // die Alarme im Platz, dort stehen der ganze Text, „Öffnen“ und „Gesehen“.
+  if (isHandy)
     return (
       <div ref={zeile} {...props}>
-        <button type="button" className="ll-alarmzeile-ganz" onClick={press(open)}>
+        <button type="button" className="ll-alarmzeile-ganz" onClick={showAlarme}>
           {inhalt}
         </button>
       </div>

@@ -763,6 +763,23 @@ for (const fall of [
       // Ein Bruchteil der Zeilenhöhe rundet auf 1 px.
       hoch: Math.max(0, e.scrollHeight - e.clientHeight - 1),
     }));
+    if (fall.width < 768) {
+      // Am Handy eine Zeile (Regel 12); ganz steht er nach einem Druck im Platz.
+      expect.soft(gekuerzt.hoch, 'eine Zeile').toBe(0);
+      await expect.soft(zeile(page).locator('.ll-alarmzeile-seit')).toBeInViewport({ ratio: 1 });
+      // Der lange Text endet mit „…“, die Seite rollt nicht seitlich.
+      expect
+        .soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+        .toBeLessThanOrEqual(0);
+      // Gleich nach dem Erscheinen nimmt die Zeile keinen Druck an (Bestätigungsriegel).
+      const blatt = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+      await expect(async () => {
+        if ((await blatt.count()) === 0) await zeile(page).getByRole('button').click();
+        await expect(blatt).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(blatt.getByText(satz).first()).toBeVisible();
+      return;
+    }
     expect.soft(gekuerzt, 'gekürzt').toEqual({ quer: 0, hoch: 0 });
     for (const teil of ['.ll-alarmzeile-seit', '.ll-alarmzeile-weitere'])
       await expect.soft(zeile(page).locator(teil)).toBeInViewport({ ratio: 1 });

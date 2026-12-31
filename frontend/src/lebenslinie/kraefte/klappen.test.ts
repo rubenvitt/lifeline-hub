@@ -15,7 +15,7 @@ import {
   umfangText,
   vorgabeOffen,
 } from './klappen';
-import { useKlappen } from './useKlappen';
+import { useKlappen, type KlappenFrage } from './useKlappen';
 import type { OffeneSache } from './zuerstZeilen';
 
 const eh = (
@@ -173,17 +173,12 @@ describe('useKlappen', () => {
     gewaehlt?: string | null;
     isVollstaendig?: boolean;
     hasAkte?: boolean;
-    hasFrage?: boolean;
+    frage?: KlappenFrage;
   }
   const renderKlappen = (initialProps: Eingabe) =>
     renderHook(
-      ({
-        gewaehlt = null,
-        isVollstaendig = true,
-        hasAkte = false,
-        hasFrage = false,
-        ...p
-      }: Eingabe) => useKlappen({ ...p, gewaehlt, isVollstaendig, hasAkte, hasFrage }),
+      ({ gewaehlt = null, isVollstaendig = true, hasAkte = false, frage = null, ...p }: Eingabe) =>
+        useKlappen({ ...p, gewaehlt, isVollstaendig, hasAkte, frage }),
       { initialProps, wrapper: StrictMode },
     );
   const start = (vorgabe: string[] | null, gewaehlt: string | null = null) =>
@@ -298,7 +293,11 @@ describe('useKlappen', () => {
       vi.unstubAllGlobals();
       gerollt.rerender({ vorgabe: ['sp-2'] });
       expect(offen(gerollt)).toEqual(['ohne']);
-      const gefragt = renderKlappen({ vorgabe: ['ohne'], isVollstaendig: false, hasFrage: true });
+      const gefragt = renderKlappen({
+        vorgabe: ['ohne'],
+        isVollstaendig: false,
+        frage: 'unbekannt',
+      });
       gefragt.rerender({ vorgabe: ['sp-2'] });
       expect(offen(gefragt)).toEqual(['ohne']);
     });
@@ -315,6 +314,48 @@ describe('useKlappen', () => {
       const k = renderKlappen({ ...link, isVollstaendig: false });
       k.rerender({ ...link, vorgabe: ['sp-2'], gewaehlt: 'sp-1' });
       expect(offen(k).sort()).toEqual(['sp-1', 'sp-2']);
+    });
+  });
+
+  describe('eine Frage', () => {
+    const frage = (key: string, ...passend: string[]) => ({ key, passend });
+    const offen = (k: ReturnType<typeof renderKlappen>) => [...k.result.current.offen].sort();
+
+    it('klappt auf, was passt, und zu, was „0 passen“ hat; „Alle zeigen“ stellt es wie vorher', () => {
+      const k = start(['sp-1', 'sp-2']);
+      act(() => k.result.current.toggle('ohne'));
+      expect(offen(k)).toEqual(['ohne', 'sp-1', 'sp-2']);
+      k.rerender({ vorgabe: ['sp-1'], frage: 'unbekannt' });
+      expect(offen(k)).toEqual(['ohne', 'sp-1', 'sp-2']);
+      k.rerender({ vorgabe: ['sp-1'], frage: frage('erwartet', 'sp-3') });
+      expect(offen(k)).toEqual(['sp-3']);
+      k.rerender({ vorgabe: ['sp-1'], frage: frage('auftrag', 'sp-2') });
+      expect(offen(k)).toEqual(['sp-2']);
+      k.rerender({ vorgabe: ['sp-1'] });
+      expect(offen(k)).toEqual(['ohne', 'sp-1', 'sp-2']);
+    });
+
+    it('ändert nichts, wenn sich nur die Treffer ändern, und lässt von Hand klappen', () => {
+      const k = start(['sp-1']);
+      k.rerender({ vorgabe: ['sp-1'], frage: frage('erwartet', 'sp-2') });
+      act(() => k.result.current.toggle('sp-1'));
+      k.rerender({ vorgabe: ['sp-1'], frage: frage('erwartet', 'sp-3') });
+      expect(offen(k)).toEqual(['sp-1', 'sp-2']);
+    });
+
+    it('lässt den Abschnitt der gewählten Einheit offen', () => {
+      const k = start(['sp-1'], 'sp-1');
+      k.rerender({ vorgabe: ['sp-1'], gewaehlt: 'sp-1', frage: frage('erwartet', 'sp-2') });
+      expect(offen(k)).toEqual(['sp-1', 'sp-2']);
+    });
+
+    it('aus einem Link wartet, bis die Tafel steht, und schlägt die Vorgabe', () => {
+      const k = renderKlappen({ vorgabe: null, frage: frage('erwartet', 'sp-2') });
+      expect(offen(k)).toEqual([]);
+      k.rerender({ vorgabe: ['sp-1'], frage: frage('erwartet', 'sp-2') });
+      expect(offen(k)).toEqual(['sp-2']);
+      k.rerender({ vorgabe: ['sp-1'] });
+      expect(offen(k)).toEqual(['sp-1']);
     });
   });
 });

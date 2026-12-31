@@ -18,6 +18,8 @@ export interface AlarmeImRahmen
   hinweise: readonly ZonenEintrag[];
   /** Zur Sache; das gilt als gesehen. */
   open: (alarm: Alarm) => void;
+  /** Das Blatt der Alarme im Platz, mit „Öffnen“ und „Gesehen“ je Alarm. */
+  showBlatt: () => void;
 }
 
 const AlarmeContext = createContext<AlarmeImRahmen | null>(null);
@@ -83,7 +85,9 @@ export function AlarmeProvider({
     onNavigate(alarm.pfad);
   };
   return (
-    <AlarmeContext value={{ ...alarme, ...handlungen, ton, desktop, hinweise, open }}>
+    <AlarmeContext
+      value={{ ...alarme, ...handlungen, ton, desktop, hinweise, open, showBlatt: onBlatt }}
+    >
       {children}
     </AlarmeContext>
   );
