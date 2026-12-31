@@ -14,6 +14,7 @@ import { setzeMasseZurueck } from './elementMasse';
 import { erzeugeBildschleife } from './bildschleife';
 import { setzeStueckweise } from '../components/stueckweise';
 import { ungewoehnlichZuruecksetzenFuerTests } from '../components/ungewoehnlichRiegel';
+import { resetUnterwegsFuerTests } from '../etb/entwuerfe/unterwegs';
 import { installiereCssVariablenFilter } from './antdCssVariablen';
 import { installiereAnfragenGrenze, trenneOffeneAnfragen } from './offeneAnfragen';
 import dayjs from 'dayjs';
@@ -234,6 +235,8 @@ beforeEach(() => {
 // zwei Drücken hintereinander. `ungewoehnlich.test.tsx` und die Tests der Hüllen setzen sie selbst.
 beforeEach(() => {
   ungewoehnlichZuruecksetzenFuerTests();
+  // Was ein Test davor gesendet hat, gälte sonst bei gleicher Kennung noch als unterwegs.
+  resetUnterwegsFuerTests();
 });
 
 // jsdom kennt keine EventSource — No-op-Stub für Seiten, die useEinsatzLiveStream mounten.
