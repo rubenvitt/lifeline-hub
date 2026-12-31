@@ -346,6 +346,19 @@ describe('Entfernt wird genau die gesehene Fassung', () => {
       expect(await inhalte()).toEqual(['Damm hält']);
       expect(localStorage.length).toBe(0);
     });
+
+    it('steht der Ersatz schon und unter der alten Kennung wieder etwas Neues, bleiben beide', async () => {
+      await entwurfSpeichern(dort);
+      const spione = schreibenBrichtAb();
+      await entwurfEntfernen(gesehen, true).catch(() => {});
+      neuStarten(spione);
+      const auftrag = { ...localStorage };
+      const [ersatz] = await entwuerfeLaden(A, 7);
+      await entwurfSpeichern({ ...ersatz, inhalt: 'Damm hält', fassung: 'f3' });
+      await entwurfSpeichern({ ...dort, inhalt: 'Damm bricht', fassung: 'f4' });
+      for (const [k, v] of Object.entries(auftrag)) localStorage.setItem(k, v);
+      expect((await inhalte()).sort()).toEqual(['Damm bricht', 'Damm hält']);
+    });
   });
 });
 

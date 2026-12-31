@@ -821,6 +821,25 @@ describe('Eine Fläche, die es nicht mehr gibt, räumt nicht auf', () => {
     wieder.unmount();
   });
 
+  it('auch wenn die Schreibzeile ihn erst zeigt: Was danach getippt wird, bleibt', async () => {
+    const antwort = hold();
+    vorEintrag = (nr) => (nr === 1 ? antwort.warten.then(nein) : undefined);
+    const ansicht = await renderRahmen('etb');
+    await writeEtb('Pumpe{Enter}');
+    await waitFor(async () => expect(await feld()).toHaveValue(''));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Von' }), 'EA Nord{Enter}');
+    await settle();
+    await go('einsatzdaten');
+    await waitFor(async () => expect(await von()).toHaveValue('EA Nord'));
+    await antwort.release();
+    await settle();
+    await userEvent.type(await text(), 'Damm gebrochen');
+    const wieder = await reload(ansicht);
+    await waitFor(async () => expect(await text()).toHaveValue('Damm gebrochen'));
+    expect(await von()).toHaveValue('EA Nord');
+    wieder.unmount();
+  });
+
   it('nach dem Abmelden legt eine späte Antwort nichts wieder auf das Gerät', async () => {
     const antwort = hold();
     tagebuch = [{ client_id: 'e-1', inhalt: 'Pumpe', id: 900, lfd_nr: 168 }];
