@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { readRahmenOben } from '../../components/rahmenOben';
 import { rahmenUntenPx } from '../../components/rahmenUnten';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { Taste, Zeilen } from '../bausteine';
+import { useHinweisOrt } from '../rahmen/PlatzContext';
 import { ListenAnker } from './ListenAnker';
 import { useGehalteneZeilen, type HalteGruppe, type HalteZeile } from './useGehalteneZeilen';
 import { useRuhigeAnsage } from './useRuhigeAnsage';
@@ -125,7 +127,10 @@ export function GehalteneZeilen<K extends string>({
   );
 }
 
-/** Die Zeile am unteren Rand. Vorgelesen wird sie nur ab und zu (`useRuhigeAnsage`). */
+/**
+ * Die Taste am unteren Rand, quer am Handy neben dem Titel der Seite: Dort deckte sie sonst die Suche zu.
+ * Vorgelesen wird sie nur ab und zu (`useRuhigeAnsage`).
+ */
 function Neues({
   text,
   hasFinger,
@@ -156,20 +161,22 @@ function Neues({
       for (const name of ['touchend', 'touchcancel']) document.removeEventListener(name, listener);
     };
   }, [isLeer, isDa]);
+  const imKopf = useHinweisOrt(isDa && !isLeer);
+  const taste = isDa && !isLeer && (
+    <Taste
+      onClick={() => {
+        if (!riegel.gesperrt()) onZeigen();
+      }}
+    >
+      {text}
+    </Taste>
+  );
   return (
     <div className="ll-meldungen-neues">
       <span role="status" className="ll-nur-vorlesen">
         {ansage}
       </span>
-      {isDa && !isLeer && (
-        <Taste
-          onClick={() => {
-            if (!riegel.gesperrt()) onZeigen();
-          }}
-        >
-          {text}
-        </Taste>
-      )}
+      {imKopf ? createPortal(taste, imKopf) : taste}
     </div>
   );
 }

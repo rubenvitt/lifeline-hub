@@ -2,6 +2,8 @@
 const FINGER_NACHLAUF_MS = 500;
 /** So lange nach dem letzten Rollen sucht jemand noch seine Zeile. */
 const ROLLEN_NACHLAUF_MS = 2000;
+/** So lange zielt eine Maus, die sich nicht bewegt: Danach liegt sie nur da. */
+const MAUS_RUHE_MS = 10_000;
 
 export interface Zielen {
   subscribe: (melde: () => void) => () => void;
@@ -30,9 +32,10 @@ const griffVon = (stelle: Element | null): string | null =>
  * Zielt jemand auf die Liste? Der Zeiger steht über ihr, ein Finger liegt auf dem Schirm, die Tastatur
  * steht in ihr, oder es wurde eben noch gerollt.
  *
- * Beim Zeiger zählt erst die Bewegung: Baut sich die Seite unter ihm auf, zielt noch niemand. Beim
- * Fokus zählt nur der der Tastatur: Nach Finger und Maus bleibt er auf der Zeile stehen, von der
- * jemand kam, und hielte die Liste an, bis er woanders hintippt.
+ * Beim Zeiger zählt erst die Bewegung: Baut sich die Seite unter ihm auf, zielt noch niemand, und nach
+ * 10 s Ruhe niemand mehr, bis er sich wieder bewegt. Beim Fokus zählt nur der der Tastatur: Nach Finger
+ * und Maus bleibt er auf der Zeile stehen, von der jemand kam, und hielte die Liste an, bis er woanders
+ * hintippt.
  */
 export function createZielen(): Zielen {
   const zuhoerer = new Set<() => void>();
@@ -46,6 +49,9 @@ export function createZielen(): Zielen {
   let griff: string | null = null;
   let nachlaufBis = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let ruheTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Wo die Maus liegt, seit sie ruht; `null`: Sie bewegt sich. */
+  let ruht: { x: number; y: number } | null = null;
   /** Dorthin rollte die Seite selbst. */
   let selbst: number | null = null;
   let war = false;
@@ -91,11 +97,20 @@ export function createZielen(): Zielen {
   };
   const onZeiger = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return;
+    // Verschiebt sich die Seite unter ihr, melden manche Browser eine Bewegung auf der Stelle.
+    if (ruht && ruht.x === e.clientX && ruht.y === e.clientY) return;
+    ruht = null;
+    clearTimeout(ruheTimer);
     const isDa = isInListe(e.target);
     // Taucht die Liste unter einem ruhenden Zeiger auf, meldet der Browser nur das Betreten.
     if (e.type === 'pointermove' || !isDa) isDarueber = isDa;
+    if (isDarueber) ruheTimer = setTimeout(rest, MAUS_RUHE_MS, { x: e.clientX, y: e.clientY });
     setStelle(isDarueber ? e.target : null);
     update();
+  };
+  const rest = (wo: { x: number; y: number }) => {
+    ruht = wo;
+    onWeg();
   };
   const onWeg = () => {
     isDarueber = false;
@@ -164,6 +179,8 @@ export function createZielen(): Zielen {
           document.removeEventListener(name, tu as EventListener, optionen);
         document.documentElement.removeEventListener('pointerleave', onWeg);
         clearTimeout(timer);
+        clearTimeout(ruheTimer);
+        ruht = null;
         hasFinger = isDarueber = hasFokus = false;
         nachlaufBis = 0;
         stelle = griff = null;

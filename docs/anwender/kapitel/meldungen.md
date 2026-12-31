@@ -258,7 +258,8 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
    sofort.
 5. „Auftrag erteilen“, „Patient anlegen“ oder „Mit Auftrag verknüpfen“ wählen. Es öffnet sich
    das Fenster der bisherigen Oberfläche, danach steht wieder die Meldung da. Nach
-   einem Auftrag steht sie unter „In Arbeit“ und nennt, an wen er ging. Ist er ausgeführt, dort
+   einem Auftrag steht sie unter „In Arbeit“, eine Sofortmeldung weiter unter „Zuerst“, und nennt, an wen
+   er ging. Ist er ausgeführt, dort
    „Erledigt“ wählen. Wird er aufgehoben, steht sie wieder unter „Gelesen, ohne Bearbeiter“.
 6. „Erinnern“ aufklappen und „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
 7. „Berichtigen“ aufklappen und die falsche Angabe wählen. Eine Wahl gilt sofort, ein Text mit
@@ -273,9 +274,11 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
     Handy an deren Stelle. Nach „Erfassen“ steht es leer für die nächste da; „zurück“ oder „Schließen“
     führt zur Liste. Angefangenes bleibt stehen, bis die Seite verlassen wird. Zeigt der Filter die
     neue Meldung nicht, geht der Teil des Filters weg, der sie verbirgt.
-11. Trifft etwas ein, während der Zeiger auf der Liste steht, ein Finger aufliegt oder gerollt wird, bleibt
-    die Liste stehen. Unten steht dann etwa „3 neue Meldungen“: Ein Druck darauf zeigt sie, sonst kommen
-    sie gleich danach von selbst. Nur „Zuerst“ wächst sofort. Die Zahlen stimmen immer.
+11. Trifft etwas ein, während sich der Zeiger auf der Liste bewegt, ein Finger aufliegt oder gerollt wird,
+    bleibt die Liste stehen. Unten, am quer gehaltenen Handy oben neben „Meldungen“, steht dann etwa
+    „3 neue Meldungen“: Ein Druck darauf zeigt sie, sonst kommen sie gleich danach von selbst, bei ruhender
+    Maus nach 10 Sekunden. Nur „Zuerst“ und was man selbst erfasst hat, steht sofort da. Die Zahlen
+    stimmen immer.
 12. Mit Tastatur in der Liste oder der offenen Meldung: G gelesen, L in die Lage, A Auftrag erteilen,
     E erledigt, / Suche; der Tooltip der Taste nennt ihr Kürzel. Wartet eine Meldung auf „Empfang bestätigen“, führen die Kürzel nur dorthin.
 

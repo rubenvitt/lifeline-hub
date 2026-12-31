@@ -84,6 +84,21 @@ describe('beim Zielen', () => {
     expect(gruppen()).toEqual(['Neu 2: Trupp 1, Trupp 3']);
   });
 
+  it('kommt Wartendes nach 10 s herein, wenn die Maus nur liegt', async () => {
+    renderSeite();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await ziele(/Trupp 1/);
+    await trifftEin(meldung(3));
+    await zeile(/^1 neue Meldung$/);
+    expect(gruppen()[0]).toBe('Neu 2: Trupp 1');
+    act(() => void vi.advanceTimersByTime(10_000));
+    await waitFor(() => expect(gruppen()[0]).toBe('Neu 2: Trupp 1, Trupp 3'));
+    fireEvent.pointerMove(await zeile(/Trupp 1/), { clientX: 5 });
+    await trifftEin(meldung(4));
+    await zeile(/^1 neue Meldung$/);
+    expect(gruppen()[0]).toBe('Neu 3: Trupp 1, Trupp 3');
+  });
+
   it('hält auch ein Finger, bis kurz nach dem Loslassen', async () => {
     renderSeite();
     const liste = await zeile(/Trupp 1/);
@@ -160,6 +175,32 @@ describe('ohne zu zielen', () => {
     bild.mockReturnValue(new DOMRect(0, 200, 300, 60));
     fireEvent(window, new Event('resize'));
     await waitFor(() => expect(screen.queryByRole('button', { name: /neue Meldung/ })).toBeNull());
+  });
+
+  it('zählt nicht als neu, was dieselbe Person erfasst hat, auch wenn es erst jetzt gesendet wurde', async () => {
+    legeUnterDasBild();
+    renderSeite();
+    await zeile(/Trupp 1/);
+    await trifftEin(meldung(3, { erfasst_von_id: 1 }), meldung(4));
+    await waitFor(() => expect(gruppen()[0]).toBe('Neu 3: Trupp 1, Trupp 3, Trupp 4'));
+    await zeile(/^1 neue Meldung$/);
+  });
+
+  it('zählt es auch in der Sicht „Lage“ nicht', async () => {
+    legeUnterDasBild();
+    stand.lagemeldungen = [lageVon(meldung(1))];
+    renderSeite('lagemeldungen');
+    await zeile(/Trupp 1/);
+    stand.lagemeldungen = [
+      ...stand.lagemeldungen,
+      lageVon(meldung(3, { erfasst_von_id: 1 })),
+      lageVon(meldung(4)),
+    ];
+    await act(() => stand.client.invalidateQueries());
+    await waitFor(() =>
+      expect(gruppen()).toEqual(['Noch einarbeiten 3: Trupp 1, Trupp 3, Trupp 4']),
+    );
+    await zeile(/^1 neue Lagemeldung$/);
   });
 
   it('liest es einmal vor, nicht je Meldung', async () => {

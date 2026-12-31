@@ -151,7 +151,7 @@ export const lageVon = (m: Meldung, teil: Partial<LageMeldung> = {}): LageMeldun
   lon: null,
   ereigniszeit: m.ereigniszeit,
   erstellt_at: '2026-01-01 11:00:00',
-  erstellt_von_id: 1,
+  erstellt_von_id: m.erfasst_von_id,
   is_neu: true,
   ...teil,
 });

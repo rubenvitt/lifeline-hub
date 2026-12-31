@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
 
 const seite = (id: string, ziel = 'meldungen') => `/einsaetze/${id}/${ziel}`;
 const zeilen = (page: Page) => page.locator('.ll-zeilen-zeile');
-const neues = (page: Page) => page.locator('.ll-meldungen-neues button');
+const neues = (page: Page) => page.locator('.ll-meldungen-neues button, .ll-ort-hinweis button');
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
@@ -174,6 +174,22 @@ for (const [hand, breite, hoehe, licht] of [
     await expect(neues(page)).toHaveText('3 neue Meldungen');
     await expectGanzImBild(neues(page));
     await bild(page, `neue-${hoehe === 800 ? 360 : breite}x${hoehe}-${hand}-${licht}`);
+    // Quer ist die Höhe knapp: Dort steht sie neben dem Titel und deckt nichts zu.
+    if (hoehe === 390) {
+      await expect(page.locator('.ll-ort').getByRole('button')).toContainText([
+        'Meldungen',
+        '3 neue Meldungen',
+      ]);
+      const suche = page.getByRole('textbox', { name: 'Suche' });
+      expect(await obenVon(suche)).toBeGreaterThanOrEqual(
+        (await obenVon(neues(page))) + (await neues(page).boundingBox())!.height,
+      );
+      // Auch gerollt bleibt sie da.
+      await page.mouse.wheel(0, 400);
+      await expect(suche).not.toBeInViewport();
+      await expect(neues(page)).toBeInViewport({ ratio: 0.99 });
+      await page.mouse.wheel(0, -400);
+    }
     if (hoehe !== 800)
       await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
     // Gleich nach dem Erscheinen gilt ein Druck noch der Zeile, die dort stand.
@@ -259,6 +275,99 @@ for (const [hand, breite, licht] of [
     await expect(page.getByRole('button', { name: /Florian Nord 11-1/ })).toBeVisible();
     await expect(neues(page)).toHaveCount(0);
   });
+
+/** Der klebende Fuß des Formulars im rollenden Inhalt: sein Anteil daran und was unter ihm steht. */
+const lesFuss = (page: Page) =>
+  formular(page)
+    .locator('[data-lfh="erfassung-fuss-seite"]')
+    .evaluate((fuss) => {
+      const inhalt = fuss.closest('.ll-akte-inhalt')!;
+      const [f, i] = [fuss.getBoundingClientRect(), inhalt.getBoundingClientRect()];
+      const gezeigt = Math.max(0, Math.min(f.bottom, i.bottom) - Math.max(f.top, i.top));
+      const isGerollt = inhalt.scrollTop + inhalt.clientHeight >= inhalt.scrollHeight - 1;
+      return {
+        anteil: gezeigt / i.height,
+        // Ganz unten steht unter ihm nur der Rand der Akte.
+        darunter: gezeigt > 0 && !isGerollt ? i.bottom - f.bottom : 0,
+      };
+    });
+/** Welche Felder und Tasten beim Durchgehen mit Tab nicht ganz im Bild standen. */
+const findVerdeckte = (page: Page) =>
+  formular(page).evaluate((akte) => {
+    const fuss = akte.querySelector<HTMLElement>('[data-lfh="erfassung-fuss-seite"]')!;
+    const inhalt = akte.querySelector<HTMLElement>('.ll-akte-inhalt')!;
+    inhalt.scrollTop = 0;
+    const verdeckt: string[] = [];
+    for (const e of inhalt.querySelectorAll<HTMLElement>(
+      'input, textarea, button, [tabindex="0"]',
+    )) {
+      if (e.offsetParent === null || fuss.contains(e)) continue;
+      e.focus();
+      if (document.activeElement !== e) continue;
+      const unten = Math.min(
+        inhalt.getBoundingClientRect().bottom,
+        getComputedStyle(fuss).position === 'sticky' ? fuss.getBoundingClientRect().top : Infinity,
+      );
+      const kasten = e.getBoundingClientRect();
+      // Zu einem mehrzeiligen Feld rollt der Browser nur, bis die Schreibmarke im Bild steht.
+      const ende = e.tagName === 'TEXTAREA' ? kasten.top + 48 : kasten.bottom;
+      if (ende > unten + 1) verdeckt.push(e.getAttribute('aria-label') ?? e.outerHTML);
+    }
+    return verdeckt;
+  });
+
+for (const [hand, breite, hoehe] of [
+  ['handschuh', 844, 390],
+  ['hand', 844, 390],
+  ['handschuh', 390, 500],
+  ['hand', 390, 500],
+  ['handschuh', 390, 844],
+  ['maus', 1440, 900],
+] as const)
+  test(`der Fuß lässt dem Formular Platz: ${breite}×${hoehe}, ${hand}`, async ({ page }) => {
+    const id = await anlegen('Übung Fuß');
+    const umstaende = { hand, licht: 'tag', breite } as const;
+    await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await formular(page)
+      .getByRole('button', { name: /Weitere Angaben/ })
+      .click();
+    expect(await findVerdeckte(page), 'nicht ganz im Bild').toEqual([]);
+    await wortlaut(page).focus();
+    await bild(page, `formular-fuss-${breite}x${hoehe}-${hand}`);
+    const { anteil, darunter } = await lesFuss(page);
+    expect(anteil, 'Anteil des Fußes am Formular').toBeLessThanOrEqual(0.4);
+    expect(darunter, 'Lücke unter dem Fuß, in der Felder durchscheinen').toBeLessThanOrEqual(1);
+    await formular(page).getByRole('button', { name: 'Erfassen', exact: true }).click();
+    await expect(formular(page).locator('.ant-form-item-explain-error').first()).toBeVisible();
+  });
+
+test('über der Bildschirmtastatur steht der Fuß gleich über ihr, nicht mitten im Formular', async ({
+  page,
+}) => {
+  const id = await anlegen('Übung Tastatur');
+  // Chromium zeigt hier keine: Sie verkleinert nur den sichtbaren Ausschnitt.
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: vv });
+  });
+  const umstaende = { hand: 'hand', licht: 'tag', breite: 390 } as const;
+  await ladeInUmstaenden(page, seite(id, 'meldungen?erfassen=meldung'), umstaende);
+  await wortlaut(page).focus();
+  await page.evaluate(() => {
+    const vv = window.visualViewport as unknown as { height: number } & EventTarget;
+    vv.height = innerHeight - 336;
+    vv.dispatchEvent(new Event('resize'));
+  });
+  const fuss = formular(page).locator('[data-lfh="erfassung-fuss-seite"]');
+  await expect
+    .poll(async () => {
+      const { y, height } = (await fuss.boundingBox())!;
+      return Math.round(844 - 336 - (y + height));
+    })
+    .toBe(0);
+  await expect(wortlaut(page)).toBeInViewport({ ratio: 1 });
+});
 
 test('?neu=1 öffnet das Formular; zurück führt zur Liste', async ({ page }) => {
   const id = await anlegen('Übung Link');

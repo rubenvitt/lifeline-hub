@@ -289,19 +289,23 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
 - **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
   - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
-    Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Nur „Zuerst“ wächst weiter. Zeilen, die
+    Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
+    (`MAUS_RUHE_MS`), erst ihre nächste Bewegung wieder. Nur „Zuerst“ wächst weiter. Zeilen, die
     wegfallen oder die Gruppe wechseln, bleiben an ihrer Stelle und zeigen ihren Stand von jetzt; Zahlen
     sind immer die von jetzt.
   - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
     `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
-  - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, ein Druck
-    darauf, ein Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
+  - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, quer am
+    Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein Filterwechsel und das Ende des Zielens zeigen es. Ein Schritt für alles, was dasteht
     („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
+  - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
+    an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
   - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`useRuhigeAnsage.ts`).
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
-  hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends.
+  hat, steht als „Nicht gesendet“ oder „Beantragt“ für sich und zählt nirgends. Der Fuß des Formulars
+  klebt unten im Platz; quer am Handy steht er unter den Feldern, denn dort nähme er den halben Platz.
 - **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
   Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
   sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
@@ -504,7 +508,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   den Kopf, wie die Seite nach unten rollt, und kommt um denselben Weg nach oben wieder; ihr Platz im
   Fluss bleibt, der Inhalt springt nicht. Hält jemand auf halbem Weg an, bleibt sie dort stehen,
   angeschnitten: Von selbst läuft nichts. Verschiebt der Browser den Rollstand, weil oben etwas wächst,
-  bleibt sie, wie sie ist. Mit Tastaturfokus darin steht sie ganz da.
+  bleibt sie, wie sie ist. Mit Tastaturfokus darin und mit einem Hinweis der Seite (`useHinweisOrt`)
+  steht sie ganz da.
   - **Das Viertel für Festes zählt sie nicht mit** (`measureFestes`), denn sie weicht. Solange sie
     dasteht, nimmt Festes mit ihr bei 390×844 27 % (Hand) und 28 % (Handschuh). Was dem Inhalt
     mindestens bleibt, hält `FUER_DEN_INHALT` (`e2e/lebenslinie-rahmen.spec.ts`), am Anfang, gerollt und

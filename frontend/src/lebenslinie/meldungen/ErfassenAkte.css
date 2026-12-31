@@ -1,13 +1,39 @@
-/* Der Fuß des Formulars klebt über der unteren Leiste der Seite. Die Akte endet schon darüber. */
+/* Das Formular von heute klebt seinen Fuß an den unteren Rand der Seite. Hier endet die Akte schon über
+   der Leiste, und das Polster ihres Inhalts zählt der Browser nicht zum Rollbereich: Ohne
+   `--lfh-fuss-kante` rollten die Felder in dieser Lücke unter dem Fuß durch. */
 .ll-meldung-erfassen {
   --lfh-rahmen-unten: 0px;
-}
-
-/* Neben der Liste ist der Platz schmal, das Formular misst aber das Fenster. */
-.ll-meldung-erfassen {
+  --lfh-fuss-kante: calc(var(--ll-b) * 0.75);
   container-type: inline-size;
 }
 
+/* Am Handy endet die Akte auch über der Bildschirmtastatur (`usePlatzTastatur`). Der Fuß rechnet sie am
+   Element selbst noch einmal dazu und stünde mitten im Formular. */
+.ll-akte[data-handy] .ll-meldung-erfassen [data-lfh='erfassung-fuss-seite'] {
+  bottom: calc(-1 * var(--lfh-fuss-kante)) !important;
+}
+
+/* Ein Feld, zu dem jemand springt, steht über dem Fuß. */
+.ll-akte-inhalt:has(> .ll-meldung-erfassen) {
+  scroll-padding-block: var(--ll-a) var(--lfh-erfassung-seite-fokusabstand, 0px);
+}
+
+/* Quer nähme der Fuß dem Formular mit Handschuh den halben Platz: Dort steht er unter den Feldern. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .ll-meldung-erfassen {
+    --lfh-fuss-kante: var(--ll-a);
+  }
+
+  .ll-akte .ll-meldung-erfassen [data-lfh='erfassung-fuss-seite'] {
+    position: static !important;
+  }
+
+  .ll-akte-inhalt:has(> .ll-meldung-erfassen) {
+    scroll-padding-block: var(--ll-a);
+  }
+}
+
+/* Neben der Liste ist der Platz schmal, das Formular misst aber das Fenster. */
 @container (max-width: 32em) {
   .ll-meldung-erfassen .ant-row:not(.ant-form-item-row) > .ant-col {
     flex: 0 0 100%;

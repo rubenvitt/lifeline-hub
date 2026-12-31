@@ -23,7 +23,8 @@ export const meldung = (id: number, teil: Partial<Meldung> = {}): Meldung => ({
   auftrag_id: null,
   is_auftrag_aufgehoben: false,
   is_auftrag_verknuepft: false,
-  erfasst_von_id: 1,
+  // Jemand anders: Selbst Erfasstes zählt nicht als neu.
+  erfasst_von_id: 3,
   erstellt_at: '2026-01-01 10:01:00',
   ist_offen: true,
   erledigt_at: null,

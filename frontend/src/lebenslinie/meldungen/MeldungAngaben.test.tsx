@@ -85,6 +85,7 @@ describe('Berichtigen', () => {
 
   it('die Mitarbeit berichtigt eigene, aber macht keine Lagemeldung daraus', async () => {
     stand.einsatz = { ...stand.einsatz, meine_rechte: NUR_ERFASSEN };
+    stand.meldungen = [meldung(1, { ...ANFRAGE, erfasst_von_id: 1 })];
     renderSeite('meldungen?meldung=1');
     await klappe();
     await druecke(/^Art/);

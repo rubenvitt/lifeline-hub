@@ -244,7 +244,15 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
   const [ersteEingaenge, setErsteEingaenge] = useState<readonly Ziel[] | null>(null);
   if (!ersteEingaenge && vorschlaege.zustand === 'daten')
     setErsteEingaenge(vorschlaege.liste.map((v) => eingangZiel(v.id)));
-  const bekannte = new Set([...erfasste.eigene, ...(ersteEingaenge ?? [])]);
+  // Selbst Erfasstes erkennt auch wieder, wer es ohne Netz oder an einem anderen Gerät erfasst hat.
+  const bekannte = new Set([
+    ...erfasste.eigene,
+    ...offene.liste.filter((m) => m.erfasst_von_id === benutzerId).map((m) => meldungZiel(m.id)),
+    ...lagemeldungen.liste
+      .filter((l) => l.erstellt_von_id === benutzerId)
+      .map((l) => meldungZiel(l.meldung_id)),
+    ...(ersteEingaenge ?? []),
+  ]);
   const naechsterEingang = vorschlaege.liste.find((v) => v.id !== eingangId);
   /** Die Meldung, die eben aus einem Eingang wurde: Nach ihr kommt der nächste Eingang. */
   const [ausEingang, setAusEingang] = useState<number | null>(null);
