@@ -45,6 +45,8 @@ let halbGelesen: string;
 let lebend: string;
 /** Hier wird eingetragen, berichtigt und erinnert. */
 let arbeit: string;
+/** Zuletzt ein freigegebener Lagebericht. */
+let mitBericht: string;
 type Eintrag = { id: number; lfd_nr: number };
 /** Nr. 21, eine Anordnung mit Folgeauftrag, weit über dem Ende. */
 let mitAuftrag: Eintrag;
@@ -102,6 +104,20 @@ test.beforeAll(async ({ browser }) => {
   for (let i = 0; i < 40; i++) await addEintrag(lebend, i);
   arbeit = await addUebung('Übung mit Arbeit');
   for (let i = 0; i < 30; i++) await addEintrag(arbeit, i);
+  mitBericht = await addUebung('Übung mit Lagebericht');
+  for (let i = 0; i < 4; i++) await addEintrag(mitBericht, i);
+  const berichte = `/api/incidents/${mitBericht}/situation-reports`;
+  const bericht = await post<{ id: number }>(berichte, {
+    vorlage: 'lagebericht',
+    titel: 'Lagebericht Hafen',
+    abschnitte: [
+      {
+        schluessel: 'gefahren_schadenlage',
+        text: '- **Pegel** steigt weiter\n- Deich *Nord* weicht auf',
+      },
+    ],
+  });
+  await post(`${berichte}/${bericht.id}/release`, {});
   konto = neu;
   await benachrichtigungenQuittieren(konto);
   await page.close();
@@ -527,4 +543,21 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
     await expect(suche(page)).toHaveCount(0);
     await page.goBack();
     await zu();
+  });
+
+for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER, { ...HANDY, licht: 'nacht' }] as const)
+  test(`ein Lagebericht steht offen gegliedert, geschlossen ohne Zeichen: ${umstaende.breite} ${umstaende.licht}`, async ({
+    page,
+  }) => {
+    await open(page, umstaende, 'etb', mitBericht);
+    const li = page.locator('[data-zeile]', { hasText: 'Lagebericht Hafen' });
+    await li.scrollIntoViewIfNeeded();
+    await expect(li).not.toContainText(/[#*]/);
+    await bild(page, umstaende, 'bericht-zu');
+    await li.getByRole('button').first().click();
+    await expect(li.getByRole('heading', { name: 'Lagebericht Hafen' })).toBeVisible();
+    await expect(li.getByRole('listitem').first()).toHaveText('Pegel steigt weiter');
+    await ruhe(page);
+    await bild(page, umstaende, 'bericht-offen');
+    await messe(page, umstaende, 'offener Lagebericht');
   });

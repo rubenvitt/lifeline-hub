@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { inZone, uhrzeit, zeitKurz } from '../../anzeige/zeitDarstellung';
+import { serverText } from '../../anzeige/serverText';
 import { dokumentDownloadPfad } from '../../api/dokumente';
 import { etbAnhangPfad } from '../../api/etb';
 import {
@@ -14,11 +15,13 @@ import type { EtbEintragAnzeige } from '../../api/types';
 import AnhangVorschau, { AnhangVorschauGruppe } from '../../components/AnhangVorschau';
 import { AnhangVerweis } from '../../components/DownloadAnker';
 import Fundstellen from '../../components/Fundstellen';
+import Markdown from '../../components/Markdown';
 import type { EtbDokument } from '../../etb/EtbDokumente';
 import { verfasserText } from '../../etb/verfasser';
 import { vermerkeVon, type VermerkKontext } from '../../etb/vermerke';
 import { formatGroesse } from '../../karten/formatGroesse';
 import { Verweis } from '../bausteine';
+import { isGegliedert } from './etbPosten';
 import './EtbEintragOffen.css';
 
 export interface EtbEintragOffenProps {
@@ -43,7 +46,7 @@ function eingetragenAt(e: EtbEintragAnzeige, konventionen: AnzeigeKonventionen):
     : zeitKurz(e.received_at, konventionen, ereignis);
 }
 
-/** Was zu einem geöffneten Eintrag gehört: wer ihn schrieb, seine Dateien, wohin er führt. */
+/** Was zu einem geöffneten Eintrag gehört: ein Dokument gegliedert, wer ihn schrieb, seine Dateien, wohin er führt. */
 export function EtbEintragOffen({
   eintrag: e,
   einsatzId,
@@ -63,6 +66,14 @@ export function EtbEintragOffen({
   const dateien = vermerke.flatMap((v) => (v.datei ? [{ ...v.datei, text: v.text }] : []));
   return (
     <div className="ll-etb-offen">
+      {isGegliedert(e) && (
+        <div className="ll-etb-dokument">
+          {/* Unter dem Tag des Stroms (h2). */}
+          <Markdown variante="kompakt" unterEbene={2} fundstellen={begriff}>
+            {serverText(e.inhalt, e.zeitstellen, konventionen)}
+          </Markdown>
+        </div>
+      )}
       <p>
         Eingetragen von {verfasserText(e, ', ')}, {eingetragenAt(e, konventionen)}
       </p>
@@ -72,7 +83,7 @@ export function EtbEintragOffen({
         </p>
       )}
       {verweise.length > 0 && (
-        <ul>
+        <ul className="ll-etb-verweise">
           {verweise.map((v) => (
             <li key={v.schluessel}>
               <Verweis ziel={v.pfad!}>{v.text}</Verweis>
@@ -82,7 +93,7 @@ export function EtbEintragOffen({
       )}
       {dateien.length > 0 && (
         <AnhangVorschauGruppe>
-          <ul>
+          <ul className="ll-etb-verweise">
             {dateien.map((d) => (
               <li key={d.href} className="ll-etb-datei">
                 <AnhangVorschau href={d.href} mime={d.mime} dateiname={d.dateiname} />

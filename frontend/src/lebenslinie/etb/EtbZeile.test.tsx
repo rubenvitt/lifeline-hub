@@ -48,6 +48,45 @@ describe('EtbZeile', () => {
     expect(el.querySelector('.ll-etb-text')?.textContent).toBe(inhalt);
   });
 
+  const BERICHT =
+    '# Lage 1400\n\n_Zeitstand: 1400_\n\n## Wetter\n- **Regen**\n- <b>Wind</b> aus West\n';
+
+  it.each(['lagebericht_id', 'befehl_id'])(
+    'zeigt ein freigegebenes Dokument (%s) geschlossen ohne Zeichen, als reinen Text',
+    (feld) => {
+      const text = zeige(eins(eintrag(1, { inhalt: BERICHT, [feld]: 5 }))).querySelector(
+        '.ll-etb-text',
+      )!;
+      expect(worte(text)).toBe('Lage 1400 Zeitstand: 1400 Wetter Regen <b>Wind</b> aus West');
+      expect(text.children).toHaveLength(0);
+    },
+  );
+
+  it('markiert darin den Fund der Suche', () => {
+    const el = zeige(eins(eintrag(1, { inhalt: BERICHT, lagebericht_id: 5 })), {
+      begriff: 'regen',
+    });
+    expect(el.querySelector('mark')).toHaveTextContent('Regen');
+  });
+
+  it('lässt ihn offen in der Zeile weg: Er steht gegliedert darunter', () => {
+    const el = zeige(eins(eintrag(1, { inhalt: BERICHT, lagebericht_id: 5 })), { isOffen: true });
+    expect(worte(el.querySelector('.ll-etb-text'))).toBe('');
+    expect(worte(el)).toContain('Lagebericht');
+  });
+
+  it('schreibt die Zeiten eines Servertexts in der Schreibweise des Einsatzes', () => {
+    const el = zeige(
+      eins(
+        system(1, {
+          inhalt: 'Einsatz begonnen um 11:00 Uhr',
+          zeitstellen: [{ anfang: 20, laenge: 5, rolle: 'uhrzeit', wert: '2026-01-01 11:00:00' }],
+        }),
+      ),
+    );
+    expect(worte(el.querySelector('.ll-etb-text'))).toBe('Einsatz begonnen um 1200 Uhr');
+  });
+
   it('hebt Anordnung und Entscheidung durch ihr Gewicht hervor, sonst nichts', () => {
     for (const typ of ['anordnung', 'entscheidung'] as const)
       expect(zeige(eins(eintrag(1, { typ }))).querySelector('[data-wichtig]')).not.toBeNull();

@@ -219,6 +219,35 @@ function Markdown({
   );
 }
 
+/** Was von Markdown im bloßen Text bleibt: die Fundstelle und der Alt-Text eines Bilds. */
+const TEXT_ELEMENTE = ['mark', 'img'];
+const KEIN_PLUGIN: PluggableList = [];
+
+/**
+ * Derselbe Text ohne Gliederung und ohne Zeichen, als Fließtext ohne Blöcke: für die geschlossene Zeile
+ * eines gegliederten Eintrags, die selbst eine Taste ist. Zwischen den Blöcken bleibt der Umbruch.
+ */
+export const MarkdownText = memo(function MarkdownText({
+  children,
+  fundstellen,
+}: Pick<Props, 'children' | 'fundstellen'>) {
+  const rehypePlugins = useMemo<PluggableList>(() => {
+    const phrasen = fundstellen ? suchphrasen(fundstellen) : [];
+    return phrasen.length > 0 ? [[fundstellenMarkieren, { phrasen }]] : KEIN_PLUGIN;
+  }, [fundstellen]);
+  return (
+    <ReactMarkdown
+      remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={rehypePlugins}
+      components={KOMPONENTEN[1]}
+      allowedElements={TEXT_ELEMENTE}
+      unwrapDisallowed
+    >
+      {children}
+    </ReactMarkdown>
+  );
+});
+
 /**
  * Gemerkt (LFH-947): alle Eigenschaften sind Werte, ein Rerender des Aufrufers mit demselben
  * Text parst nicht neu. Die Zeitachse rendert hunderte davon. Ausnahme ist `titel`, ein

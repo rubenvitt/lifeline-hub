@@ -1,16 +1,18 @@
 import { memo, type ReactNode } from 'react';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { uhrzeit, zeitKurz } from '../../anzeige/zeitDarstellung';
+import { serverText } from '../../anzeige/serverText';
 import type { EtbOrdnung } from '../../api/etb';
 import type { EtbEintragAnzeige } from '../../api/types';
 import Fundstellen from '../../components/Fundstellen';
+import { MarkdownText } from '../../components/Markdown';
 import { vonAnAnzeige } from '../../etb/etbSpalten';
 import type { EtbDokument } from '../../etb/EtbDokumente';
 import { MELDEWEG_OPTIONEN } from '../../etb/schnellerfassungModell';
 import { vermerkeVon, type VermerkKontext } from '../../etb/vermerke';
 import { nachtragText, type SystemBuendel } from '../../etb/zeitachseModell';
 import { etbTyp } from '../../theme/statusFarben';
-import { zeitText, type EtbPosten, type PufferPosten } from './etbPosten';
+import { isGegliedert, zeitText, type EtbPosten, type PufferPosten } from './etbPosten';
 import './EtbZeile.css';
 
 export interface EtbZeileProps {
@@ -73,6 +75,8 @@ function Zeile({
   isWichtig?: boolean;
   isLeise?: boolean;
   isGanz?: boolean;
+  /** Umbrüche des Textes zählen nicht. */
+  isFliessend?: boolean;
 }) {
   return (
     <span
@@ -85,7 +89,11 @@ function Zeile({
         <span className="ll-etb-art">{art}</span> <span className="ll-etb-wer">{wer}</span>
       </span>{' '}
       <span className="ll-etb-inhalt">
-        <span className="ll-etb-text" data-ganz={lage.isGanz ? '' : undefined}>
+        <span
+          className="ll-etb-text"
+          data-ganz={lage.isGanz ? '' : undefined}
+          data-fliessend={lage.isFliessend ? '' : undefined}
+        >
           {text}
         </span>
         {dazu && <> {dazu}</>}
@@ -164,6 +172,14 @@ export const EtbZeile = memo(function EtbZeile({
 
   const { eintrag: e } = posten;
   const isSystem = e.typ === 'system';
+  const isGegliedertHier = isGegliedert(e);
+  const wortlaut = serverText(e.inhalt, e.zeitstellen, konventionen);
+  // Offen steht ein gegliedertes Dokument unter der Zeile: In einer Taste gäbe es weder Titel noch Listen.
+  const text = !isGegliedertHier ? (
+    <Fundstellen text={wortlaut} begriff={begriff} />
+  ) : isOffen ? null : (
+    <MarkdownText fundstellen={begriff}>{wortlaut}</MarkdownText>
+  );
   const worte = vermerkeVon(e, { einsatzId, grundeintrag, konventionen, dokumente }).map((v) =>
     v.schluessel === 'nachtrag'
       ? nachtragText(e.ereigniszeit, e.received_at, konventionen)
@@ -175,7 +191,8 @@ export const EtbZeile = memo(function EtbZeile({
       nr={e.lfd_nr}
       art={etbTyp[e.typ].label}
       wer={werText(e)}
-      text={<Fundstellen text={e.inhalt} begriff={begriff} />}
+      text={text}
+      isFliessend={isGegliedertHier}
       dazu={
         (isNeu || worte.length > 0) && (
           <span className="ll-etb-dazu">

@@ -45,6 +45,13 @@ export function tagesKopf(
   return tagText(tagVon(posten.eintrag, ordnung), konventionen);
 }
 
+/**
+ * Ein freigegebener Lagebericht oder Befehl: Der Server schreibt ihn gegliedert, aus derselben Vorlage.
+ * Jeder andere Eintrag steht Zeichen für Zeichen da, auch mit Sternen und Rauten.
+ */
+export const isGegliedert = (e: EtbEintragAnzeige): boolean =>
+  e.lagebericht_id != null || e.befehl_id != null;
+
 /** Wann es geschah. Gehört es zu einem anderen Tag als der Kopf darüber, mit seinem Tag. */
 export function zeitText(
   e: EtbEintragAnzeige,

@@ -282,6 +282,11 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Aus einer Meldung einen Auftrag erteilen, bis die Aufträge neu gebaut sind.',
   },
   {
+    pfad: 'components/Markdown',
+    namen: ['default', 'MarkdownText'],
+    grund: 'Lagebericht und Befehl im Tagebuch: ein Umwandler für alle Seiten, ohne rohes HTML.',
+  },
+  {
     pfad: 'etb/AuftragAusEtbModal',
     namen: ['*'],
     grund: 'Auftrag aus einem Eintrag im Fenster von heute, bis die Aufträge neu gebaut sind.',

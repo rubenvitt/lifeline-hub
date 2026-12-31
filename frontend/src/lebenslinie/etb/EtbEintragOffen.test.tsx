@@ -35,6 +35,25 @@ describe('EtbEintragOffen', () => {
     expect(container.textContent).toContain('Veranlassung: Anruf der Leitstelle');
   });
 
+  it.each(['lagebericht_id', 'befehl_id'])(
+    'gliedert ein freigegebenes Dokument (%s) wie die alte Seite, ohne rohes HTML',
+    (feld) => {
+      const { container } = zeige({
+        inhalt: '# Lage 1400\n\n## Wetter\n- **Regen**\n- <img src=x onerror=alert(1)>\n',
+        [feld]: 5,
+      });
+      expect(screen.getByRole('heading', { name: 'Lage 1400', level: 3 })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Wetter', level: 4 })).toBeInTheDocument();
+      expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(/^Regen$/);
+      expect(container.querySelector('img')).toBeNull();
+    },
+  );
+
+  it('gliedert keinen anderen Eintrag: Sein Wortlaut steht in der Zeile', () => {
+    const { container } = zeige({ inhalt: '# Pegel' });
+    expect(container).not.toHaveTextContent('Pegel');
+  });
+
   it('führt zu allem, was dazugehört', () => {
     zeige({ auftrag_id: 6, berichtigt_durch: [{ id: 200, lfd_nr: 200 }] } as never);
     expect(screen.getByRole('link', { name: 'berichtigt durch Nr. 200' })).toHaveAttribute(

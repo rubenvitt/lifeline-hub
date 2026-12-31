@@ -32,6 +32,10 @@
   line-clamp: 3;
 }
 
+.ll-etb-text[data-fliessend] {
+  white-space: normal;
+}
+
 .ll-etb-text[data-ganz] {
   display: block;
 }
