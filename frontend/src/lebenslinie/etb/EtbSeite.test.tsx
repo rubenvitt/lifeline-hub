@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { einsatzKeys } from '../../api/queryKeys';
 import { beginUnterwegs } from '../../etb/entwuerfe/unterwegs';
 import { setzeEtbOrdnung } from '../../etb/ordnungStore';
 import {
@@ -315,6 +316,26 @@ describe('Suche und Filter', () => {
     await geladen();
     await openFilter();
     expect(screen.queryByRole('radiogroup', { name: 'Einheit' })).toBeNull();
+  });
+
+  it('bietet die Einheiten von vor dem Entzug nicht weiter an', async () => {
+    const { client } = renderSeite();
+    await geladen();
+    await openFilter();
+    expect(await screen.findByRole('radio', { name: 'THW FGr W/P' })).toBeInTheDocument();
+    stand.freigaben = { einheiten: { sichtbar: false, zugriff: false } };
+    await act(() => client.refetchQueries({ queryKey: einsatzKeys.modulFreigaben(7) }));
+    await waitFor(() => expect(screen.queryByRole('radiogroup', { name: 'Einheit' })).toBeNull());
+  });
+
+  it('nimmt dem Strom unter der offenen Fläche den Druck', async () => {
+    renderSeite();
+    await geladen();
+    expect(zeile('Pegel steigt').closest('[inert]')).toBeNull();
+    const user = await openFilter();
+    expect(zeile('Pegel steigt').closest('[inert]')).not.toBeNull();
+    await user.keyboard('{Escape}');
+    expect(zeile('Pegel steigt').closest('[inert]')).toBeNull();
   });
 
   it('schließt die Fläche mit Esc und gibt den Fokus zurück', async () => {

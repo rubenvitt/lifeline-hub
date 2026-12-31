@@ -261,8 +261,8 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'command-palette/CommandPaletteProvider',
-    namen: ['CommandPaletteProvider', 'useCommandPalette'],
-    grund: 'Die Sprungpalette bleibt, bis sie neu gebaut ist.',
+    namen: ['CommandPaletteProvider', 'useCommandPalette', 'useTastaturEbene'],
+    grund: 'Die Sprungpalette bleibt samt ihren Tastenwegen, bis sie neu gebaut ist.',
   },
   {
     pfad: 'components/listenFenster',

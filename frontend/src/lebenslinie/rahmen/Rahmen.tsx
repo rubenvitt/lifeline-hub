@@ -41,8 +41,8 @@ import { istEingabefeld } from '../../alarm/useEingangshinweis';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
-import { KraefteGerippe } from '../kraefte/KraefteGerippe';
 import { EtbGerippe } from '../etb/EtbGerippe';
+import { KraefteGerippe } from '../kraefte/KraefteGerippe';
 import { MeldungenGerippe } from '../meldungen/MeldungenGerippe';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
@@ -219,8 +219,7 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
   const isAlteSeite = useIsAlteSeite();
   const { licht: gewaehlt, hand } = useUmstaende();
   const licht = lichtImRahmen(gewaehlt, isAlteSeite);
-  const location = useLocation();
-  const { pathname } = location;
+  const { pathname } = useLocation();
   const viewport = useViewport();
   const { istSchmal, istRechner } = viewport;
   const isHandy = isAmHandy(viewport);
@@ -270,8 +269,6 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
     hasLinie: isZeitlinienSeite && !(istSchmal && einsatz?.abgeschlossen_at),
     hasEintragen:
       isZeitlinienSeite &&
-      // Die Druckseite des Tagebuchs ist keine Seite zum Schreiben.
-      (modul?.key !== 'etb' || isNeueSeite(location)) &&
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
