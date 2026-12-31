@@ -66,6 +66,28 @@ describe('Fuß der Akte', () => {
     expect(hell()).toBe(tasten[0]);
   });
 
+  it('stellt „Bearbeitung beginnen“ zum Stand, solange eine Quittung fehlt', async () => {
+    amHandy();
+    await open();
+    const beimStand = () => document.querySelector<HTMLElement>('.ll-auftrag-fehlt');
+    const taste = await waitFor(() =>
+      within(beimStand()!).getByRole('button', { name: 'Bearbeitung beginnen' }),
+    );
+    await druecke('Mehr');
+    expect(screen.queryByRole('menuitem', { name: 'Bearbeitung beginnen' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(taste);
+    await waitFor(() => expect(stand.schritte).toEqual(['beginne 1']));
+    await waitFor(() => expect(within(beimStand()!).queryByRole('button')).toBeNull());
+  });
+
+  it('lässt „Bearbeitung beginnen“ im Fuß, wo der Schritt dort steht', async () => {
+    amHandy();
+    await open(LAEUFT);
+    await waitFor(() => expect(fuss()).toContain('Bearbeitung beginnen'));
+    expect(screen.getAllByRole('button', { name: 'Bearbeitung beginnen' })).toHaveLength(1);
+  });
+
   it.each([
     ['abgenommen', ABGENOMMEN],
     ['aufgehoben', AUFGEHOBEN],

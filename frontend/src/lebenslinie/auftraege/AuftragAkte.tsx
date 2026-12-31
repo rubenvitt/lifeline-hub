@@ -164,6 +164,8 @@ function Geladen({
   const ohneQuittung = findOhneQuittung(a.empfaenger);
   const name = auftragName(a);
   const imFuss: MenuePunkt[] = [];
+  /** Neben der Quittung und dem Vollzug ist im Fuß kein Platz; unter „Mehr“ wäre es ein Griff mehr. */
+  let beimStand: MenuePunkt | undefined;
   const mehr: MenuePunkt[] = [];
   if (darf && !sperre) {
     const vollzug = { text: 'Vollzug melden', onWahl: () => openTeil('vollzug') };
@@ -191,7 +193,7 @@ function Geladen({
         },
         vollzug,
       );
-      if (beginn) mehr.push(beginn);
+      if (beginn) beimStand = beginn;
     }
     if (schritt === 'laeuft') imFuss.push(vollzug, ...(beginn ? [beginn] : []));
     if (schritt === 'abnahme')
@@ -221,7 +223,7 @@ function Geladen({
   // An der Stelle einer Taste steht nach ihrem Druck die nächste: Der zweite Tipp eines Doppeltipps mit
   // Handschuh löste sie mit aus.
   const riegel = useBestaetigungsRiegel();
-  const stelle = `${a.id} ${imFuss.map((p) => p.text).join()}`;
+  const stelle = `${a.id} ${[...imFuss, beimStand].map((p) => p?.text).join()}`;
   useLayoutEffect(() => {
     riegel.angefragt();
     // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
@@ -293,6 +295,11 @@ function Geladen({
                 {s.text}
               </Stand>
             ))}
+            {beimStand && (
+              <Taste laeuft={laeuft} onClick={() => press(beimStand)}>
+                {beimStand.text}
+              </Taste>
+            )}
           </div>
         )}
         {isVollzugOffen && (
