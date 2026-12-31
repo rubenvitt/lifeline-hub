@@ -21378,6 +21378,49 @@
           }
         }
       },
+      "NichtGeaendert": {
+        "type": "object",
+        "description": "Ein Fahrzeug, das der Sammelweg nicht angefasst hat, mit dem Stand, der jetzt gilt.",
+        "required": [
+          "ef_id",
+          "funkrufname",
+          "grund"
+        ],
+        "properties": {
+          "ef_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "funkrufname": {
+            "type": "string"
+          },
+          "grund": {
+            "$ref": "#/components/schemas/NichtGeaendertGrund"
+          },
+          "status_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NichtGeaendertGrund": {
+        "type": "string",
+        "description": "Warum der Sammelweg ein Fahrzeug nicht angefasst hat.",
+        "enum": [
+          "veraltet",
+          "unveraendert",
+          "frist"
+        ]
+      },
       "NotizAnzeige": {
         "type": "object",
         "description": "Eine medizinische Verlaufsnotiz (1:1 zu `person_verlaufsnotiz`).",
@@ -26306,6 +26349,49 @@
           "s5",
           "s6"
         ]
+      },
+      "SammelRuecknahmeAntwort": {
+        "type": "object",
+        "required": [
+          "zurueckgenommen",
+          "nicht_zurueckgenommen"
+        ],
+        "properties": {
+          "nicht_zurueckgenommen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NichtGeaendert"
+            }
+          },
+          "zurueckgenommen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EinsatzFahrzeugAnzeige"
+            }
+          }
+        }
+      },
+      "SammelStatusAntwort": {
+        "type": "object",
+        "required": [
+          "gesetzt",
+          "uebersprungen"
+        ],
+        "properties": {
+          "gesetzt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FahrzeugPatchAntwort"
+            },
+            "description": "Die gesetzten Fahrzeuge wie beim Status-PATCH, je mit Beleg für die Rücknahme."
+          },
+          "uebersprungen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NichtGeaendert"
+            }
+          }
+        }
       },
       "SchadenAbschlussGrund": {
         "type": "string",

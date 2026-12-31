@@ -35,9 +35,16 @@ export function FormularMeldung({ ablehnung, hinweis }: FormularMeldungProps) {
   );
 }
 
-/** „Nicht eingetragen: Zeit liegt in der Zukunft“ in einer Zeile, notfalls nur sein Anfang vor dem Grund. */
-export const kurzText = (text: string): string =>
-  text.length <= EINE_ZEILE ? text : text.split(':', 1)[0];
+/**
+ * „Nicht eingetragen: Zeit liegt in der Zukunft“ in einer Zeile, notfalls nur sein Anfang vor dem Grund.
+ * Ohne Antwort gibt es kein „Nicht …“ davor (LLH-2740): Dann bleibt der Anfang vor dem Gedankenstrich,
+ * „Keine Antwort“ oder „RK 1: Keine Antwort“.
+ */
+export const kurzText = (text: string): string => {
+  if (text.length <= EINE_ZEILE) return text;
+  const vorStrich = text.split(' — ', 1)[0];
+  return vorStrich.length <= EINE_ZEILE ? vorStrich : vorStrich.split(':', 1)[0];
+};
 
 /** Am Handy und mit Handschuh trägt der Fuß neben den Tasten nur zwei Zeilen Text. */
 export function useIsFussKnapp(): boolean {
@@ -77,6 +84,8 @@ interface FormularFussProps {
   folge: string | null;
   /** Mehr Folgen, als im Fuß Platz haben, stehen im Formular: „Ansehen“ führt hin. */
   hatMehrFolgen?: boolean;
+  /** Die Folge steht ganz im Formular (`FormularFolgen`), im Fuß nur ihr Ende `ENDGUELTIG`. */
+  isFolgeImFormular?: boolean;
   /** Die Haupttaste. */
   children: ReactNode;
 }
@@ -92,6 +101,7 @@ export function FormularFuss({
   meldung,
   folge,
   hatMehrFolgen = false,
+  isFolgeImFormular = false,
   children,
 }: FormularFussProps) {
   const isKnapp = useIsFussKnapp();
@@ -116,7 +126,7 @@ export function FormularFuss({
     ziel.focus({ preventScroll: true });
     ziel.scrollIntoView?.({ block: 'center' });
   };
-  const isGekuerzt = isKnapp && !!meldung;
+  const isGekuerzt = (isKnapp && !!meldung) || isFolgeImFormular;
   return (
     <>
       {(meldung || folge) && (

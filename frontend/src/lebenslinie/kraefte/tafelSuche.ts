@@ -55,3 +55,21 @@ export function findTreffer(
     ...tafel.spalten.flatMap((s) => s.gruppen.flatMap((g) => g.karten.flatMap(einheit))),
   ];
 }
+
+/** Die Einheit eines Blocks der Tafel, auch einer Untereinheit; `null` für alles andere. */
+export function einheitVonBlock(tafel: Tafel, key: string): number | null {
+  const suche = (zeilen: readonly RasterZeile[]): number | null => {
+    for (const z of zeilen) {
+      if (z.key === key) return z.einheitId;
+      const tiefer = suche(untereinheiten(z));
+      if (tiefer !== null) return tiefer;
+    }
+    return null;
+  };
+  const { nichtUebernommen, karten } = tafel.ohne;
+  return suche([
+    ...nichtUebernommen,
+    ...karten,
+    ...tafel.spalten.flatMap((s) => s.gruppen.flatMap((g) => g.karten)),
+  ]);
+}

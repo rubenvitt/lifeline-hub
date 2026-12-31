@@ -72,7 +72,7 @@ import { useEtbErfassung } from '../../offline/useEtbErfassung';
 import { serverJetzt } from '../../offline/serveruhr';
 import { useOnline } from '../../offline/useOnline';
 import { KONTEXT_FUNKRUFNAME, merkeZuletzt } from '../../stammdaten/zuletztVerwendet';
-import { useDismissQuittung, useQuittung } from '../bausteine';
+import { scheiterText, useDismissQuittung, useQuittung } from '../bausteine';
 import { useEintragen, type EintragenVorgabe } from './eintragenKontext';
 import { fillBaustein, findLuecken, getLueckenNamen, insertText, type Luecke } from './luecken';
 import type { Ablehnungen } from './useAblehnungen';
@@ -717,7 +717,7 @@ export function useSchreibzeile({
           e instanceof ApiError && e.status === 409
             ? await entwuerfe.entwurfNeuAusweisen(id)
             : null;
-        const ablehnung = `Nicht eingetragen: ${describeAblehnung(e)}`;
+        const ablehnung = scheiterText('Nicht eingetragen', e, describeAblehnung(e));
         const abgelehnt = neueId ?? id;
         if (neueId) dateien.umhaengen(id, neueId);
         ablehnungen.retract(id);

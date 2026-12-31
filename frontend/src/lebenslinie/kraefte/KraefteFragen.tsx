@@ -24,7 +24,8 @@ export function KraefteFragen({ geladen }: KraefteFragenProps) {
         beispiel: 'Einheit, Fahrzeug, Name',
         wert: geladen?.suche.text ?? '',
         onWert: geladen?.suche.onText ?? (() => undefined),
-        onUebernehmen: geladen?.suche.onWeiter,
+        onUebernehmen: geladen?.suche.onOeffnen,
+        onPfeil: geladen?.suche.onWeiter,
         laedt: !geladen,
         ergebnis: geladen?.suche.ergebnis ?? '',
       }}

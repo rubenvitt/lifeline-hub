@@ -16,7 +16,8 @@ export interface OffenesBlatt {
 /**
  * Die Blätter des Rahmens, höchstens eines zur Zeit. Es schließt bei einem Klick auf die Seite, beim
  * Wechsel des Orts und bei jedem Zurück. Was in einem Fenster darüber geschieht, lässt es offen,
- * ebenso ein Wechsel, den niemand gedrückt hat: Die Antwort auf ein Speichern schließt nur die Akte.
+ * ebenso ein Wechsel, den niemand gedrückt hat: Die Antwort auf ein Speichern schließt nur die Akte,
+ * und die Weiche der Module nach dem Einsatzwechsel schließt kein Menü, das schon aufging.
  *
  * Die Alarme bleiben bei einem Klick auf die Seite stehen: Neben ihnen wird weiter gearbeitet. Kein
  * Blatt ist ein Schritt im Verlauf, auch sie nicht; Zurück führte sonst in ein Blatt, das längst zu

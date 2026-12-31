@@ -12,6 +12,8 @@ interface FeldProps {
   onWert: (wert: string) => void;
   /** Enter, mehrzeilig Strg+Enter. Verlassen, Tab und Klick daneben übernehmen nie (Regel 14). */
   onUebernehmen?: () => void;
+  /** Pfeil runter (`1`) und hoch (`-1`), nur einzeilig: etwa durch die Treffer einer Suche. */
+  onPfeil?: (richtung: 1 | -1) => void;
   /** Der Grund der Sperre, sichtbar neben dem Etikett. Lesbar und mit Tab erreichbar bleibt es. */
   gesperrt?: string;
   /** Der Grund aus `gesperrt` steht schon an der Taste daneben; hier nennt ihn nur das Vorlesen. */
@@ -46,6 +48,7 @@ export function Feld({
   wert,
   onWert,
   onUebernehmen,
+  onPfeil,
   gesperrt,
   grundDaneben,
   laeuft,
@@ -94,6 +97,13 @@ export function Feld({
       onWert(e.target.value);
     },
     onKeyDown: (e: KeyboardEvent) => {
+      const pfeil = { ArrowDown: 1, ArrowUp: -1 } as const;
+      if (onPfeil && !mehrzeilig && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        onPfeil(pfeil[e.key]);
+        return;
+      }
       if (!onUebernehmen) return;
       const isSenden = isSendeTaste(e.nativeEvent, enter);
       // Auch ein gehaltenes Enter schickt kein umgebendes Formular ab.

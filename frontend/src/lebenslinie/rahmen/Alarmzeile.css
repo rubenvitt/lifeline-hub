@@ -147,46 +147,46 @@
   }
 }
 
-/* Handy: erst was es ist, seit wann und wie viele noch, darunter der Text in höchstens zwei Zeilen,
-   mit Handschuh drei: Dort ist die Schrift größer, und die Tasten stehen unter ihm, je halb. */
+/* Handy: eine Zeile aus Wort, Zeit und dem Anfang des Texts, damit ein neuer Alarm beim Tippen nur um
+   eine Zeile schiebt (Regel 12). Die ganze Zeile zeigt die Alarme im Platz, dort steht der Text ganz.
+   Wie viele noch warten, nennt das Zeichen im Kopf; hier wird es nur vorgelesen. */
 @media (max-width: 767.98px) {
   .ll-alarmzeile {
-    flex-wrap: wrap;
-    padding-block: calc(var(--ll-b) * 0.35);
+    min-height: var(--ll-ziel);
+    padding-block: 0;
+  }
+
+  /* Ohne `min-width: 0` wäre die Taste so breit wie der ganze Text, und die Seite rollte seitlich. */
+  .ll-alarmzeile-ganz {
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .ll-alarmzeile-satz {
     display: contents;
   }
 
-  .ll-alarmzeile-text {
-    flex: 1 0 100%;
+  .ll-alarmzeile-seit {
     order: 1;
-    line-height: 1.25;
   }
 
-  .ll-alarmzeile-tasten {
-    flex: 1 0 100%;
+  .ll-alarmzeile-text {
+    display: block;
+    flex: 1 1 auto;
     order: 2;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .ll-alarmzeile-tasten .ll-taste {
-    flex: 1 1 0;
-  }
-
-  /* Der Text beginnt unter der Linie, die Tasten enden mit ihr. */
-  .ll-alarmzeile[data-hand='handschuh'] {
-    row-gap: 2px;
-    padding-block-start: calc(var(--ll-b) * 0.2);
-  }
-
-  .ll-alarmzeile[data-hand='handschuh'] .ll-alarmzeile-text {
-    -webkit-line-clamp: 3;
-    line-height: 1.15;
-  }
-
-  .ll-alarmzeile[data-hand='handschuh'] .ll-taste {
-    border-block-start-width: 1px;
+  .ll-alarmzeile-weitere {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

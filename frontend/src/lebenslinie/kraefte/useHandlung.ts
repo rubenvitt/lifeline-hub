@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { fehlerText } from '../../api/client';
-import { isGedeckt, useAblehnungen, useIsUeberholt, type SachenMarke } from '../bausteine';
+import {
+  isGedeckt,
+  scheiterText,
+  useAblehnungen,
+  useIsUeberholt,
+  type SachenMarke,
+} from '../bausteine';
 import type { Senden } from './useFormular';
 import type { Rueckwege } from './useRueckwege';
 
@@ -51,12 +56,12 @@ export function useHandlung(wege: Rueckwege, onSenden: Senden) {
       await onSenden({
         vorgang,
         send: () => wege.track(sachen, send),
-        ablehnung: (grund) => `${scheitert}: ${grund}`,
+        ablehnung: (grund, e) => scheiterText(scheitert, e, grund),
         betrifft,
       });
       return true;
     } catch (e) {
-      const grund = { text: `${scheitert}: ${fehlerText(e)}`, marke: merke(betrifft()) };
+      const grund = { text: scheiterText(scheitert, e), marke: merke(betrifft()) };
       setGruende((davor) => new Map(davor).set(vorgang, grund));
       return false;
     }

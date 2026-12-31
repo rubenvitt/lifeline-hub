@@ -1,5 +1,6 @@
 /* Akte im Seitenplatz: Kopf und Fuß stehen, der Inhalt rollt in sich. Die Breite gibt der Platz. */
 .ll-akte {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   box-sizing: border-box;
@@ -289,4 +290,28 @@
   .ll[data-hand='handschuh'] .ll-akte:not([data-handy]) > .ll-akte-inhalt {
     padding-block-start: calc(var(--ll-b) * 0.2);
   }
+}
+
+/* Der Sprung zu den Tasten des Fußes: erstes Ziel für Tab, zu sehen nur mit Tastaturfokus. Er liegt
+   über dem Kopf und nimmt keinen Platz. */
+.ll-akte-sprung {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--ll-blatt);
+}
+
+/* Ohne Fokus auch die Taste selbst: Sonst zählte sie als Ziel, das über dem Kopf liegt. */
+.ll-akte-sprung:not(:has(:focus-visible)),
+.ll-akte-sprung:not(:has(:focus-visible)) :is(.ll-taste-platz, .ll-taste) {
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: clip;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -1,7 +1,6 @@
 import { use, useEffect, useId, useRef, useState } from 'react';
-import { fehlerText } from '../../api/client';
 import { useUngewoehnlich } from '../../components/ungewoehnlich';
-import { Feld, Taste, Wahl } from '../bausteine';
+import { Feld, scheiterText, Taste, Wahl } from '../bausteine';
 import { AkteEntwurfContext } from '../bausteine/akteEntwurf';
 
 /** Was in den Feldern steht, je Name. */
@@ -87,7 +86,7 @@ export function ZeitForm({
       await onSend(werte);
       close();
     } catch (e) {
-      setMangel({ grund: `${scheitert}: ${fehlerText(e)}` });
+      setMangel({ grund: scheiterText(scheitert, e) });
     }
   };
   const change = (name: string) => (wert: string) => {

@@ -87,6 +87,17 @@ export const SEITEN: readonly Seite[] = [
   { name: 'Tier', pfad: (l) => `tiere/${l.tier}`, anker: 'Rex' },
 ];
 
+/**
+ * Ein Rundgang in Teilen, je Teil ein Test mit eigener Frist: Auf der CI kostet eine Seite um 6 s,
+ * alle in einem Test liefen in die Frist. Der Titel nennt den ersten und den letzten Namen.
+ */
+export function inTeilen<T extends { name: string }>(liste: readonly T[], groesse = 10) {
+  return Array.from({ length: Math.ceil(liste.length / groesse) }, (_, i) => {
+    const teil = liste.slice(i * groesse, (i + 1) * groesse);
+    return { teil, titel: `${teil[0].name} bis ${teil[teil.length - 1].name}` };
+  });
+}
+
 export const seitenPfad = (seite: Seite, lage: Lage) =>
   `/einsaetze/${lage.einsatzId}/${typeof seite.pfad === 'string' ? seite.pfad : seite.pfad(lage)}`;
 

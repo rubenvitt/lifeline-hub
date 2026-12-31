@@ -266,6 +266,14 @@ Das Paneel öffnet mit dem bisherigen Stand; eine eingetragene Zielklinik bleibt
 Priorität, Art, Fachrichtung, Indikation, Dringlichkeit und Zielklinik alle leer, ist der Transport
 aufgehoben.
 
+Arbeiten zwei zugleich am Transport, etwa die Akte und die Anmeldung, bleibt jede Angabe stehen,
+die der andere nicht angefasst hat: eine eingetragene Zielklinik verschwindet nicht, wenn jemand
+danach die Priorität festlegt, und umgekehrt. Haben beide dieselbe Angabe geändert, fragt die App
+„Zwischenzeitlich geändert“ und nennt den neuen Wert. „Meine Änderung übernehmen“ speichert die
+eigene Eingabe, „Verwerfen und neu laden“ übernimmt den neuen Stand, Escape lässt die Eingabe
+offen. Ohne Netz Vorgemerktes fragt nicht: es übernimmt die Angaben der anderen ebenso, bei
+derselben Angabe gilt die eigene, spätere Erfassung.
+
 ### Patienten bei der Leitstelle anmelden
 
 1. In „Betroffene“ oben die Ansicht „Anmeldung“ wählen. Die Liste zeigt jeden Patienten mit

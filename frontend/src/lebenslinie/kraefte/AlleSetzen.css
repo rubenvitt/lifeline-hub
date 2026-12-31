@@ -1,0 +1,23 @@
+/* Status für alle Fahrzeuge einer Einheit (LLH-2693): Wahl, Liste und Taste untereinander, die Taste in
+   voller Breite des Teils, damit sie am Handy beim Daumen liegt. */
+.ll-alle-setzen {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+  padding-block-end: var(--ll-a);
+  border-block-end: 1px solid var(--ll-fuge);
+}
+
+.ll-alle-setzen-liste {
+  display: grid;
+  min-width: 0;
+}
+
+.ll-alle-setzen > .ll-taste-platz > .ll-taste {
+  width: 100%;
+}
+
+.ll-alle-setzen > .ll-taste-platz[data-zustand='gesperrt'] {
+  display: grid;
+  gap: 0.3em;
+}

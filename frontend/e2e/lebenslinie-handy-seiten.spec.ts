@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
-import { saeLage, saeListen, SEITEN, seitenPfad, seiteSteht, type Lage } from './handy-seiten-kern';
+import {
+  inTeilen,
+  saeLage,
+  saeListen,
+  SEITEN,
+  seitenPfad,
+  seiteSteht,
+  type Lage,
+} from './handy-seiten-kern';
 import { anmeldenAls } from './rollen-kern';
 import { ladeInDichte } from './trefflaeche-kern';
 
@@ -86,45 +94,48 @@ for (const { width, height } of [
   { width: 390, height: 844 },
   { width: 360, height: 800 },
 ])
-  test(`der erste Eintrag jeder Liste steht hoch im Bild: ${width}×${height}`, async ({ page }) => {
-    test.setTimeout(300_000);
-    await page.setViewportSize({ width, height });
-    for (const l of LISTEN) {
-      const seite = SEITEN.find((s) => s.name === l.seite)!;
-      const name = `${l.seite}${l.ansicht ?? ''}`;
-      await test.step(name, async () => {
-        await ladeInDichte(page, seitenPfad(seite, lage) + (l.ansicht ?? ''), 'komfortabel');
-        await seiteSteht(page, l.ansicht ? { ...seite, anker: undefined } : seite, 'neu');
-        const eintraege = page.locator(l.eintrag).filter({ visible: true });
-        await expect.soft(eintraege.first(), `${name}: ein Eintrag`).toBeVisible();
-        const messen = () =>
-          page.evaluate((sel) => {
-            const unterKopf =
-              document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom ?? 0;
-            // Der oberste, der im Bild steht: Was über den Kopf hinausgerollt ist, sieht niemand.
-            const oben = [...document.querySelectorAll(sel)]
-              .filter((e) => e.checkVisibility())
-              .map((e) => e.getBoundingClientRect())
-              .filter((r) => r.bottom > unterKopf)
-              .map((r) => Math.round(r.top));
-            return {
-              oben: Math.min(...oben),
-              gerollt: window.scrollY > 0,
-              ueber: document.documentElement.scrollWidth - innerWidth,
-            };
-          }, l.eintrag);
-        // Schriften und Zahlen aus späteren Abrufen dürfen noch ankommen.
-        await expect
-          .poll(async () => (await messen()).oben <= (l.hoechstens ?? HOECHSTENS))
-          .toBe(true)
-          .catch(() => undefined);
-        const m = await messen();
-        expect
-          .soft(m.oben, `${name}: erster Eintrag bei ${m.oben} px`)
-          .toBeLessThanOrEqual(l.hoechstens ?? HOECHSTENS);
-        expect.soft(m.ueber, `${name}: rollt seitwärts`).toBeLessThanOrEqual(0);
-        // Sonst hieße „hoch im Bild“ nur, dass die Seite weggerollt ist.
-        expect.soft(m.gerollt, `${name}: beginnt oben`).toBe(l.beginntUnten ?? false);
-      });
-    }
-  });
+  for (const { teil, titel } of inTeilen(LISTEN.map((l) => ({ ...l, name: l.seite }))))
+    test(`der erste Eintrag jeder Liste steht hoch im Bild: ${width}×${height}, ${titel}`, async ({
+      page,
+    }) => {
+      test.setTimeout(150_000);
+      await page.setViewportSize({ width, height });
+      for (const l of teil) {
+        const seite = SEITEN.find((s) => s.name === l.seite)!;
+        const name = `${l.seite}${l.ansicht ?? ''}`;
+        await test.step(name, async () => {
+          await ladeInDichte(page, seitenPfad(seite, lage) + (l.ansicht ?? ''), 'komfortabel');
+          await seiteSteht(page, l.ansicht ? { ...seite, anker: undefined } : seite, 'neu');
+          const eintraege = page.locator(l.eintrag).filter({ visible: true });
+          await expect.soft(eintraege.first(), `${name}: ein Eintrag`).toBeVisible();
+          const messen = () =>
+            page.evaluate((sel) => {
+              const unterKopf =
+                document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom ?? 0;
+              // Der oberste, der im Bild steht: Was über den Kopf hinausgerollt ist, sieht niemand.
+              const oben = [...document.querySelectorAll(sel)]
+                .filter((e) => e.checkVisibility())
+                .map((e) => e.getBoundingClientRect())
+                .filter((r) => r.bottom > unterKopf)
+                .map((r) => Math.round(r.top));
+              return {
+                oben: Math.min(...oben),
+                gerollt: window.scrollY > 0,
+                ueber: document.documentElement.scrollWidth - innerWidth,
+              };
+            }, l.eintrag);
+          // Schriften und Zahlen aus späteren Abrufen dürfen noch ankommen.
+          await expect
+            .poll(async () => (await messen()).oben <= (l.hoechstens ?? HOECHSTENS))
+            .toBe(true)
+            .catch(() => undefined);
+          const m = await messen();
+          expect
+            .soft(m.oben, `${name}: erster Eintrag bei ${m.oben} px`)
+            .toBeLessThanOrEqual(l.hoechstens ?? HOECHSTENS);
+          expect.soft(m.ueber, `${name}: rollt seitwärts`).toBeLessThanOrEqual(0);
+          // Sonst hieße „hoch im Bild“ nur, dass die Seite weggerollt ist.
+          expect.soft(m.gerollt, `${name}: beginnt oben`).toBe(l.beginntUnten ?? false);
+        });
+      }
+    });

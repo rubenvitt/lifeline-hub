@@ -21,7 +21,7 @@ import type { Zeitachse, ZeitachseEreignis, ZeitachseNachtragBody } from '../../
 import { grenzeText, istZuLang } from '../../components/zeichenGrenze';
 import { ART_WORT, HERKUNFT_WORT, kraftDauern, NACHTRAG_ARTEN } from '../../kraefte/zeitachse';
 import { serverJetzt } from '../../offline/serveruhr';
-import { Klappe, Taste, Wahl, Zustandszeile } from '../bausteine';
+import { Klappe, scheiterText, Taste, Wahl, Zustandszeile } from '../bausteine';
 import type { Senden } from './useFormular';
 import { useLetzterStand } from './useLetzterStand';
 import { useReload } from './useReload';
@@ -471,7 +471,7 @@ export function AkteZeitachse({
           queryClient.setQueryData(queryKey, antwort);
           void reload();
         }),
-      ablehnung: (grund) => `${einheit.name}, ${scheitert}: ${grund}`,
+      ablehnung: (grund, e) => `${einheit.name}, ${scheiterText(scheitert, e, grund)}`,
     });
     return neue;
   };

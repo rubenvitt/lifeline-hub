@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { EinsatzAnzeige, EtbEintragAnzeige } from '../../api/types';
 import { alsZeitpunkt } from '../../anzeige/zeitEingabe';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
@@ -606,6 +606,13 @@ describe('Schreibzeile am Rechner', () => {
   });
 
   it('eine Anordnung fragt nach An, ein Nachtrag nennt seine Zeit an der Taste', async () => {
+    // Mittags, damit „-14 min“ am selben Tag bleibt: Kurz nach Mitternacht nennt die Taste
+    // sonst „gestern“ (eigener Test weiter unten), und dieser Test hinge an der Wanduhr.
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(dayjs().hour(12).minute(0).second(0).toDate());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     await renderRahmen();
     await userEvent.selectOptions(
       await screen.findByRole('combobox', { name: 'Art' }),

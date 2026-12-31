@@ -6,29 +6,43 @@ import { aktualisiereSchaden } from '../../api/einsatzSchaden';
 import { verorteEinheit, type PositionPatch } from '../../api/einheiten';
 import { verorteFahrzeug } from '../../api/einsatzFahrzeuge';
 import { verortePerson } from '../../api/einsatzPersonal';
-import { aktualisierePerson } from '../../api/einsatzPerson';
+import { savePersonFeld } from '../../api/einsatzPerson';
 import { aendereStelle } from '../../api/betreuung';
 import { aktualisiereBr } from '../../api/einsatzBereitstellungsraum';
 import { aktualisiereTier } from '../../api/einsatzTier';
 import { aendereBezirk } from '../../api/evakuierung';
 import { zeichneAbschnitt, type FlaechePatch } from '../../api/einsatzabschnitte';
-import type { ZonePatch } from '../../api/lagezonen';
+import type { ZoneErwartetEingabe, ZonePatch } from '../../api/lagezonen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type {
   BetreuungsstellePatch,
   LageZone,
   ZoneTyp,
+  FreiesZeichen,
   FreiesZeichenPatch,
   FreiesZeichenUpdate,
 } from '../../api/types';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { formatKoordinate } from '../../anzeige/format';
-import { useFeldKonflikt } from '../../components/useFeldKonflikt';
+import { useFeldKonflikt, VERWORFEN } from '../../components/useFeldKonflikt';
+import {
+  type KartenSpeicherErgebnis,
+  zeichenAltwert,
+  zeichenEtikett,
+  zeichenLeer,
+  zeichenText,
+  zonenAltwert,
+  zonenEtikett,
+  zonenLeer,
+  zonenText,
+} from './zonenKonflikt';
 import { FACHAUFGABE_OPTIONS, ORGANISATION_OPTIONS } from './taktischesZeichen';
 import {
   istLageTyp,
   loadLageStand,
   lageAusschnitt,
+  lageFaecher,
+  lageOrt,
   lageStandImCache,
   type LageFeld,
   type LageTyp,
@@ -89,7 +103,10 @@ export interface KreisBearbeitung {
   zoneId: number;
   mitte: GeoPunkt;
   radiusM: number;
+  /** Die Zone beim Start: Altwert des Feld-CAS und Name in der Rückfrage (LLH-2745). */
+  gesehen?: LageZone;
 }
+
 /** Weicht der laufende Kreis vom gespeicherten ab? */
 export function kreisGeaendert(kreis: KreisEntwurf, b: KreisBearbeitung): boolean {
   return (
@@ -182,7 +199,7 @@ type KartenModus =
   | { art: 'bild'; id: number }
   | { art: 'zeichen'; spec: FreiesZeichenUpdate; benennung: StempelBenennung }
   /** Punktweise Bearbeitung einer bestehenden Zone (LLH-1344). */
-  | ({ art: 'bearbeiten' } & ZonenBearbeitung)
+  | ({ art: 'bearbeiten'; gesehen?: LageZone } & ZonenBearbeitung)
   /**
    * Messen ist exklusiv wie die anderen Modi (ein Klick darf weder ein Panel öffnen noch verorten),
    * braucht aber kein Schreibrecht: gespeichert wird nichts.
@@ -215,7 +232,14 @@ type ModusAktion =
   /** Erfolg des Speicherns einer Fläche mit Bezirk; läuft kein Zonen-Modus mit Bezug mehr, No-op. */
   | { t: 'gebietGezeichnet' }
   /** Punktweise Bearbeitung starten (LLH-1344). */
-  | { t: 'bearbeiten'; zoneId: number; typ: ZoneTyp; kreis: boolean; geometrie: GeoJsonGeometry }
+  | {
+      t: 'bearbeiten';
+      zoneId: number;
+      typ: ZoneTyp;
+      kreis: boolean;
+      geometrie: GeoJsonGeometry;
+      gesehen?: LageZone;
+    }
   /** Eine Bearbeitungsaktion (Griff, Band); während des Speicherns wirkungslos. */
   | { t: 'bearbeitung'; aktion: BearbeitungsAktion }
   | { t: 'bearbeitenSpeichernStart' }
@@ -304,6 +328,7 @@ function modusReducer(state: KartenModus, a: ModusAktion): KartenModus {
         kreis: a.kreis,
         stand: starteBearbeitung(a.geometrie),
         speichern: false,
+        gesehen: a.gesehen,
       };
     case 'bearbeitung': {
       if (state.art !== 'bearbeiten' || state.speichern) return state;
@@ -432,13 +457,65 @@ export function useKartenInteraktion({
         // Nur das Koordinatenpaar: ein Kopf aus dem Cache überschriebe die gleichzeitige Änderung
         // einer anderen Person (Leitstellen-Nr., Stichwort …).
         return patcheEinsatz(einsatzId, patch as KopfdatenPatch, erwartet as KopfdatenPatch);
+      // Die übrigen Punktarten (LLH-2745): nur das Paar, der Altwert reist als `erwartet` mit.
+      // Ihr Formularstand (`basis_geaendert_at`) bleibt beim Formular.
+      case 'uhs':
+        return aktualisiereUhs(einsatzId, id, { ...ortPaar(patch), erwartet: ortPaar(erwartet) });
+      case 'schaden':
+        return aktualisiereSchaden(einsatzId, id, {
+          ...ortPaar(patch),
+          erwartet: ortPaar(erwartet),
+        });
+      case 'bereitstellungsraum':
+        return aktualisiereBr(einsatzId, id, { ...ortPaar(patch), erwartet: ortPaar(erwartet) });
+      case 'tier':
+        // Nur das Paar: `patchBody` liest vorhandene Keys, jeder weitere wäre ein „leeren". Kein ETB.
+        return aktualisiereTier(einsatzId, id, {
+          ...(patch as { antreff_lat: number | null; antreff_lon: number | null }),
+          erwartet: erwartet as { antreff_lat: number | null; antreff_lon: number | null },
+        });
+      case 'sammelstelle':
+        // Nur das Paar am Bezirk; der Freitext bleibt (LLH-1393). Für eine reine Koordinate kein
+        // ETB, verteilt aber live (LLH-1121 D7).
+        return aendereBezirk(einsatzId, id, {
+          ...(patch as { sammelstelle_lat: number | null; sammelstelle_lon: number | null }),
+          erwartet: erwartet as {
+            sammelstelle_lat: number | null;
+            sammelstelle_lon: number | null;
+          },
+        });
+      case 'person':
+        // Betroffene: der Fundort ist EIN Feld der Personendaten (LLH-1103).
+        return savePersonFeld(
+          einsatzId,
+          id,
+          'koordinate',
+          fundort(patch),
+          erwartet === undefined ? undefined : fundort(erwartet),
+        );
     }
+  }
+
+  /** Das Paar `lat`/`lon` eines Patches; ohne Werte `undefined` (kein Altwert). */
+  function ortPaar(w: LageWerte): { lat: number | null; lon: number | null };
+  function ortPaar(
+    w: LageWerte | undefined,
+  ): { lat: number | null; lon: number | null } | undefined;
+  function ortPaar(w: LageWerte | undefined) {
+    return w && { lat: (w.lat as number | null) ?? null, lon: (w.lon as number | null) ?? null };
+  }
+
+  /** Der Fundort einer betroffenen Person in der Form der Personendaten. */
+  function fundort(w: LageWerte): { lat: number; lon: number } | null {
+    return typeof w.antreff_lat === 'number' && typeof w.antreff_lon === 'number'
+      ? { lat: w.antreff_lat, lon: w.antreff_lon }
+      : null;
   }
 
   /** Lesbarer Wert einer Lageangabe für die Rückfrage „Zwischenzeitlich geändert“. */
   function lageText(w: LageWerte): string {
-    const lat = w.lat ?? w.einsatzort_lat;
-    const lon = w.lon ?? w.einsatzort_lon;
+    const lat = w.lat ?? w.einsatzort_lat ?? w.antreff_lat ?? w.sammelstelle_lat;
+    const lon = w.lon ?? w.einsatzort_lon ?? w.antreff_lon ?? w.sammelstelle_lon;
     if (typeof lat === 'number' && typeof lon === 'number') {
       return formatKoordinate(lat, lon, konventionen);
     }
@@ -474,6 +551,59 @@ export function useKartenInteraktion({
       leer: (w) => Object.values(w).every((v) => v == null),
     });
     return ergebnis === undefined;
+  }
+
+  /**
+   * Schreibt eine Fläche mit dem gesehenen Stand als Altwert (Feld-CAS, LLH-2745), wie
+   * {@link saveLage}: ein 409 fragt „Zwischenzeitlich geändert“. Ohne `gesehen` wie bisher.
+   */
+  async function saveZone(
+    zoneId: number,
+    patch: ZonePatch,
+    gesehen: LageZone | undefined,
+  ): Promise<KartenSpeicherErgebnis> {
+    const imAblage = ablage;
+    const ergebnis = await konflikt<ZoneErwartetEingabe, LageZone | undefined>({
+      etikett: gesehen ? zonenEtikett(gesehen, patch) : 'Fläche',
+      erwartet: gesehen ? zonenAltwert(gesehen, patch) : undefined,
+      speichern: async (erwartet) => {
+        await imAblage.zoneAendern(zoneId, erwartet ? { ...patch, erwartet } : patch);
+      },
+      ladeFrisch: () => imAblage.zoneLaden(zoneId),
+      aktuell: (frisch) => {
+        const wert = frisch && zonenAltwert(frisch, patch);
+        return wert && { wert };
+      },
+      text: (w) => zonenText(w, konventionen),
+      leer: zonenLeer,
+    });
+    return ergebnis === undefined ? 'gespeichert' : ergebnis === VERWORFEN ? 'verworfen' : 'offen';
+  }
+
+  /** Wie {@link saveZone}, für ein freies Zeichen (Bezeichnung, Zeichen, Ansicht). */
+  async function saveZeichen(
+    id: number,
+    patch: FreiesZeichenPatch,
+    gesehen: FreiesZeichen | undefined,
+    senden: (patch: FreiesZeichenPatch) => Promise<unknown>,
+  ): Promise<KartenSpeicherErgebnis> {
+    const imAblage = ablage;
+    type Erwartet = NonNullable<FreiesZeichenPatch['erwartet']>;
+    const ergebnis = await konflikt<Erwartet, FreiesZeichen | undefined>({
+      etikett: gesehen ? zeichenEtikett(gesehen, patch) : 'Zeichen',
+      erwartet: gesehen ? zeichenAltwert(gesehen, patch) : undefined,
+      speichern: async (erwartet) => {
+        await senden(erwartet ? { ...patch, erwartet } : patch);
+      },
+      ladeFrisch: () => imAblage.zeichenLaden(id),
+      aktuell: (frisch) => {
+        const wert = frisch && zeichenAltwert(frisch, patch);
+        return wert && { wert };
+      },
+      text: zeichenText,
+      leer: zeichenLeer,
+    });
+    return ergebnis === undefined ? 'gespeichert' : ergebnis === VERWORFEN ? 'verworfen' : 'offen';
   }
 
   const [modus, dispatch] = useReducer(modusReducer, { art: 'idle' } as KartenModus);
@@ -596,7 +726,7 @@ export function useKartenInteraktion({
   const exklusiverModusAktiv =
     modus.art !== 'idle' && modus.art !== 'verortet' && modus.art !== 'gebietGezeichnet';
 
-  // Verorten je nach Ziel-Typ (UHS/Schaden live; Einsatzort über Teil-PATCH des Kopfs, dann invalidieren).
+  // Verorten je nach Ziel-Typ, jeder Weg mit dem Stand beim Start als Altwert (Feld-CAS).
   const verortenMutation = useMutation({
     mutationFn: async (p: { lat: number | null; lon: number | null }) => {
       if (!platzierungZiel) return;
@@ -608,59 +738,26 @@ export function useKartenInteraktion({
         const beginn =
           (lauf.art === 'platzieren' ? lauf.beginn : undefined) ??
           lageStandImCache(qc, einsatzId, typ, platzierungZiel.id);
-        const patch: LageWerte =
-          typ === 'einsatzort'
-            ? { einsatzort_lat: p.lat, einsatzort_lon: p.lon }
-            : { lat: p.lat, lon: p.lon };
+        const patch = lageOrt(typ, p.lat, p.lon);
         const etikett = typ === 'einsatzort' ? 'Einsatzort' : 'Ort auf der Karte';
         const gespeichert = await saveLage(typ, platzierungZiel.id, patch, beginn, etikett);
         return { ziel: platzierungZiel, punkt: p, verfallen: !gespeichert };
       }
-      if (platzierungZiel.typ === 'uhs') {
-        await aktualisiereUhs(einsatzId, platzierungZiel.id, { lat: p.lat, lon: p.lon });
-      } else if (platzierungZiel.typ === 'schaden') {
-        await aktualisiereSchaden(einsatzId, platzierungZiel.id, { lat: p.lat, lon: p.lon });
-      } else if (platzierungZiel.typ === 'person') {
-        // Betroffene: nur die zwei Koordinatenfelder — `patchBody` liest vorhandene Keys, jeder
-        // weitere wäre ein „leeren". `verortePerson` oben ist das Personal.
-        await aktualisierePerson(einsatzId, platzierungZiel.id, {
-          antreff_lat: p.lat,
-          antreff_lon: p.lon,
-        });
-      } else if (platzierungZiel.typ === 'bereitstellungsraum') {
-        // Bereitstellungsraum (LLH-1107): nur das Paar, wie bei der Betreuungsstelle. Der Server
-        // schreibt dafür keinen ETB-Eintrag, verteilt aber live.
-        await aktualisiereBr(einsatzId, platzierungZiel.id, { lat: p.lat, lon: p.lon });
-      } else if (platzierungZiel.typ === 'tier') {
-        // Tier (LLH-1123): nur das Paar — `patchBody` liest vorhandene Keys, jeder weitere wäre ein
-        // „leeren". Ohne `basis_geaendert_at`: der Punkt ist die neueste Aussage. Kein ETB.
-        await aktualisiereTier(einsatzId, platzierungZiel.id, {
-          antreff_lat: p.lat,
-          antreff_lon: p.lon,
-        });
-      } else if (platzierungZiel.typ === 'sammelstelle') {
-        // Sammelstelle (LLH-1393): nur das Paar am Bezirk; der Freitext bleibt. Der Server schreibt
-        // für eine reine Koordinate kein ETB, verteilt aber live (LLH-1121 D7).
-        await aendereBezirk(einsatzId, platzierungZiel.id, {
-          sammelstelle_lat: p.lat,
-          sammelstelle_lon: p.lon,
-        });
-      }
-      // Einheit, Fahrzeug, Personal, Betreuungsstelle und Einsatzort laufen oben über
-      // `saveLage`. Das Ziel reist als Ergebnis zu `onSuccess`: dort steht fest, wem der PATCH
-      // galt, unabhängig vom inzwischen laufenden Modus.
-      return { ziel: platzierungZiel, punkt: p, verfallen: false };
+      // Jedes Platzier-Ziel ist ein Lageweg mit Feld-CAS (LLH-1945, LLH-2745); das Ziel reist als
+      // Ergebnis zu `onSuccess`: dort steht fest, wem der PATCH galt, unabhängig vom inzwischen
+      // laufenden Modus. Ein anderes Ziel schreibt nichts.
+      return undefined;
     },
     onSuccess: (ergebnis) => {
       const ziel = ergebnis?.ziel;
       if (ergebnis?.verfallen) {
         // Verworfen oder offen gelassen (LLH-1945): die Handlung verfällt, nichts gilt als
         // verortet. Die Karte zeigt den frischen Stand, der Platzier-Modus endet.
-        qc.invalidateQueries({ queryKey: einsatzKeys.einsatz(einsatzId) });
-        qc.invalidateQueries({ queryKey: einsatzKeys.einheiten(einsatzId) });
-        qc.invalidateQueries({ queryKey: einsatzKeys.fahrzeuge(einsatzId) });
-        qc.invalidateQueries({ queryKey: einsatzKeys.fuehrungskraefte(einsatzId) });
-        qc.invalidateQueries({ queryKey: einsatzKeys.betreuung(einsatzId) });
+        if (ziel && istLageTyp(ziel.typ)) {
+          for (const queryKey of lageFaecher(ziel.typ, einsatzId, ziel.id)) {
+            qc.invalidateQueries({ queryKey });
+          }
+        }
         dispatch({ t: 'beenden', arten: ['platzieren'] });
         return;
       }
@@ -925,8 +1022,9 @@ export function useKartenInteraktion({
         'Löschen fehlgeschlagen',
       );
       vorgang.aufruf
-        .then(() => {
-          erfolg('Verortung gelöscht');
+        .then((gespeichert) => {
+          // Verworfen oder offen gelassen: nichts gelöscht, die Karte zeigt den frischen Stand.
+          if (gespeichert) erfolg('Verortung gelöscht');
           return Promise.all(vorgang.faecher.map((queryKey) => qc.invalidateQueries({ queryKey })));
         })
         .catch(melde);
@@ -936,86 +1034,23 @@ export function useKartenInteraktion({
 
   function verortungLoeschenVorgang(
     marker: KarteMarker,
-  ): { aufruf: Promise<unknown>; faecher: readonly (readonly unknown[])[] } | null {
-    switch (marker.typ) {
-      case 'uhs':
-        return {
-          aufruf: aktualisiereUhs(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.uhs(einsatzId)],
-        };
-      case 'schaden':
-        return {
-          aufruf: aktualisiereSchaden(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.schaeden(einsatzId), einsatzKeys.schadenMarker(einsatzId)],
-        };
-      case 'einheit':
-        return {
-          aufruf: verorteEinheit(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.einheiten(einsatzId)],
-        };
-      case 'fahrzeug':
-        return {
-          aufruf: verorteFahrzeug(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.fahrzeuge(einsatzId)],
-        };
-      case 'fuehrung':
-        return {
-          aufruf: verortePerson(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.fuehrungskraefte(einsatzId)],
-        };
-      case 'abschnitt':
-        return {
-          aufruf: zeichneAbschnitt(einsatzId, marker.id, { flaeche_geojson: null }),
-          faecher: [einsatzKeys.abschnitte(einsatzId)],
-        };
-      case 'betreuungsstelle':
-        // Nur das Paar; die Stelle bleibt, nur ihr Kartenpunkt geht. Umkehrbar über „Auf Karte
-        // verorten" der Betreuungsseite, deshalb ohne Rückfrage.
-        return {
-          aufruf: aendereStelle(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.betreuung(einsatzId)],
-        };
-      case 'bereitstellungsraum':
-        // Ebenso: der Raum bleibt, nur sein Kartenpunkt geht (LLH-1107). Umkehrbar über „Auf Karte
-        // verorten" der BR-Detailseite, deshalb ohne Rückfrage.
-        return {
-          aufruf: aktualisiereBr(einsatzId, marker.id, { lat: null, lon: null }),
-          faecher: [einsatzKeys.br(einsatzId), einsatzKeys.brDetail(einsatzId, marker.id)],
-        };
-      case 'tier':
-        // Ebenso: das Tier bleibt, nur sein Fundort-Punkt geht (LLH-1123). Umkehrbar über „Auf
-        // Karte verorten" der Tier-Detailseite, deshalb ohne Rückfrage.
-        return {
-          aufruf: aktualisiereTier(einsatzId, marker.id, { antreff_lat: null, antreff_lon: null }),
-          faecher: [
-            einsatzKeys.tiere(einsatzId),
-            einsatzKeys.tierMarker(einsatzId),
-            einsatzKeys.tier(einsatzId, marker.id),
-          ],
-        };
-      case 'sammelstelle':
-        // Ebenso: der Bezirk und der Freitext der Sammelstelle bleiben, nur ihr Kartenpunkt geht
-        // (LLH-1393). Umkehrbar über „Nicht verortet“ oder das Ortsfeld der Bezirksseite.
-        return {
-          aufruf: aendereBezirk(einsatzId, marker.id, {
-            sammelstelle_lat: null,
-            sammelstelle_lon: null,
-          }),
-          faecher: [einsatzKeys.evakuierung(einsatzId)],
-        };
-      case 'person':
-        // Betroffene: nur die zwei Koordinatenfelder wie im Platzier-Zweig; die Person bleibt, nur
-        // ihr Fundort-Punkt geht. Umkehrbar über „Auf Lagekarte verorten", deshalb ohne Rückfrage.
-        return {
-          aufruf: aktualisierePerson(einsatzId, marker.id, {
-            antreff_lat: null,
-            antreff_lon: null,
-          }),
-          faecher: [einsatzKeys.personen(einsatzId), einsatzKeys.person(einsatzId, marker.id)],
-        };
-      default:
-        return null;
-    }
+  ): { aufruf: Promise<boolean>; faecher: readonly (readonly unknown[])[] } | null {
+    // Jede Art behält ihr Objekt, nur der Kartenpunkt (am Abschnitt die Fläche) geht; umkehrbar
+    // über „Auf Karte verorten“ der jeweiligen Seite, deshalb ohne Rückfrage. Der Altwert ist der
+    // Stand im Cache (Feld-CAS, LLH-2745): hat inzwischen jemand anderes verschoben, fragt
+    // „Zwischenzeitlich geändert“, statt den neuen Ort still zu löschen.
+    const typ = marker.typ;
+    if (!istLageTyp(typ) || typ === 'einsatzort') return null;
+    return {
+      aufruf: saveLage(
+        typ,
+        marker.id,
+        lageOrt(typ, null, null),
+        lageStandImCache(qc, einsatzId, typ, marker.id),
+        typ === 'abschnitt' ? 'Fläche' : 'Ort auf der Karte',
+      ),
+      faecher: lageFaecher(typ, einsatzId, marker.id),
+    };
   }
 
   /**
@@ -1176,6 +1211,7 @@ export function useKartenInteraktion({
     speichereBearbeitung(
       b.zoneId,
       patch,
+      b.gesehen,
       () => {
         const m = modusRef.current;
         return m.art === 'zone' && m.speichern && m.entwurf.bearbeiten?.zoneId === b.zoneId;
@@ -1200,6 +1236,7 @@ export function useKartenInteraktion({
     speichereBearbeitung(
       zoneId,
       { geometrie: JSON.stringify(m.stand.geometrie) },
+      m.gesehen,
       () => {
         const jetzt = modusRef.current;
         return jetzt.art === 'bearbeiten' && jetzt.speichern && jetzt.zoneId === zoneId;
@@ -1211,27 +1248,33 @@ export function useKartenInteraktion({
    * Gemeinsamer Schreibweg beider Bearbeitungen: Quittung, beide Fächer frisch, dann — nur wenn
    * dieser Zug noch läuft — Modusende und die Zone wieder gewählt. Der Grund einer Ablehnung steht
    * unter dem Schlüssel der Zone über der Karte, wie bei den Feldern des Inspectors.
+   *
+   * Altwert ist die Zone beim Start (LLH-2745). Nach einer fremden Änderung fragt die Rückfrage:
+   * „Verwerfen und neu laden“ beendet den Modus ohne Speichern, die Zone steht frisch im
+   * Inspector; Escape lässt den Modus samt Änderung stehen.
    */
   const speichereBearbeitung = (
     zoneId: number,
     patch: ZonePatch,
+    gesehen: LageZone | undefined,
     nochUnserZug: () => boolean,
     arten: KartenModus['art'][],
   ) => {
     const melde = beginneHandlung(`zone:${zoneId}`, 'Zone nicht gespeichert');
-    ablage
-      .zoneAendern(zoneId, patch)
-      .then(() => {
+    const imAblage = ablage;
+    saveZone(zoneId, patch, gesehen)
+      .then((ergebnis) => {
+        if (ergebnis !== 'gespeichert') return ergebnis;
         erfolg('Zone gespeichert');
-        return ablage.zonenFrisch().then(() => true);
+        return imAblage.zonenFrisch().then(() => ergebnis);
       })
       .catch((e) => {
         melde(e);
-        return false;
+        return 'fehler' as const;
       })
-      .then((ok) => {
+      .then((ergebnis) => {
         if (!nochUnserZug()) return;
-        if (!ok) {
+        if (ergebnis === 'fehler' || ergebnis === 'offen') {
           dispatch({ t: 'speichernAbgelehnt' });
           return;
         }
@@ -1362,7 +1405,7 @@ export function useKartenInteraktion({
       modus: 'kreis',
       farbe: zone.farbe ?? undefined,
       kreis: { mitte: kreis.mitte, radiusM: kreis.radiusM },
-      bearbeiten: { zoneId: zone.id, mitte: kreis.mitte, radiusM: kreis.radiusM },
+      bearbeiten: { zoneId: zone.id, mitte: kreis.mitte, radiusM: kreis.radiusM, gesehen: zone },
     });
   };
   /** „Punkte bearbeiten“ im Inspector (LLH-1344, design.md D2): die Zone in den Bearbeiten-Modus. */
@@ -1375,6 +1418,7 @@ export function useKartenInteraktion({
       typ: zone.typ,
       kreis: kreisAusZone(zone) != null,
       geometrie,
+      gesehen: zone,
     });
     setSelektion({ art: 'keine' });
   };
@@ -1523,12 +1567,20 @@ export function useKartenInteraktion({
   };
 
   // Zonen-Inspector-CRUD. Ändern und Aufheben teilen den Schlüssel der Zone, der letzte zählt.
-  const zoneAendern = async (zoneId: number, patch: ZonePatch) => {
+  // `gesehen`: die Zone, wie der Inspector sie zeigt (Altwert des Feld-CAS, LLH-2745).
+  const zoneAendern = async (
+    zoneId: number,
+    patch: ZonePatch,
+    gesehen?: LageZone,
+  ): Promise<KartenSpeicherErgebnis> => {
     const melde = beginneHandlung(`zone:${zoneId}`, 'Zone nicht gespeichert');
+    const imAblage = ablage;
     try {
-      await ablage.zoneAendern(zoneId, patch);
+      const ergebnis = await saveZone(zoneId, patch, gesehen);
+      if (ergebnis !== 'gespeichert') return ergebnis;
       erfolg('Zone gespeichert');
-      await ablage.zonenFrisch();
+      await imAblage.zonenFrisch();
+      return ergebnis;
     } catch (e) {
       melde(e);
       // Der Inspector braucht die Ablehnung, damit „speichert …" nicht fälschlich in „gespeichert"
@@ -1554,31 +1606,49 @@ export function useKartenInteraktion({
 
   // Freies-Zeichen-Inspector-CRUD, Teil-Patch (nur Bezeichnung) oder Zeichen samt Bezeichnung. Jede quittiert erst
   // nach erfolgreicher Antwort; die drei teilen den Schlüssel des Zeichens.
-  const zeichenAendern = (id: number, spec: FreiesZeichenPatch) => {
+  // `gesehen`: das Zeichen, wie der Inspector es zeigt (Altwert des Feld-CAS, LLH-2745).
+  const zeichenAendern = (
+    id: number,
+    spec: FreiesZeichenPatch,
+    gesehen?: FreiesZeichen,
+  ): Promise<KartenSpeicherErgebnis | undefined> => {
     const melde = beginneHandlung(`objekt:freies_zeichen-${id}`, 'Zeichen nicht gespeichert');
-    return ablage
-      .zeichenAendern(id, spec)
-      .then(() => {
+    const imAblage = ablage;
+    return saveZeichen(id, spec, gesehen, (patch) => imAblage.zeichenAendern(id, patch))
+      .then(async (ergebnis) => {
+        if (ergebnis !== 'gespeichert') return ergebnis;
         erfolg('Taktisches Zeichen gespeichert');
-        return ablage.zeichenFrisch();
+        await imAblage.zeichenFrisch();
+        return ergebnis;
       })
-      .catch(melde);
+      .catch((e) => {
+        melde(e);
+        return undefined;
+      });
   };
   // Verschieben auf eine andere Ansicht bzw. auf alle (`null`) — Teil-Patch.
-  const zeichenVerschieben = (id: number, ansichtId: number | null) => {
+  const zeichenVerschieben = (id: number, ansichtId: number | null, gesehen?: FreiesZeichen) => {
     const melde = beginneHandlung(
       `objekt:freies_zeichen-${id}`,
       'Zeichen nicht verschoben',
       'Verschieben fehlgeschlagen',
     );
-    const verschieben = ablage.zeichenVerschieben;
-    if (!verschieben) return Promise.resolve();
-    return verschieben(id, ansichtId)
-      .then(() => {
+    const imAblage = ablage;
+    const verschieben = imAblage.zeichenVerschieben;
+    if (!verschieben) return Promise.resolve(undefined);
+    return saveZeichen(id, { ansicht_id: ansichtId }, gesehen, (patch) =>
+      verschieben(id, ansichtId, patch.erwartet),
+    )
+      .then(async (ergebnis) => {
+        if (ergebnis !== 'gespeichert') return ergebnis;
         erfolg('Taktisches Zeichen verschoben');
-        return ablage.zeichenFrisch();
+        await imAblage.zeichenFrisch();
+        return ergebnis;
       })
-      .catch(melde);
+      .catch((e) => {
+        melde(e);
+        return undefined;
+      });
   };
   const zeichenLoeschen = (id: number) => {
     const melde = beginneHandlung(

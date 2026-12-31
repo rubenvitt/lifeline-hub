@@ -137,9 +137,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ausgefallen“). Fehlt eine Liste, aus der die Antwort kommt, ist die Frage gesperrt statt 0, und eine
     Zahl daneben heißt „mind. 2“. `!` und Rot trägt nur, was jetzt fällig ist;
     Erwartetes steht ruhig darunter, bis seine Zeit verstrichen ist (`zuerstZeilen.ts`).
-  - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe, nichts klappt auf. Was
-    passt, bekommt die Fläche des Spaltenkopfs (`hoch`); der Rahmen gehört der Suche, das Blau (`wahl`)
-    dem Gewählten.
+  - **Eine Frage dämpft, sie filtert nicht:** Kein Block ändert Platz oder Höhe. Was passt, bekommt die
+    Fläche des Spaltenkopfs (`hoch`); der Rahmen gehört der Suche, das Blau (`wahl`) dem Gewählten.
+    Am Handy klappt sie einmal auf, wo etwas passt, und zu, wo „0 passen“ steht; der Abschnitt der
+    gewählten Einheit bleibt offen. „Alle zeigen“ stellt die Klappen wieder wie vor der Frage
+    (`useKlappen`, LLH-2708).
     Was in einer zugeklappten Untereinheit passt, steht als Zahl da („1 passt“). „ohne Auftrag“ gibt es
     nur hier, nicht auf der alten Seite (`useFrageAdresse({ ohneAuftrag: true })`).
   - **Die Suche rahmt und springt, sie blendet nichts aus** und steht nicht in der Adresse
@@ -597,8 +599,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   dort offen steht, nicht der Hinweis zur selben Sache; den räumt „Eingänge gelesen“. Ein nie
   gesehener Alarm, der vorbei ist, steht nur im Blatt, unter „Neu“ als „Alarm vorbei“; dieselbe Taste
   räumt ihn, die Zahl im Kopf zählt ihn nicht.
-- **Die Alarmzeile sagt an jeder Breite, was passiert ist:** Der Text bricht um, bevor er endet, unter
+- **Die Alarmzeile sagt ab 768 px, was passiert ist:** Der Text bricht um, bevor er endet, unter
   1366 px neben Wort und Zeit auf bis zu drei Zeilen. Höher als ihre Tasten wird sie ab 768 px nicht.
+  Am Handy ist sie eine Zeile aus Wort, Zeit und dem Anfang des Texts, damit ein neuer Alarm beim
+  Tippen nur um eine Zeile schiebt (Regel 12); ein Druck zeigt die Alarme im Platz, dort stehen der
+  ganze Text, „Öffnen“ und „Gesehen“ (LLH-2708).
 - **Das Gerät macht keinen Stand jünger:** „Gesehen“, „gelesen“ und jeder eigene Schritt an den
   Kräften ändern geladene Listen nur über `api/replaceDaten.ts`, nie über `setQueryData`: Stand, Fehler
   und „neu abzurufen“ bleiben. Wer danach einen Abruf abbricht, nimmt `cancelAbruf` von dort, sonst steht
@@ -708,7 +713,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   der Mitte und immer mit Auslassungszeichen. Reicht der Platz nicht für beide Enden, bleibt der Anfang.
 - **Blätter des Rahmens** (Module, Einsatzmenü, Umstände) nehmen `Blatt` und `BlattKnopf`: höchstens
   eines offen (`useBlaetter`), Tab und Esc aus `useBlattTasten`, der Fokus kehrt ohne Bildlauf
-  zurück. Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
+  zurück. Eine Weiterleitung schließt keins: Wer ein `<Navigate>` setzt, gibt ihm
+  `weiterleitungStand(location.key)` mit (`routing/platzAdresse.ts`, LLH-2712). Ein Blatt beginnt bündig unter dem Kopf oder ganz unter der Ortszeile, nie mitten in ihr.
   Eines, das von unten aufgeht, wird dafür niedriger. Was seine Lage misst, nimmt `useLage`: Es misst
   auch beim Rollen und unter einem neuen Band.
 - **DINish lädt erst mit dem neuen Rahmen:** nur über `loadLebenslinieSchrift` (`schrift.ts`), nie

@@ -91,6 +91,8 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   Anbieterangaben nur in `src/daten/anbieter.ts`; ohne E-Mail bricht der Build ab. Inhalt der
   Datenschutzseite nach den Regeln der App (ADR-0101): wer an der App ändert, was sie sendet,
   prüft die Seite.
+- **Seitenaufrufe** zählt Liwan (selbst betrieben, `puls.rubeen.dev`, Skript im `Grundriss`), ohne
+  Cookies, IP-Speicherung und Wiedererkennung. Gilt nur für diese Website, nicht für die Apps.
 - **Gestaltung wie die App** (`frontend/AGENTS.md`, Gestaltungssprache): Nachtbetrieb ist
   Vorgabe, Radius 0, Fugenraster, Rot bedient nichts, Zahlen in Mono. Schriften nur lokal,
   kein CDN.

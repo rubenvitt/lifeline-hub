@@ -187,6 +187,21 @@ pub struct BezirkAendern {
     sammelstelle_lon: Option<Option<f64>>,
     #[serde(default, deserialize_with = "support::deserialize_optional_field")]
     notiz: Option<Option<String>>,
+    /// Altwert der Sammelstelle (LLH-2745, Feld-CAS): der Kartenweg vergleicht nur die
+    /// Koordinate.
+    #[serde(default)]
+    erwartet: Option<SammelstelleErwartet>,
+}
+
+/// `erwartet` des Bezirks: nur die Koordinate der Sammelstelle (LLH-2745); andere Felder sind
+/// ein Feldfehler (400).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SammelstelleErwartet {
+    #[serde(default, deserialize_with = "support::deserialize_optional_field")]
+    sammelstelle_lat: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "support::deserialize_optional_field")]
+    sammelstelle_lon: Option<Option<f64>>,
 }
 
 /// PATCH /api/incidents/{id}/evacuation/districts/{bid}
@@ -197,6 +212,15 @@ pub async fn bezirk_aendern(
     JsonBody(req): JsonBody<BezirkAendern>,
 ) -> Result<Json<EvakuierungsbezirkAnzeige>, AppError> {
     let einsatz_id = ctx.einsatz.id;
+    let erwartet = req.erwartet.unwrap_or_default();
+    let ort = super::ort_altwerte(
+        (erwartet.sammelstelle_lat, erwartet.sammelstelle_lon),
+        (
+            req.sammelstelle_lat.is_some(),
+            req.sammelstelle_lon.is_some(),
+        ),
+        ("sammelstelle_lat", "sammelstelle_lon"),
+    )?;
     let eingabe = BezirkAenderung {
         bezeichnung: req.bezeichnung,
         abschnitt_id: req.abschnitt_id,
@@ -212,8 +236,16 @@ pub async fn bezirk_aendern(
     let benutzer_id = ctx.benutzer.id;
     let (g, umgeschaltet) = crate::write_retry!(&state.pool, |conn| {
         let vorher = lagekennzahl::lesen(conn, einsatz_id).await?;
-        let g = repo::bezirk_aendern_tx(conn, einsatz_id, bid, benutzer_id, startwert, &eingabe)
-            .await?;
+        let g = repo::bezirk_aendern_tx(
+            conn,
+            einsatz_id,
+            bid,
+            benutzer_id,
+            startwert,
+            &eingabe,
+            &ort,
+        )
+        .await?;
         Ok((g, lagekennzahl::lesen(conn, einsatz_id).await? != vorher))
     })?;
     publiziere_wirksam(&state, einsatz_id, &g);

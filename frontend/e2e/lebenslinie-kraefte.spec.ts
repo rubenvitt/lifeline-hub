@@ -598,7 +598,10 @@ for (const { mitAkte, ...u } of [
     await expect(
       page.locator('.ll-einheit-name').filter({ hasText: `Frage B ${marke}` }),
     ).toBeAttached();
-    await page.getByRole('button', { name: 'Alle zeigen' }).click();
+    // Am Handy stehen die Klappen danach wieder wie vor der Frage.
+    const alleZeigen = page.getByRole('button', { name: 'Alle zeigen' });
+    await alleZeigen.click();
+    await expect(alleZeigen).toHaveCount(0);
 
     const suche = page.getByRole('textbox', { name: 'Suche' });
     await suche.fill(`Suche ${marke}`);
@@ -808,8 +811,9 @@ for (const u of [
     await expect(suche).toBeInViewport();
     const aktuell = page.locator("[data-gefunden='aktuell']");
     const gezeigt: string[] = [];
+    // Die Pfeile ziehen weiter; Enter öffnet den gezeigten Treffer.
     for (let nr = 0; nr < 4; nr += 1) {
-      await suche.press('Enter');
+      await suche.press('ArrowDown');
       await expectGanzImBild(aktuell, 1);
       gezeigt.push((await aktuell.locator('.ll-einheit-name').textContent())!);
     }
@@ -819,10 +823,12 @@ for (const u of [
 
     // Auch in einer zugeklappten Untereinheit.
     await suche.fill('trupp 5a');
-    await suche.press('Enter');
+    await suche.press('ArrowDown');
     await expect(einheit(page, 'Trupp 5a')).toBeVisible();
     await expectGanzImBild(aktuell, 1);
     await expect(page).toHaveURL(/kraefteuebersicht$/);
+    await suche.press('Enter');
+    await expect(page.locator('[data-vorn] .ll-akte')).toContainText('Trupp 5a');
   });
 
 for (const u of [
@@ -1121,6 +1127,39 @@ for (const { height, ...u } of [
     await expectTreffbar(quittung);
   });
 
+test('Das Einsatzmenü bleibt offen, wenn die Weiche erst danach zum Modul springt (LLH-2712)', async ({
+  page,
+}) => {
+  const kopf = page.locator('[data-lfh="ll-rahmen-kopf"]');
+  const name = kopf.getByRole('button', { name: /^Einsatz / });
+  const menue = page.getByRole('navigation', { name: 'Einsatz wechseln' });
+  await ladeInUmstaenden(page, kraefte(live), { breite: 1440, hand: 'maus', licht: 'tag' });
+  // Langsames Laden: Die Einstellungen des Ziels kommen erst, wenn das Menü schon offen ist.
+  let antworte = () => {};
+  const antwort = new Promise<void>((r) => (antworte = r));
+  await page.route(`**/api/incidents/${entwurf}/settings`, async (route) => {
+    await antwort;
+    await route.fallback();
+  });
+  await name.click();
+  await menue.locator(`a[href^="/einsaetze/${entwurf}?"]`).click();
+  // Der Wechsel selbst ist gedrückt und schließt es.
+  await expect(menue).toBeHidden();
+  await expect(name).toHaveAccessibleName(/^Einsatz Übung Kräftetafel Entwurf/);
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}\\?`));
+  await name.click();
+  await expect(menue).toBeVisible();
+  antworte();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${entwurf}/kraefteuebersicht`));
+  await waitForTafel(page);
+  await expect(menue).toBeVisible();
+  // Ein bewusster Seitenwechsel schließt es weiterhin.
+  await menue.locator(`a[href^="/einsaetze/${live}?"]`).click();
+  await expect(menue).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/einsaetze/${live}/kraefteuebersicht`));
+  await expect(menue).toBeHidden();
+});
+
 test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
   const TEXT = 'Brauchen Wasser und zwei Tragen';
   const formular = (page: Page) => page.locator('[data-vorn] .ll-akte');
@@ -1188,10 +1227,9 @@ test.describe('Wer mitten in einer Rückmeldung weitergeht', () => {
         .getByRole('navigation', { name: 'Einsatz wechseln' })
         .locator(`a[href^="/einsaetze/${id}?"]`)
         .click();
-      // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, schlösse sie.
-      await expect(page).toHaveURL(new RegExp(`/einsaetze/${id}/kraefteuebersicht`));
+      // Der Weg führt über die Weiche der Module; ein Menü, das vorher aufgeht, bleibt offen
+      // (LLH-2712). Auf die Tafel wartet erst `oeffne`.
       await expect(kopf.getByRole('button', { name: `Einsatz ${name}` })).toBeVisible();
-      await waitForTafel(page);
     };
     const oeffne = async () => {
       await waitForTafel(page);

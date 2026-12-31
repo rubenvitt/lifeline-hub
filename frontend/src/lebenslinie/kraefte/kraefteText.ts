@@ -247,24 +247,43 @@ export function mittelText(zeile: RasterZeile): string {
   ].join(', ');
 }
 
+/** Warum „vor Ort“ keine Zahl hat (Regel: Unbekannt ist nie 0, was fehlt, nennt den Grund). */
+export type VorOrtGrund = 'laedt' | 'nichtGeladen' | 'ohneZeitachse' | 'keineFreigabe';
+
+export interface PersonenZahlen {
+  imEinsatz: number | null;
+  vorOrt: number | null;
+  ohneAngabe: number;
+  /** Nur, wenn `vorOrt` fehlt und der Grund bekannt ist. */
+  grund?: VorOrtGrund;
+}
+
 /**
  * „19 im Einsatz, 1 vor Ort, 18 ohne Angabe“: im Einsatz ab der Alarmierung bis entlassen, vor Ort
  * ab dem Eintreffen, ohne Angabe, wer keine Zeitachse hat. Trägt niemand eine, ist „vor Ort“
- * unbekannt und nicht 0.
+ * unbekannt und nicht 0. Fehlt die Zahl, sagt `grund` warum: Die Zeitachse lädt, kam nicht, ist
+ * nicht freigegeben, oder niemand hat eine.
  */
 export function imEinsatzUndVorOrt(
   personal: readonly Pick<EinsatzPersonal, 'id' | 'beendet_at'>[] | undefined,
   perioden: readonly PersonPerioden[] | undefined,
   jetztMs: number,
-): { imEinsatz: number | null; vorOrt: number | null; ohneAngabe: number } {
+  periodenZustand: AbrufZustand = 'daten',
+): PersonenZahlen {
+  if (periodenZustand === 'gesperrt') {
+    return { imEinsatz: null, vorOrt: null, ohneAngabe: 0, grund: 'keineFreigabe' };
+  }
   if (!personal) return { imEinsatz: null, vorOrt: null, ohneAngabe: 0 };
   const ende = kraefteBilanz(personal, [], perioden ?? null, jetztMs).find(
     (s) => s.art === 'ende',
   )!;
+  if (!perioden) {
+    const grund = periodenZustand === 'fehler' ? 'nichtGeladen' : 'laedt';
+    return { imEinsatz: ende.wert, vorOrt: null, ohneAngabe: 0, grund };
+  }
   const teil = (wort: string) => ende.teile?.find((t) => t.wort === wort)?.wert ?? 0;
   const ohneAngabe = teil('ohne Zeitachse');
-  const isBekannt = ende.teile !== undefined && (ende.wert === 0 || ohneAngabe < ende.wert);
-  return isBekannt
+  return ende.wert === 0 || ohneAngabe < ende.wert
     ? { imEinsatz: ende.wert, vorOrt: teil('vor Ort'), ohneAngabe }
-    : { imEinsatz: ende.wert, vorOrt: null, ohneAngabe: 0 };
+    : { imEinsatz: ende.wert, vorOrt: null, ohneAngabe, grund: 'ohneZeitachse' };
 }

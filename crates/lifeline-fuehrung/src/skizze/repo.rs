@@ -234,6 +234,7 @@ pub async fn zeichen_aendern(
     zeichen_id: i64,
     zeichen_spec: Option<&str>,
     label: Option<Option<&str>>,
+    erwartet: &zeichnung::ZeichenAltwerte,
 ) -> Result<SketchSymbol, AppError> {
     write_retry!(pool, |conn| {
         schreibbar_tx(conn, id, benutzer_id).await?;
@@ -243,6 +244,7 @@ pub async fn zeichen_aendern(
             zeichen_id,
             zeichen_spec,
             label,
+            erwartet,
         )
         .await?;
         Ok(SketchSymbol::from(z))

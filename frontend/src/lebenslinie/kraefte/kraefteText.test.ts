@@ -337,10 +337,42 @@ describe('Kopf', () => {
     ).toEqual({ imEinsatz: 3, vorOrt: 1, ohneAngabe: 1 });
   });
 
-  it('kennt ohne Zeitachse niemanden vor Ort, statt 0 zu behaupten', () => {
-    const ohne = { vorOrt: null, ohneAngabe: 0 };
-    expect(imEinsatzUndVorOrt([person(1)], [], jetzt)).toEqual({ imEinsatz: 1, ...ohne });
-    expect(imEinsatzUndVorOrt([person(1)], undefined, jetzt)).toEqual({ imEinsatz: 1, ...ohne });
-    expect(imEinsatzUndVorOrt(undefined, undefined, jetzt)).toEqual({ imEinsatz: null, ...ohne });
+  it('kennt ohne Zeitachse niemanden vor Ort, statt 0 zu behaupten, und sagt warum', () => {
+    expect(imEinsatzUndVorOrt([person(1)], [], jetzt)).toEqual({
+      imEinsatz: 1,
+      vorOrt: null,
+      ohneAngabe: 1,
+      grund: 'ohneZeitachse',
+    });
+    expect(imEinsatzUndVorOrt(undefined, undefined, jetzt)).toEqual({
+      imEinsatz: null,
+      vorOrt: null,
+      ohneAngabe: 0,
+    });
+  });
+
+  it('nennt, warum die Zeitachse fehlt: lädt, nicht geladen, keine Freigabe', () => {
+    const ohne = { imEinsatz: 1, vorOrt: null, ohneAngabe: 0 };
+    expect(imEinsatzUndVorOrt([person(1)], undefined, jetzt)).toEqual({ ...ohne, grund: 'laedt' });
+    expect(imEinsatzUndVorOrt([person(1)], undefined, jetzt, 'laden')).toEqual({
+      ...ohne,
+      grund: 'laedt',
+    });
+    expect(imEinsatzUndVorOrt([person(1)], undefined, jetzt, 'fehler')).toEqual({
+      ...ohne,
+      grund: 'nichtGeladen',
+    });
+    expect(imEinsatzUndVorOrt(undefined, undefined, jetzt, 'gesperrt')).toEqual({
+      imEinsatz: null,
+      vorOrt: null,
+      ohneAngabe: 0,
+      grund: 'keineFreigabe',
+    });
+  });
+
+  it('zählt mit vorgehaltenem Stand weiter, auch wenn der letzte Abruf scheiterte', () => {
+    expect(
+      imEinsatzUndVorOrt([person(1)], [periode(1, '2026-12-26 11:00:00')], jetzt, 'fehler'),
+    ).toEqual({ imEinsatz: 1, vorOrt: 1, ohneAngabe: 0 });
   });
 });
