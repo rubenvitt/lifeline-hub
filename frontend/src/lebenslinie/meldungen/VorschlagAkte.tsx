@@ -14,6 +14,7 @@ import { useHandlung } from '../kraefte/useHandlung';
 import { useKeepFocus } from '../kraefte/useKeepFocus';
 import { useLetzterStand } from '../kraefte/useLetzterStand';
 import { eingangWeg, meldungWeg } from '../kraefte/useRueckwege';
+import { GruendeUeber } from './GruendeUeber';
 import { useVerbleib, type VorschlagSchritte } from './useVorschlaege';
 import { describeHerkunft, VERFALL_STUNDEN, zeitVon } from './vorschlaege';
 import type { Ziel } from './ziel';
@@ -273,16 +274,7 @@ function Geladen({
         </span>
       }
       fuss={
-        (tasten || gruende.length > 0) && (
-          <>
-            {gruende.map((grund) => (
-              <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
-                {grund}
-              </p>
-            ))}
-            {tasten}
-          </>
-        )
+        (tasten || gruende.length > 0) && <GruendeUeber gruende={gruende}>{tasten}</GruendeUeber>
       }
     >
       <div ref={flaeche} className="ll-meldung-akte ll-eingang-akte">

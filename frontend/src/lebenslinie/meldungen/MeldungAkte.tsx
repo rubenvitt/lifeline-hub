@@ -34,6 +34,7 @@ import { ENDGUELTIG } from '../kraefte/zuordnen';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { DRUCK, isDruck, type Druck } from './druck';
 import { EmpfangBestaetigen } from './EmpfangBestaetigen';
+import { GruendeUeber } from './GruendeUeber';
 import { MeldungDialoge, type OffenerDialog } from './MeldungDialoge';
 import { MeldungInDerLage } from './MeldungInDerLage';
 import { MeldungTeile } from './MeldungTeile';
@@ -351,7 +352,7 @@ function Geladen({
     .filter((key) => !imFuss.includes(key))
     .filter(isDruck)
     .map((key) => ({ text: textVon(key), onWahl: () => void press(key), gesperrt: wartet }));
-  const renderFuss = (): ReactNode => {
+  const renderSchritte = (): ReactNode => {
     if (sperre)
       return (
         <>
@@ -371,16 +372,12 @@ function Geladen({
     if (fuss.length === 0) return null;
     return (
       <>
-        {gruende.map((grund) => (
-          <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
-            {grund}
-          </p>
-        ))}
         {imFuss.map((key, i) => renderTaste(key, i === 0))}
         {!isHandy && punkte.length > 0 && <Menue punkte={punkte} />}
       </>
     );
   };
+  const unten = renderSchritte();
 
   const rueckweg = (id: number) => (
     <RueckwegZeile
@@ -415,7 +412,7 @@ function Geladen({
         </span>
       }
       mehr={sperre ? [] : punkte}
-      fuss={renderFuss()}
+      fuss={(unten || gruende.length > 0) && <GruendeUeber gruende={gruende}>{unten}</GruendeUeber>}
     >
       <div ref={flaeche} className="ll-meldung-akte">
         {/* Am Handy verdeckt die Akte die Quittung: Was eben geschah, stünde sonst nirgends. */}

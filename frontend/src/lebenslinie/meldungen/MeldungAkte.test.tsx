@@ -339,6 +339,28 @@ describe('Wenn nichts geht', () => {
     await taste('Gelesen');
   });
 
+  it('der Grund einer Ablehnung bleibt stehen, wenn danach das Netz geht', async () => {
+    stand.ablehnung = { status: 'Störung am Server' };
+    renderSeite('meldungen?meldung=1');
+    await druecke(/^Gelesen/);
+    await screen.findByRole('alert');
+    act(() => setzeOnline(false));
+    await screen.findByText('Ohne Verbindung nicht änderbar.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Störung am Server');
+  });
+
+  it('er steht auch über „Der neue Stand ist nicht geladen“', async () => {
+    stand.ablehnung = { status: 'Störung am Server' };
+    renderSeite('meldungen?meldung=1');
+    await druecke(/^Gelesen/);
+    await screen.findByRole('alert');
+    stand.meldungen = [meldung(1, erledigt('11:00')), stand.meldungen[1]];
+    stand.stoerung = { einzeln: 500 };
+    await act(() => stand.client.invalidateQueries());
+    await screen.findByText('Der neue Stand ist nicht geladen.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Störung am Server');
+  });
+
   it('sagt der Mitarbeit in einem Satz, was sie darf', async () => {
     stand.einsatz = { ...stand.einsatz, meine_rechte: ['module:meldungen:record'] };
     renderSeite('meldungen?meldung=1');
