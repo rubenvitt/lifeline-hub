@@ -183,7 +183,7 @@ for (const fall of MIT_LINIE)
     });
 
     test('ein Fuß der Seite steht über der Linie, nicht dahinter', async ({ page }) => {
-      await openMitLinie(page, 'etb', fall);
+      await openMitLinie(page, 'infotelefon', fall);
       const fuss = page.locator('.etb-erfassung-sticky');
       await expect(fuss).toBeVisible();
       await expect

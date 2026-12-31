@@ -1,0 +1,360 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  bereiteMessungVor,
+  KOPF_BEI_360,
+  ladeInUmstaenden,
+  messeSeite,
+  messeStand,
+  type Umstaende,
+} from './lebenslinie-kern';
+import {
+  anmeldenAls,
+  anmeldenAlsAdmin,
+  benachrichtigungenQuittieren,
+  benutzerAnlegen,
+  mitgliedEintragen,
+} from './rollen-kern';
+
+// Das Tagebuch des neuen Rahmens (`src/lebenslinie/etb/`) im echten Browser: Maße in jeder Hand, wie viel
+// vom Strom zu sehen ist, die Sprünge und der Rückweg. Was in einer Zeile steht und wie jeder Zustand
+// heißt, prüft Vitest.
+
+/** Der erste Eintrag im Bild beginnt höchstens so weit unter dem oberen Rand (Handy, Finger). */
+const HOECHSTENS = 300;
+/** `BILDER=<Ordner>` legt von jedem gemessenen Stand ein Bild ab. */
+const BILDER = process.env.BILDER;
+
+const TEXTE = [
+  'Pegel Hafenbrücke 3,10 m, steigt weiter um etwa 5 cm je Stunde.',
+  'Sandsäcke am Deich Nord sind bis zur Krone verlegt, Abschnitt meldet dicht. Zwei Trupps bleiben zur Kontrolle, Ablösung ist für den Abend angefragt.',
+  'Aggregat läuft.',
+  'Zufahrt zur Verletztensammelstelle nur noch über die Nordseite. Zwei Fahrzeuge stehen fest, Besatzung ist wohlauf. Brauchen einen Schlepper und eine Umleitung für den Nachschub.',
+];
+const STELLEN = [
+  ['Deichwache Nord', 'Einsatzleitung'],
+  ['Technisches Hilfswerk Ortsverband Musterstadt, Fachgruppe Wasserschaden/Pumpen', 'S3'],
+  ['EA Hafen', 'ELW 1'],
+] as const;
+
+let einsatzId: string;
+let leer: string;
+let konto: { benutzername: string; passwort: string };
+/** Drei Einträge sind darin neu. */
+let halbGelesen: string;
+let lebend: string;
+type Eintrag = { id: number; lfd_nr: number };
+/** Nr. 21, eine Anordnung mit Folgeauftrag, weit über dem Ende. */
+let mitAuftrag: Eintrag;
+let marke: Eintrag;
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await anmeldenAlsAdmin(page, { startseite: false });
+  const neu = await benutzerAnlegen(page, 'fuehrungspersonal');
+  const schalter = await page.request.patch(`/api/users/${neu.id}`, {
+    data: { neue_oberflaeche: true },
+  });
+  expect(schalter.ok(), await schalter.text()).toBe(true);
+  const post = async <T>(pfad: string, data: object): Promise<T> => {
+    const r = await page.request.post(pfad, { data });
+    expect(r.ok(), `${pfad}: ${await r.text()}`).toBe(true);
+    return (await r.json()) as T;
+  };
+  const addUebung = async (bezeichnung: string) => {
+    const { id } = await post<{ id: number }>('/api/incidents', {
+      bezeichnung,
+      einsatzart: 'uebung',
+    });
+    await mitgliedEintragen(page, String(id), neu.id, 'fuehrungspersonal');
+    return String(id);
+  };
+  const addEintrag = (einsatz: string, i: number) => {
+    const [von, an] = STELLEN[i % STELLEN.length];
+    return post<Eintrag>(`/api/incidents/${einsatz}/etb`, {
+      typ: (['meldung', 'meldung', 'anordnung', 'lage', 'meldung', 'entscheidung'] as const)[i % 6],
+      inhalt: `${TEXTE[i % TEXTE.length]} (${i + 1})`,
+      von,
+      an,
+      meldeweg: i % 2 ? 'funk' : 'telefon',
+    });
+  };
+  leer = await addUebung('Übung ohne Einträge');
+  einsatzId = await addUebung('Übung Tagebuch');
+  for (let i = 0; i < 60; i++) {
+    const eintrag = await addEintrag(einsatzId, i);
+    if (i === 20) mitAuftrag = eintrag;
+  }
+  await post(`/api/incidents/${einsatzId}/etb/${mitAuftrag.id}/task`, {
+    auftrag_text: 'Schlepper stellen',
+    empfaenger: [
+      { empfaenger_typ: 'extern', extern_kategorie: 'andere_bos', extern_bezeichnung: 'THW' },
+    ],
+  });
+  halbGelesen = await addUebung('Übung mit Lesemarke');
+  for (let i = 0; i < 24; i++) {
+    const eintrag = await addEintrag(halbGelesen, i);
+    if (i === 20) marke = eintrag;
+  }
+  lebend = await addUebung('Übung, in der Neues kommt');
+  for (let i = 0; i < 40; i++) await addEintrag(lebend, i);
+  konto = neu;
+  await benachrichtigungenQuittieren(konto);
+  await page.close();
+});
+
+test.beforeEach(async ({ page }) => {
+  await bereiteMessungVor(page);
+  await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
+});
+
+const zeilen = (page: Page) => page.locator('[data-zeile]');
+const suche = (page: Page) => page.getByRole('textbox', { name: 'Suche' });
+const filterTaste = (page: Page) =>
+  page.getByRole('button', { name: /^(Filter(: .*)?|Zeitraum, Einheit)$/ });
+
+async function open(page: Page, umstaende: Umstaende, ziel = 'etb', einsatz = einsatzId) {
+  await ladeInUmstaenden(page, `/einsaetze/${einsatz}/${ziel}`, umstaende);
+  await expect(suche(page)).toBeVisible();
+  await ruhe(page);
+}
+
+/** Schrift, Zeitlinie und „Eintragen“ kommen nach; so lange rückt das Ende noch. */
+const ruhe = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const bild = () => new Promise((r) => requestAnimationFrame(r));
+    for (let ruhig = 0, vorher = -1; ruhig < 20; ruhig++) {
+      const jetzt = window.scrollY + document.documentElement.scrollHeight;
+      if (jetzt !== vorher) ruhig = 0;
+      vorher = jetzt;
+      await bild();
+    }
+  });
+
+/** Was zwischen dem, was oben, und dem, was unten klebt, ganz zu sehen ist. */
+const messeStrom = (page: Page) =>
+  page.evaluate(() => {
+    const kante = (name: string) =>
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+    const koepfe = [...document.querySelectorAll('.ll-strom-kopf')]
+      .filter((el) => getComputedStyle(el).position === 'sticky')
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => Math.abs(r.top - kante('--lfh-rahmen-oben')) < 2);
+    const oben = Math.max(kante('--lfh-rahmen-oben'), ...koepfe.map((r) => r.bottom));
+    const unten = Math.min(
+      window.innerHeight,
+      ...[...document.querySelectorAll('.ll-rahmen-unten, .ll-rahmen-unten > .ll-blatt-fuss')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.height > 0)
+        .map((r) => r.top),
+    );
+    const im = [...document.querySelectorAll<HTMLElement>('[data-zeile]')]
+      .map((el) => ({ key: el.dataset.zeile!, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.bottom > oben + 1 && r.top < unten - 1);
+    const ganz = im.filter(({ r }) => r.top >= oben - 1 && r.bottom <= unten + 1);
+    return {
+      /** Wo der Strom unter allem Klebenden beginnt. */
+      oben: Math.round(oben),
+      ganz: ganz.length,
+      letzte: ganz.length > 0 ? ganz[ganz.length - 1].key : null,
+      erste: im[0] && { key: im[0].key, top: Math.round(im[0].r.top) },
+    };
+  });
+
+const bild = async (page: Page, { breite, hand, licht }: Umstaende, name: string) => {
+  if (!BILDER) return;
+  mkdirSync(BILDER, { recursive: true });
+  await page.screenshot({ path: `${BILDER}/${name}-${breite}-${hand}-${licht}.png` });
+};
+
+const erlaubtBei = ({ breite }: Umstaende) => (breite === 360 ? KOPF_BEI_360 : undefined);
+const messe = (page: Page, umstaende: Umstaende, name: string) =>
+  messeStand(page, umstaende, name, erlaubtBei(umstaende));
+
+const SCHIRME = [
+  { breite: 360, hoehe: 800, hand: 'hand', licht: 'tag' },
+  { breite: 390, hand: 'hand', licht: 'tag' },
+  { breite: 390, hand: 'handschuh', licht: 'tag' },
+  { breite: 390, hand: 'hand', licht: 'nacht' },
+  { breite: 844, hand: 'handschuh', licht: 'tag' },
+  { breite: 820, hand: 'hand', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'tag' },
+  { breite: 1440, hand: 'maus', licht: 'nacht' },
+] as const satisfies Umstaende[];
+
+for (const umstaende of SCHIRME) {
+  const name = `${umstaende.breite} ${umstaende.hand} ${umstaende.licht}`;
+  const isKlein = umstaende.breite < 500 && umstaende.hand === 'hand';
+
+  test(`${name}: beginnt am Ende, die Maße stimmen`, async ({ page }) => {
+    await open(page, umstaende);
+    const strom = await messeStrom(page);
+    test.info().annotations.push({ type: 'Strom', description: JSON.stringify(strom) });
+    await bild(page, umstaende, 'ende');
+    expect(strom.letzte, 'das Jüngste steht ganz im Bild').toBe(
+      await zeilen(page).last().getAttribute('data-zeile'),
+    );
+    if (isKlein) expect(strom.oben).toBeLessThanOrEqual(HOECHSTENS);
+    await messeSeite(page, umstaende, 'Tagebuch', erlaubtBei(umstaende));
+  });
+
+  test(`${name}: mit Lesemarke`, async ({ page }) => {
+    const gesetzt = await page.request.post(`/api/incidents/${halbGelesen}/etb/read-marker`, {
+      data: { bis_lfd_nr: marke.lfd_nr },
+    });
+    expect(gesetzt.ok(), await gesetzt.text()).toBe(true);
+    await open(page, umstaende, 'etb', halbGelesen);
+    await expect(page.getByText(/^Neu seit .+, 3 Einträge$/)).toBeVisible();
+    await bild(page, umstaende, 'marke');
+    await messe(page, umstaende, 'Lesemarke');
+  });
+
+  test(`${name}: leer und ohne Netz`, async ({ page }) => {
+    await open(page, umstaende, 'etb', leer);
+    await expect(page.getByText(/^Noch kein Eintrag\./)).toBeVisible();
+    await bild(page, umstaende, 'leer');
+    await messe(page, umstaende, 'leer');
+    await open(page, umstaende);
+    await page.context().setOffline(true);
+    await expect(page.getByText(/^Stand .+, ohne Netz$/)).toBeVisible();
+    await ruhe(page);
+    await bild(page, umstaende, 'ohne-netz');
+    if (isKlein) expect((await messeStrom(page)).oben).toBeLessThanOrEqual(HOECHSTENS);
+    await messe(page, umstaende, 'ohne Netz');
+    await expect(page.getByText(/^Noch kein/)).toHaveCount(0);
+    await page.context().setOffline(false);
+  });
+
+  test(`${name}: mit Filter, Fläche und offenem Eintrag`, async ({ page }) => {
+    await open(page, umstaende, 'etb?typ=anordnung');
+    await expect(zeilen(page).first()).toBeVisible();
+    const strom = await messeStrom(page);
+    test.info().annotations.push({ type: 'Strom', description: JSON.stringify(strom) });
+    await bild(page, umstaende, 'filter');
+    expect(strom.ganz).toBeGreaterThanOrEqual(1);
+    if (isKlein) expect(strom.oben).toBeLessThanOrEqual(HOECHSTENS);
+    await messe(page, umstaende, 'mit Filter');
+    await filterTaste(page).click();
+    await expect(page.getByRole('radiogroup', { name: 'Zeitraum' })).toBeVisible();
+    await bild(page, umstaende, 'flaeche');
+    await messe(page, umstaende, 'Filterfläche');
+    await page.keyboard.press('Escape');
+    await zeilen(page).last().getByRole('button').first().click();
+    await expect(page.getByText(/^Eingetragen von/)).toBeInViewport();
+    await bild(page, umstaende, 'offen');
+    await messe(page, umstaende, 'offener Eintrag');
+  });
+}
+
+test('844 mit Handschuh: Suche und Filter im Kopf, eine Zeile steht ganz im Bild', async ({
+  page,
+}) => {
+  await open(page, { breite: 844, hand: 'handschuh', licht: 'tag' });
+  await expect(page.locator('.ll-ort').getByRole('textbox', { name: 'Suche' })).toBeVisible();
+  expect((await messeStrom(page)).ganz).toBeGreaterThanOrEqual(1);
+});
+
+const HANDY: Umstaende = { breite: 390, hand: 'hand', licht: 'tag' };
+const RECHNER: Umstaende = { breite: 1440, hand: 'maus', licht: 'tag' };
+/** Die Zeile mit dieser Zahl am Ende ihres Textes. */
+const zeile = (page: Page, nr: number) =>
+  page
+    .locator('[data-zeile]', { hasText: `(${nr})` })
+    .getByRole('button')
+    .first();
+
+for (const umstaende of [HANDY, RECHNER])
+  for (const [fall, ziel] of [
+    ['', 'etb'],
+    [', gefiltert', 'etb?typ=anordnung'],
+    [', nach Zeit', 'etb'],
+  ] as const)
+    test(`zurück aus dem Auftrag auf dieselbe Zeile: ${umstaende.breite}${fall}`, async ({
+      page,
+    }) => {
+      await open(page, umstaende, ziel);
+      if (fall === ', nach Zeit') {
+        if (umstaende.breite < 1200) await filterTaste(page).click();
+        await page.getByRole('radio', { name: 'nach Zeit' }).click();
+        await ruhe(page);
+      }
+      const ziel21 = zeile(page, 21);
+      await ziel21.scrollIntoViewIfNeeded();
+      await ziel21.click();
+      const link = page.getByRole('link', { name: /^Folgeauftrag/ });
+      await link.scrollIntoViewIfNeeded();
+      await ruhe(page);
+      const vorher = (await ziel21.boundingBox())!.y;
+      await link.click();
+      await expect(page).toHaveURL(/auftraege/);
+      await expect(page.locator('.ll-strom')).toHaveCount(0);
+      await page.goBack();
+      await expect(ziel21).toHaveAttribute('aria-expanded', 'true');
+      await expect
+        .poll(async () => Math.abs((await ziel21.boundingBox())!.y - vorher))
+        .toBeLessThanOrEqual(1);
+    });
+
+for (const umstaende of [HANDY, RECHNER])
+  test(`ein begonnener Text übersteht den Weg fort und zurück: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    await open(page, umstaende);
+    const text = page.getByRole('textbox', { name: 'Text', exact: true });
+    const openBlatt = async () => {
+      if (umstaende.breite < 1200)
+        await page
+          .locator('.ll-rahmen-unten')
+          .getByRole('button', { name: /^Eintragen/ })
+          .click();
+    };
+    await openBlatt();
+    await text.fill('Pumpe am Hafen fällt');
+    if (umstaende.breite < 1200) await page.keyboard.press('Escape');
+    await page.goto(`/einsaetze/${einsatzId}/etb/druck`);
+    await expect(text).toHaveCount(0);
+    await page.goBack();
+    await expect(suche(page)).toBeVisible();
+    await openBlatt();
+    await expect(text).toHaveValue('Pumpe am Hafen fällt');
+  });
+
+test('wer oben liest, dem springt nichts weg; der Neue wartet hinter der Taste', async ({
+  page,
+}) => {
+  await open(page, HANDY, 'etb', lebend);
+  await page.mouse.move(195, 420);
+  await page.mouse.wheel(0, -900);
+  await ruhe(page);
+  const { erste } = await messeStrom(page);
+  const top = () =>
+    page.evaluate(
+      (key) => document.querySelector(`[data-zeile="${key}"]`)!.getBoundingClientRect().top,
+      erste.key,
+    );
+  const vorher = await top();
+  const neu = await page.request.post(`/api/incidents/${lebend}/etb`, {
+    data: {
+      typ: 'meldung',
+      inhalt: 'Kaimauer gibt nach',
+      von: 'EA Hafen',
+      an: 'ELW 1',
+      // Von einem anderen Gerät. Ohne Kennung gälte er als Folge des eigenen Tuns.
+      client_id: crypto.randomUUID(),
+    },
+  });
+  expect(neu.ok(), await neu.text()).toBe(true);
+  await expect(page.getByRole('button', { name: '1 neuen zeigen' })).toBeVisible();
+  expect(Math.abs((await top()) - vorher)).toBeLessThanOrEqual(1);
+});
+
+test('ein Verweis hierher zeigt seinen Eintrag offen, auch wenn der Filter ihn ausschließt', async ({
+  page,
+}) => {
+  await open(page, HANDY, `etb?typ=lage&eintrag=${mitAuftrag.id}`);
+  const ziel = zeile(page, 21);
+  await expect(ziel).toHaveAttribute('aria-expanded', 'true');
+  await expect(ziel).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Der Eintrag passt nicht zum Filter\./)).toBeVisible();
+});

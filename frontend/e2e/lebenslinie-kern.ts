@@ -31,6 +31,8 @@ export interface Umstaende {
   hand: HandLL;
   licht: LichtLL;
   breite: number;
+  /** Ohne Angabe die übliche Höhe der Breite. */
+  hoehe?: number;
 }
 
 /** Text je Licht (Regel 24), der Rahmen von Taste, Feld und Wahl überall 3:1. */
@@ -100,8 +102,7 @@ export const KOPF_BEI_360 =
 
 /** Lädt `pfad` einmal in Hand, Licht und Breite und wartet, bis der Rahmen sie trägt. */
 export async function ladeInUmstaenden(page: Page, pfad: string, umstaende: Umstaende) {
-  const { hand, licht, breite } = umstaende;
-  const height = HOEHE[breite];
+  const { hand, licht, breite, hoehe: height = HOEHE[breite] } = umstaende;
   if (!height) throw new Error(`Keine Höhe für ${breite} px`);
   await page.setViewportSize({ width: breite, height });
   // Auf `about:blank` gibt es noch keinen Speicher des Ursprungs.
@@ -624,7 +625,7 @@ export async function sammle(page: Page, umstaende: Umstaende) {
       ),
     );
 
-  const hoehe = HOEHE[breite];
+  const hoehe = umstaende.hoehe ?? HOEHE[breite];
   const festes = await measureFestes(page);
   const max = maxFestes(umstaende, hoehe, bild.hasAlarm);
   if (festes > max) befunde.push(`Festes: ${rund(festes)} px, höchstens ${rund(max)}`);
@@ -686,8 +687,9 @@ export async function messeSeite(
   page: Page,
   umstaende: Umstaende,
   name = 'Seite',
+  erlaubt?: RegExp,
 ): Promise<Messwerte> {
-  const werte = await messeStand(page, umstaende, name);
+  const werte = await messeStand(page, umstaende, name, erlaubt);
   // Nach dem Stand: Bis dahin zählt mit, was spät nachrückt. Vor dem ersten Tab: Eingaben zählen nicht.
   const shifts = await ruheShifts(page);
   expect.soft(shifts.summe, `${name}: ${bericht(shifts)}`).toBeLessThanOrEqual(VERSCHIEBUNG_MAX);
