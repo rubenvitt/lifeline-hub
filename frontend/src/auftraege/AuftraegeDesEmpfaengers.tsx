@@ -13,7 +13,7 @@ import { KEINE_BERECHTIGUNG, istKeyFreigegeben } from '../einsatz/modulRegistry'
 import { useModulFreigaben } from '../einsatz/useSprungSperre';
 import { AUFTRAG_STATUS, StatusBadge } from '../kommunikation';
 import { auftraegePfad } from '../routing/deeplinks';
-import { parseEmpfaengerFilter } from './EmpfaengerFilter';
+import { parseEmpfaengerFilter } from './empfaengerFilterKern';
 
 const TITEL = 'Aufträge';
 const LEER_TEXT = 'Keine offenen Aufträge.';

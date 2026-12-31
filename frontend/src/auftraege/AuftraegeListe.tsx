@@ -39,11 +39,12 @@ import {
 import { zeigeRueckgaengig } from '../kommunikation/rueckgaengig';
 import { ersetzeAuftraege, findeAuftrag } from './auftragCache';
 import AuftragErteilenDialog from './AuftragErteilenDialog';
-import EmpfaengerFilter, {
+import EmpfaengerFilter from './EmpfaengerFilter';
+import {
   empfaengerFilterName,
   istEmpfaengerFilter,
   parseEmpfaengerFilter,
-} from './EmpfaengerFilter';
+} from './empfaengerFilterKern';
 import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import {

@@ -26,11 +26,12 @@ import { FELD_KLASSE, Feld, Segmentleiste, useRollen } from '../components/instr
 import BefehlListenKarte from './BefehlListenKarte';
 import BefehlDetail from './BefehlDetail';
 import { befehlSchemaLabel } from './befehlTexte';
-import EmpfaengerFilter, {
+import EmpfaengerFilter from './EmpfaengerFilter';
+import {
   empfaengerFilterName,
   istEmpfaengerFilter,
   matchesEmpfaenger,
-} from './EmpfaengerFilter';
+} from './empfaengerFilterKern';
 import FilterBereich, { type GesetzteWahl } from '../components/FilterBereich';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { pflicht } from '../components/pflichtRegel';

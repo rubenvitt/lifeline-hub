@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEmpfaengerFilter, matchesEmpfaenger } from './EmpfaengerFilter';
+import { parseEmpfaengerFilter, matchesEmpfaenger } from './empfaengerFilterKern';
 
 describe('Empfängerfilter (LLH-1173)', () => {
   const verteiler = [{ abschnitt_id: 3 }, { einheit_id: 9 }, { abschnitt_id: null }];
