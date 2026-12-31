@@ -78,6 +78,7 @@ const GRUPPEN_TEILE = [
   '.ll-wahl-taste',
   '.ll-fragen-frage',
   '.ll-zeilen-zeile',
+  '.ll-strom-zeile',
 ];
 
 /** Schweben über der Seite: Was daneben noch hervorschaut, ist Zufall und hat keinen Abstand. */
