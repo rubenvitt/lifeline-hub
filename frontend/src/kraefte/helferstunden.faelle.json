@@ -1,0 +1,53 @@
+{
+  "_zweck": "LLH-2115: Dieselben Perioden rechnen der Server (crates/lifeline-einsatz/src/helferstunden/mod.rs, zeilen) und der Client (kraefte/zeitachse.ts, kraftDauern) zur selben Minutenzahl. Beide Tests lesen diese Datei.",
+  "closed_at": "2026-12-01 18:00:00",
+  "faelle": [
+    {
+      "titel": "eine geschlossene Periode ab Alarmierung",
+      "perioden": [
+        {
+          "beginn_at": "2026-12-01 08:00:00",
+          "anker": "alarmierung",
+          "eintreffen_at": "2026-12-01 08:25:00",
+          "ende_at": "2026-12-01 12:30:00",
+          "ende_art": "entlassung"
+        }
+      ],
+      "minuten": [270],
+      "summe": 270
+    },
+    {
+      "titel": "Sekunden werden je Periode abgerundet",
+      "perioden": [
+        {
+          "beginn_at": "2026-12-01 08:00:30",
+          "anker": "eintreffen",
+          "ende_at": "2026-12-01 08:10:29",
+          "ende_art": "abloesung"
+        },
+        {
+          "beginn_at": "2026-12-01 09:00:00",
+          "anker": "eintreffen",
+          "ende_at": "2026-12-01 09:00:59",
+          "ende_art": "entlassung"
+        }
+      ],
+      "minuten": [9, 0],
+      "summe": 9
+    },
+    {
+      "titel": "offene Periode endet am Abschluss",
+      "perioden": [
+        {
+          "beginn_at": "2026-12-01 06:00:00",
+          "anker": "eintreffen",
+          "ende_at": "2026-12-01 10:00:00",
+          "ende_art": "abloesung"
+        },
+        { "beginn_at": "2026-12-01 14:15:00", "anker": "alarmierung" }
+      ],
+      "minuten": [240, 225],
+      "summe": 465
+    }
+  ]
+}

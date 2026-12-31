@@ -14,9 +14,9 @@ pub use lifeline_kern::{
 // Fach A (LLH-2699, ADR-0204): im Crate `lifeline-einsatz`, hier unter altem Namen.
 pub use lifeline_einsatz::{
     android_push, anhang, aufbewahrung, auth, backup, benachrichtigung, benutzer_einstellungen,
-    einsatz_vorlage, einsatzrolle, entlassung, etb, etb_baustein, fuehrung, gefahr, kommunikation,
-    live, org, schaden, staerke, tier, uebernahme, verbindung, web_push, zeitdarstellung,
-    zeitstellen, zulassung,
+    einsatz_vorlage, einsatzrolle, entlassung, etb, etb_baustein, fuehrung, gefahr, helferstunden,
+    kommunikation, live, org, schaden, staerke, tier, uebernahme, verbindung, web_push,
+    zeitdarstellung, zeitstellen, zulassung,
 };
 
 // Fach B (LLH-2700, ADR-0204): im Crate `lifeline-fuehrung`, hier unter altem Namen.

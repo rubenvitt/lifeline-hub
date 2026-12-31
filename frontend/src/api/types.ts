@@ -1123,6 +1123,10 @@ export type ZeitachseEreignis = S['ZeitachseEreignis'];
 export type Zeitachse = S['ZeitachseAnzeige'];
 export type EinheitPerioden = S['EinheitPerioden'];
 export type PersonPerioden = S['PersonPerioden'];
+/** Helferstunden nach dem Abschluss (LLH-2115): je Person ihre Perioden bis zum Abschluss. */
+export type Helferstunden = S['Helferstunden'];
+export type HelferstundenPerson = S['HelferstundenPerson'];
+export type HelferstundenPeriode = S['HelferstundenPeriode'];
 
 /**
  * Kein Backend-Schema: Eingabe-Body von `POST …/{einheiten|personal}/{id}/zeitachse`. Art ohne
