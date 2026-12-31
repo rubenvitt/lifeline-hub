@@ -1,3 +1,11 @@
+## [1.0.0-alpha.282](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.281...v1.0.0-alpha.282) (2026-12-31)
+
+### Anmeldung und Zugang
+
+- **Linux: „Im Browser anmelden“ verfügbar.** Die Linux-Variante der Desktop-Anwendung unterstützt keine Passkeys, weil die eingesetzte Browserkomponente (WebKitGTK) WebAuthn nicht bereitstellt. Die Anmeldung mit Passkey scheiterte dadurch sowohl bei Lifeline Hub als auch beim Identitätsanbieter. Die Anwendung bietet unter Linux jetzt wie unter macOS die Anmeldung über den Standardbrowser an.
+- **Ablauf:** Die Bestätigungsseite öffnet sich im Standardbrowser. Der Rücksprung in die App wird nur akzeptiert, solange dort ein Anmeldevorgang offen ist, und ist per PKCE an diesen Vorgang gebunden.
+- macOS und Windows bleiben unverändert.
+
 ## [1.0.0-alpha.281](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.280...v1.0.0-alpha.281) (2026-12-31)
 
 ### Eintragen auf allen Seiten
