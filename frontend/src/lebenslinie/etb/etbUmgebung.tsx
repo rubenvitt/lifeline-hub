@@ -9,7 +9,9 @@ import { server } from '../../test/server';
 import { CommandPaletteProvider } from '../../command-palette/CommandPaletteProvider';
 import { renderMitProviders, setzeOnline } from '../../test/utils';
 import { ThemeModeProvider } from '../../theme/ThemeModeProvider';
-import { QuittungPlatz, QuittungProvider } from '../bausteine';
+import { AblehnungPlatz, QuittungPlatz, QuittungProvider } from '../bausteine';
+import { SchritteProvider } from '../kraefte/SchritteContext';
+import { EintragenContext, type EintragenVorgabe } from '../rahmen/eintragenKontext';
 import { useHinweisPlatz } from '../rahmen/PlatzContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import { eintrag, system } from './etbFixture';
@@ -37,6 +39,15 @@ interface Stand {
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Ende und Eintrag der letzten Lagebesprechung. */
   lb: { abgehalten_at: string; etb_eintrag_id: number } | null;
+  /** Was die Seite anlegte, je Weg der Rumpf. */
+  gesendet: { weg: 'etb' | 'reminders' | 'task'; rumpf: Record<string, unknown> }[];
+  /** Antwortet dort statt des Stands, mit diesem Grund. */
+  ablehnung: Partial<Record<'etb' | 'reminders' | 'task', string>>;
+  /** Hält jedes Schreiben auf, bis sie erfüllt ist. */
+  haltSenden?: Promise<void>;
+  /** Ob der Rahmen „Eintragen“ hat, und womit die Seite es öffnete. */
+  hasEintragen: boolean;
+  geoeffnet: EintragenVorgabe[];
   client: QueryClient;
   geh: (ziel: string | number) => void;
 }
@@ -100,6 +111,21 @@ const zaehle = (p: URLSearchParams) => {
   };
 };
 
+const schreibweg = (
+  weg: Stand['gesendet'][number]['weg'],
+  pfad: string,
+  antwort: (rumpf: Record<string, unknown>) => object,
+) =>
+  http.post(`${API}${pfad}`, async ({ request }) => {
+    const rumpf = (await request.json()) as Record<string, unknown>;
+    stand.gesendet.push({ weg, rumpf });
+    await stand.haltSenden;
+    const grund = stand.ablehnung[weg];
+    return grund
+      ? HttpResponse.json({ error: grund }, { status: 422 })
+      : HttpResponse.json(antwort(rumpf), { status: 201 });
+  });
+
 const EINSATZ = {
   id: 7,
   bezeichnung: 'Übung',
@@ -127,8 +153,22 @@ export const resetStand = () => {
     einsatz: EINSATZ,
     freigaben: {},
     lb: null,
+    gesendet: [],
+    ablehnung: {},
+    haltSenden: undefined,
+    hasEintragen: true,
+    geoeffnet: [],
   });
   server.use(
+    schreibweg('etb', '/etb', (rumpf) => {
+      const nr = Math.max(0, ...stand.buch.map((e) => e.lfd_nr)) + 1;
+      const neu = eintrag(nr, { erfasser_id: 1, ...rumpf });
+      stand.buch.push(neu);
+      return neu;
+    }),
+    schreibweg('reminders', '/reminders', (rumpf) => ({ id: 91, ...rumpf })),
+    schreibweg('task', '/etb/:eintragId/task', () => ({ id: 61, lfd_nr: 8 })),
+    http.get(`${API}/sectors`, () => HttpResponse.json([])),
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get(API, () => HttpResponse.json(stand.einsatz)),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
@@ -162,6 +202,10 @@ export const resetStand = () => {
   );
 };
 
+const EINTRAGEN = {
+  open: (vorgabe: EintragenVorgabe = {}) => void stand.geoeffnet.push(vorgabe),
+};
+
 /** Der Rahmen, soweit die Seite ihn braucht: Titel, „Mehr“, Hinweisplatz quer, Quittung. */
 function Umgebung({ isQuer }: { isQuer: boolean }) {
   const ort = useLocation();
@@ -181,6 +225,7 @@ function Umgebung({ isQuer }: { isQuer: boolean }) {
         </button>
       ))}
       <QuittungPlatz />
+      <AblehnungPlatz onOeffnen={(ziel) => stand.geh(ziel)} />
     </>
   );
 }
@@ -195,13 +240,17 @@ export const renderSeite = (ziel = 'etb', { isQuer = false, client }: RenderOpti
     <ThemeModeProvider>
       <SeiteProvider isNeu>
         <QuittungProvider>
-          <CommandPaletteProvider>
-            <Umgebung isQuer={isQuer} />
-            <Routes>
-              <Route path="/einsaetze/:id/etb" element={<EtbSeite />} />
-              <Route path="*" element={<p>woanders</p>} />
-            </Routes>
-          </CommandPaletteProvider>
+          <SchritteProvider einsatzId={7}>
+            <EintragenContext value={stand.hasEintragen ? EINTRAGEN : null}>
+              <CommandPaletteProvider>
+                <Umgebung isQuer={isQuer} />
+                <Routes>
+                  <Route path="/einsaetze/:id/etb" element={<EtbSeite />} />
+                  <Route path="*" element={<p>woanders</p>} />
+                </Routes>
+              </CommandPaletteProvider>
+            </EintragenContext>
+          </SchritteProvider>
         </QuittungProvider>
       </SeiteProvider>
     </ThemeModeProvider>,

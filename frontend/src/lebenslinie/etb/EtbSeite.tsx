@@ -31,6 +31,7 @@ import { anfangDerNachtraege, useEtbNachtraege } from '../../etb/useEtbNachtraeg
 import { useEtbSprung } from '../../etb/useEtbSprung';
 import { useEtbZaehler } from '../../etb/useEtbZaehler';
 import { hierGeschrieben, istGefiltert, type SystemBuendel } from '../../etb/zeitachseModell';
+import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { useLetzteLagebesprechung } from '../../lagebesprechung/useLetzteLagebesprechung';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
@@ -39,17 +40,20 @@ import { rollSchluessel } from '../../routing/rollGedaechtnis';
 import { etbTyp } from '../../theme/statusFarben';
 import { Seite, Strom, Taste, useQuittung, type StromLage } from '../bausteine';
 import { useEintragen } from '../rahmen/eintragenKontext';
+import { EtbAuftrag } from './EtbAuftrag';
 import { EtbEintragOffen } from './EtbEintragOffen';
 import { etbAngaben } from './EtbGerippe';
 import { EtbLeiste } from './EtbLeiste';
 import { EtbLesestand, MERKEN, neuSeitText } from './EtbLesestand';
+import { EtbSchritte } from './EtbSchritte';
 import { findUngelesenAb, keyVon, tagesKopf, type EtbPosten } from './etbPosten';
 import { EtbZeile } from './EtbZeile';
+import { buildSchritteRecht } from './schritteRecht';
 import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
 import './EtbSeite.css';
 
-/** Das Einsatztagebuch zum Lesen: der Strom der Einträge, Suche und Filter, die Lesemarke. */
+/** Das Einsatztagebuch: der Strom der Einträge, Suche und Filter, die Lesemarke, die Schritte am Eintrag. */
 export default function EtbSeite() {
   const einsatzId = Number(useParams().id);
   // Was offen ist, gesucht und angesteuert wird, gehört zu einem Einsatz.
@@ -66,7 +70,9 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const melde = useQuittung();
-  const hasEintragen = useEintragen() !== null;
+  const eintragen = useEintragen();
+  const hasEintragen = eintragen !== null;
+  const darfFremdeModule = useGeraetDarf()('fremde-module');
 
   const adresse = useEtbAdresse(einsatzId);
   const { filter, change, replace } = adresse;
@@ -251,6 +257,11 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
     ),
     [einsatzId, ordnung, konventionen, grundeintrag, dokumente, filter.q, isLinieMoeglich, istNeu],
   );
+  const [auftragAus, setAuftragAus] = useState<EtbEintragAnzeige | null>(null);
+  const berichtige = useCallback(
+    (e: EtbEintragAnzeige) => eintragen?.open({ berichtigt: e }),
+    [eintragen],
+  );
   const offenerTeil = useCallback(
     (p: EtbPosten): ReactNode => {
       if (p.art === 'buendel') return <Systemfolge buendel={p} zeile={zeile} offen={offenerTeil} />;
@@ -270,10 +281,37 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
           dokumente={dokumente?.get(p.eintrag.id)}
           darfOriginal={darfOriginal}
           begriff={filter.q}
-        />
+        >
+          <EtbSchritte
+            eintrag={p.eintrag}
+            einsatzId={einsatzId}
+            konventionen={konventionen}
+            recht={buildSchritteRecht(einsatz, freigaben, p.eintrag, {
+              benutzerId: benutzerId ?? null,
+              hasEintragen,
+              darfFremdeModule,
+            })}
+            onBerichtigen={berichtige}
+            onAuftrag={setAuftragAus}
+          />
+        </EtbEintragOffen>
       );
     },
-    [zeile, konventionen, einsatzId, grundeintrag, dokumente, darfOriginal, filter.q],
+    [
+      zeile,
+      konventionen,
+      einsatzId,
+      grundeintrag,
+      dokumente,
+      darfOriginal,
+      filter.q,
+      einsatz,
+      freigaben,
+      benutzerId,
+      hasEintragen,
+      darfFremdeModule,
+      berichtige,
+    ],
   );
 
   const andere = ordnung === 'nr' ? 'zeit' : 'nr';
@@ -492,6 +530,14 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
               />
             )}
           </div>
+          {auftragAus && (
+            <EtbAuftrag
+              einsatzId={einsatzId}
+              eintrag={auftragAus}
+              einheiten={einheiten}
+              onZu={() => setAuftragAus(null)}
+            />
+          )}
         </div>
       }
     />

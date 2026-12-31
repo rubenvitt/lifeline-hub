@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import { inZone, uhrzeit, zeitKurz } from '../../anzeige/zeitDarstellung';
 import { dokumentDownloadPfad } from '../../api/dokumente';
@@ -30,6 +31,8 @@ export interface EtbEintragOffenProps {
   darfOriginal: boolean;
   /** Wonach gesucht wird: Die Suche trifft auch die Veranlassung, die nur hier steht. */
   begriff?: string;
+  /** Was sich daraus machen lässt. */
+  children?: ReactNode;
 }
 
 /** „um 1241“; an einem anderen Tag als das Geschehen mit dem Tag. */
@@ -49,6 +52,7 @@ export function EtbEintragOffen({
   dokumente,
   darfOriginal,
   begriff,
+  children,
 }: EtbEintragOffenProps) {
   const vermerke = vermerkeVon(e, { einsatzId, grundeintrag, konventionen, dokumente });
   const verweise = vermerke.filter((v) => v.pfad != null);
@@ -105,6 +109,7 @@ export function EtbEintragOffen({
           </ul>
         </AnhangVorschauGruppe>
       )}
+      {children}
     </div>
   );
 }
