@@ -2,12 +2,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import {
   aktualisiereFreiesZeichen,
   legeFreiesZeichenAn,
+  listeFreieZeichen,
   loescheFreiesZeichen,
   verschiebeFreiesZeichen,
 } from '../../api/freieZeichen';
 import {
   aktualisiereZone,
   legeZoneAn,
+  listeZonen,
   loescheZone,
   type ZoneNeu,
   type ZonePatch,
@@ -17,6 +19,8 @@ import {
   createPlanZone,
   deletePlanSymbol,
   deletePlanZone,
+  listPlanSymbole,
+  listPlanZonen,
   updatePlanSymbol,
   updatePlanZone,
 } from '../../api/planungen';
@@ -26,6 +30,8 @@ import {
   aendereSkizzeZone,
   legeSkizzeSymbolAn,
   legeSkizzeZoneAn,
+  listSkizzeSymbole,
+  listSkizzeZonen,
   loescheSkizzeSymbol,
   loescheSkizzeZone,
 } from '../../api/skizzen';
@@ -71,8 +77,19 @@ export interface ZeichnungsAblage {
   zeichenAendern(id: number, patch: FreiesZeichenPatch): Promise<unknown>;
   zeichenLoeschen(id: number): Promise<unknown>;
   zeichenFrisch(): Promise<unknown>;
+  /**
+   * Lädt die Zone frisch (am Cache vorbei, in der Form der Lagekarte) und legt die Liste im Cache
+   * ab: der Stand für die Rückfrage „Zwischenzeitlich geändert“ (LLH-2745). `undefined`: gelöscht.
+   */
+  zoneLaden(id: number): Promise<LageZone | undefined>;
+  /** Wie {@link zoneLaden}, für ein Zeichen. */
+  zeichenLaden(id: number): Promise<FreiesZeichen | undefined>;
   /** Nur am Einsatz: Ansichten gibt es an einer Planung nicht. */
-  zeichenVerschieben?(id: number, ansichtId: number | null): Promise<unknown>;
+  zeichenVerschieben?(
+    id: number,
+    ansichtId: number | null,
+    erwartet?: FreiesZeichenPatch['erwartet'],
+  ): Promise<unknown>;
 }
 
 /** Die Lagekarte eines Einsatzes: Ansicht und Bezirk gehen mit, Gefahrengebiete frisch dazu. */
@@ -98,7 +115,24 @@ export function einsatzAblage(qc: QueryClient, einsatzId: number): ZeichnungsAbl
     zeichenAendern: (id, patch) => aktualisiereFreiesZeichen(einsatzId, id, patch),
     zeichenLoeschen: (id) => loescheFreiesZeichen(einsatzId, id),
     zeichenFrisch: () => qc.invalidateQueries({ queryKey: einsatzKeys.freieZeichen(einsatzId) }),
-    zeichenVerschieben: (id, ansichtId) => verschiebeFreiesZeichen(einsatzId, id, ansichtId),
+    zeichenVerschieben: (id, ansichtId, erwartet) =>
+      verschiebeFreiesZeichen(einsatzId, id, ansichtId, erwartet),
+    zoneLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: einsatzKeys.zonen(einsatzId),
+          queryFn: () => listeZonen(einsatzId),
+          staleTime: 0,
+        })
+        .then((zonen) => zonen.find((z) => z.id === id)),
+    zeichenLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: einsatzKeys.freieZeichen(einsatzId),
+          queryFn: () => listeFreieZeichen(einsatzId),
+          staleTime: 0,
+        })
+        .then((zeichen) => zeichen.find((z) => z.id === id)),
   };
 }
 
@@ -132,6 +166,19 @@ export function planZonePatch(patch: ZonePatch): PlanZonePatch {
   if (patch.kreis_mitte_lat !== undefined) aus.circle_center_lat = patch.kreis_mitte_lat;
   if (patch.kreis_mitte_lon !== undefined) aus.circle_center_lon = patch.kreis_mitte_lon;
   if (patch.geometrie !== undefined) aus.geometry = patch.geometrie;
+  const e = patch.erwartet;
+  if (e) {
+    const expected: NonNullable<PlanZonePatch['expected']> = {};
+    if (e.typ !== undefined) expected.kind = e.typ;
+    if (e.label !== undefined) expected.label = e.label;
+    if (e.farbe !== undefined) expected.color = e.farbe;
+    if (e.notiz !== undefined) expected.note = e.notiz;
+    if (e.geometrie !== undefined) expected.geometry = e.geometrie;
+    if (e.kreis_radius_m !== undefined) expected.circle_radius_m = e.kreis_radius_m;
+    if (e.kreis_mitte_lat !== undefined) expected.circle_center_lat = e.kreis_mitte_lat;
+    if (e.kreis_mitte_lon !== undefined) expected.circle_center_lon = e.kreis_mitte_lon;
+    aus.expected = expected;
+  }
   return aus;
 }
 
@@ -140,6 +187,13 @@ export function planSymbolPatch(patch: FreiesZeichenPatch): PlanSymbolPatch {
   const aus: PlanSymbolPatch = {};
   if (patch.zeichen_spec !== undefined) aus.symbol_spec = patch.zeichen_spec;
   if (patch.label !== undefined) aus.label = patch.label;
+  const e = patch.erwartet;
+  if (e) {
+    aus.expected = {
+      ...(e.zeichen_spec !== undefined ? { symbol_spec: e.zeichen_spec } : {}),
+      ...(e.label !== undefined ? { label: e.label } : {}),
+    };
+  }
   return aus;
 }
 
@@ -161,7 +215,33 @@ export function planungAblage(qc: QueryClient, planungId: number): ZeichnungsAbl
     zeichenAendern: (id, patch) => updatePlanSymbol(planungId, id, planSymbolPatch(patch)),
     zeichenLoeschen: (id) => deletePlanSymbol(planungId, id),
     zeichenFrisch: () => qc.invalidateQueries({ queryKey: globalKeys.planungZeichen(planungId) }),
+    zoneLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: globalKeys.planungZonen(planungId),
+          queryFn: () => listPlanZonen(planungId),
+          staleTime: 0,
+        })
+        .then((zonen) => gefunden(zonen, id, planZoneAlsLageZone)),
+    zeichenLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: globalKeys.planungZeichen(planungId),
+          queryFn: () => listPlanSymbole(planungId),
+          staleTime: 0,
+        })
+        .then((zeichen) => gefunden(zeichen, id, planSymbolAlsFreiesZeichen)),
   };
+}
+
+/** Der Eintrag mit der Kennung, umgesetzt in die Form der Lagekarte. */
+function gefunden<T extends { id: number }, A>(
+  liste: T[],
+  id: number,
+  alsLage: (t: T) => A,
+): A | undefined {
+  const t = liste.find((x) => x.id === id);
+  return t && alsLage(t);
 }
 
 /** Zone einer Planung oder Skizze: dieselben Felder, nur die Kennung der Ablage heißt anders. */
@@ -249,6 +329,22 @@ export function skizzeAblage(qc: QueryClient, skizzeId: number): ZeichnungsAblag
         qc.invalidateQueries({ queryKey: globalKeys.skizze(skizzeId) }),
         qc.invalidateQueries({ queryKey: globalKeys.skizzen(), exact: true }),
       ]),
+    zoneLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: globalKeys.skizzeZonen(skizzeId),
+          queryFn: () => listSkizzeZonen(skizzeId),
+          staleTime: 0,
+        })
+        .then((zonen) => gefunden(zonen, id, planZoneAlsLageZone)),
+    zeichenLaden: (id) =>
+      qc
+        .fetchQuery({
+          queryKey: globalKeys.skizzeZeichen(skizzeId),
+          queryFn: () => listSkizzeSymbole(skizzeId),
+          staleTime: 0,
+        })
+        .then((zeichen) => gefunden(zeichen, id, planSymbolAlsFreiesZeichen)),
   };
 }
 
@@ -430,5 +526,10 @@ export function entwurfAblage(qc: QueryClient): ZeichnungsAblage {
     zeichenLoeschen: async (id) =>
       aendere((e) => [{ ...e, zeichen: e.zeichen.filter((z) => z.id !== id) }, undefined]),
     zeichenFrisch: () => Promise.resolve(),
+    // Den Entwurf schreibt nur diese Sitzung: er hat keinen fremden Stand, `erwartet` bleibt ohne
+    // Wirkung.
+    zoneLaden: async (id) => qc.getQueryData<SkizzenEntwurf>(key)?.zonen.find((z) => z.id === id),
+    zeichenLaden: async (id) =>
+      qc.getQueryData<SkizzenEntwurf>(key)?.zeichen.find((z) => z.id === id),
   };
 }

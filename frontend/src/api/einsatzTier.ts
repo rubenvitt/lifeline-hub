@@ -48,6 +48,11 @@ export interface TierPatch {
   notiz?: string | null;
   halter_person_id?: number | null;
   halter_kontakt?: string | null;
+  /**
+   * Altwert des Fundorts (LLH-2745, Feld-CAS): der Stand, den die Karte beim Verorten gesehen hat;
+   * weicht er ab, 409 `veraltet` und nichts wird geschrieben. Fehlt er, ohne Vergleich.
+   */
+  erwartet?: { antreff_lat: number | null; antreff_lon: number | null };
 }
 
 interface TierStatusEingabe {

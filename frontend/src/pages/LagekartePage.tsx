@@ -1619,10 +1619,12 @@ export default function LagekartePage() {
             zeichen={ausgewaehltesZeichen}
             darfSchreiben={!!darfSchreiben}
             onSchliessen={() => setAuswahl(null)}
-            onAendern={(spec) => zeichenAendern(ausgewaehltesZeichen.id, spec)}
+            onAendern={(spec, gesehen) => zeichenAendern(ausgewaehltesZeichen.id, spec, gesehen)}
             onLoeschen={() => zeichenLoeschen(ausgewaehltesZeichen.id)}
             ansichten={ansichten ?? []}
-            onVerschieben={(ansichtId) => zeichenVerschieben(ausgewaehltesZeichen.id, ansichtId)}
+            onVerschieben={(ansichtId, gesehen) =>
+              zeichenVerschieben(ausgewaehltesZeichen.id, ansichtId, gesehen)
+            }
           />
         )}
         {fachebeneAuswahl && (
@@ -1669,7 +1671,7 @@ export default function LagekartePage() {
             gebiete={gebiete}
             darfSchreiben={!!darfSchreiben}
             onSchliessen={() => setZoneAuswahl(null)}
-            onAendern={(patch) => zoneAendern(ausgewaehlteZone.id, patch)}
+            onAendern={(patch, gesehen) => zoneAendern(ausgewaehlteZone.id, patch, gesehen)}
             onMatrixOeffnen={(gid) => navigate(gefahrenPfad(einsatzId, { gefahrengebiet: gid }))}
             onLoeschen={() => zoneLoeschen(ausgewaehlteZone.id)}
             onPunkteBearbeiten={() => onPunkteBearbeiten(ausgewaehlteZone)}

@@ -504,6 +504,9 @@ export type EntlassungAntwort = S['EntlassungAntwort'];
 export type StatusRuecknahmeBeleg = S['StatusRuecknahmeBeleg'];
 /** Antwort des Status-PATCH: das Fahrzeug, dazu der Beleg bei einem echten Wechsel. */
 export type FahrzeugPatchAntwort = S['FahrzeugPatchAntwort'];
+export type SammelStatusAntwort = S['SammelStatusAntwort'];
+export type SammelRuecknahmeAntwort = S['SammelRuecknahmeAntwort'];
+export type NichtGeaendert = S['NichtGeaendert'];
 /** Beleg eines Personal- oder Einheitsstatuswechsels für „Rückgängig“ (LLH-1986). */
 export type HandStatusRuecknahmeBeleg = S['HandStatusRuecknahmeBeleg'];
 /** Beleg eines Materialstatuswechsels für „Rückgängig“ (LLH-1986). */
@@ -904,7 +907,10 @@ export type FreiesZeichenUpdate = Omit<NeuesFreiesZeichen, 'lat' | 'lon'>;
 
 /** Teil-PATCH: Nur eine Umbenennung schickt bloß `label`, dann bleibt die gespeicherte Form —
  *  auch die Hülle einer Altzeile mit Alt-Kennung und Alt-Farbe — unverändert (LFH-836, Review). */
-export type FreiesZeichenPatch = Partial<FreiesZeichenUpdate>;
+export type FreiesZeichenPatch = Partial<FreiesZeichenUpdate> & {
+  /** Altwerte der gesendeten Felder (Feld-CAS, LLH-2745); 409 `veraltet` bei Abweichung. */
+  erwartet?: Partial<FreiesZeichenUpdate>;
+};
 
 // ============================== LFH-319 Kartenansichten ==============================
 export type KartenAnsicht = S['KartenAnsichtAnzeige'];
@@ -1378,6 +1384,17 @@ export interface PlanZonePatch {
   circle_center_lat?: number;
   circle_center_lon?: number;
   geometry?: string;
+  /** Altwerte der gesendeten Felder (Feld-CAS, LLH-2745), Kreis nur ganz. */
+  expected?: {
+    kind?: ZoneTyp;
+    label?: string | null;
+    color?: string | null;
+    note?: string | null;
+    geometry?: string;
+    circle_radius_m?: number;
+    circle_center_lat?: number;
+    circle_center_lon?: number;
+  };
 }
 /** Kein Backend-Schema: `POST /api/plans/{id}/free-symbols`. */
 export interface PlanSymbolBody {
@@ -1390,6 +1407,8 @@ export interface PlanSymbolBody {
 export interface PlanSymbolPatch {
   symbol_spec?: string;
   label?: string | null;
+  /** Altwerte der gesendeten Felder (Feld-CAS, LLH-2745). */
+  expected?: { symbol_spec?: string; label?: string | null };
 }
 
 /** Skizze an der Karte ohne Einsatz (LLH-2583): eigene oder für die Organisation geteilte. */
@@ -1748,6 +1767,11 @@ export interface EvakuierungsbezirkPatch {
   sammelstelle_lat?: number | null;
   sammelstelle_lon?: number | null;
   notiz?: string | null;
+  /**
+   * Altwert der Sammelstelle (LLH-2745, Feld-CAS): der Stand, den die Karte beim Verorten gesehen hat;
+   * weicht er ab, 409 `veraltet` und nichts wird geschrieben. Fehlt er, ohne Vergleich.
+   */
+  erwartet?: { sammelstelle_lat: number | null; sammelstelle_lon: number | null };
 }
 
 /**

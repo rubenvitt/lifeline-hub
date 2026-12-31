@@ -42,6 +42,8 @@ import { KONTEXTE } from './kontexte';
  *                       frontend/src/pages/einheit/ZuordnenAuswahl.tsx)
  *   neue-oberflaeche.png frontend/src/lebenslinie/kraefte/KraefteSeite.tsx mit KraefteTafel.tsx und
  *                       EinheitAkte.tsx, im Rahmen frontend/src/lebenslinie/rahmen/
+ *   alle-setzen.png     frontend/src/lebenslinie/kraefte/AlleSetzen.tsx (Teil „Fahrzeuge und Besatzung“
+ *                       der Akte nach „Alle setzen“, S3 gewählt; AkteBesatzung.tsx, LLH-2693)
  *   aufgeloest.png      frontend/src/kraefte/EntlassenBlock.tsx (Block unter der Tafel der Seite
  *                       „Kräfte“, pages/KraefteuebersichtPage.tsx)
  *
@@ -308,6 +310,29 @@ test.describe(KAPITEL, () => {
       await expect(page.getByRole('button', { name: 'Alarme, keiner offen' })).toBeVisible();
       await page.mouse.move(0, 0);
       await fotografiere(page, KAPITEL, 'neue-oberflaeche');
+    });
+  });
+
+  test('Neue Oberfläche: Status aller Fahrzeuge', async ({ page }) => {
+    // So hoch, dass der ganze Teil über dem Fuß der Akte steht.
+    await page.setViewportSize({ width: 1440, height: 1600 });
+    await anmelden(page);
+    const demo = await demoEinsatz(page);
+    await uhrAnhalten(page);
+    await mitNeuerOberflaeche(page, async () => {
+      await page.goto(`/einsaetze/${demo.id}/kraefteuebersicht`);
+      await page.getByRole('button', { name: 'Rettungsstaffel', exact: true }).click();
+      const akte = page.getByRole('complementary', { name: 'Rettungsstaffel' });
+      const teil = akte.getByRole('region', { name: 'Fahrzeuge und Besatzung' });
+      await teil.getByRole('button', { name: 'Alle setzen' }).click();
+      // Gewählt, nicht gesetzt: Die Demo-Daten bleiben, wie sie sind.
+      await teil
+        .getByRole('radiogroup', { name: 'Status für alle Fahrzeuge' })
+        .getByRole('radio', { name: 'S3' })
+        .click();
+      await expect(teil.getByRole('button', { name: /auf S3 setzen$/ })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await fotografiere(teil, KAPITEL, 'alle-setzen');
     });
   });
 });

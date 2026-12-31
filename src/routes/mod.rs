@@ -149,6 +149,47 @@ pub mod zugangsprotokoll;
 
 use crate::app::AppState;
 
+/// Altwert eines Orts für den Feld-CAS der Kartenwege (LLH-2745, Muster LLH-1945): `erwartet`
+/// trägt die Koordinate nur als Paar und nur zu einer Änderung derselben Koordinate (422);
+/// `null` = unverortet gesehen. `spalten` sind Wire- und Spaltenname zugleich (`lat`/`lon`,
+/// `antreff_lat`/`antreff_lon`, …). Ohne Altwert bleibt die Liste leer (kein Vergleich).
+pub(crate) fn ort_altwerte(
+    erwartet: (Option<Option<f64>>, Option<Option<f64>>),
+    patch: (bool, bool),
+    spalten: (&'static str, &'static str),
+) -> Result<crate::feld_cas::ExpectedValues<'static>, crate::error::AppError> {
+    let (lat_name, lon_name) = spalten;
+    let meldung = format!("erwartet trägt die Koordinate nur als Paar ({lat_name} und {lon_name})");
+    crate::feld_cas::pruefe_felder(
+        &[
+            (lat_name, erwartet.0.is_some(), patch.0),
+            (lon_name, erwartet.1.is_some(), patch.1),
+        ],
+        &[(lat_name, lon_name, &meldung)],
+    )?;
+    let mut w = crate::feld_cas::ExpectedValues::new();
+    w.push(
+        lat_name,
+        erwartet.0.map(crate::feld_cas::ExpectedValue::Real),
+    );
+    w.push(
+        lon_name,
+        erwartet.1.map(crate::feld_cas::ExpectedValue::Real),
+    );
+    Ok(w)
+}
+
+/// `erwartet` eines Kartenwegs, der nur den Ort vergleicht (LLH-2745): UHS, Bereitstellungsraum,
+/// Schaden. Andere Felder sind ein Feldfehler (400), damit kein Vergleich still entfällt.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrtErwartet {
+    #[serde(default, deserialize_with = "support::deserialize_optional_field")]
+    pub lat: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "support::deserialize_optional_field")]
+    pub lon: Option<Option<f64>>,
+}
+
 /// System-Eintrag zu einer wirksamen Sprechgruppen-Änderung am Einzelweg einer Einheit, eines
 /// Abschnitts oder der Führungsstelle (LLH-1265, Change `pcrn0wn1-einheit-sprechgruppen-einzelwege`,
 /// D3; LLH-1456, Change `tjh219fc-abschnitt-fuehrungsstelle-sprechgruppen-einzelwege`, D2):

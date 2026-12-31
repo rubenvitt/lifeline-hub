@@ -5,7 +5,7 @@ import { App } from 'antd';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { neuerQueryClient } from '../../test/utils';
-import type { FreiesZeichenUpdate } from '../../api/types';
+import type { FreiesZeichen, FreiesZeichenUpdate, LageZone } from '../../api/types';
 import type { GeoJsonGeometry, GeoJsonPolygon } from './geo';
 import type { KarteMarker } from './marker';
 import { useKartenInteraktion } from './useKartenInteraktion';
@@ -24,6 +24,7 @@ const freieZeichenApi = vi.hoisted(() => ({
   aktualisiereFreiesZeichen: vi.fn(() => Promise.resolve({ id: 42 })),
   loescheFreiesZeichen: vi.fn(() => Promise.resolve()),
   verschiebeFreiesZeichen: vi.fn(() => Promise.resolve({ id: 42 })),
+  listeFreieZeichen: vi.fn(() => Promise.resolve([] as unknown[])),
 }));
 vi.mock('../../api/freieZeichen', () => freieZeichenApi);
 
@@ -33,11 +34,13 @@ const lagezonenApi = vi.hoisted(() => ({
   legeZoneAn: vi.fn(() => Promise.resolve({ id: 5 })),
   aktualisiereZone: vi.fn(() => Promise.resolve({ id: 5 })),
   loescheZone: vi.fn(() => Promise.resolve()),
+  listeZonen: vi.fn(() => Promise.resolve([] as unknown[])),
 }));
 vi.mock('../../api/lagezonen', () => lagezonenApi);
 
 const einsatzUhsApi = vi.hoisted(() => ({
   aktualisiereUhs: vi.fn(() => Promise.resolve({ id: 2 })),
+  listeUhs: vi.fn(() => Promise.resolve([] as unknown[])),
 }));
 vi.mock('../../api/einsatzUhs', () => einsatzUhsApi);
 
@@ -48,9 +51,10 @@ const einsaetzeApi = vi.hoisted(() => ({
 }));
 vi.mock('../../api/einsaetze', () => einsaetzeApi);
 
-// Betroffene verorten: der Platzier-Auftrag `person` schreibt die Fundort-Koordinate.
+// Betroffene verorten: der Platzier-Auftrag `person` schreibt die Fundort-Koordinate, als ein Feld
+// der Personendaten mit Altwert (LLH-2745).
 const einsatzPersonApi = vi.hoisted(() => ({
-  aktualisierePerson: vi.fn(() => Promise.resolve({ id: 10 })),
+  savePersonFeld: vi.fn(() => Promise.resolve({ id: 10 })),
 }));
 vi.mock('../../api/einsatzPerson', () => einsatzPersonApi);
 
@@ -334,7 +338,7 @@ describe('useKartenInteraktion — Einsatzort verorten (LFH-1006)', () => {
 
 describe('useKartenInteraktion — Betroffene verorten (LFH-613)', () => {
   it('Platzier-Auftrag person: Klick PATCHt NUR die Fundort-Koordinate und invalidiert die Personen', async () => {
-    einsatzPersonApi.aktualisierePerson.mockClear();
+    einsatzPersonApi.savePersonFeld.mockClear();
     const client = neuerQueryClient();
     const invalidiert = vi.spyOn(client, 'invalidateQueries');
     const erfolg = vi.fn();
@@ -358,12 +362,15 @@ describe('useKartenInteraktion — Betroffene verorten (LFH-613)', () => {
     act(() => result.current.onPlatzierenStart({ typ: 'person', id: 10 }));
     act(() => result.current.onKarteKlick({ lng: 8.6, lat: 50.1 }));
 
-    await waitFor(() => expect(einsatzPersonApi.aktualisierePerson).toHaveBeenCalledTimes(1));
-    // Genau die zwei Felder — kein weiterer Key, der als „leeren" gelesen würde.
-    expect(einsatzPersonApi.aktualisierePerson).toHaveBeenCalledWith(1, 10, {
-      antreff_lat: 50.1,
-      antreff_lon: 8.6,
-    });
+    await waitFor(() => expect(einsatzPersonApi.savePersonFeld).toHaveBeenCalledTimes(1));
+    // Genau das Feld Koordinate; ohne Stand im Cache ohne Altwert.
+    expect(einsatzPersonApi.savePersonFeld).toHaveBeenCalledWith(
+      1,
+      10,
+      'koordinate',
+      { lat: 50.1, lon: 8.6 },
+      undefined,
+    );
     await waitFor(() => expect(erfolg).toHaveBeenCalledWith('Objekt verortet'));
     const keys = invalidiert.mock.calls.map((c) => c[0]?.queryKey);
     // Literale statt Factory, sonst prüfte der Test die Factory gegen sich selbst.
@@ -397,7 +404,7 @@ describe('useKartenInteraktion — Verortungsauftrag von außen (LLH-1125)', () 
   });
 
   it('Erfolg setzt „verortet“ mit Herkunft, wählt den Marker und fliegt hin — kein Toast', async () => {
-    einsatzPersonApi.aktualisierePerson.mockClear();
+    einsatzPersonApi.savePersonFeld.mockClear();
     const erfolg = vi.fn();
     const { result } = rendere(vi.fn(), erfolg);
     act(() => result.current.onVerortungsauftragStart({ typ: 'person', id: 10, zurueck: true }));
@@ -486,7 +493,7 @@ describe('useKartenInteraktion — Verortungsauftrag von außen (LLH-1125)', () 
 
 describe('useKartenInteraktion — Betroffene: Verortung löschen (LFH-648)', () => {
   it('leert NUR die Fundort-Koordinate und invalidiert Liste und Person', async () => {
-    einsatzPersonApi.aktualisierePerson.mockClear();
+    einsatzPersonApi.savePersonFeld.mockClear();
     const client = neuerQueryClient();
     const invalidiert = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(
@@ -518,12 +525,15 @@ describe('useKartenInteraktion — Betroffene: Verortung löschen (LFH-648)', ()
       }),
     );
 
-    await waitFor(() => expect(einsatzPersonApi.aktualisierePerson).toHaveBeenCalledTimes(1));
-    // Genau die zwei Felder: `patchBody` liest vorhandene Keys, jeder weitere wäre ein „leeren".
-    expect(einsatzPersonApi.aktualisierePerson).toHaveBeenCalledWith(1, 10, {
-      antreff_lat: null,
-      antreff_lon: null,
-    });
+    await waitFor(() => expect(einsatzPersonApi.savePersonFeld).toHaveBeenCalledTimes(1));
+    // Genau das Feld Koordinate, geleert; ohne Stand im Cache ohne Altwert.
+    expect(einsatzPersonApi.savePersonFeld).toHaveBeenCalledWith(
+      1,
+      10,
+      'koordinate',
+      null,
+      undefined,
+    );
     await waitFor(() => {
       const keys = invalidiert.mock.calls.map((c) => c[0]?.queryKey);
       expect(keys).toContainEqual(['einsatz-personen', 1]);
@@ -1226,7 +1236,13 @@ describe('useKartenInteraktion — Betreuungsstelle (LFH-673)', () => {
       }),
     );
     await waitFor(() => expect(betreuungApi.aendereStelle).toHaveBeenCalledTimes(1));
-    expect(betreuungApi.aendereStelle).toHaveBeenCalledWith(1, 4, { lat: null, lon: null });
+    // Ohne Stand im Cache ohne Altwert (LLH-2745).
+    expect(betreuungApi.aendereStelle).toHaveBeenCalledWith(
+      1,
+      4,
+      { lat: null, lon: null },
+      undefined,
+    );
     await waitFor(() => {
       const keys = invalidiert.mock.calls.map((c) => c[0]?.queryKey);
       expect(keys).toContainEqual(['einsatz-betreuung', 1]);
@@ -1383,7 +1399,7 @@ describe('useKartenInteraktion — Quittungen der Karten-Mutationen (LFH-710)', 
     ['betreuungsstelle', betreuungApi.aendereStelle],
     ['bereitstellungsraum', brApi.aktualisiereBr],
     ['tier', tierApi.aktualisiereTier],
-    ['person', einsatzPersonApi.aktualisierePerson],
+    ['person', einsatzPersonApi.savePersonFeld],
   ];
 
   it.each(ZWEIGE)('Verortung löschen (%s): Erfolg → Quittung', async (typ, api) => {
@@ -2212,5 +2228,142 @@ describe('useKartenInteraktion — Feld-CAS der Lagewege (LLH-1945)', () => {
       { flaeche_geojson: JSON.stringify(POLY) },
       { flaeche_geojson: 'ALT' },
     );
+  });
+});
+
+describe('useKartenInteraktion — Feld-CAS an Flächen, Zeichen und Orten (LLH-2745)', () => {
+  function mitCache(vorbelegen: (client: ReturnType<typeof neuerQueryClient>) => void = () => {}) {
+    const client = neuerQueryClient();
+    vorbelegen(client);
+    const erfolg = vi.fn();
+    const fehler = vi.fn();
+    const r = renderHook(
+      () =>
+        useKartenInteraktion({
+          einsatzId: 1,
+          darfSchreiben: true,
+          waehlbarRef: { current: [] },
+          beginneHandlung: () => fehler,
+          verwirfHandlung: vi.fn(),
+          erfolg,
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>
+            <App>{children}</App>
+          </QueryClientProvider>
+        ),
+      },
+    );
+    return { ...r, client, erfolg, fehler };
+  }
+  const veraltet = () => new ApiError(409, 'Das Feld wurde zwischenzeitlich geändert.');
+  const ZONE = {
+    id: 7,
+    einsatz_id: 1,
+    typ: 'absperrbereich',
+    geometrie_typ: 'Polygon',
+    geometrie: '{"type":"Polygon","coordinates":[]}',
+    label: 'Nord',
+    farbe: null,
+    notiz: null,
+    gefahrengebiet_id: null,
+    ansicht_id: null,
+    evakuierungsbezirk_id: null,
+    kreis_mitte_lat: null,
+    kreis_mitte_lon: null,
+    kreis_radius_m: null,
+    erstellt_at: '',
+    erstellt_von: 1,
+    geaendert_at: '',
+  } as LageZone;
+
+  it('UHS verorten trägt den Ort beim Start als erwartet', async () => {
+    einsatzUhsApi.aktualisiereUhs.mockClear();
+    const { result, client, erfolg } = mitCache();
+    act(() => {
+      client.setQueryData(einsatzKeys.uhs(1), [{ id: 2, lat: 50, lon: 8 }]);
+      result.current.onPlatzierenStart({ typ: 'uhs', id: 2 });
+    });
+    act(() => result.current.onKarteKlick({ lng: 9, lat: 51 }));
+    await waitFor(() => expect(erfolg).toHaveBeenCalledWith('Objekt verortet'));
+    expect(einsatzUhsApi.aktualisiereUhs).toHaveBeenCalledWith(1, 2, {
+      lat: 51,
+      lon: 9,
+      erwartet: { lat: 50, lon: 8 },
+    });
+  });
+
+  it('Fläche im Inspector: der gesehene Stand geht als erwartet, ein verworfener 409 quittiert nichts', async () => {
+    lagezonenApi.aktualisiereZone.mockClear();
+    lagezonenApi.aktualisiereZone.mockRejectedValueOnce(veraltet());
+    lagezonenApi.listeZonen.mockResolvedValueOnce([{ ...ZONE, label: 'Fremd' }]);
+    const { result, erfolg, fehler } = mitCache();
+    let ergebnis: Promise<unknown> | undefined;
+    act(() => {
+      ergebnis = result.current.zoneAendern(7, { label: 'Süd' }, ZONE);
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Bezeichnung von „Nord“ inzwischen: „Fremd“');
+    expect(lagezonenApi.aktualisiereZone).toHaveBeenCalledWith(1, 7, {
+      label: 'Süd',
+      erwartet: { label: 'Nord' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Verwerfen und neu laden' }));
+    await expect(ergebnis).resolves.toBe('verworfen');
+    expect(lagezonenApi.aktualisiereZone).toHaveBeenCalledTimes(1);
+    expect(erfolg).not.toHaveBeenCalled();
+    expect(fehler).not.toHaveBeenCalled();
+  });
+
+  it('Fläche: „Meine Änderung übernehmen“ schreibt ohne Altwert und quittiert', async () => {
+    lagezonenApi.aktualisiereZone.mockClear();
+    lagezonenApi.aktualisiereZone.mockRejectedValueOnce(veraltet());
+    lagezonenApi.listeZonen.mockResolvedValueOnce([{ ...ZONE, notiz: 'fremd' }]);
+    const { result, erfolg } = mitCache();
+    let ergebnis: Promise<unknown> | undefined;
+    act(() => {
+      ergebnis = result.current.zoneAendern(7, { notiz: 'meins' }, ZONE);
+    });
+    await screen.findByRole('dialog');
+    await userEvent.click(screen.getByRole('button', { name: 'Meine Änderung übernehmen' }));
+    await expect(ergebnis).resolves.toBe('gespeichert');
+    expect(lagezonenApi.aktualisiereZone).toHaveBeenNthCalledWith(2, 1, 7, { notiz: 'meins' });
+    expect(erfolg).toHaveBeenCalledWith('Zone gespeichert');
+  });
+
+  it('Zeichen: die gesehene Bezeichnung geht als erwartet', async () => {
+    freieZeichenApi.aktualisiereFreiesZeichen.mockClear();
+    const { result, erfolg } = mitCache();
+    const zeichen = { id: 42, label: 'Alt', zeichen_spec: '{"v":1}' } as FreiesZeichen;
+    await act(() => result.current.zeichenAendern(42, { label: 'Neu' }, zeichen));
+    expect(freieZeichenApi.aktualisiereFreiesZeichen).toHaveBeenCalledWith(1, 42, {
+      label: 'Neu',
+      erwartet: { label: 'Alt' },
+    });
+    expect(erfolg).toHaveBeenCalledWith('Taktisches Zeichen gespeichert');
+  });
+
+  it('Verortung löschen (Schaden) trägt den Ort im Cache als erwartet', async () => {
+    einsatzSchadenApi.aktualisiereSchaden.mockClear();
+    const { result, client, erfolg } = mitCache();
+    act(() => {
+      client.setQueryData(einsatzKeys.schadenMarker(1), [{ id: 3, lat: 50.5, lon: 8.5 }]);
+      result.current.loescheVerortung({
+        schluessel: 'schaden-3',
+        typ: 'schaden',
+        id: 3,
+        lat: 50.5,
+        lon: 8.5,
+        label: 'S-3',
+        farbe: '#000',
+      });
+    });
+    await waitFor(() => expect(erfolg).toHaveBeenCalledWith('Verortung gelöscht'));
+    expect(einsatzSchadenApi.aktualisiereSchaden).toHaveBeenCalledWith(1, 3, {
+      lat: null,
+      lon: null,
+      erwartet: { lat: 50.5, lon: 8.5 },
+    });
   });
 });

@@ -128,11 +128,76 @@ pub struct DrawingZonePatch {
     pub circle_center_lon: Option<f64>,
     /// Neue Geometrie derselben Klasse (punktweise Bearbeitung); nimmt die Kreisangaben.
     pub geometry: Option<String>,
+    /// Altwerte der geänderten Felder (LLH-2745, Feld-CAS wie an der Lagekarte): weicht einer
+    /// ab, 409 `veraltet`. Ohne `expected` kein Vergleich.
+    #[serde(default)]
+    pub expected: Option<DrawingZoneExpected>,
 }
+
+/// Altwerte einer Zone mit den Feldnamen des Bodys: absent = kein Vergleich, `null` = leer
+/// erwartet. Die Geometrie als ganzer String, der Kreis nur ganz (Mitte und Radius).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawingZoneExpected {
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub label: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub color: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub note: Option<Option<String>>,
+    #[serde(default)]
+    pub geometry: Option<String>,
+    #[serde(default)]
+    pub circle_radius_m: Option<f64>,
+    #[serde(default)]
+    pub circle_center_lat: Option<f64>,
+    #[serde(default)]
+    pub circle_center_lon: Option<f64>,
+}
+
+/// Wire-Namen der Zone an Planung und Skizze, für die Meldungen des Feld-CAS.
+const ZONEN_FELDNAMEN: lage_zone::ZonenFeldnamen = lage_zone::ZonenFeldnamen {
+    typ: "kind",
+    label: "label",
+    farbe: "color",
+    notiz: "note",
+    geometrie: "geometry",
+    kreis_radius_m: "circle_radius_m",
+    kreis_mitte_lat: "circle_center_lat",
+    kreis_mitte_lon: "circle_center_lon",
+};
 
 /// Die Änderung einer Zone aus dem Body: jedes Feld für sich (400); den Zusammenhang (422) prüft
 /// der Kern am gespeicherten Stand.
-pub fn zonen_aenderung(body: DrawingZonePatch) -> Result<ZonenAenderung, AppError> {
+pub fn zonen_aenderung(mut body: DrawingZonePatch) -> Result<ZonenAenderung, AppError> {
+    // Altwerte nur zu einer Änderung desselben Felds, der Kreis nur ganz (422).
+    let e = body.expected.take().unwrap_or_default();
+    let erwartet = lage_zone::zonen_altwerte(
+        lage_zone::ZonenErwartetEingabe {
+            typ: e.kind,
+            label: e.label,
+            farbe: e.color,
+            notiz: e.note,
+            geometrie: e.geometry,
+            kreis_radius_m: e.circle_radius_m,
+            kreis_mitte_lat: e.circle_center_lat,
+            kreis_mitte_lon: e.circle_center_lon,
+        },
+        ZONEN_FELDNAMEN,
+        lage_zone::ZonenPatchLage {
+            typ: body.kind.is_some(),
+            label: body.label.is_some(),
+            farbe: body.color.is_some(),
+            notiz: body.note.is_some(),
+            geometrie: body.geometry.is_some(),
+            kreis: body.circle_radius_m.is_some()
+                || body.circle_center_lat.is_some()
+                || body.circle_center_lon.is_some(),
+        },
+        &[],
+    )?;
     if let Some(r) = body.circle_radius_m {
         lage_zone::pruefe_radius(r)?;
     }
@@ -174,6 +239,7 @@ pub fn zonen_aenderung(body: DrawingZonePatch) -> Result<ZonenAenderung, AppErro
         kreis_radius_m: body.circle_radius_m,
         kreis_mitte,
         geometrie: body.geometry,
+        erwartet,
     })
 }
 
@@ -218,18 +284,51 @@ pub struct DrawingSymbolPatch {
     pub symbol_spec: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_field")]
     pub label: Option<Option<String>>,
+    /// Altwerte der geänderten Felder (LLH-2745): weicht einer ab, 409 `veraltet`.
+    #[serde(default)]
+    pub expected: Option<DrawingSymbolExpected>,
 }
 
-/// Beschreibung (geprüft) und Bezeichnung (Länge) eines Zeichen-Patches.
-pub type ZeichenAenderung = (Option<String>, Option<Option<String>>);
+/// Altwerte eines Zeichens mit den Feldnamen des Bodys.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawingSymbolExpected {
+    #[serde(default)]
+    pub symbol_spec: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_field")]
+    pub label: Option<Option<String>>,
+}
+
+/// Beschreibung (geprüft), Bezeichnung (Länge) und Altwerte eines Zeichen-Patches.
+pub type ZeichenAenderung = (
+    Option<String>,
+    Option<Option<String>>,
+    zeichnung::ZeichenAltwerte,
+);
 
 /// Die Änderung eines Zeichens aus dem Body.
 pub fn zeichen_aenderung(body: DrawingSymbolPatch) -> Result<ZeichenAenderung, AppError> {
+    let e = body.expected.unwrap_or_default();
+    crate::feld_cas::pruefe_felder(
+        &[
+            (
+                "symbol_spec",
+                e.symbol_spec.is_some(),
+                body.symbol_spec.is_some(),
+            ),
+            ("label", e.label.is_some(), body.label.is_some()),
+        ],
+        &[],
+    )?;
     let zeichen_spec = body
         .symbol_spec
         .as_deref()
         .map(pruefe_zeichen_spec)
         .transpose()?;
     let label = optional_max_tri(body.label, "Bezeichnung", ZEICHEN_LABEL_MAX)?;
-    Ok((zeichen_spec, label))
+    let erwartet = zeichnung::ZeichenAltwerte {
+        zeichen_spec: e.symbol_spec,
+        label: trimme_tri(e.label),
+    };
+    Ok((zeichen_spec, label, erwartet))
 }

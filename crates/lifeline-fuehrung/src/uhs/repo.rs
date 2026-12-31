@@ -164,7 +164,8 @@ pub async fn anlegen_tx(
 /// Optimistisches Lock (LFH-241/F10): `erwartet_geaendert_at` trägt den beim Laden gelesenen
 /// Stand; das UPDATE schreibt nur, solange `geaendert_at` unverändert ist — sonst `Veraltet`
 /// (409 mit `grund`, LLH-1920) statt stillem Overwrite. `None` = bewusstes Overwrite („Meine
-/// Änderung übernehmen“).
+/// Änderung übernehmen“). Der Ort vergleicht zusätzlich je Spalte (`ort`, Feld-CAS LLH-2745):
+/// ein Kartenweg ohne Formularstand stößt so nicht an einer anderen Änderung an.
 ///
 /// Lebenszyklus (LLH-1948): eine aufgelöste oder stornierte UHS ändert sich nicht mehr (409 ohne
 /// `grund`, `src/AGENTS.md`, Statuscode-Konvention). Der Handler prüft vorab, das WHERE schließt
@@ -175,6 +176,7 @@ pub async fn aktualisiere(
     id: i64,
     geaendert_von: i64,
     erwartet_geaendert_at: Option<&str>,
+    ort: &crate::feld_cas::ExpectedValues<'_>,
     daten: PatchDaten<'_>,
 ) -> Result<UhsAnzeige, AppError> {
     if let Some(Some(abschnitt)) = daten.abschnitt_id {
@@ -198,6 +200,8 @@ pub async fn aktualisiere(
     if erwartet_geaendert_at.is_some() {
         sql.push_str(" AND geaendert_at = ?15");
     }
+    // Feld-CAS des Orts (LLH-2745) ab ?20, neben dem Zeilenvergleich des Formulars.
+    sql.push_str(&ort.sql_suffix(20));
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(daten.bezeichnung)
         .bind(daten.abschnitt_id.map(|_| 1_i64))
@@ -220,6 +224,7 @@ pub async fn aktualisiere(
         .bind(daten.soll_anzahl.flatten())
         .bind(daten.quali_soll.map(|_| 1_i64))
         .bind(daten.quali_soll.flatten());
+    let q = ort.bind_all(q);
     match q.execute(pool).await {
         Ok(r) if r.rows_affected() == 0 => {
             // Keine Zeile: fehlt sie (404), ist sie am Ende ihres Lebenszyklus (409 ohne Grund,
@@ -241,7 +246,9 @@ pub async fn aktualisiere(
                 )),
                 // Eigener Grund (LLH-1920): der Client fragt nur hier „Zwischenzeitlich
                 // geändert“, nicht bei einer doppelten Bezeichnung.
-                Some(_) if erwartet_geaendert_at.is_some() => Err(AppError::Veraltet),
+                Some(_) if erwartet_geaendert_at.is_some() || !ort.is_empty() => {
+                    Err(AppError::Veraltet)
+                }
                 Some(_) => Err(AppError::NotFound),
             }
         }
@@ -518,7 +525,7 @@ mod tests {
         let stand = laden(&pool, e, u.id).await.unwrap().geaendert_at;
         for basis in [None, Some(stand.as_str())] {
             assert!(matches!(
-                aktualisiere(&pool, e, u.id, b, basis, notiz()).await.unwrap_err(),
+                aktualisiere(&pool, e, u.id, b, basis, &crate::feld_cas::ExpectedValues::new(), notiz()).await.unwrap_err(),
                 AppError::Conflict(m) if m == "Aufgelöste UHS kann nicht geändert werden"
             ));
         }
@@ -529,13 +536,21 @@ mod tests {
             .unwrap();
         storniere(&pool, e, s.id, b).await.unwrap();
         assert!(matches!(
-            aktualisiere(&pool, e, s.id, b, None, notiz()).await.unwrap_err(),
+            aktualisiere(&pool, e, s.id, b, None, &crate::feld_cas::ExpectedValues::new(), notiz()).await.unwrap_err(),
             AppError::Conflict(m) if m == "Stornierte UHS kann nicht geändert werden"
         ));
         assert!(matches!(
-            aktualisiere(&pool, e, 999_999, b, None, notiz())
-                .await
-                .unwrap_err(),
+            aktualisiere(
+                &pool,
+                e,
+                999_999,
+                b,
+                None,
+                &crate::feld_cas::ExpectedValues::new(),
+                notiz()
+            )
+            .await
+            .unwrap_err(),
             AppError::NotFound
         ));
     }
@@ -562,6 +577,7 @@ mod tests {
             u.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("A")),
                 ..PatchDaten::default()
@@ -576,6 +592,7 @@ mod tests {
             u.id,
             b,
             Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("B")),
                 ..PatchDaten::default()
@@ -594,6 +611,7 @@ mod tests {
             u.id,
             b,
             None,
+            &crate::feld_cas::ExpectedValues::new(),
             PatchDaten {
                 notiz: Some(Some("C")),
                 ..PatchDaten::default()
@@ -602,9 +620,17 @@ mod tests {
         .await
         .expect("None-Stand = Overwrite muss durchgehen");
 
-        let err = aktualisiere(&pool, e, 999_999, b, Some(stand), PatchDaten::default())
-            .await
-            .unwrap_err();
+        let err = aktualisiere(
+            &pool,
+            e,
+            999_999,
+            b,
+            Some(stand),
+            &crate::feld_cas::ExpectedValues::new(),
+            PatchDaten::default(),
+        )
+        .await
+        .unwrap_err();
         assert!(
             matches!(err, AppError::NotFound),
             "unbekannte id muss 404 bleiben, war: {err:?}"

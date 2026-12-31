@@ -4,7 +4,12 @@ import { useRef } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { BlattArt } from './Blatt';
-import { goOhneDruck, usePlatzAdresse, type PlatzAdresse } from '../../routing/platzAdresse';
+import {
+  goOhneDruck,
+  usePlatzAdresse,
+  weiterleitungStand,
+  type PlatzAdresse,
+} from '../../routing/platzAdresse';
 import { useBlaetter } from './useBlaetter';
 
 let platz: PlatzAdresse;
@@ -73,6 +78,24 @@ describe('Blätter des Rahmens', () => {
       expect(router.state.location.pathname).toBe('/kraefte');
       expect(stand()).toBe(art);
       await act(() => router.navigate(-1));
+      expect(stand()).toBe('zu');
+    },
+  );
+
+  it.each(['module', 'einsatz'] as const)(
+    '„%s“ bleibt bei einer Weiterleitung, die nach dem Öffnen kommt; ein Wechsel danach schließt es (LLH-2712)',
+    async (art) => {
+      const router = start(art);
+      await open();
+      const von = router.state.location.key;
+      await act(() => router.navigate('/etb', { replace: true, state: weiterleitungStand(von) }));
+      expect(router.state.location.pathname).toBe('/etb');
+      expect(stand()).toBe(art);
+      // Nur der Schritt vom Eintrag, den sie ersetzt: eine Marke von woanders zählt nicht.
+      await act(() => router.navigate('/lage', { replace: true, state: weiterleitungStand(von) }));
+      expect(stand()).toBe('zu');
+      await open();
+      await act(() => router.navigate('/kraefte'));
       expect(stand()).toBe('zu');
     },
   );

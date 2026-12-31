@@ -729,8 +729,9 @@ Positionen bleiben.
 
 ### Zwischenzeitliche Änderungen
 
-Platzieren und Verschieben einer Einheit, eines Fahrzeugs, einer Führungskraft, einer
-Betreuungsstelle oder des Einsatzorts, „Fläche zeichnen“ für einen Abschnitt und die Wahl des
+Platzieren und Verschieben eines Objekts auf der Karte (Einheit, Fahrzeug, Führungskraft,
+Betreuungsstelle, Einsatzort, Unfallhilfsstelle, Schaden, Bereitstellungsraum, Betroffene, Tier,
+Sammelstelle), „Verortung löschen“, „Fläche zeichnen“ für einen Abschnitt und die Wahl des
 taktischen Zeichens eines Objekts haben kein offenes Feld. Als Vergleich gilt der Stand zu Beginn
 der Handlung: beim Start des Platzierens oder Zeichnens, beim Zeichen der Stand bei der Wahl. Hat
 ein anderer Arbeitsplatz genau diese Angabe inzwischen geändert, fragt die App „Zwischenzeitlich
@@ -738,6 +739,13 @@ geändert“: „Meine Änderung übernehmen“ speichert trotzdem; „Verwerfen
 lassen die Handlung verfallen. Das Platzieren endet dann ohne „verortet“, und die Karte zeigt den
 neuen Stand. Eine Änderung an einer anderen Angabe desselben Objekts, etwa am Zeichen statt am
 Ort, löst keine Frage aus.
+
+Flächen, Linien und freie Zeichen fragen genauso, auch an der Karte einer Planung und an einer
+Skizze. Verglichen wird mit dem, was die Auswahl zeigt: Bezeichnung, Art, Farbe, Notiz, Zuordnung,
+Radius, beim Zeichen das Zeichen und die Bezeichnung. „Punkte bearbeiten“ und „Mitte
+verschieben“ vergleichen mit der Form beim Start. „Verwerfen und neu laden“ zeigt den neuen Stand
+in der Auswahl. Esc lässt die Eingabe stehen; „Übernehmen“ in der Bearbeitung bleibt dann
+ebenfalls stehen und fragt beim nächsten Druck erneut.
 
 ### Was der Export enthält
 

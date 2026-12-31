@@ -52,6 +52,66 @@ pub struct TransportBody {
     /// Idempotenzschlüssel der Offline-Queue (LLH-1138).
     #[serde(default)]
     pub client_id: Option<String>,
+    /// Der Stand beim Öffnen (LLH-2744): mit ihm gleicht der Server je Angabe ab
+    /// ([`transport_repo::abgleichen`]). Fehlt er, gilt der gesendete Stand wie er ist.
+    #[serde(default)]
+    pub erwartet: Option<ErwarteterStand>,
+}
+
+/// Der Stand, den die Oberfläche beim Öffnen sah, je Angabe; ein fehlendes Feld heißt leer.
+#[derive(Debug, Default, Deserialize)]
+pub struct ErwarteterStand {
+    #[serde(default)]
+    pub prioritaet: Option<String>,
+    #[serde(default)]
+    pub art: Option<String>,
+    #[serde(default)]
+    pub fachrichtung: Option<String>,
+    #[serde(default)]
+    pub pzc_indikation: Option<String>,
+    #[serde(default)]
+    pub pzc_liste: Option<String>,
+    #[serde(default)]
+    pub pzc_dringlichkeit: Option<i64>,
+    #[serde(default)]
+    pub pzc_dringlichkeit_aus_sk: Option<bool>,
+    #[serde(default)]
+    pub zielklinik: Option<String>,
+}
+
+impl ErwarteterStand {
+    /// Katalogwerte wie im Stand selbst (unbekannt 400); leerer Text heißt leer.
+    fn pruefen(self) -> Result<transport_repo::StandWerte, AppError> {
+        let leer_ist_none =
+            |w: Option<String>| w.map(|w| w.trim().to_owned()).filter(|w| !w.is_empty());
+        let prioritaet = parse_enum_opt(
+            TransportPrioritaet::parse,
+            self.prioritaet.as_deref(),
+            "Unbekannte Transportpriorität",
+        )?;
+        let art = parse_enum_opt(
+            TransportArt::parse,
+            self.art.as_deref(),
+            "Unbekannte Transportart",
+        )?;
+        let fachrichtung = parse_enum_opt(
+            Fachrichtung::parse,
+            self.fachrichtung.as_deref(),
+            "Unbekannte Fachrichtung",
+        )?;
+        let pzc_indikation = leer_ist_none(self.pzc_indikation);
+        Ok(transport_repo::StandWerte {
+            prioritaet: prioritaet.map(|p| p.as_str().to_owned()),
+            art: art.map(|a| a.as_str().to_owned()),
+            fachrichtung: fachrichtung.map(|f| f.as_str().to_owned()),
+            pzc_liste: pzc_indikation.as_ref().and(leer_ist_none(self.pzc_liste)),
+            pzc_indikation,
+            pzc_dringlichkeit: self.pzc_dringlichkeit,
+            pzc_dringlichkeit_aus_sk: self.pzc_dringlichkeit.is_some()
+                && self.pzc_dringlichkeit_aus_sk == Some(true),
+            zielklinik: leer_ist_none(self.zielklinik),
+        })
+    }
 }
 
 /// ETB-Wortlaut eines Prioritätswechsels (Spec `personen-transport`, „Nur die Priorität steht im
@@ -96,6 +156,12 @@ enum Festgelegt {
 /// PZC (LLH-2550) oder der Zielklinik (LLH-2552); ein
 /// nachgereichter älterer Stand schreibt ihn zu seiner Erfassungszeit mit „nachgetragen“ und
 /// behauptet nie den aktuellen Stand.
+///
+/// Mit `erwartet` (LLH-2744) gleicht der Server je Angabe gegen den aktuellen Stand ab, in derselben
+/// Schreibtransaktion: Unberührtes übernimmt er von dort, und ändern zwei dieselbe Angabe, ist das
+/// online 409 [`AppError::Veraltet`], ohne Netz vorgemerkt (mit `zeitpunkt_at`) gilt die eigene
+/// Erfassung. Ein nachgereichter älterer Stand wird nicht abgeglichen, er ändert den aktuellen
+/// nicht.
 pub async fn festlegen(
     State(state): State<AppState>,
     ctx: EinsatzSchreibfreigabe<Personen>,
@@ -163,7 +229,7 @@ pub async fn festlegen(
     .await?;
 
     let startwert = etb_startwert(&state.pool, einsatz_id).await?;
-    let neu = transport_repo::NeuerTransport {
+    let gesendet = transport_repo::NeuerTransport {
         prioritaet,
         art,
         fachrichtung,
@@ -172,6 +238,12 @@ pub async fn festlegen(
         zeitpunkt_at: &zeitpunkt_at,
         client_id: client_id.as_deref(),
         bestaetigung: bestaetigung.as_ref(),
+    };
+    let erwartet = body.erwartet.map(ErwarteterStand::pruefen).transpose()?;
+    let streitfall = if body.zeitpunkt_at.is_some() {
+        transport_repo::Streitfall::EigeneGewinnt
+    } else {
+        transport_repo::Streitfall::Rueckfrage
     };
     let ergebnis = crate::write_retry!(&state.pool, |conn| {
         // Zwei gleichzeitige Übertragungen desselben Schlüssels: unter `BEGIN IMMEDIATE` sieht
@@ -183,6 +255,49 @@ pub async fn festlegen(
                 return Ok(Festgelegt::Replay(replay));
             }
         }
+        let abgeglichen = match &erwartet {
+            Some(erwartet) => {
+                let aktuell = transport_repo::aktuell_tx(&mut *conn, einsatz_id, person_id).await?;
+                // Ein älterer Stand wird Verlauf und gewinnt nicht: nichts abzugleichen.
+                let nachgetragen = aktuell.as_ref().is_some_and(|a| {
+                    crate::zeit::parse(&zeitpunkt_at) < crate::zeit::parse(&a.zeitpunkt_at)
+                });
+                (!nachgetragen)
+                    .then(|| {
+                        transport_repo::abgleichen(
+                            &transport_repo::StandWerte::aus_neu(&gesendet),
+                            erwartet,
+                            &aktuell
+                                .as_ref()
+                                .map(transport_repo::StandWerte::aus_anzeige)
+                                .unwrap_or_default(),
+                            streitfall,
+                        )
+                    })
+                    .transpose()?
+            }
+            None => None,
+        };
+        let (prioritaet, art, fachrichtung, pzc) = match &abgeglichen {
+            Some(stand) => stand.als_angaben(),
+            None => (
+                gesendet.prioritaet,
+                gesendet.art,
+                gesendet.fachrichtung,
+                gesendet.pzc,
+            ),
+        };
+        let neu = transport_repo::NeuerTransport {
+            prioritaet,
+            art,
+            fachrichtung,
+            pzc,
+            zielklinik: match &abgeglichen {
+                Some(stand) => stand.zielklinik.as_deref(),
+                None => gesendet.zielklinik,
+            },
+            ..gesendet
+        };
         let erfasst =
             transport_repo::erfassen_tx(conn, einsatz_id, person_id, &neu, ctx.benutzer.id).await?;
         let etb_id = match erfasst.prioritaetswechsel() {

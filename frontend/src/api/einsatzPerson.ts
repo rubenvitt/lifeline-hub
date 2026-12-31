@@ -565,6 +565,26 @@ export interface TransportEingabe extends OfflineEintragEingabe {
    */
   zielklinik?: string | null;
   bestaetigt_personal_id?: number | null;
+  /**
+   * Der Stand beim Öffnen (LLH-2744): der Server übernimmt jede Angabe, die gegen ihn nicht
+   * geändert ist, aus dem aktuellen Stand; ändern zwei dieselbe Angabe, ist das 409 `veraltet`
+   * (vorgemerkt ohne Netz gilt die eigene Erfassung). Fehlt er, gilt der Stand wie gesendet.
+   */
+  erwartet?: TransportErwartetEingabe;
+}
+
+/** Ein Transportstand je Angabe in Wire-Form, leer = `null` (LLH-2744). */
+export interface TransportErwartetEingabe {
+  prioritaet: TransportPrioritaet | null;
+  art: TransportArt | null;
+  fachrichtung: Fachrichtung | null;
+  pzc_indikation: string | null;
+  /** Nur mit Indikation. */
+  pzc_liste: string | null;
+  pzc_dringlichkeit: 1 | 2 | 3 | null;
+  /** Nur mit Dringlichkeit `true`. */
+  pzc_dringlichkeit_aus_sk: boolean;
+  zielklinik: string | null;
 }
 
 /** Transport festlegen: ein neuer Eintrag im Verlauf; ETB nur beim Wechsel der Priorität. */

@@ -1,6 +1,7 @@
 import { App, Button, Form } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { isVeraltet } from '../api/client';
 import { registrierAnzeige, type TransportEingabe } from '../api/einsatzPerson';
 import { ZIELKLINIK_MAX } from '../api/eingabegrenzen';
 import { einsatzKeys } from '../api/queryKeys';
@@ -18,6 +19,7 @@ import { useKrankenhausQuelle } from '../stammdaten/vorschlagsquellen';
 import { anmeldeKlartext, anmeldeliste, rettungsmittelKurz, zielEingabe } from './anmeldeliste';
 import { GESCHLECHT_KURZ } from './personBefehl';
 import { useSavePersonEintrag } from './personEintragSpeichern';
+import { useTransportSenden } from './useTransportSenden';
 import { PzcCode, usePersonPzc } from './PzcAnzeige';
 
 /**
@@ -206,7 +208,8 @@ interface ZielWerte {
 /**
  * „Ziel eintragen“: die Zielklinik aus den Krankenhäusern des Katalogs (passende Fachrichtung
  * oben) oder als Text; leer hebt die Zuweisung auf. Gesendet wird ein voller Transportstand aus
- * dem Cache der Liste (`zielEingabe`) über den einen Schreibweg, ohne Netz vorgemerkt.
+ * dem Cache der Liste beim Öffnen (`zielEingabe`, mit ihm als `erwartet`) über den einen
+ * Schreibweg, ohne Netz vorgemerkt.
  */
 function ZielklinikModal({
   einsatzId,
@@ -227,7 +230,10 @@ function ZielklinikModal({
     [krankenhaeuser],
   );
   const kennung = registrierAnzeige(person.registrier_nr);
-  const vorher = person.transport_zielklinik ?? null;
+  // Der Stand beim Öffnen (LLH-2744): eine Angabe, die die Akte inzwischen geändert hat, übernimmt
+  // der Server; eine fremde Zielklinik fragt „Zwischenzeitlich geändert“.
+  const [beimOeffnen] = useState(() => person);
+  const vorher = beimOeffnen.transport_zielklinik ?? null;
   const mutation = useMutation({
     // Merkt ohne Netz vor (`frontend/src/offline/AGENTS.md`, „Schreiben ohne Netz“).
     networkMode: 'always',
@@ -242,6 +248,7 @@ function ZielklinikModal({
       void message.warning(vorgemerktText(grund, `Zielklinik ${kennung}`), vorgemerktDauer(grund));
     },
   });
+  const senden = useTransportSenden(einsatzId, person.id, mutation.mutateAsync);
   return (
     <ErfassungsModal<ZielWerte>
       offen
@@ -250,7 +257,7 @@ function ZielklinikModal({
       initialValues={{ zielklinik: vorher ?? undefined }}
       erfassenText={vorher ? 'Speichern' : 'Eintragen'}
       laeuft={mutation.isPending}
-      onErfassen={(w) => mutation.mutateAsync(zielEingabe(person, w.zielklinik))}
+      onErfassen={(w) => senden(zielEingabe(beimOeffnen, w.zielklinik))}
       onFertig={onSchliessen}
       onAbbrechen={onSchliessen}
     >
@@ -262,7 +269,11 @@ function ZielklinikModal({
           maxLength={ZIELKLINIK_MAX}
         />
       </Feld>
-      <SpeicherFehler fehler={mutation.error} titel="Zielklinik nicht gespeichert" />
+      {/* Den Sperrkonflikt trägt die Rückfrage „Zwischenzeitlich geändert“, nicht das Formular. */}
+      <SpeicherFehler
+        fehler={isVeraltet(mutation.error) ? null : mutation.error}
+        titel="Zielklinik nicht gespeichert"
+      />
     </ErfassungsModal>
   );
 }

@@ -406,6 +406,9 @@ pub struct PatchBody {
     /// Stimmt er nicht mehr → 409. Fehlt er (Lagekarte, „Meine Änderung übernehmen“), wird
     /// ohne Prüfung geschrieben.
     pub basis_geaendert_at: Option<String>,
+    /// Altwert des Orts (LLH-2745, Feld-CAS): der Kartenweg vergleicht nur die Koordinate.
+    #[serde(default)]
+    pub erwartet: Option<super::OrtErwartet>,
 }
 
 /// PATCH /api/incidents/{id}/staging-areas/{bid}
@@ -421,6 +424,12 @@ pub async fn update(
     let bezeichnung = pflicht_max_tri(body.bezeichnung.as_deref(), "Bezeichnung", BEZEICHNUNG_MAX)?;
     let standort = optional_max_tri(body.standort, "Standort", STANDORT_MAX)?;
     let notiz = optional_max_tri(body.notiz, "Notiz", NOTIZ_MAX)?;
+    let erwartet = body.erwartet.unwrap_or_default();
+    let ort = super::ort_altwerte(
+        (erwartet.lat, erwartet.lon),
+        (body.lat.is_some(), body.lon.is_some()),
+        ("lat", "lon"),
+    )?;
 
     let daten = PatchDaten {
         bezeichnung: bezeichnung.as_deref(),
@@ -434,7 +443,7 @@ pub async fn update(
     // Storniert und aufgelöst (409), fremd (404) und das Koordinatenpaar (422) prüft `update_tx` gegen den
     // Stand dieser Transaktion.
     let nachher = crate::write_retry!(&state.pool, |conn| {
-        br_repo::update_tx(conn, einsatz_id, br_id, ctx.benutzer.id, &daten).await
+        br_repo::update_tx(conn, einsatz_id, br_id, ctx.benutzer.id, &daten, &ort).await
     })?;
     sse_br(&state, einsatz_id, br_id);
     Ok(Json(nachher))

@@ -11,9 +11,12 @@ import { ladeEinstellungen, ladeModulFreigaben } from '../api/einsaetze';
 
 /** Jede Adresse, die der Router zeigt, in der Reihenfolge des Erscheinens. */
 const besucht: string[] = [];
+/** Je Adresse der Eintrag (`key`) und sein `state`. */
+const eintraege = new Map<string, { key: string; state: unknown }>();
 function AdressSonde() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, key, state } = useLocation();
   besucht.push(`${pathname}${search}`);
+  eintraege.set(pathname, { key, state });
   return <span data-testid="adresse">{`${pathname}${search}`}</span>;
 }
 
@@ -69,6 +72,15 @@ describe('DefaultModulRedirect', () => {
     vi.mocked(ladeEinstellungen).mockReset();
     vi.mocked(ladeModulFreigaben).mockReset();
     besucht.length = 0;
+    eintraege.clear();
+  });
+
+  it('markiert die Weiterleitung als ohne Druck, damit ein offenes Blatt stehen bleibt (LLH-2712)', async () => {
+    vi.mocked(ladeEinstellungen).mockResolvedValue(einstellungen('etb'));
+    rendern();
+    expect(await screen.findByText('ETB-Inhalt')).toBeInTheDocument();
+    const weiche = eintraege.get('/einsaetze/7')!;
+    expect(eintraege.get('/einsaetze/7/etb')!.state).toEqual({ ohneDruckVon: weiche.key });
   });
 
   it('leitet bei ungültiger Einsatz-ID auf die Einsatzliste, ohne Einstellungen zu laden (LFH-438)', async () => {

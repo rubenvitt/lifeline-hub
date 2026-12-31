@@ -36,6 +36,8 @@ mod karte_hintergrundbild;
 mod karte_ort_suche;
 #[path = "../karten_ansicht.rs"]
 mod karten_ansicht;
+#[path = "../karten_feld_cas.rs"]
+mod karten_feld_cas;
 #[path = "../lage_snapshot.rs"]
 mod lage_snapshot;
 #[path = "../lage_taktik.rs"]

@@ -141,32 +141,43 @@ pub async fn anlegen_tx(
 /// stehen (auch die Hülle einer Altzeile, LLH-1160), und `null` bleibt als Leerwunsch der
 /// nullable Spalten verfügbar. Nummerierte Parameter, damit eine verschobene Bind-Kette nicht
 /// still vertauscht (`patche_setzt_jede_spalte_an_ihren_platz`).
+///
+/// Feld-CAS (LLH-2745, `crate::feld_cas`): je Altwert hängt das UPDATE einen Vergleich an; trifft
+/// es dann keine Zeile, ist der Altwert überholt (409 `veraltet`) oder die Zeile fremd (404).
 pub async fn patche(
     pool: &SqlitePool,
     einsatz_id: i64,
     id: i64,
     patch: ZeichenPatch<'_>,
+    erwartet: &crate::feld_cas::ExpectedValues<'_>,
 ) -> Result<FreiesZeichenAnzeige, AppError> {
-    let betroffen = sqlx::query(
+    let sql = format!(
         "UPDATE freies_zeichen SET \
             zeichen_spec = COALESCE(?1, zeichen_spec), \
             label = CASE WHEN ?2 IS NULL THEN label ELSE ?3 END, \
             ansicht_id = CASE WHEN ?4 IS NULL THEN ansicht_id ELSE ?5 END, \
             geaendert_at = datetime('now') \
-         WHERE id = ?6 AND einsatz_id = ?7",
-    )
-    .bind(patch.zeichen_spec)
-    .bind(patch.label.map(|_| 1_i64))
-    .bind(patch.label.and_then(|v| v))
-    .bind(patch.ansicht_id.map(|_| 1_i64))
-    .bind(patch.ansicht_id.and_then(|v| v))
-    .bind(id)
-    .bind(einsatz_id)
-    .execute(pool)
-    .await?
-    .rows_affected();
+         WHERE id = ?6 AND einsatz_id = ?7{}",
+        erwartet.sql_suffix(8)
+    );
+    let q = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(patch.zeichen_spec)
+        .bind(patch.label.map(|_| 1_i64))
+        .bind(patch.label.and_then(|v| v))
+        .bind(patch.ansicht_id.map(|_| 1_i64))
+        .bind(patch.ansicht_id.and_then(|v| v))
+        .bind(id)
+        .bind(einsatz_id);
+    let betroffen = erwartet.bind_all(q).execute(pool).await?.rows_affected();
     if betroffen == 0 {
-        return Err(AppError::NotFound);
+        return Err(crate::feld_cas::ohne_treffer(
+            pool,
+            "freies_zeichen",
+            einsatz_id,
+            id,
+            erwartet,
+        )
+        .await);
     }
     laden(pool, einsatz_id, id).await
 }
@@ -282,6 +293,7 @@ mod tests {
                 label: Some(Some("B")),
                 ansicht_id: Some(Some(ansicht)),
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -307,15 +319,22 @@ mod tests {
                 label: Some(Some("B")),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
         assert_eq!(n.label.as_deref(), Some("B"));
         assert_eq!(n.zeichen_spec, SPEC, "unberührt");
 
-        let unveraendert = patche(&pool, einsatz, z.id, ZeichenPatch::default())
-            .await
-            .unwrap();
+        let unveraendert = patche(
+            &pool,
+            einsatz,
+            z.id,
+            ZeichenPatch::default(),
+            &crate::feld_cas::ExpectedValues::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(unveraendert.label.as_deref(), Some("B"));
         assert_eq!(unveraendert.zeichen_spec, SPEC);
 
@@ -327,6 +346,7 @@ mod tests {
                 label: Some(None),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -352,6 +372,7 @@ mod tests {
                     zeichen_spec: Some(SPEC_2),
                     ..Default::default()
                 },
+                &crate::feld_cas::ExpectedValues::new(),
             )
             .await
             .unwrap_err(),

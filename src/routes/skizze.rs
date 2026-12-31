@@ -224,7 +224,7 @@ pub async fn zeichen_aendern(
     PfadParam((_id, sid)): PfadParam<(i64, i64)>,
     JsonBody(body): JsonBody<DrawingSymbolPatch>,
 ) -> Result<Json<SketchSymbol>, AppError> {
-    let (zeichen_spec, label) = zeichen_aenderung(body)?;
+    let (zeichen_spec, label, erwartet) = zeichen_aenderung(body)?;
     z.skizze.fordere_eigen(&z.benutzer)?;
     Ok(Json(
         repo::zeichen_aendern(
@@ -234,6 +234,7 @@ pub async fn zeichen_aendern(
             sid,
             zeichen_spec.as_deref(),
             label.as_ref().map(|l| l.as_deref()),
+            &erwartet,
         )
         .await?,
     ))

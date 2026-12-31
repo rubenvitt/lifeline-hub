@@ -246,12 +246,17 @@ pub async fn anlegen(
 /// Partial-Update gegen den Effektivzustand (nur gesendete Felder), `geaendert_at` stets neu.
 /// Die Geometrie ändert sich nur über [`GeometriePatch`]: frei gesetzt fallen die Kreisangaben weg,
 /// ein neu gerechneter Kreis schreibt sie mit (LLH-1043). `NotFound`, falls fremd.
+///
+/// Feld-CAS (LLH-2745, `crate::feld_cas`): trägt eine Spalte aus `erwartet` unter der
+/// Schreibsperre einen anderen Wert, ist der Altwert überholt (409 `veraltet`) und nichts wird
+/// geschrieben, auch keine neue Gruppe. Ohne Altwert kein Vergleich.
 pub async fn aktualisiere(
     pool: &SqlitePool,
     einsatz_id: i64,
     id: i64,
     benutzer_id: i64,
     daten: ZonePatch<'_>,
+    erwartet: &crate::feld_cas::ExpectedValues<'_>,
 ) -> Result<LageZoneAnzeige, AppError> {
     // Gruppen-INSERT (Split/Neuanlage) und UPDATE laufen atomar, damit nie eine Gruppe ohne Zone
     // zurückbleibt.
@@ -263,6 +268,7 @@ pub async fn aktualisiere(
         // (LLH-1882): ein paralleler Schreiber kann Typ oder Gruppe inzwischen geändert und die
         // alte Gruppe schon aufgeräumt haben.
         let vorher = laden_tx(&mut *conn, einsatz_id, id).await?;
+        crate::feld_cas::check_zeile_tx(&mut *conn, "lage_zone", einsatz_id, id, erwartet).await?;
         let neuer_typ = daten.typ.unwrap_or(vorher.typ.as_str());
         let alt_gebiet = vorher.gefahrengebiet_id;
 
@@ -537,6 +543,7 @@ mod tests {
                 label: Some(Some("B")),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -600,6 +607,7 @@ mod tests {
                 gefahrengebiet_id: Some(Some(ziel)),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -671,6 +679,7 @@ mod tests {
                 typ: Some("absperrbereich"),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -773,6 +782,7 @@ mod tests {
                 evakuierungsbezirk_id: Some(Some(tot)),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap_err();
@@ -805,6 +815,7 @@ mod tests {
                 label: Some(Some("Nordufer")),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -833,6 +844,7 @@ mod tests {
                 evakuierungsbezirk_id: Some(Some(b)),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -877,6 +889,7 @@ mod tests {
                 gefahrengebiet_id: Some(Some(g2)),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -889,6 +902,7 @@ mod tests {
                 label: Some(Some("Nordufer")),
                 ..Default::default()
             },
+            &crate::feld_cas::ExpectedValues::new(),
         )
         .await
         .unwrap();
@@ -938,6 +952,7 @@ mod tests {
                         label: Some(Some("Nordufer")),
                         ..Default::default()
                     },
+                    &crate::feld_cas::ExpectedValues::new(),
                 )
                 .await
             }

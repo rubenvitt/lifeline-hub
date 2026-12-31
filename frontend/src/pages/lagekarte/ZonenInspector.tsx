@@ -43,6 +43,7 @@ import { ZahlFeld } from '../../components/ZahlFeld';
 import EinsatzZeichen from '../../zeichen/EinsatzZeichen';
 import { useZeichenTheme } from '../../zeichen/useZeichenTheme';
 import { gefahrTz } from './taktischesZeichen';
+import type { KartenSpeicherErgebnis } from './zonenKonflikt';
 
 /** So viele Gefahren zeigt der Inspector, danach „alle in Gefahren ›“ (LLH-1110). */
 export const GEFAHREN_IM_INSPECTOR = 5;
@@ -143,23 +144,83 @@ const NEU = -1;
 /** Sentinel im Bezirks-Dropdown für „nicht zugeordnet". */
 const KEIN_BEZIRK = -1;
 
+/** Die Felder, die der Inspector als Entwurf hält. */
+type Gesehen = Pick<
+  LageZone,
+  'typ' | 'label' | 'farbe' | 'notiz' | 'gefahrengebiet_id' | 'ansicht_id' | 'evakuierungsbezirk_id'
+>;
+
+const gesehenAus = (z: LageZone): Partial<Gesehen> => ({
+  typ: z.typ,
+  label: z.label ?? null,
+  farbe: z.farbe ?? null,
+  notiz: z.notiz ?? null,
+  gefahrengebiet_id: z.gefahrengebiet_id ?? null,
+  ansicht_id: z.ansicht_id ?? null,
+  evakuierungsbezirk_id: z.evakuierungsbezirk_id ?? null,
+});
+
+const entwurfAus = (z: LageZone) => ({
+  typ: z.typ,
+  label: z.label ?? '',
+  farbe: z.farbe ?? FREIE_SKIZZE_VORGABEFARBE,
+  notiz: z.notiz ?? '',
+  gefahrengebiet_id: z.gefahrengebiet_id,
+  ansicht_id: z.ansicht_id,
+  evakuierungsbezirk_id: z.evakuierungsbezirk_id ?? null,
+});
+
+type ZonenInspectorPatch = Parameters<ZonenInspectorProps['onAendern']>[0];
+
+/**
+ * Der gesehene Stand nach einem eigenen Speichern, wie der Server ihn ablegt (getrimmt, Farbe klein,
+ * ohne Farbe außerhalb der freien Skizze). Was der Server selbst wählt (die Gruppe beim Abspalten,
+ * Gebiet und Bezirk nach einem Typwechsel), fällt aus dem Stand: dafür gilt die Zone selbst.
+ */
+function nachSpeichern(basis: Partial<Gesehen>, patch: ZonenInspectorPatch): Partial<Gesehen> {
+  const neu = { ...basis };
+  const text = (t: string | null) => t?.trim() || null;
+  if (patch.label !== undefined) neu.label = text(patch.label);
+  if (patch.notiz !== undefined) neu.notiz = text(patch.notiz);
+  if (patch.farbe !== undefined) neu.farbe = patch.farbe?.toLowerCase() ?? null;
+  if (patch.ansicht_id !== undefined) neu.ansicht_id = patch.ansicht_id;
+  if (patch.evakuierungsbezirk_id !== undefined)
+    neu.evakuierungsbezirk_id = patch.evakuierungsbezirk_id;
+  if (patch.gefahrengebiet_id != null) neu.gefahrengebiet_id = patch.gefahrengebiet_id;
+  else if (patch.gefahrengebiet_id === null) delete neu.gefahrengebiet_id;
+  if (patch.typ !== undefined) {
+    neu.typ = patch.typ;
+    if (patch.typ !== 'freie_skizze') neu.farbe = null;
+    delete neu.gefahrengebiet_id;
+    delete neu.evakuierungsbezirk_id;
+  }
+  return neu;
+}
+
 export interface ZonenInspectorProps {
   zone: LageZone;
   gebiete: Gefahrengebiet[];
   darfSchreiben: boolean;
   onSchliessen: () => void;
-  /** Partielles PATCH (nur geänderte Felder). */
-  onAendern: (patch: {
-    typ?: ZoneTyp;
-    label?: string | null;
-    farbe?: string | null;
-    notiz?: string | null;
-    gefahrengebiet_id?: number | null;
-    ansicht_id?: number | null;
-    evakuierungsbezirk_id?: number | null;
-    /** Nur an einer Kreiszone (LLH-1043): der Server rechnet das Polygon um dieselbe Mitte neu. */
-    kreis_radius_m?: number;
-  }) => Promise<void>;
+  /**
+   * Partielles PATCH (nur geänderte Felder). `gesehen` ist die Zone, wie der Inspector sie zeigt:
+   * Altwert des Feld-CAS (LLH-2745). Weicht der Server ab, fragt die Karte „Zwischenzeitlich
+   * geändert“; `verworfen` setzt den Entwurf auf den frischen Stand, `offen` lässt ihn stehen.
+   */
+  onAendern: (
+    patch: {
+      typ?: ZoneTyp;
+      label?: string | null;
+      farbe?: string | null;
+      notiz?: string | null;
+      gefahrengebiet_id?: number | null;
+      ansicht_id?: number | null;
+      evakuierungsbezirk_id?: number | null;
+      /** Nur an einer Kreiszone (LLH-1043): der Server rechnet das Polygon um dieselbe Mitte neu. */
+      kreis_radius_m?: number;
+    },
+    gesehen: LageZone,
+  ) => Promise<KartenSpeicherErgebnis>;
   onMatrixOeffnen: (gefahrengebietId: number) => void;
   onLoeschen: () => void;
   ansichten: KartenAnsicht[];
@@ -208,15 +269,12 @@ export default function ZonenInspector({
   const { token } = theme.useToken();
   const gebietId = useId();
   const bezirkFeldId = useId();
-  const [entwurf, setEntwurf] = useState(() => ({
-    typ: zone.typ,
-    label: zone.label ?? '',
-    farbe: zone.farbe ?? FREIE_SKIZZE_VORGABEFARBE,
-    notiz: zone.notiz ?? '',
-    gefahrengebiet_id: zone.gefahrengebiet_id,
-    ansicht_id: zone.ansicht_id,
-    evakuierungsbezirk_id: zone.evakuierungsbezirk_id ?? null,
-  }));
+  const [entwurf, setEntwurf] = useState(() => entwurfAus(zone));
+  // Was der Entwurf zeigt, als Altwert (LLH-2745): der Entwurf folgt einer fremden Änderung an
+  // derselben Zone nicht, also vergleicht das Speichern mit dem Stand beim Setzen des Entwurfs.
+  const gesehen = useRef(gesehenAus(zone));
+  const aktuelleZone = useRef(zone);
+  aktuelleZone.current = zone;
   const [speicherStatus, setSpeicherStatus] = useState<
     'idle' | 'speichert' | 'gespeichert' | 'fehler'
   >('idle');
@@ -248,15 +306,10 @@ export default function ZonenInspector({
     // Ein auf der alten Zone gestarteter Speichervorgang darf an der neuen keine Quittung
     // hinterlassen — der Zähler invalidiert den nachlaufenden Lauf.
     speicherLauf.current++;
-    setEntwurf({
-      typ: zone.typ,
-      label: zone.label ?? '',
-      farbe: zone.farbe ?? FREIE_SKIZZE_VORGABEFARBE,
-      notiz: zone.notiz ?? '',
-      gefahrengebiet_id: zone.gefahrengebiet_id,
-      ansicht_id: zone.ansicht_id,
-      evakuierungsbezirk_id: zone.evakuierungsbezirk_id ?? null,
-    });
+    // Die Felder stehen in den Abhängigkeiten; die Zone selbst kommt aus dem Ref.
+    const z = aktuelleZone.current;
+    gesehen.current = gesehenAus(z);
+    setEntwurf(entwurfAus(z));
     setSpeicherStatus('idle');
   }, [
     zone.id,
@@ -269,12 +322,32 @@ export default function ZonenInspector({
     zone.evakuierungsbezirk_id,
   ]);
 
-  async function speichern(patch: Parameters<ZonenInspectorProps['onAendern']>[0]) {
+  async function speichern(patch: ZonenInspectorPatch) {
     const lauf = ++speicherLauf.current;
+    const zoneId = zone.id;
     setSpeicherStatus('speichert');
     try {
-      await onAendern(patch);
-      if (speicherLauf.current === lauf) setSpeicherStatus('gespeichert');
+      const ergebnis = await onAendern(patch, { ...zone, ...gesehen.current });
+      // Der gespeicherte Wert ist der neue Altwert, auch wenn ein späterer Lauf die Quittung
+      // übernimmt; sonst stieße die nächste eigene Änderung an der eigenen an.
+      if (ergebnis === 'gespeichert' && entwurfZoneId.current === zoneId)
+        gesehen.current = nachSpeichern(gesehen.current, patch);
+      if (speicherLauf.current !== lauf) return;
+      if (ergebnis === 'verworfen') {
+        // Der frische Stand liegt schon im Cache und ist mit der Rückfrage gerendert.
+        const frisch = aktuelleZone.current;
+        gesehen.current = gesehenAus(frisch);
+        setEntwurf(entwurfAus(frisch));
+        setSpeicherStatus('idle');
+        return;
+      }
+      if (ergebnis === 'offen') {
+        // Der frische Stand im Cache setzt den Radius zurück; die Eingabe bleibt stehen.
+        if (patch.kreis_radius_m != null) setRadiusEntwurf(patch.kreis_radius_m);
+        setSpeicherStatus('idle');
+        return;
+      }
+      setSpeicherStatus('gespeichert');
     } catch {
       if (speicherLauf.current === lauf) setSpeicherStatus('fehler');
     }
@@ -442,7 +515,7 @@ export default function ZonenInspector({
           onBlur={() => {
             const label = entwurf.label.trim();
             setEntwurf((alt) => ({ ...alt, label }));
-            if (label !== (zone.label ?? '')) void speichern({ label: label || null });
+            if (label !== (gesehen.current.label ?? '')) void speichern({ label: label || null });
           }}
         />
 
@@ -454,7 +527,7 @@ export default function ZonenInspector({
             disabled={gesperrt}
             onChange={(e) => setEntwurf((alt) => ({ ...alt, farbe: e.target.value }))}
             onBlur={() => {
-              if (entwurf.farbe !== (zone.farbe ?? FREIE_SKIZZE_VORGABEFARBE))
+              if (entwurf.farbe !== (gesehen.current.farbe ?? FREIE_SKIZZE_VORGABEFARBE))
                 void speichern({ farbe: entwurf.farbe });
             }}
           />
@@ -576,7 +649,7 @@ export default function ZonenInspector({
             if (notizZuLang) return;
             const notiz = entwurf.notiz.trim();
             setEntwurf((alt) => ({ ...alt, notiz }));
-            if (notiz !== (zone.notiz ?? '')) void speichern({ notiz: notiz || null });
+            if (notiz !== (gesehen.current.notiz ?? '')) void speichern({ notiz: notiz || null });
           }}
         />
 

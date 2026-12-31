@@ -342,6 +342,45 @@ pub struct ZonenAenderung {
     pub kreis_mitte: Option<(f64, f64)>,
     /// Neue Geometrie derselben Klasse (punktweise Bearbeitung); nimmt die Kreisangaben.
     pub geometrie: Option<String>,
+    /// Altwerte der geänderten Felder (LLH-2745, Feld-CAS): weicht einer ab, 409 `veraltet`.
+    pub erwartet: lage_zone::ZonenAltwerte,
+}
+
+/// Altwerte eines Zeichens (LLH-2745): `None` = kein Vergleich, bei der Bezeichnung
+/// `Some(None)` = leer erwartet.
+#[derive(Debug, Clone, Default)]
+pub struct ZeichenAltwerte {
+    pub zeichen_spec: Option<String>,
+    pub label: Option<Option<String>>,
+}
+
+/// Feld-CAS einer Zeile der Ablage IN der Schreibtransaktion (LLH-2745, wie
+/// `feld_cas::check_zeile_tx`, aber an Planung oder Skizze statt am Einsatz): trägt eine erwartete
+/// Spalte einen anderen Wert, 409 `veraltet`. Ohne Altwert kein Vergleich.
+async fn pruefe_altwerte_tx(
+    conn: &mut SqliteConnection,
+    ablage: Ablage,
+    tabelle: &'static str,
+    id: i64,
+    erwartet: &crate::feld_cas::ExpectedValues<'_>,
+) -> Result<(), AppError> {
+    if erwartet.is_empty() {
+        return Ok(());
+    }
+    let sql = format!(
+        "SELECT 1 FROM {tabelle} WHERE id = ?1 AND {spalte} = ?2{}",
+        erwartet.sql_suffix(3),
+        spalte = ablage.spalte(),
+    );
+    let q = erwartet.bind_all(
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(id)
+            .bind(ablage.id()),
+    );
+    match q.fetch_optional(&mut *conn).await? {
+        Some(_) => Ok(()),
+        None => Err(AppError::Veraltet),
+    }
 }
 
 /// Der neue Stand einer Zone nach einer Änderung.
@@ -433,7 +472,7 @@ fn wende_an(vorher: &ZonenZeile, a: &ZonenAenderung) -> Result<ZonenStand, AppEr
     })
 }
 
-/// Ändert eine Zone. Unbekannt 404, Widerspruch zum Bestand 422.
+/// Ändert eine Zone. Unbekannt 404, Widerspruch zum Bestand 422, überholter Altwert 409.
 pub async fn zone_aendern_tx(
     conn: &mut SqliteConnection,
     ablage: Ablage,
@@ -442,6 +481,14 @@ pub async fn zone_aendern_tx(
 ) -> Result<ZonenZeile, AppError> {
     let vorher = zone_laden_tx(conn, ablage, id).await?;
     let s = wende_an(&vorher, aenderung)?;
+    pruefe_altwerte_tx(
+        conn,
+        ablage,
+        ablage.zonen_tabelle(),
+        id,
+        &aenderung.erwartet.werte(),
+    )
+    .await?;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {tabelle} SET typ = ?, geometrie = ?, label = ?, farbe = ?, notiz = ?, \
             kreis_mitte_lat = ?, kreis_mitte_lon = ?, kreis_radius_m = ?, \
@@ -535,15 +582,27 @@ pub async fn zeichen_anlegen_tx(
 }
 
 /// Ändert Beschreibung und/oder Bezeichnung eines Zeichens; der Ort bleibt (wie am Einsatz).
-/// Unbekannt 404.
+/// Unbekannt 404, überholter Altwert 409.
 pub async fn zeichen_aendern_tx(
     conn: &mut SqliteConnection,
     ablage: Ablage,
     id: i64,
     zeichen_spec: Option<&str>,
     label: Option<Option<&str>>,
+    erwartet: &ZeichenAltwerte,
 ) -> Result<ZeichenZeile, AppError> {
     let vorher = zeichen_laden_tx(conn, ablage, id).await?;
+    let werte = {
+        use crate::feld_cas::ExpectedValue::Text;
+        let mut w = crate::feld_cas::ExpectedValues::new();
+        w.push(
+            "zeichen_spec",
+            erwartet.zeichen_spec.as_deref().map(|z| Text(Some(z))),
+        );
+        w.push("label", erwartet.label.as_ref().map(|l| Text(l.as_deref())));
+        w
+    };
+    pruefe_altwerte_tx(conn, ablage, ablage.zeichen_tabelle(), id, &werte).await?;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE {tabelle} SET zeichen_spec = ?, label = ?, geaendert_at = datetime('now') \
          WHERE id = ? AND {spalte} = ?",
