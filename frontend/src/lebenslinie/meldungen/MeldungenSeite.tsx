@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPath, useLocation, useParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zeitKurz } from '../../anzeige/zeitDarstellung';
@@ -29,7 +29,7 @@ import {
   passtZurFrage,
   type FrageKey,
 } from './fragen';
-import { buildGruppen, GRUPPE_TITEL } from './gruppen';
+import { buildGruppen, GRUPPE_TITEL, sortGruppen, type GruppenKey } from './gruppen';
 import { MeldungAkte } from './MeldungAkte';
 import { meldungenAngaben, SUCHE } from './MeldungenGerippe';
 import { MeldungZeile } from './MeldungZeile';
@@ -38,9 +38,16 @@ import { getSperre, UEBER_FUNK } from './sperre';
 import { useAuftragStand, useMeldungen, useOffeneMeldung } from './useMeldungen';
 import { useMeldungenAdresse, type Sicht } from './useMeldungenAdresse';
 import { useMeldungSchritte } from './useMeldungSchritte';
+import { useVorschlaege, useVorschlagSchritte } from './useVorschlaege';
+import { VorschlaegeUnten } from './VorschlaegeUnten';
+import { VorschlagAkte } from './VorschlagAkte';
+import { VorschlagZeile } from './VorschlagZeile';
+import { findVorschlaege } from './vorschlaege';
+import { eingangZiel, meldungZiel, type Ziel } from './ziel';
 import './MeldungenSeite.css';
 
-const zeileId = (id: number) => `meldung-${id}`;
+/** Für die Sperre an einem Eingang: Dort gibt es keinen Empfang zu bestätigen. */
+const OHNE_BESTAETIGUNG = { bestaetigung_pflicht: false, ist_bestaetigt: false };
 
 /** Was unter einer Frage steht, die niemanden trifft. */
 const LEER: Record<FrageKey, string> = {
@@ -60,13 +67,13 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   const { konventionen } = useAnzeigeKonventionen();
   const uhr = useUhr();
   const jetzt = useMemo(() => uhr.toDate(), [uhr]);
-  const zeit = (utc: string) => zeitKurz(utc, konventionen, uhr);
+  const zeit = useCallback((utc: string) => zeitKurz(utc, konventionen, uhr), [konventionen, uhr]);
   const isGesperrt = useSprungSperre(einsatzId);
   const ohneNetz = useOhneVerbindung();
   const [suchtext, setSuchtext] = useState('');
 
   const adresse = useMeldungenAdresse(einsatzId, sicht);
-  const { frage, eingrenzung, platz, meldungId } = adresse;
+  const { frage, eingrenzung, platz, meldungId, eingangId, adresseVon } = adresse;
   const { offene, erledigte, ueberfaellige, zahlen, erledigtGesamt } = useMeldungen(
     einsatzId,
     frage,
@@ -131,12 +138,26 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
   });
   const schritte = useMeldungSchritte(einsatzId);
   const gruppen = buildGruppen(gezeigt, jetzt);
-  const [vorige, setVorige] = useState<{ id: number; fuer: number } | null>(null);
-  const { pathname, search } = useLocation();
-  const adresseVon = (id: number) => {
-    const ziel = new URLSearchParams(search);
-    ziel.set('meldung', String(id));
-    return createPath({ pathname, search: `${ziel}` });
+  const [vorige, setVorige] = useState<{ id: number; fuer: Ziel } | null>(null);
+  const voriger = vorige && vorige.fuer === adresse.offen ? vorige.id : null;
+  const openNaechste = (ziel: Ziel, von: number) => {
+    setVorige({ id: von, fuer: ziel });
+    adresse.open(ziel, { ersetzt: true });
+  };
+
+  // Ungeprüfte Eingänge sind keine Meldungen: Keine Frage und kein Link meint sie, keine Zahl zählt sie.
+  const vorschlaege = useVorschlaege(einsatzId, jetzt);
+  const vorschlagSchritte = useVorschlagSchritte(einsatzId, zeit);
+  const hasVorschlaege = frage === null && !hinweis;
+  const gezeigteVorschlaege = hasVorschlaege ? findVorschlaege(vorschlaege.liste, suchtext) : [];
+  const naechsterEingang = vorschlaege.liste.find((v) => v.id !== eingangId);
+  /** Die Meldung, die eben aus einem Eingang wurde: Nach ihr kommt der nächste Eingang. */
+  const [ausEingang, setAusEingang] = useState<number | null>(null);
+  const getNaechste = (id: number): Ziel | null => {
+    if (ausEingang === id && vorschlaege.liste.length > 0)
+      return eingangZiel(vorschlaege.liste[0].id);
+    const naechste = findNaechste(gruppen, id);
+    return naechste === null ? null : meldungZiel(naechste);
   };
 
   // Steht nicht mehr da, was ein Schritt hinterließ, gibt es nichts mehr zurückzunehmen.
@@ -197,57 +218,103 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       Erneut laden
     </Taste>
   );
+  const standText = (query: { dataUpdatedAt: number }) =>
+    `Stand ${zeitKurz(datenstandAufServeruhr(query.dataUpdatedAt), konventionen)}${ohneNetz ? ', ohne Netz' : ''}`;
+  const hasUngeprueft =
+    hasVorschlaege &&
+    (vorschlaege.zustand === 'fehler'
+      ? !isSuchend
+      : gezeigteVorschlaege.length > 0 || (vorschlaege.weitere > 0 && !isSuchend));
+  const ungeprueft = hasUngeprueft && {
+    key: 'ungeprueft' as GruppenKey,
+    titel: GRUPPE_TITEL.ungeprueft,
+    zahl:
+      vorschlaege.zustand === 'fehler'
+        ? null
+        : gezeigteVorschlaege.length + (isSuchend ? 0 : vorschlaege.weitere),
+    zeilen: gezeigteVorschlaege.map((v) => ({
+      key: eingangZiel(v.id),
+      id: eingangZiel(v.id),
+      inhalt: <VorschlagZeile vorschlag={v} zeit={zeit} />,
+    })),
+    unten: (
+      <VorschlaegeUnten
+        vorschlaege={vorschlaege}
+        gezeigt={gezeigteVorschlaege}
+        isSuchend={isSuchend}
+        isOhneNetz={ohneNetz}
+        darf={darf}
+        // Ohne Netz sagt es schon die Zeile über der Liste.
+        alt={isStandVeraltet(vorschlaege.query) && !ohneNetz ? standText(vorschlaege.query) : null}
+        adresse={adresse.grund}
+        verwirfAlle={vorschlagSchritte.verwirfAlle}
+      />
+    ),
+  };
+  const zeilen = sortGruppen([
+    ...(ungeprueft ? [ungeprueft] : []),
+    ...(zustand === 'daten' ? gruppen : []).map(({ key, meldungen }) => ({
+      key,
+      titel: GRUPPE_TITEL[key],
+      // Von den erledigten sind nie alle geladen: Es zählt der Server, nur die Suche zählt selbst.
+      zahl: isErledigt && !isSuchend ? erledigtZahl : meldungen.length,
+      zeilen: meldungen.map((m: Meldung) => ({
+        key: meldungZiel(m.id),
+        id: meldungZiel(m.id),
+        inhalt: (
+          <MeldungZeile
+            meldung={m}
+            bearbeiter={bearbeiterVon(m) ?? undefined}
+            auftrag={auftragVon(m)}
+            jetzt={jetzt}
+            zeit={zeit}
+          />
+        ),
+        neben: key === 'zuerst' && darf && m.bestaetigung_pflicht && !m.ist_bestaetigt && (
+          <ZeileBestaetigen
+            meldung={m}
+            gesperrt={ohneNetz ? UEBER_FUNK : undefined}
+            ziel={adresseVon(meldungZiel(m.id))}
+            bestaetige={schritte.bestaetige}
+          />
+        ),
+      })),
+    })),
+  ]);
   const renderListe = (): ReactNode => {
+    // Erst mit den Meldungen: Kämen sie danach, rutschten die Eingänge unter dem Finger weg.
     if (zustand === 'laden') return <Zustandszeile zustand="laedt" text="Meldungen" />;
-    if (zustand === 'gesperrt') return <Zustandszeile zustand="keineFreigabe" text="Meldungen" />;
-    if (zustand === 'fehler')
-      return (
-        <div className="ll-meldungen-zeile">
-          <Zustandszeile zustand="nichtGeladen" text="Meldungen" />
-          {quelle.query.error && <p>{fehlerText(quelle.query.error)}</p>}
-          {!ohneNetz && erneut}
-        </div>
-      );
-    if (gezeigt.length === 0)
+    const liste = zeilen.length > 0 && (
+      <Zeilen<Ziel>
+        gruppen={zeilen}
+        aktiv={isNichtGefunden ? null : adresse.offen}
+        onWahl={(ziel) => adresse.open(ziel)}
+        unten={unten}
+      />
+    );
+    if (zustand === 'daten')
       return (
         <>
-          <div className="ll-meldungen-zeile">{renderLeer()}</div>
-          {unten}
+          {liste}
+          {gezeigt.length === 0 && !(isSuchend && gezeigteVorschlaege.length > 0) && (
+            <div className="ll-meldungen-zeile">{renderLeer()}</div>
+          )}
+          {!liste && unten}
         </>
       );
     return (
-      <Zeilen<number>
-        gruppen={gruppen.map(({ key, meldungen }) => ({
-          key,
-          titel: GRUPPE_TITEL[key],
-          // Von den erledigten sind nie alle geladen: Es zählt der Server, nur die Suche zählt selbst.
-          zahl: isErledigt && !isSuchend ? erledigtZahl : meldungen.length,
-          zeilen: meldungen.map((m: Meldung) => ({
-            key: m.id,
-            id: zeileId(m.id),
-            inhalt: (
-              <MeldungZeile
-                meldung={m}
-                bearbeiter={bearbeiterVon(m) ?? undefined}
-                auftrag={auftragVon(m)}
-                jetzt={jetzt}
-                zeit={zeit}
-              />
-            ),
-            neben: key === 'zuerst' && darf && m.bestaetigung_pflicht && !m.ist_bestaetigt && (
-              <ZeileBestaetigen
-                meldung={m}
-                gesperrt={ohneNetz ? UEBER_FUNK : undefined}
-                ziel={adresseVon(m.id)}
-                bestaetige={schritte.bestaetige}
-              />
-            ),
-          })),
-        }))}
-        aktiv={isNichtGefunden ? null : meldungId}
-        onWahl={(id) => platz.open(`?meldung=${id}`)}
-        unten={unten}
-      />
+      <>
+        {zustand === 'gesperrt' ? (
+          <Zustandszeile zustand="keineFreigabe" text="Meldungen" />
+        ) : (
+          <div className="ll-meldungen-zeile">
+            <Zustandszeile zustand="nichtGeladen" text="Meldungen" />
+            {quelle.query.error && <p>{fehlerText(quelle.query.error)}</p>}
+            {!ohneNetz && erneut}
+          </div>
+        )}
+        {liste}
+      </>
     );
   };
 
@@ -265,15 +332,20 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
           laedt: zustand === 'laden',
           ergebnis: !isSuchend
             ? ''
-            : gezeigt.length === 0
+            : gezeigt.length + gezeigteVorschlaege.length === 0
               ? 'kein Treffer'
-              : `${gezeigt.length} von ${eingegrenzt.length}`,
+              : [
+                  `${gezeigt.length} von ${eingegrenzt.length}`,
+                  gezeigteVorschlaege.length > 0 && `${gezeigteVorschlaege.length} nicht geprüft`,
+                ]
+                  .filter(Boolean)
+                  .join(', '),
         }}
       />
       {isNichtGefunden && (
         <div className="ll-meldungen-zeile">
           {/* An der Stelle der Zeile, die es nicht gibt: Geht die Akte zu, landet der Fokus hier. */}
-          <p role="status" id={meldungId === null ? undefined : zeileId(meldungId)} tabIndex={-1}>
+          <p role="status" id={adresse.offen ?? undefined} tabIndex={-1}>
             Diese Meldung gibt es in diesem Einsatz nicht.
           </p>
           <Taste onClick={platz.close}>Hinweis schließen</Taste>
@@ -281,10 +353,7 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       )}
       {zustand === 'daten' && (isAlt || ohneNetz) && (
         <div className="ll-meldungen-zeile">
-          <Zustandszeile
-            zustand="alt"
-            text={`Stand ${zeitKurz(datenstandAufServeruhr(quelle.query.dataUpdatedAt), konventionen)}${ohneNetz ? ', ohne Netz' : ''}`}
-          />
+          <Zustandszeile zustand="alt" text={standText(quelle.query)} />
           {!ohneNetz && erneut}
         </div>
       )}
@@ -308,10 +377,30 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
       {...meldungenAngaben(sicht)}
       inhalt={inhalt}
       adresse={platz}
-      zeile={meldungId === null ? undefined : zeileId(meldungId)}
+      zeile={adresse.offen ?? undefined}
       platz={
-        meldungId !== null &&
-        !isNichtGefunden && (
+        eingangId !== null ? (
+          <VorschlagAkte
+            key={eingangZiel(eingangId)}
+            einsatzId={einsatzId}
+            isOhneNetz={ohneNetz}
+            vorschlag={vorschlaege.liste.find((v) => v.id === eingangId)}
+            zustand={vorschlaege.zustand}
+            fehler={vorschlaege.query.error}
+            onErneut={() => void vorschlaege.query.refetch()}
+            zeit={zeit}
+            adresse={adresseVon(eingangZiel(eingangId))}
+            sperre={einsatz ? getSperre(einsatz, ohneNetz, OHNE_BESTAETIGUNG) : null}
+            schritte={vorschlagSchritte}
+            naechster={naechsterEingang ? eingangZiel(naechsterEingang.id) : null}
+            onNaechster={(ziel) => adresse.open(ziel, { ersetzt: true })}
+            onMeldung={(id) => {
+              setAusEingang(id);
+              adresse.open(meldungZiel(id), { ersetzt: true });
+            }}
+            vorige={voriger}
+          />
+        ) : meldungId === null || isNichtGefunden ? null : (
           <MeldungAkte
             key={meldungId}
             einsatzId={einsatzId}
@@ -322,19 +411,16 @@ export default function MeldungenSeite({ sicht }: { sicht: Sicht }) {
             onErneut={offen.erneut}
             jetzt={jetzt}
             zeit={zeit}
-            adresse={adresseVon(meldungId)}
+            adresse={adresseVon(meldungZiel(meldungId))}
             getBearbeiter={bearbeiterVon}
             getAuftrag={auftragVon}
             getSchritt={(m) => getNaechsterSchritt(m, uebernahmeVon(m), { darf, benutzerId })}
             getSperre={(m) => (einsatz ? getSperre(einsatz, ohneNetz, m) : null)}
             schritte={schritte}
             lage={geladeneDaten(lagemeldungen)?.find((l) => l.meldung_id === meldungId)}
-            naechste={findNaechste(gruppen, meldungId)}
-            onNaechste={(id, von) => {
-              setVorige({ id: von, fuer: id });
-              platz.open(`?meldung=${id}`, { ersetzt: true });
-            }}
-            vorige={vorige?.fuer === meldungId ? vorige.id : null}
+            naechste={getNaechste(meldungId)}
+            onNaechste={openNaechste}
+            vorige={voriger}
           />
         )
       }

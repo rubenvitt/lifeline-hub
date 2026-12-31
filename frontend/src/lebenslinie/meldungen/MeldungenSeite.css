@@ -30,3 +30,10 @@
 .ll-meldungen-unten {
   padding-block-start: var(--ll-a);
 }
+
+/* Die Rückfrage rückt in die Zeile unter die Taste. */
+.ll-meldungen-verwerfen {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}

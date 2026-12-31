@@ -7,7 +7,7 @@
 /* „Behalten“ steht über der unsichtbaren alten Beschriftung und wird nie schmaler als sie. */
 .ll-rueckfrage-platz {
   display: grid;
-  justify-items: center;
+  place-items: center;
 }
 
 .ll-rueckfrage-platz > * {

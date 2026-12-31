@@ -9,6 +9,8 @@ import type {
   LageMeldung,
   Meldung,
   NeueErinnerung,
+  NeueMeldung,
+  ReportSuggestion,
   UebernahmeAnzeige,
 } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
@@ -33,7 +35,9 @@ interface Stand {
   meldungen: Meldung[];
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Antwortet statt des Stands, je Abruf (`offen`, `abgeschlossen`, `zahlen`, `einzeln`). */
-  stoerung: Partial<Record<'offen' | 'abgeschlossen' | 'zahlen' | 'einzeln', number>>;
+  stoerung: Partial<
+    Record<'offen' | 'abgeschlossen' | 'zahlen' | 'einzeln' | 'vorschlaege', number>
+  >;
   abrufe: string[];
   einsatz: EinsatzAnzeige;
   uebernahmen: UebernahmeAnzeige[];
@@ -54,10 +58,19 @@ interface Stand {
       | 'verknuepfe'
       | 'loese'
       | 'erinnere'
-      | 'einheit',
+      | 'einheit'
+      | 'uebernimm'
+      | 'verwirf'
+      | 'erfasse',
       string
     >
   >;
+  /** Offene Eingänge von Fremdsystemen, älteste zuerst. */
+  vorschlaege: ReportSuggestion[];
+  /** Wie viele über die gelieferten hinaus offen sind. */
+  weitereVorschlaege: number;
+  /** Geschriebene Meldungen je `client_id`: Eine Wiederholung legt keine zweite an. */
+  jeClientId: Map<string, Meldung>;
   einheiten: Einheit[];
   auftraege: Auftrag[];
   /** Hält jeden Schritt auf, bis sie erfüllt ist. */
@@ -83,7 +96,7 @@ const isPflichtUeberfaellig = (m: Meldung) =>
   m.bestaetigung_pflicht && !m.ist_bestaetigt && (m.ist_ueberfaellig || m.eskaliert);
 
 function antworte(art: keyof Stand['stoerung'], url: string, daten: () => unknown) {
-  stand.abrufe.push(url.slice(url.indexOf('/reports')));
+  stand.abrufe.push(url.slice(url.indexOf('/report')));
   const status = stand.stoerung[art];
   return status
     ? HttpResponse.json({ error: 'Störung am Server' }, { status })
@@ -129,6 +142,42 @@ const aendere = (id: number, teil: (m: Meldung) => Partial<Meldung>): Meldung =>
   return stand.meldungen.find((m) => m.id === id)!;
 };
 
+/** Legt eine Meldung an wie der Server, je `client_id` nur eine. */
+const erfasse = (daten: NeueMeldung, teil: Partial<Meldung> = {}): Meldung => {
+  const cid = daten.client_id;
+  const schonDa = cid ? stand.jeClientId.get(cid) : undefined;
+  if (schonDa) return schonDa;
+  const id = Math.max(10, ...stand.meldungen.map((m) => m.id)) + 1;
+  const { absender, inhalt, meldeweg, ereigniszeit, empfaenger, meldungsart } = daten;
+  const neu = meldung(id, { absender, inhalt, meldeweg, ereigniszeit, empfaenger, meldungsart });
+  Object.assign(neu, teil);
+  stand.meldungen = [...stand.meldungen, neu];
+  if (cid) stand.jeClientId.set(cid, neu);
+  return neu;
+};
+const herkunftVon = ({ source: s }: ReportSuggestion): Meldung['maschinen_herkunft'] => ({
+  adapter: s.adapter,
+  kennung: s.sender_id,
+  name: s.sender_name,
+  signiert: s.signed,
+});
+/** Jemand anders übernimmt den Eingang, wie es der Server danach zeigt. */
+export const uebernimmtAnders = (v: ReportSuggestion, teil: Partial<Meldung> = {}): Meldung => {
+  stand.vorschlaege = stand.vorschlaege.filter((x) => x.id !== v.id);
+  return erfasse(
+    {
+      absender: v.source.sender_name ?? v.source.sender_id,
+      inhalt: v.text,
+      meldeweg: 'funk',
+      ereigniszeit: v.sent_at ?? v.received_at,
+      meldungsart: 'sonstige',
+    } as NeueMeldung,
+    { maschinen_herkunft: herkunftVon(v), erfasst_von_id: 3, ...teil },
+  );
+};
+const nichtOffen = () =>
+  HttpResponse.json({ error: 'Der Vorschlag ist nicht mehr offen' }, { status: 409 });
+
 /** Steht die Akte statt der Liste, liest `Seite` es am Browser ab; jsdom kennt keine Container. */
 const statt = document.createElement('style');
 statt.textContent = '.ll-seite[data-offen] .ll-seite-inhalt { visibility: hidden; }';
@@ -149,6 +198,9 @@ export const resetStand = () => {
   stand.halt = undefined;
   stand.einheiten = [];
   stand.auftraege = [];
+  stand.vorschlaege = [];
+  stand.weitereVorschlaege = 0;
+  stand.jeClientId = new Map();
   stand.meldungen = [meldung(1), meldung(2, { status: 'gesichtet' })];
   stand.freigaben = {};
   stand.stoerung = {};
@@ -184,6 +236,40 @@ export const resetStand = () => {
         return null;
       }),
     ),
+    http.get(`${API}/report-suggestions`, ({ request }) =>
+      antworte('vorschlaege', request.url, () => ({
+        items: stand.vorschlaege,
+        more: stand.weitereVorschlaege,
+        by_access: [...new Set(stand.vorschlaege.map((v) => v.access?.id))].flatMap((id) => {
+          const seine = stand.vorschlaege.filter((v) => v.access?.id === id);
+          const zugang = seine[0].access;
+          return zugang ? [{ ...zugang, count: seine.length + stand.weitereVorschlaege }] : [];
+        }),
+      })),
+    ),
+    http.post(`${API}/report-suggestions/:id/accept`, async ({ request, params }) => {
+      const daten = (await request.json()) as NeueMeldung;
+      return schreibe('uebernimm', `${params.id} ${JSON.stringify(daten)}`, () => {
+        const schonDa = stand.jeClientId.get(daten.client_id!);
+        if (schonDa) return schonDa;
+        const v = stand.vorschlaege.find((x) => x.id === Number(params.id));
+        if (!v) return nichtOffen();
+        stand.vorschlaege = stand.vorschlaege.filter((x) => x !== v);
+        return erfasse(daten, { maschinen_herkunft: herkunftVon(v) });
+      });
+    }),
+    http.post(`${API}/report-suggestions/:id/discard`, ({ params }) =>
+      schreibe('verwirf', `${params.id}`, () => {
+        const v = stand.vorschlaege.find((x) => x.id === Number(params.id));
+        if (!v) return nichtOffen();
+        stand.vorschlaege = stand.vorschlaege.filter((x) => x !== v);
+        return null;
+      }),
+    ),
+    http.post(`${API}/reports`, async ({ request }) => {
+      const daten = (await request.json()) as NeueMeldung;
+      return schreibe('erfasse', JSON.stringify(daten), () => erfasse(daten));
+    }),
     http.post(`${API}/reports/:id/status`, async ({ request, params }) => {
       const { status } = (await request.json()) as Pick<Meldung, 'status'>;
       return schreibe('status', `${params.id} ${status}`, () =>

@@ -22,6 +22,7 @@ import { MeldungVerlauf } from './MeldungVerlauf';
 import { MeldungStand, type AuftragStand } from './MeldungZeile';
 import type { Bearbeiter, Schritt, SchrittKey } from './naechsterSchritt';
 import type { TeilLage } from './teilLage';
+import type { Ziel } from './ziel';
 import { useMeldungFolgen } from './useMeldungFolgen';
 import { NurUebernommen, type MeldungSchritte } from './useMeldungSchritte';
 import { useMeldungUmfeld } from './useMeldungUmfeld';
@@ -50,8 +51,8 @@ interface MeldungAkteProps {
   schritte: MeldungSchritte;
   lage: LageMeldung | undefined;
   /** Wohin „Gelesen, nächste“ führt; `null`: Es ist die letzte. */
-  naechste: number | null;
-  onNaechste: (id: number, von: number) => void;
+  naechste: Ziel | null;
+  onNaechste: (ziel: Ziel, von: number) => void;
   /** Von welcher „Gelesen, nächste“ hierher führte. */
   vorige: number | null;
 }

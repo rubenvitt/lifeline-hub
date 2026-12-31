@@ -111,6 +111,8 @@ test.beforeAll(async ({ browser }) => {
   await addZustand('bestaetigung', 5, 'Kaimauer gibt nach, ziehen alle Kräfte zurück.', {
     meldungsart: 'sofortmeldung',
     prioritaet: 'sofort',
+    // Länger als der Lauf: Danach käme ein Alarm ins Bild und nähme jeder Messung 72 px.
+    bestaetigung_frist_min: 240,
   });
   await addZustand('neu', 42, LANG);
   await addZustand('gelesen', 50, 'Aggregat läuft wieder.');
@@ -294,6 +296,12 @@ test('die Rückfrage passt in den Fuß und unter die Zeile', async ({ page }) =>
         await expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
         await expect(taste).toBeInViewport({ ratio: 1 });
         await expect(page.getByRole('button', { name: 'Abbrechen' })).toBeInViewport({ ratio: 1 });
+        if (breite !== 844 || wo !== 'akte') return;
+        // Mit einem Alarm darüber passt die Frage nicht mehr ganz: Sie muss sich heranrollen lassen.
+        await page.setViewportSize({ width: 844, height: 318 });
+        const frage = page.getByText('Lässt sich nicht zurücknehmen.');
+        await frage.scrollIntoViewIfNeeded();
+        await expect(frage).toBeInViewport({ ratio: 1 });
       });
   }
 });

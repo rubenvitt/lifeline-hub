@@ -28,6 +28,7 @@ export function useMeldungSpeicher(einsatzId: number) {
       Promise.all(
         [
           einsatzKeys.meldungen(einsatzId),
+          einsatzKeys.meldungVorschlaege(einsatzId),
           einsatzKeys.uebernahmen(einsatzId),
           einsatzKeys.lagemeldungen(einsatzId),
           einsatzKeys.auftraege(einsatzId),

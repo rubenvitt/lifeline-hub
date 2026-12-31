@@ -28,6 +28,8 @@ interface RueckfrageProps {
   auftrag?: object;
   /** Jemand fragt: der Moment, die Folge frisch zu laden. */
   onFrage?: () => void;
+  /** Die Frage ist vom Schirm, gleich ob mit „Behalten“ oder nach dem Ausführen. */
+  onZu?: () => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export function Rueckfrage({
   wartet = false,
   auftrag,
   onFrage,
+  onZu,
 }: RueckfrageProps) {
   const huelle = useRef<HTMLSpanElement>(null);
   const frageRef = useRef<HTMLSpanElement>(null);
@@ -98,6 +101,7 @@ export function Rueckfrage({
     if (huelle.current?.contains(document.activeElement))
       huelle.current.querySelector('button')?.focus();
     setGestellt(null);
+    onZu?.();
   };
 
   const keep = () => {

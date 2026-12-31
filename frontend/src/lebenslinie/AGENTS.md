@@ -284,6 +284,17 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `Rueckfrage`, die den Alarm nennt.
   - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
+- **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
+  - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
+    fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
+    sie; nur der Modulzähler des Servers tut es.
+  - **Was mit einem geschah, wird nachgesehen, nicht vermutet** (`findVerbleib`): Der Server sagt bei 409
+    nur, dass er nicht mehr offen ist. „Schon übernommen“ steht nur da, wenn Quelle, Zeit und Wortlaut
+    einer Meldung passen; sonst heißt es, sie kann daraus entstanden sein.
+  - **Aus einem Eingang wird nur eine Meldung:** Je geöffneter Akte gilt eine `client_id`, beim
+    Neuerfassen eine auf jedem Gerät gleiche (`toErsatzClientId`), und davor wird frisch nachgesehen.
+  - **„Alle … verwerfen“ schickt die Kennungen, die beim Fragen dastanden**, einzeln. Der Sammelweg des
+    Servers nähme mit, was seither kam.
 - **Der Rahmen um die Akte steht nur bei Tastatur** (`data-mit-tasten` an `html`, `ausloeser.ts`): Den
   Fokus bekommt sie immer, für das Vorleseprogramm.
 - **Eine `Tafel`, in die nicht alles passt, zeigt nur ganze Spalten**, auch wo alle leer sind
@@ -301,7 +312,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     mit der Hand zusammen höchstens 104 px. Was dort nicht hinpasst, steht ungekürzt zuoberst im Inhalt.
   - Unten stehen höchstens zwei Tasten nebeneinander; die weiteren gibt die Seite der `Akte` als `mehr`.
     Dieselbe Handlung steht nicht oben und unten. Quer liegt der Fuß als Spalte rechts, damit dem Inhalt
-    mindestens 40 % der Höhe bleiben.
+    mindestens 40 % der Höhe bleiben. Fragt dort eine Taste, steht die Frage links neben den Tasten:
+    Untereinander wäre mit Handschuh „Behalten“ nicht zu erreichen.
   - `ersetztHaupt` an der `Akte` nimmt die Haupttaste der Ortszeile weg, wenn das Formular dieselbe ist
     („Einheit bilden“), in jeder Breite.
 - **Der Fuß eines Formulars nimmt höchstens ein Drittel der Akte**, auch nach einer Ablehnung und mit

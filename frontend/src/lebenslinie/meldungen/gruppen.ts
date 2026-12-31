@@ -7,18 +7,26 @@ import {
 } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 
-export type GruppenKey = 'zuerst' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
+export type GruppenKey = 'zuerst' | 'ungeprueft' | 'neu' | 'gelesen' | 'arbeit' | 'erledigt';
 
 export interface Gruppe {
   key: GruppenKey;
   meldungen: Meldung[];
 }
 
-/** So stehen sie untereinander. */
-const FOLGE: readonly GruppenKey[] = ['zuerst', 'neu', 'gelesen', 'arbeit', 'erledigt'];
+/** So stehen sie untereinander. „Nicht geprüft“ hält Eingänge, keine Meldungen (`vorschlaege.ts`). */
+const FOLGE: readonly GruppenKey[] = [
+  'zuerst',
+  'ungeprueft',
+  'neu',
+  'gelesen',
+  'arbeit',
+  'erledigt',
+];
 
 export const GRUPPE_TITEL: Record<GruppenKey, string> = {
   zuerst: 'Zuerst',
+  ungeprueft: 'Nicht geprüft',
   neu: 'Neu',
   gelesen: 'Gelesen, ohne Bearbeiter',
   arbeit: 'In Arbeit',
@@ -56,3 +64,7 @@ export function buildGruppen(meldungen: readonly Meldung[], jetzt: Date): Gruppe
     meldungen: je.get(key)!.sort(key === 'erledigt' ? vergleicheErledigte : vergleicheOffene),
   })).filter((g) => g.meldungen.length > 0);
 }
+
+/** Bringt Gruppen verschiedener Art in dieselbe Folge. */
+export const sortGruppen = <G extends { key: GruppenKey }>(gruppen: readonly G[]): G[] =>
+  [...gruppen].sort((a, b) => FOLGE.indexOf(a.key) - FOLGE.indexOf(b.key));

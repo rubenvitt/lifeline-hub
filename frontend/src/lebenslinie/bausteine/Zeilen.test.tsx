@@ -43,6 +43,18 @@ describe('Zeilen', () => {
     expect(screen.getByRole('heading', { name: 'Neu —' })).toBeVisible();
   });
 
+  it('was für eine Gruppe gilt, steht in ihr, auch wenn sie keine Zeile hat', () => {
+    renderZeilen({
+      gruppen: [{ ...gruppe('zuerst', 'Zuerst'), unten: <p>nicht geladen</p> }, ZWEI[1]],
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Zuerst 0' })).getByText('nicht geladen'),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Neu 1' })).queryByText('nicht geladen'),
+    ).toBeNull();
+  });
+
   it('meldet Druck, Enter und Leertaste und trägt die Kennung der Zeile', async () => {
     const { onWahl } = renderZeilen();
     await userEvent.click(zeile(2));

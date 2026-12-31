@@ -46,6 +46,8 @@ export const personWeg = (epId: number) => `person-${epId}`;
 export const fahrzeugPlatz = (efId: number) => `platz-fahrzeug-${efId}`;
 /** Eine Meldung: ihr Status und wer sie bearbeitet. */
 export const meldungWeg = (meldungId: number) => `meldung-${meldungId}`;
+/** Ein ungeprüfter Eingang von einem Fremdsystem. */
+export const eingangWeg = (vorschlagId: number) => `eingang-${vorschlagId}`;
 
 export interface Rueckweg {
   /** Was geschah: „83-1: S2 → S3“. */

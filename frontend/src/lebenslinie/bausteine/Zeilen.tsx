@@ -15,6 +15,8 @@ interface ZeilenGruppe<K extends string | number> {
   titel: string;
   /** Steht am Titel; `null`: nicht bekannt. */
   zahl: number | null;
+  /** Steht unter ihren Zeilen: was für die ganze Gruppe gilt, oder warum keine dasteht. */
+  unten?: ReactNode;
   zeilen: readonly {
     key: K;
     /** `id` der Zeile im Dokument, für den Rückweg aus der Akte (`zeile` der `Seite`). */
@@ -27,7 +29,7 @@ interface ZeilenGruppe<K extends string | number> {
 }
 
 interface ZeilenProps<K extends string | number> {
-  /** In ihrer Folge; eine leere lässt der Aufrufer weg. */
+  /** In ihrer Folge; eine leere lässt der Aufrufer weg, außer ihr `unten` sagt, warum. */
   gruppen: readonly ZeilenGruppe<K>[];
   /** Die Zeile, deren Akte offen ist. */
   aktiv: K | null;
@@ -86,7 +88,7 @@ export function Zeilen<K extends string | number>({
 
   return (
     <div ref={liste} className="ll-zeilen" onKeyDown={handleTaste} onBlur={handleBlur}>
-      {gruppen.map(({ key, titel, zahl, zeilen }) => (
+      {gruppen.map(({ key, titel, zahl, zeilen, unten: darunter }) => (
         <section key={key} className="ll-zeilen-gruppe" aria-labelledby={`${id}-${key}`}>
           <h2 id={`${id}-${key}`} className="ll-zeilen-kopf">
             {titel} <span className="ll-zeilen-zahl">{zahl === null ? '—' : zahlText(zahl)}</span>
@@ -109,6 +111,7 @@ export function Zeilen<K extends string | number>({
               </li>
             ))}
           </ul>
+          {darunter && <div className="ll-zeilen-gruppe-unten">{darunter}</div>}
         </section>
       ))}
       {unten}

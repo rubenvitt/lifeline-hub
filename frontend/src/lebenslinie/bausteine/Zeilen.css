@@ -40,6 +40,17 @@
   border-block-end: 0;
 }
 
+.ll-zeilen-gruppe-unten {
+  display: grid;
+  gap: var(--ll-a);
+  justify-items: start;
+  padding: var(--ll-a) calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.6);
+}
+
+.ll-zeilen-gruppe-unten p {
+  margin: 0;
+}
+
 /* Die Taste steht unter der Zeile, rechts beim Daumen, breit neben ihr. Eine `Rueckfrage` darin fragt
    in eigener Reihe unter beiden. */
 .ll-zeilen-neben {

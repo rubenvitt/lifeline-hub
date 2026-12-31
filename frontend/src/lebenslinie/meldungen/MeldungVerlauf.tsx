@@ -1,5 +1,6 @@
 import type { LageMeldung, Meldung } from '../../api/types';
 import type { Bearbeiter } from './naechsterSchritt';
+import { describeHerkunft } from './vorschlaege';
 import './MeldungVerlauf.css';
 
 interface MeldungVerlaufProps {
@@ -18,6 +19,13 @@ const EINGANG: Record<Meldung['meldeweg'], string> = {
   sonstige: 'Eingegangen',
 };
 
+/** Woher sie kam. Aus einem Fremdsystem war sie ungeprüft, das bleibt an ihr stehen. */
+function eingangVon({ maschinen_herkunft: h, meldeweg }: Meldung): string {
+  if (!h) return EINGANG[meldeweg];
+  const { weg, wer, signatur } = describeHerkunft(h);
+  return `Übernommen aus ${weg}, ${wer}, ${signatur}`;
+}
+
 /** Was der Server belegt, das Neueste zuerst. Was er nicht weiß, etwa wer sie las, bleibt weg. */
 function buildVerlauf({
   meldung: m,
@@ -25,7 +33,7 @@ function buildVerlauf({
   lage,
 }: Omit<MeldungVerlaufProps, 'zeit'>): { at: string; was: string }[] {
   const verlauf: { at: string | null | undefined; was: string }[] = [
-    { at: m.eingang_at, was: EINGANG[m.meldeweg] },
+    { at: m.eingang_at, was: eingangVon(m) },
     {
       at: m.bestaetigt_at,
       was: ['Empfang bestätigt', m.bestaetigt_von_name].filter(Boolean).join(', '),

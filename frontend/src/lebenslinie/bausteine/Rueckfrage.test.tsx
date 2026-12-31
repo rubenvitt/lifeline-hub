@@ -207,6 +207,21 @@ describe('Rueckfrage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Abschnitt Süd auflösen?');
   });
 
+  test('sagt, wann die Frage vom Schirm ist: nach „Behalten“ und nach dem Ausführen, nicht nach einer Ablehnung', async () => {
+    const onZu = vi.fn();
+    const onJa = vi.fn().mockRejectedValueOnce(new Error('belegt')).mockResolvedValue(undefined);
+    render(<Rueckfrage taste="Auflösen" frage="Auflösen?" folge={FOLGE} onJa={onJa} onZu={onZu} />);
+    await userEvent.click(taste('Auflösen'));
+    await userEvent.click(taste('Behalten'));
+    expect(onZu).toHaveBeenCalledTimes(1);
+    await userEvent.click(taste('Auflösen'));
+    await userEvent.click(taste('Auflösen'));
+    expect(await screen.findByText('Aktion fehlgeschlagen')).toBeVisible();
+    expect(onZu).toHaveBeenCalledTimes(1);
+    await userEvent.click(taste('Auflösen'));
+    await waitFor(() => expect(onZu).toHaveBeenCalledTimes(2));
+  });
+
   test('gesperrt nennt den Grund und fragt nicht', async () => {
     render(probe(vi.fn(), undefined, 'Kein Schreibrecht'));
     expect(taste('Nord auflösen')).toHaveAccessibleDescription('Kein Schreibrecht');

@@ -260,7 +260,8 @@
 
   .ll-akte[data-handy] > .ll-akte-fuss {
     grid-area: fuss;
-    align-content: flex-end;
+    /* Ohne `safe` ragte ein zu hoher Fuß oben hinaus, und dorthin rollt nichts. */
+    align-content: safe flex-end;
     /* „Lässt sich nicht zurücknehmen“ in einer Zeile. */
     width: 14.5em;
     overflow-y: auto;
@@ -272,7 +273,8 @@
      mit Handschuh nicht, und der Weg zurück rollte aus dem Bild. */
   .ll-akte[data-handy] > .ll-akte-fuss:has(> .ll-rueckfrage:only-child > .ll-rueckfrage-frage) {
     flex-wrap: nowrap;
-    align-items: flex-end;
+    /* `safe` wie oben: Mit einem Alarm darüber ist die Frage höher als der Fuß. */
+    align-items: safe flex-end;
     width: 30em;
   }
 
@@ -288,6 +290,23 @@
     > .ll-taste-platz
     > .ll-taste {
     flex: 0 0 auto;
+  }
+
+  /* Steht eine zweite Taste dabei, bleiben beide rechts übereinander, wo sie waren. */
+  .ll-akte[data-handy]
+    > .ll-akte-fuss:has(> .ll-rueckfrage:nth-child(2):last-child > .ll-rueckfrage-frage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13em;
+    width: 30em;
+  }
+
+  .ll-akte[data-handy]
+    > .ll-akte-fuss
+    > .ll-rueckfrage:nth-child(2):last-child
+    > .ll-rueckfrage-frage {
+    grid-area: 1 / 1 / span 2;
+    align-self: end;
+    margin: 0;
   }
 
   /* Neben der Haupttaste ist nur so viel Platz, wie das Wort braucht. */

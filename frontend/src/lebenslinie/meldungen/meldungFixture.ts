@@ -1,4 +1,5 @@
-import type { Meldung } from '../../api/types';
+import { serverJetztMs } from '../../offline/serveruhr';
+import type { Meldung, ReportSuggestion } from '../../api/types';
 
 /** Eine gewöhnliche, neue Meldung an die Einsatzleitung; Zeiten wie vom Server in UTC. */
 export const meldung = (id: number, teil: Partial<Meldung> = {}): Meldung => ({
@@ -59,3 +60,23 @@ export const PFLICHT_OFFEN = {
 export const MIT_AUFTRAG = { status: 'in_bearbeitung', auftrag_id: 40 } as const;
 export const erledigt = (um: string) =>
   ({ status: 'erledigt', ist_offen: false, erledigt_at: `2026-01-01 ${um}:00` }) as const;
+
+/** Ein Zeitpunkt vor so vielen Minuten, wie ihn der Server schreibt. Ein Eingang verfällt nach der Uhr. */
+export const vor = (minuten: number): string =>
+  new Date(serverJetztMs() - minuten * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+
+/** Ein ungeprüfter Eingang von einer Mesh-Brücke. */
+export const vorschlag = (id: number, teil: Partial<ReportSuggestion> = {}): ReportSuggestion => ({
+  id,
+  text: `Funktext ${id}`,
+  source: {
+    adapter: 'meshtastic',
+    sender_id: `!a1b2c3d${id}`,
+    sender_name: `Nord-${id}`,
+    signed: false,
+  },
+  sent_at: vor(30 - id),
+  received_at: vor(29 - id),
+  access: { id: 'zugang-1', name: 'Brücke Nord' },
+  ...teil,
+});
