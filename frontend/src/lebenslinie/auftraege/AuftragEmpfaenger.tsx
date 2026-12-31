@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { AuftragEmpfaenger as Empfaenger } from '../../api/types';
 import { useEmpfaengerPfad } from '../../auftraege/empfaengerPfad';
-import { zustellHinweis } from '../../auftraege/helferZustellung';
+import { helferHinweis } from '../../auftraege/helferZustellung';
 import { EXTERN_KATEGORIE_LABEL } from '../../fuehrung/empfaengerKern';
 import { besetzungText } from '../../fuehrung/funktionsOptionenKern';
 import { Taste, Verweis } from '../bausteine';
@@ -102,6 +102,13 @@ export function AuftragEmpfaenger({ lage, schritte, send, zuletzt }: AuftragEmpf
   );
 }
 
+/**
+ * `helfer_gesendet` setzt der Server nur, wo es eine Helfer-App geben kann (Einheit, Fahrzeug, Person);
+ * `0` heißt, dass er zustellen wollte und niemanden fand. Bei anderen Stellen und vor der Zustellung
+ * fehlt es: Dort gab es nichts zu versäumen.
+ */
+const isOhneZustellung = (e: Empfaenger) => e.helfer_gesendet === 0 && !e.quittiert_at;
+
 /** „Schulz, quittiert 1849“; „ohne Quittung, ohne Zustellung“. */
 function describeEmpfaenger(e: Empfaenger, zeit: (utc: string) => string): string {
   const durch = e.quittiert_von_helfer ? ` durch ${e.quittiert_von_helfer} (Helfer-App)` : '';
@@ -109,7 +116,7 @@ function describeEmpfaenger(e: Empfaenger, zeit: (utc: string) => string): strin
     e.extern_kategorie && EXTERN_KATEGORIE_LABEL[e.extern_kategorie],
     besetzungText(e.aktuelle_besetzung ?? undefined),
     e.quittiert_at ? `quittiert ${zeit(e.quittiert_at)}${durch}` : 'ohne Quittung',
-    !durch && zustellHinweis(e),
+    !durch && (helferHinweis(e) ?? (isOhneZustellung(e) && 'ohne Zustellung')),
     e.angenommen_at && `angenommen ${zeit(e.angenommen_at)}`,
     e.abgelehnt_at && `abgelehnt ${zeit(e.abgelehnt_at)}`,
     e.erledigt_at && `erledigt ${zeit(e.erledigt_at)}`,

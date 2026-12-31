@@ -59,9 +59,35 @@ describe('AuftragAkte', () => {
     expect(eins).toHaveTextContent(/^Trupp 1quittiert \d{4}/);
     expect(zwei).toHaveTextContent(/ohne Quittung, abgelehnt/);
     expect(within(zwei).getByText('kein  Boot', { normalizer: (t) => t })).toBeInTheDocument();
-    expect(drei).toHaveTextContent('Andere BOS, ohne Quittung, ohne Zustellung');
+    expect(within(drei).getByText('Andere BOS, ohne Quittung')).toBeInTheDocument();
     expect(within(eins).getByRole('link', { name: 'Trupp 1' })).toBeInTheDocument();
     expect(within(drei).queryByRole('link')).toBeNull();
+  });
+
+  it('sagt „ohne Zustellung“ nur, wo der Server zustellen konnte und niemanden erreichte', async () => {
+    const a = await open({
+      empfaenger: [
+        empfaenger(1, { helfer_gesendet: 0 }),
+        empfaenger(2, { helfer_gesendet: null }),
+        empfaenger(3, { helfer_gesendet: 0, ...QUITTIERT }),
+        empfaenger(4, { helfer_gesendet: 2 }),
+        empfaenger(5, {
+          empfaenger_typ: 'funktion',
+          einheit_id: null,
+          funktion: null,
+          snap_anzeige: 'EA Süd',
+        }),
+      ],
+    });
+    const zeilen = within(teil(a, 'Empfänger')).getAllByRole('listitem');
+    expect(zeilen.map((z) => z.textContent.includes('ohne Zustellung'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(zeilen[3]).toHaveTextContent('an 2 Helfer-Apps gesendet');
   });
 
   it('nennt den Helfer, der quittierte, einmal', async () => {
