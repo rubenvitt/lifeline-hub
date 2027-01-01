@@ -108,7 +108,7 @@ Je nach Gerät:
   bei geschlossener App“ (Dauerdienst, ab LLH-2633). Das ist auf echten Geräten noch nicht
   belegt; wer auf Alarme angewiesen ist, nutzt zusätzlich Browser oder Desktop-App.
 - [ ] **Helfer-App:** über die Seite hinter dem QR der Einladung (`/helfer`) oder die Seite
-  [Helfer-App der Website](https://lifeline-hub.de/helfer-app/), Kanal Beta
+  [Helfer-App der Website](https://lageline.app/helfer-app/), Kanal Beta
   ([helfer-app.md](helfer-app.md)).
 
 ## 4. Bekannte Grenzen der Beta 1
@@ -125,7 +125,7 @@ Je nach Gerät:
 
 ## 5. Rückmeldung
 
-Fehler, Wünsche und Fragen gehen per E-Mail an **rueckmeldung@lifeline-hub.de**. Am einfachsten aus
+Fehler, Wünsche und Fragen gehen per E-Mail an **rueckmeldung@lageline.app**. Am einfachsten aus
 der App: Benutzermenü → „Hilfe“ → unter „Fehler gefunden oder eine Idee?“ „E-Mail schreiben“.
 Version, Oberfläche und Bereich der App stehen dann schon im Text
 ([Rückmeldung geben](../anwender/kapitel/rueckmeldung.md)). Keine echten Einsatz- oder
@@ -135,7 +135,7 @@ mit dem Betreff „Sicherheit: …“.
 ## 6. Einweisung bestätigen
 
 - [ ] Der Betreiber schreibt nach dem Abarbeiten eine kurze E-Mail an
-  rueckmeldung@lifeline-hub.de mit dem Betreff „Beta-Einweisung“: Name der Organisation, Version
+  rueckmeldung@lageline.app mit dem Betreff „Beta-Einweisung“: Name der Organisation, Version
   des Servers, und dass die Punkte aus Abschnitt 1 und 2 erledigt sind, ausdrücklich die
   Datenträgerverschlüsselung, die Aufbewahrungs-Dauer, ob ein geprüfter Archiv-Schlüssel
   eingetragen ist, und kein Einwurf für Alarmmeldungen.

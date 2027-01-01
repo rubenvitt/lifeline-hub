@@ -31,7 +31,7 @@ gruppenweise in einen Einsatz rufen ([Helfer alarmieren](helfer-alarmieren.md)).
 Für Helfende, einmal je Handy:
 
 1. Die App „Lageline Helfer“ installieren. Die Seite „Helfer-App“ der Website
-   (`lifeline-hub.de/helfer-app/`) zeigt die Wege mit QR-Code, auch als Blatt zum Drucken; die
+   (`lageline.app/helfer-app/`) zeigt die Wege mit QR-Code, auch als Blatt zum Drucken; die
    Organisation gibt die Adresse oder das Blatt weiter:
    - **iPhone:** „iPhone: App Store“ wählen und „Lageline Helfer“ laden. Die App ist im App
      Store nicht über die Suche zu finden, nur über diesen Link. Steht dort „iPhone: TestFlight“

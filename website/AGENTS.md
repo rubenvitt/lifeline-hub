@@ -82,7 +82,7 @@ Gilt für `website/`, zusätzlich zur `AGENTS.md` der Wurzel. Eigenständiges As
   Collections wie die Seiten (Startseite, Doku, Architektur, Entscheidungen), ohne
   `@astrojs/sitemap`. Absolute Adressen aus `site` in `astro.config.mjs`; `public/robots.txt`
   nennt die Sitemap. Wer eine neue Seite oder Seitenfamilie anlegt, nimmt sie dort auf.
-- **Helfer-App** (`src/pages/helfer-app.astro`, LLH-2385): Bezugswege der App „Lifeline Helfer“
+- **Helfer-App** (`src/pages/helfer-app.astro`, LLH-2385): Bezugswege der App „Lageline Helfer“
   ohne Einladung. Die QR-Codes rechnet `src/daten/qr.ts` beim Bauen (Paket `qrcode`, exakt
   gepinnt; nur die Matrix, das SVG zeichnet `components/QrCode.astro`), immer schwarz auf weiß,
   auch im Nachtbetrieb. Die Kanalwahl läuft im Browser über `hidden`; ohne Skript stehen alle

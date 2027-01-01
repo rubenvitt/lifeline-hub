@@ -1,6 +1,6 @@
 /**
  * Worker `rueckmeldung-mail` (LLH-2517): Einstieg für Cloudflare Email Routing an der Regel
- * rueckmeldung@lifeline-hub.de. Nur Verdrahtung, der Ablauf steht in `handler.mjs`. Ausrollen
+ * rueckmeldung@lageline.app. Nur Verdrahtung, der Ablauf steht in `handler.mjs`. Ausrollen
  * und Secret: `scripts/AGENTS.md`, „Rückmeldungen“.
  */
 import PostalMime from 'postal-mime';

@@ -2,7 +2,7 @@
   "name": "lifeline-hub-website",
   "private": true,
   "version": "0.0.0",
-  "description": "Marketing-Seite für Lifeline Hub (LFH-1111). Statisch, eigenständig, nicht Teil der Anwendung.",
+  "description": "Marketing-Seite für Lageline (LFH-1111). Statisch, eigenständig, nicht Teil der Anwendung.",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {

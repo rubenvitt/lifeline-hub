@@ -8,7 +8,7 @@ quellen: [frontend/src/rueckmeldung/, frontend/src/hilfe/HilfePage.tsx, frontend
 ## Überblick
 
 Fehler, Wünsche und Fragen zu Lageline gehen als Rückmeldung per E-Mail an die Entwicklung, an
-rueckmeldung@lifeline-hub.de. Ein Konto bei einem fremden Dienst braucht es dafür nicht. Die
+rueckmeldung@lageline.app. Ein Konto bei einem fremden Dienst braucht es dafür nicht. Die
 Übersicht der Hilfe bietet die E-Mail an, mit Version, Oberfläche und Bereich der App schon im
 Text.
 
@@ -20,7 +20,7 @@ Text.
    mit Maus öffnet sie aus einem Einsatz in einem neuen Tab, in der Desktop-App in einem eigenen
    Fenster, am Tablet im selben Tab; der Bereich der App reist in beiden Fällen mit.
 2. In der Übersicht der Hilfe unter „Fehler gefunden oder eine Idee?“ „E-Mail schreiben“ wählen.
-   Das Mailprogramm des Rechners öffnet eine neue E-Mail an rueckmeldung@lifeline-hub.de mit dem
+   Das Mailprogramm des Rechners öffnet eine neue E-Mail an rueckmeldung@lageline.app mit dem
    Betreff „Rückmeldung“ und den Angaben im Text.
 
    ![Abschnitt „Fehler gefunden oder eine Idee?“ in der Übersicht der Hilfe mit der Adresse, dem Knopf „E-Mail schreiben“ und den Angaben Version, Oberfläche und Bereich der App, darunter Version und „Lizenzen“](../bilder/rueckmeldung/hilfe-rueckmeldung.png)
@@ -37,7 +37,7 @@ Ohne Netz die Beobachtung mit Version und Uhrzeit notieren und später senden.
 
 ### Sicherheitslücke melden
 
-1. Eine E-Mail an rueckmeldung@lifeline-hub.de schreiben, Betreff beginnend mit „Sicherheit:“.
+1. Eine E-Mail an rueckmeldung@lageline.app schreiben, Betreff beginnend mit „Sicherheit:“.
 2. Version, betroffene Oberfläche und die Schritte zum Nachstellen nennen. Keine echten Einsatz-
    oder Personendaten mitschicken.
 

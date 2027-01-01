@@ -11,7 +11,7 @@ import { huellePlatform, inHuelle } from '../huelle/faehigkeiten';
  * und Kennungen aus dem Einsatz verlassen die Installation nicht. Kein Name, kein Einsatz, kein
  * Server.
  */
-export const RUECKMELDUNG_EMAIL = 'rueckmeldung@lifeline-hub.de';
+export const RUECKMELDUNG_EMAIL = 'rueckmeldung@lageline.app';
 
 /** Betreff der vorbefüllten E-Mail. */
 const BETREFF = 'Rückmeldung';

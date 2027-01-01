@@ -260,7 +260,7 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
     const region = await abschnitt();
     // Erst nach dem Laden der Sitzung: bis dahin ist offen, ob das ein gekoppeltes Gerät ist.
     expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lifeline-hub\.de\?/);
-    expect(within(region).getByText('rueckmeldung@lifeline-hub.de')).toBeInTheDocument();
+    expect(within(region).getByText('rueckmeldung@lageline.app')).toBeInTheDocument();
     expect(within(region).getByRole('link', { name: /Lizenzen/ })).toHaveAttribute(
       'href',
       '/lizenzen/HEIC-DECODER.txt',
