@@ -1,4 +1,4 @@
-# Lifeline Hub
+# Lageline
 
 [![Gate](https://github.com/rubenvitt/lifeline-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/rubenvitt/lifeline-hub/actions/workflows/ci.yml)
 
@@ -6,6 +6,10 @@ Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz: Einsatztagebuc
 Kräfteübersicht, Betroffenen- und Schadenserfassung, Meldungen und Aufträge in einer
 Anwendung, die weiterarbeitet, wenn das Netz ausfällt, und der Führungslogik folgt, nach der
 Einsatzleitung und Stab ohnehin arbeiten.
+
+Lageline hieß bis Januar 2027 „Lifeline Hub“. Repository, Programm (`lifeline-hub`) und
+Einstellungen (`LIFELINE_*`) tragen den früheren Namen weiter, damit bestehende Installationen
+unverändert laufen.
 
 > **Stand: Beta.** Seit Dezember 2026 gibt es Beta-Releases (`1.0.0-beta.N`) für bekannte,
 > eingewiesene Tester ([Beta-Einweisung](docs/betrieb/beta-einweisung.md)). Bis zum stabilen

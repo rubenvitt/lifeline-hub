@@ -2161,7 +2161,7 @@ export function helferAdresse(origin: string, code: string): string {
 }
 
 /**
- * Deeplink in die App „Lifeline Helfer“: `lifeline-helfer://anmelden?server=<origin>#<CODE>`. Der
+ * Deeplink in die App „Lageline Helfer“: `lifeline-helfer://anmelden?server=<origin>#<CODE>`. Der
  * Server steht als Abfrage, der Code wieder nur im Fragment. Ein Origin trägt weder `?` noch `#`
  * noch `&`, `:` und `/` sind in der Abfrage erlaubt (RFC 3986): er steht unkodiert, so wie die
  * App ihn als Serveradresse prüft.
@@ -2171,7 +2171,7 @@ export function helferAppLink(origin: string, code: string): string {
 }
 
 /**
- * Deeplink des Org-QR in die App „Lifeline Helfer“ (LLH-2456):
+ * Deeplink des Org-QR in die App „Lageline Helfer“ (LLH-2456):
  * `lifeline-helfer://heimat?server=<origin>#<CODE>`. Aufbau wie {@link helferAppLink}; die App
  * liest ihn wie den Org-QR `https://<server>/helfer-org#<CODE>` (Heimat und Antrag auf Freischaltung).
  */

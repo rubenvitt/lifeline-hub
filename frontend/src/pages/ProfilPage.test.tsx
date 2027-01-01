@@ -174,7 +174,7 @@ const angelegtBei = '2026-11-01 08:00:00';
 
 const registrierungsChallenge = {
   publicKey: {
-    rp: { name: 'lifeline-hub', id: 'localhost' },
+    rp: { name: 'Lageline', id: 'localhost' },
     user: { id: 'dXNlci1oYW5kbGU', name: 'admin', displayName: 'Admin' },
     challenge: 'Y2hhbGxlbmdl',
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
@@ -391,7 +391,7 @@ describe('ProfilPage — macOS-Hülle ohne Passkey (LFH-817)', () => {
     expect(screen.queryByRole('button', { name: 'Passkey hinzufügen' })).not.toBeInTheDocument();
   });
 
-  it('nennt in der Hülle mit „Im Browser anmelden“ den Weg in die Lifeline-App (LFH-818)', async () => {
+  it('nennt in der Hülle mit „Im Browser anmelden“ den Weg in die Lageline-App (LFH-818)', async () => {
     setzeSecureContext(true);
     starteMacHuelle({ invoke: vi.fn().mockResolvedValue(undefined) });
     setup(false, webauthnProvider);
@@ -431,8 +431,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -475,8 +474,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -510,8 +508,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -542,8 +539,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -567,8 +563,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -602,8 +597,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),
@@ -637,7 +631,7 @@ describe('ProfilPage — TOTP-Enroll (LFH-43, Increment 5)', () => {
  */
 describe('ProfilPage — TOTP-Einrichtung nur mit Passwort (LFH-1013)', () => {
   const startAntwort = {
-    otpauth_url: 'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+    otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
     secret_base32: 'JBSWY3DPEHPK3PXP',
   };
 
@@ -744,8 +738,7 @@ describe('ProfilPage — Recovery-Codes kopieren (LFH-370)', () => {
     server.use(
       http.post('/api/auth/totp/enroll/start', () =>
         HttpResponse.json({
-          otpauth_url:
-            'otpauth://totp/lifeline-hub:admin?secret=JBSWY3DPEHPK3PXP&issuer=lifeline-hub',
+          otpauth_url: 'otpauth://totp/Lageline:admin?secret=JBSWY3DPEHPK3PXP&issuer=Lageline',
           secret_base32: 'JBSWY3DPEHPK3PXP',
         }),
       ),

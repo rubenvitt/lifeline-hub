@@ -33,7 +33,7 @@ describe('LoginPage', () => {
     expect(marke!.querySelector('rect')).toHaveAttribute('fill', 'var(--lfh-marke)');
     expect(zeile.firstElementChild).toBe(marke);
     expect(container.querySelector('.login-marke__quadrat')).toBeNull();
-    expect(screen.getByRole('heading', { level: 1, name: 'lifeline-hub' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Lageline' })).toBeInTheDocument();
   });
 
   it('nennt den Grund, wenn die Sitzung im Betrieb beendet wurde (LLH-1770)', async () => {
@@ -553,7 +553,7 @@ describe('LoginPage', () => {
       expect(
         screen.queryByRole('button', { name: 'Mit Passkey anmelden' }),
       ).not.toBeInTheDocument();
-      expect(screen.queryByText(/in der (Mac|Lifeline)-App/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/in der (Mac|Lageline)-App/)).not.toBeInTheDocument();
     });
 
     it('zeigt in der Hülle keinen Hinweis, solange OIDC ohne Passwort bleibt', async () => {
@@ -569,7 +569,7 @@ describe('LoginPage', () => {
       expect(
         screen.queryByRole('button', { name: 'Mit Passkey anmelden' }),
       ).not.toBeInTheDocument();
-      expect(screen.queryByText(/in der (Mac|Lifeline)-App/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/in der (Mac|Lageline)-App/)).not.toBeInTheDocument();
     });
 
     it('nennt den Browser, wenn in der Hülle kein Anmeldeweg übrig bleibt', async () => {

@@ -174,7 +174,7 @@ wire_enum! {
 }
 
 wire_enum! {
-    /// Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lifeline Hub
+    /// Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lageline
     /// vermerkt nur, ob es sie gibt. Nur zusammen mit [`GegenRat`].
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
     pub enum Unterschrift {

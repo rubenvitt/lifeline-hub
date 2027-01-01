@@ -87,7 +87,7 @@ const RELEASE_BODY_TEMPLATE = [
  * System-Prompt. Die Versionsüberschrift schreibt das Modell nicht: sie kommt aus den
  * konventionellen Notizen, damit Format und Vergleichslink im CHANGELOG gleich bleiben.
  */
-const KI_PROMPT = `Erstelle Release Notes für Version {{version}} von Lifeline Hub – Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz (Einsatztagebuch, Lagekarte, Kräfte und Mittel, Betroffenen- und Schadenserfassung, Meldungen, Aufträge und Befehle, Lageberichte), ausgeliefert als eine ausführbare Datei, die auch ohne Internetverbindung läuft.
+const KI_PROMPT = `Erstelle Release Notes für Version {{version}} von Lageline – Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz (Einsatztagebuch, Lagekarte, Kräfte und Mittel, Betroffenen- und Schadenserfassung, Meldungen, Aufträge und Befehle, Lageberichte), ausgeliefert als eine ausführbare Datei, die auch ohne Internetverbindung läuft.
 
 Hier sind die Commits dieses Releases:
 

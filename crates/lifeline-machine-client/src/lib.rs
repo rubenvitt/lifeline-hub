@@ -1,4 +1,4 @@
-//! Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
+//! Referenz-Client für den Maschinenzugang der öffentlichen API von Lageline (ADR-0193,
 //! Doku `docs/api/maschinenzugang.md`).
 //!
 //! Ablauf:

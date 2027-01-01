@@ -12200,7 +12200,7 @@ export interface components {
             werte: components["schemas"]["RichtwertEbenen"][];
         };
         /**
-         * @description Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lifeline Hub
+         * @description Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lageline
          *     vermerkt nur, ob es sie gibt. Nur zusammen mit [`GegenRat`].
          * @enum {string}
          */

@@ -43,7 +43,7 @@ pub fn build_ics(eingabe: &IcsEingabe<'_>, jetzt: DateTime<Utc>) -> String {
     let zeilen = [
         "BEGIN:VCALENDAR".to_string(),
         "VERSION:2.0".to_string(),
-        "PRODID:-//Lifeline Hub//Lagebesprechung//DE".to_string(),
+        "PRODID:-//Lageline//Lagebesprechung//DE".to_string(),
         "CALSCALE:GREGORIAN".to_string(),
         "METHOD:PUBLISH".to_string(),
         "BEGIN:VEVENT".to_string(),

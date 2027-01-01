@@ -70,7 +70,7 @@ pub const PREFIX: &str = "/api/v1";
 #[derive(OpenApi)]
 #[openapi(
     info(
-        title = "Lifeline Hub, öffentliche API",
+        title = "Lageline, öffentliche API",
         version = "1",
         description = include_str!("description.md"),
     ),

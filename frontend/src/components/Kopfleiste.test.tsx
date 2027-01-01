@@ -260,7 +260,7 @@ describe('Handy-Kopf (LLH-1728)', () => {
     const zelle = container.querySelector('[data-lfh="kopf-marke"]')!;
     expect(zelle.tagName).toBe('A');
     expect(zelle).toHaveAttribute('href', '/einsaetze');
-    expect(zelle).toHaveAttribute('aria-label', 'lifeline-hub');
+    expect(zelle).toHaveAttribute('aria-label', 'Lageline');
     expect(zelle).not.toHaveAttribute('aria-hidden');
   });
 

@@ -18,7 +18,7 @@ fn einstellungen() -> Value {
         "verschluesselung": "starttls",
         "benutzer": "versand",
         "absender": "einsatz@example.org",
-        "absender_name": "Lifeline Hub"
+        "absender_name": "Lageline"
     })
 }
 

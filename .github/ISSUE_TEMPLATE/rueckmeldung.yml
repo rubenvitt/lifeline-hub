@@ -4,7 +4,7 @@
 # lassen sich weiter über die Adresse vorbefüllen. Der Workflow `rueckmeldung.yml` liest die Überschriften der Felder
 # (`scripts/rueckmeldung/einwurf.mjs`, FELDER) und wirft die Meldung in Zunder ein.
 name: Rückmeldung
-description: Fehler, Wunsch oder Frage zu Lifeline Hub
+description: Fehler, Wunsch oder Frage zu Lageline
 labels: ['rückmeldung']
 body:
   - type: dropdown

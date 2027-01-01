@@ -1,4 +1,4 @@
-# Lifeline Hub — Design System
+# Lageline — Design System
 
 Aus dem Code erzeugt. Quelle der Wahrheit ist das Repo `rubenvitt/lifeline-hub`: Farbrollen,
 Paletten, Schrift und Dichten aus `frontend/src/theme/tokens.ts` und

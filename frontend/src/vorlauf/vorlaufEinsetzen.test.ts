@@ -19,7 +19,7 @@ describe('vorlaufAssetPfad', () => {
 describe('vorlaufEinsetzen', () => {
   const html = [
     '<head>',
-    '    <title>lifeline-hub</title>',
+    '    <title>Lageline</title>',
     '    <link rel="stylesheet" href="/assets/x.css" />',
     '  </head>',
     '  <body><script type="module" src="/src/main.tsx"></script></body>',

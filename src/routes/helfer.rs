@@ -899,7 +899,7 @@ pub async fn auftrag_erledigen(
 }
 
 /// Body von `PUT /api/devices/me/push`: die Push-Anmeldung der iOS-Helfer-App, wie die
-/// Lifeline-App sie bildet (ADR-0090).
+/// Lageline-App sie bildet (ADR-0090).
 #[derive(Debug, Deserialize)]
 pub struct HelperPushBody {
     /// Zufällige UUID, die das Gerät erzeugt und behält (AAD der Verschlüsselung).

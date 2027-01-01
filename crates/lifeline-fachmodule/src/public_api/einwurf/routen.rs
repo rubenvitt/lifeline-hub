@@ -547,7 +547,7 @@ async fn ausloesen(
 /// Den Abruf einer Anbindung anstoßen (Webhook, etwa von Divera 24/7), per URL.
 ///
 /// Der Aufruf ist nur ein Auslöser: Abfrage und Body werden nicht gelesen, nichts wird abgelegt.
-/// Lifeline Hub ruft die Anbindung danach binnen Sekunden selbst ab, frühestens 10 Sekunden nach
+/// Lageline ruft die Anbindung danach binnen Sekunden selbst ab, frühestens 10 Sekunden nach
 /// ihrem letzten erfolgreichen Abruf; mehrere Aufrufe darin werden ein Abruf. Ist die Anbindung
 /// angehalten oder gestört, gilt ihre Wartezeit. Die Antwort verrät das nicht.
 #[utoipa::path(

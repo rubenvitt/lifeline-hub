@@ -79,7 +79,7 @@ describe('writeGpx', () => {
     expect(gpx.localName).toBe('gpx');
     expect(gpx.namespaceURI).toBe('http://www.topografix.com/GPX/1/1');
     expect(gpx.getAttribute('version')).toBe('1.1');
-    expect(gpx.getAttribute('creator')).toBe('Lifeline Hub');
+    expect(gpx.getAttribute('creator')).toBe('Lageline');
     const meta = gpx.children[0];
     expect(meta.localName).toBe('metadata');
     expect(text(meta, 'name')).toBe('Hochwasser Nord – Stand 2026-11-24 09:05:07 UTC');

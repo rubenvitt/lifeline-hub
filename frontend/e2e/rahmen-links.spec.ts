@@ -68,7 +68,7 @@ test('Strg-Klick und Mittelklick öffnen Modul und Kategorie in einem neuen Tab'
   const ausgang = vorher.find((t) => t.pfad === `/einsaetze/${einsatzId}/etb`);
   expect(ausgang, 'Ausgangstab im Browser gefunden').toBeDefined();
   const bekannt = new Set(vorher.map((t) => t.id));
-  const rahmenTitel = ` · ${bezeichnung} · lifeline-hub`;
+  const rahmenTitel = ` · ${bezeichnung} · Lageline`;
 
   /** Neue Tabs dieses Kontexts, die auf `pfad` stehen und den Einsatzrahmen fertig gezeigt haben. */
   async function neueFertigeTabs(pfad: string): Promise<number> {

@@ -578,7 +578,7 @@ pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     // Fuß jeder Seite.
     let gesamt = satz.seiten.len();
     for i in 0..gesamt {
-        let fuss = format!("Seite {} von {gesamt} · Lifeline Hub", i + 1);
+        let fuss = format!("Seite {} von {gesamt} · Lageline", i + 1);
         let breite = satz.seiten[i].0;
         let x = breite - RAND - normal.breite(&fuss, 8.0);
         let id = normal.id.clone();
@@ -626,8 +626,8 @@ pub fn baue_pdf(v: &PdfVorlage<'_>) -> Result<PdfDatei, PdfFehler> {
     info.creation_date = zeitpunkt.clone();
     info.modification_date = zeitpunkt.clone();
     info.metadata_date = zeitpunkt;
-    info.creator = "Lifeline Hub".into();
-    info.producer = "Lifeline Hub".into();
+    info.creator = "Lageline".into();
+    info.producer = "Lageline".into();
     doc.metadata.xmp = None;
     let mut bytes = doc
         .with_pages(seiten)
@@ -825,7 +825,7 @@ mod tests {
     const LAGEBERICHT: &str = "# Lagebericht\n\n_Zeitstand: 28.12.2026 18:00_\n\n\
         ## Lageentwicklung\n**Stand:** Pegel steigt\n- Damm hält\n- Keller *voll*\n\n\
         ## Maßnahmen\n_(keine Angabe)_\n\n## Verteiler\n1. Leitstelle\n2. Stab\n\n\
-        -- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\nGesendet mit Lifeline Hub, 28.12.2026 18:05\n";
+        -- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\nGesendet mit Lageline, 28.12.2026 18:05\n";
 
     fn lagebericht<'a>(inhalt: &'a str) -> PdfVorlage<'a> {
         let mut v = vorlage(inhalt, &[]);
@@ -854,7 +854,7 @@ mod tests {
                 "Leitstelle",
                 "\n--\n",
                 "S2 (Lage)",
-                "Gesendet mit Lifeline Hub, 28.12.2026 18:05",
+                "Gesendet mit Lageline, 28.12.2026 18:05",
             ] {
                 assert!(t.contains(wort), "{wort} fehlt in {t}");
             }
