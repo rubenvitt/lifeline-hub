@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
   ladeInUmstaenden,
+  liesKurz,
   messeSeite,
   sammle,
   type Umstaende,
@@ -264,10 +265,6 @@ for (const { hand, breite } of [
       });
   });
 
-/** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
-
 for (const [breite, hand] of [
   [390, 'handschuh'],
   [1440, 'maus'],
@@ -281,17 +278,17 @@ for (const [breite, hand] of [
       breite,
     });
     await page.getByRole('button', { name: /Trupp Eins/ }).click();
-    await liesKurz(page);
-    await page.getByRole('button', { name: 'Gelesen, nächste' }).dblclick();
+    const weiter = page.getByRole('button', { name: 'Gelesen, nächste' });
+    await liesKurz(weiter);
+    await weiter.dblclick();
     await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
     await expect(page.getByText(/^Nr\. \d+ gelesen$/).first()).toBeVisible();
     await bild(page, `naechste-${breite}-${hand}`);
-    await liesKurz(page);
+    await liesKurz(weiter);
     await expect(page).toHaveURL(/meldung=\d+$/);
     await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
-    await page.getByRole('button', { name: 'Gelesen, nächste' }).click();
-    await expect(page.getByRole('complementary', { name: 'Trupp Drei' })).toBeVisible();
-    await liesKurz(page);
+    await weiter.click();
+    await liesKurz(page.getByRole('complementary', { name: 'Trupp Drei' }));
     await page.getByRole('button', { name: 'Gelesen', exact: true }).click();
     await expect(page.getByRole('complementary')).toHaveCount(0);
     await expect(page).toHaveURL(/\/meldungen$/);
@@ -406,7 +403,7 @@ for (const breite of [360, 390, 844])
 
     await page.getByRole('button', { name: 'Mehr' }).click();
     await expect(page.getByRole('menuitem')).toHaveText(['Ich übernehme das']);
-    await liesKurz(page);
+    await liesKurz(page.getByRole('menuitem'));
     await bild(page, `mehr-${breite}`);
     await page.keyboard.press('Escape');
     await akte.getByText('In die Lage', { exact: true }).click();
@@ -513,14 +510,16 @@ for (const [i, umstaende] of ABLAUF.entries())
     await ladeInUmstaenden(page, seite('meldungen', ablauf[i]), umstaende);
     let griffe = 0;
     const druecke = async (name: string | RegExp) => {
-      await page.getByRole('main').getByRole('button', { name }).first().click();
+      const taste = page.getByRole('main').getByRole('button', { name }).first();
+      await liesKurz(taste);
+      await taste.click();
       griffe += 1;
-      await liesKurz(page);
     };
     const akte = page.getByRole('complementary', { name: 'Abschnitt Hafen' });
 
     // Zwei Griffe: Der Empfang wird in der Zeile bestätigt, darunter steht die Rückfrage.
     await druecke('Empfang bestätigen');
+    await expect(page.getByText('Lässt sich nicht zurücknehmen.')).toBeVisible();
     await druecke('Empfang bestätigen');
     expect(griffe).toBe(2);
     await expect(page.getByRole('button', { name: 'Empfang bestätigen' })).toHaveCount(0);
@@ -531,7 +530,9 @@ for (const [i, umstaende] of ABLAUF.entries())
       await druecke('Ich übernehme das');
     else {
       await druecke('Mehr');
-      await page.getByRole('menuitem', { name: 'Ich übernehme das' }).click();
+      const punkt = page.getByRole('menuitem', { name: 'Ich übernehme das' });
+      await liesKurz(punkt);
+      await punkt.click();
     }
     await expect(akte.getByText('bei mir', { exact: true })).toBeVisible();
 
@@ -554,8 +555,6 @@ for (const [i, umstaende] of ABLAUF.entries())
     await druecke(/Trupp 01/);
     for (const trupp of ZWOELF) {
       await expect(page.getByRole('complementary', { name: trupp })).toBeVisible();
-      // Der Fuß sperrt ab dem Erscheinen der Meldung, und die kommt erst mit der Antwort des Servers.
-      await liesKurz(page);
       await druecke(/^Gelesen(, nächste)?$/);
     }
     expect(griffe).toBe(13);
@@ -580,8 +579,7 @@ test('zwei Fenster: ein Link öffnet, Neuladen behält, und fremdes Erledigen st
   const zweites = await context.newPage();
   await zweites.goto(link);
   const drueben = zweites.getByRole('complementary', { name: 'Trupp Eins' });
-  await expect(drueben).toBeVisible();
-  await liesKurz(zweites);
+  await liesKurz(drueben);
   await zweites.getByRole('button', { name: 'Erledigt', exact: true }).click();
   await expect(drueben).toHaveCount(0);
   await expect(zweites.getByRole('button', { name: /Trupp Zwei/ })).toBeVisible();

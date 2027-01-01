@@ -127,6 +127,17 @@ async function checkUmstaende(page: Page, { hand, licht, breite }: Umstaende) {
 }
 
 /**
+ * Was eben erst erschien, nimmt noch keinen Druck an (400 ms, gegen den Doppeltipp): So lange braucht der
+ * erste Blick. Gezählt wird, sobald `ziel` steht, nicht ab dem Griff, der es brachte: Unter Last kommt es
+ * später, und der Druck danach fiele noch in das Fenster.
+ */
+export async function liesKurz(ziel: Locator) {
+  await expect(ziel).toBeVisible();
+  // oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
+  await ziel.page().waitForTimeout(600);
+}
+
+/**
  * Das Ziel steht ganz im Bild. Was am unteren Rand klebt, sitzt ab Chromium 161 bis zu ein halbes
  * Pixel tiefer, weil der Bruchteil der Seitenhöhe bleibt; ein ganzes fehlendes Pixel ist ein Fehler.
  * In einer Fläche, die rollt, darf `spiel` bis 1 gehen: Der Browser rollt nur ganze Pixel.

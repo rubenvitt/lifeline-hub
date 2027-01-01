@@ -1,7 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
-import { bereiteMessungVor, ladeInUmstaenden, sammle, type Umstaende } from './lebenslinie-kern';
+import {
+  bereiteMessungVor,
+  ladeInUmstaenden,
+  liesKurz,
+  sammle,
+  type Umstaende,
+} from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -48,10 +54,6 @@ const seite = (id: string, ziel = '') => `/einsaetze/${id}/auftraege${ziel}`;
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
-/** Gleich nach einem Schritt nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
-
 const TEXT = 'Zufahrt zur Verletztensammelstelle über die Nordseite freiräumen und offen halten.';
 
 for (const [i, umstaende] of (
@@ -95,12 +97,13 @@ for (const [i, umstaende] of (
     const oeffne = async (id: number) => {
       await ladeInUmstaenden(page, seite(einsatz, `?auftrag=${id}`), umstaende);
       await expect(akte).toContainText(TEXT);
-      await liesKurz(page);
+      await liesKurz(akte);
     };
     const waehle = async (name: string) => {
       await (handy ? page : fuss).getByRole('button', { name: 'Mehr' }).click();
-      await liesKurz(page);
-      await page.getByRole('menuitem', { name }).click();
+      const punkt = page.getByRole('menuitem', { name });
+      await liesKurz(punkt);
+      await punkt.click();
     };
 
     await ladeInUmstaenden(page, seite(einsatz), umstaende);
@@ -147,15 +150,13 @@ for (const [i, umstaende] of (
     await expect(melden).not.toHaveAccessibleDescription(/ohne Netz/);
     await melden.click();
     const abnehmen = fuss.getByRole('button', { name: 'Abnehmen' });
-    await expect(abnehmen).toBeVisible();
-    await liesKurz(page);
+    await liesKurz(abnehmen);
     await pruefe('abnahme');
     await page.context().setOffline(true);
     await expect(akte.getByText('Ohne Verbindung nicht änderbar.')).toBeVisible();
     await pruefe('ohne-netz');
     await page.context().setOffline(false);
-    await expect(abnehmen).toBeVisible();
-    await liesKurz(page);
+    await liesKurz(abnehmen);
     await abnehmen.click();
     await expect(abnehmen).toHaveCount(0);
     await expect(akte).toContainText('Abgenommen');
@@ -200,7 +201,7 @@ for (const [i, [breite, hand]] of (
     await offene.first().dblclick();
     await expect(page.locator('.ll-quittung')).toContainText('Auftrag 1, Trupp 1 quittiert');
     await expect(offene).toHaveCount(2);
-    await liesKurz(page);
+    await liesKurz(offene.first());
     await expect(offene).toHaveCount(2);
     await expect(page).toHaveURL(/\/auftraege$/);
     await bild(page, `zeile-quittiert-${breite}-${hand}`);
@@ -220,7 +221,7 @@ test('der Vollzugstext hält einen Wechsel der Frage aus', async ({ page }) => {
   });
   const akte = page.getByRole('complementary', { name: 'Auftrag 1' });
   await expect(akte).toContainText(TEXT);
-  await liesKurz(page);
+  await liesKurz(akte);
   await akte.getByRole('button', { name: 'Vollzug melden' }).click();
   const text = akte.getByRole('textbox', { name: 'Vollzugsmeldung' });
   await text.fill('Zufahrt ist frei');

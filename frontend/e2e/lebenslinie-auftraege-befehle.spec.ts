@@ -1,7 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
-import { bereiteMessungVor, ladeInUmstaenden, sammle, type Umstaende } from './lebenslinie-kern';
+import {
+  bereiteMessungVor,
+  ladeInUmstaenden,
+  liesKurz,
+  sammle,
+  type Umstaende,
+} from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -127,9 +133,6 @@ const bild = async (page: Page, name: string) => {
 };
 const akteVon = (page: Page, fassung = 1) =>
   page.getByRole('complementary', { name: `Befehl, Fassung ${fassung}` });
-/** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
 const MAUS = { hand: 'maus', licht: 'tag', breite: 1440 } as const;
 const HAND = { hand: 'hand', licht: 'tag', breite: 390 } as const;
 
@@ -169,7 +172,7 @@ for (const umstaende of [
       await ladeInUmstaenden(page, seite(lesen, `?befehl=${id}`), umstaende);
       const akte = akteVon(page, fassung);
       await expect(akte.getByRole('table')).toBeAttached();
-      await liesKurz(page);
+      await liesKurz(akte);
       await pruefe(name);
       if (name !== 'befehl-offen') continue;
       await akte.getByRole('region', { name: 'Auftrag' }).scrollIntoViewIfNeeded();
@@ -177,8 +180,7 @@ for (const umstaende of [
     }
 
     await ladeInUmstaenden(page, seite(lesen, '?entwerfen=1'), umstaende);
-    await expect(page.getByRole('complementary', { name: 'Neuer Befehl' })).toBeVisible();
-    await liesKurz(page);
+    await liesKurz(page.getByRole('complementary', { name: 'Neuer Befehl' }));
     await pruefe('entwerfen');
 
     await ladeInUmstaenden(page, seite(lesen), umstaende);
@@ -189,7 +191,7 @@ for (const umstaende of [
     await pruefe('liste-ohne-netz');
     await zeile.click();
     await expect(akteVon(page)).toContainText('Der Text fehlt ohne Netz.');
-    await liesKurz(page);
+    await liesKurz(akteVon(page));
     await pruefe('befehl-ohne-netz');
     await page.context().setOffline(false);
   });
@@ -198,27 +200,26 @@ test('lesen ist ein Griff, quittieren sind zwei, an der Zeile einer', async ({ p
   await ladeInUmstaenden(page, seite(schreiben), HAND);
   const an = page.locator('li', { has: page.locator(`#befehl-${schreiben.einer}`) });
   await an.getByRole('button', { name: /^Quittung eintragen/ }).click();
-  await expect(page.getByText('Befehl „Räumung Unterstadt“, Ordnungsamt quittiert')).toBeVisible();
-
-  await liesKurz(page);
+  await liesKurz(page.getByText('Befehl „Räumung Unterstadt“, Ordnungsamt quittiert'));
   await page.locator(`#befehl-${schreiben.offen}`).click();
   await expect(akteVon(page)).toContainText('Kuverdeich bis 2200 schließen');
-  await liesKurz(page);
-  await akteVon(page).getByRole('button', { name: 'Alle quittieren' }).click();
+  const alle = akteVon(page).getByRole('button', { name: 'Alle quittieren' });
+  await liesKurz(alle);
+  await alle.click();
   await expect(akteVon(page)).toContainText('3 von 3 quittiert');
 });
 
 test('von der alten Fassung zur neuen, zur Vollseite und zurück in die Akte', async ({ page }) => {
   await ladeInUmstaenden(page, seite(lesen, `?befehl=${lesen.alt}`), MAUS);
   const zurNeuen = akteVon(page).getByRole('button', { name: 'Fassung 2 öffnen' });
-  await expect(zurNeuen).toBeVisible();
-  await liesKurz(page);
+  await liesKurz(zurNeuen);
   await zurNeuen.click();
   await expect(akteVon(page, 2)).toContainText('ohne Quittung');
   await expect(page).toHaveURL(new RegExp(`befehl=${lesen.neu}$`));
   await akteVon(page, 2).getByRole('button', { name: 'Mehr' }).click();
-  await liesKurz(page);
-  await page.getByRole('menuitem', { name: 'Fortschreiben, senden, drucken' }).click();
+  const fortschreiben = page.getByRole('menuitem', { name: 'Fortschreiben, senden, drucken' });
+  await liesKurz(fortschreiben);
+  await fortschreiben.click();
   await expect(page).toHaveURL(new RegExp(`/auftraege/befehle/${lesen.neu}$`));
   await expect(page.getByText('Kuverdeich bis 2200 schließen').first()).toBeVisible();
   await page
@@ -233,10 +234,11 @@ test('von der alten Fassung zur neuen, zur Vollseite und zurück in die Akte', a
 test('entwerfen: über „Mehr“, Titel, und die Vollseite steht da', async ({ page }) => {
   await ladeInUmstaenden(page, seite(schreiben), HAND);
   await page.getByRole('button', { name: 'Mehr' }).click();
-  await liesKurz(page);
-  await page.getByRole('menuitem', { name: 'Befehl entwerfen' }).click();
+  const entwerfen = page.getByRole('menuitem', { name: 'Befehl entwerfen' });
+  await liesKurz(entwerfen);
+  await entwerfen.click();
   const akte = page.getByRole('complementary', { name: 'Neuer Befehl' });
-  await liesKurz(page);
+  await liesKurz(akte);
   await akte.getByRole('textbox', { name: 'Titel' }).fill('Lage zur Nacht');
   await akte.getByRole('button', { name: 'Entwurf anlegen' }).click();
   await expect(page).toHaveURL(/\/auftraege\/befehle\/\d+$/);

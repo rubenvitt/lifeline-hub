@@ -6,6 +6,7 @@ import {
   expectGanzImBild,
   KOPF_BEI_360,
   ladeInUmstaenden,
+  liesKurz,
   sammle,
   type Umstaende,
 } from './lebenslinie-kern';
@@ -91,9 +92,6 @@ const text = (page: Page) => formular(page).getByRole('textbox', { name: 'Auftra
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
-/** Eben geöffnet nimmt das Formular noch keinen Druck an: So lange braucht der erste Blick. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
 const waehle = (page: Page, name: string) =>
   formular(page).getByRole('checkbox', { name, exact: true }).click();
 
@@ -128,8 +126,7 @@ for (const [i, umstaende] of UMSTAENDE.entries()) {
     // Die Leiste der Bereiche misst bei 360 px der Rahmen selbst.
     if (breite !== 360) await pruefe('liste');
     await page.getByRole('button', { name: 'Auftrag erteilen', exact: true }).click();
-    await expect(formular(page).getByRole('checkbox').first()).toBeVisible();
-    await liesKurz(page);
+    await liesKurz(formular(page).getByRole('checkbox').first());
     await pruefe('leer');
 
     await fuss(page).getByRole('button').first().click();
@@ -195,7 +192,7 @@ for (const [i, umstaende] of UMSTAENDE.entries()) {
     await fuss(page).getByRole('button', { name: 'An 3 Stellen erteilen' }).click();
     const akte = page.getByRole('complementary', { name: 'Auftrag 1' });
     await expect(akte).toContainText(TEXT);
-    await liesKurz(page);
+    await liesKurz(akte);
     await pruefe('erteilt');
 
     await ladeInUmstaenden(page, seite(id, `?erteilen=${meldung}`), umstaende);
@@ -220,11 +217,11 @@ test('vier Griffe und der Text, mit dem Finger ohne Umweg', async ({ page }) => 
   await text(page).click();
   await text(page).pressSequentially('Zufahrt räumen');
   await expect(text(page)).toHaveValue('Zufahrt räumen');
-  await liesKurz(page);
   // 4, und gleich doppelt
-  await fuss(page).getByRole('button', { name: 'An Florian Nord 41-1 erteilen' }).dblclick();
-  await expect(page.getByRole('complementary', { name: 'Auftrag 1' })).toBeVisible();
-  await liesKurz(page);
+  const erteilen = fuss(page).getByRole('button', { name: 'An Florian Nord 41-1 erteilen' });
+  await liesKurz(erteilen);
+  await erteilen.dblclick();
+  await liesKurz(page.getByRole('complementary', { name: 'Auftrag 1' }));
   const alle = await page.request.get(`/api/incidents/${id}/tasks`);
   expect(await alle.json()).toHaveLength(1);
 });

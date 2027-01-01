@@ -4,6 +4,7 @@ import {
   bereiteMessungVor,
   KOPF_BEI_360,
   ladeInUmstaenden,
+  liesKurz,
   messeSeite,
   pruefeRueckfrage,
   sammle,
@@ -120,9 +121,6 @@ const melde = async (page: Page, wer: Konto) => {
   await bereiteMessungVor(page);
   await anmeldenAls(page, wer.benutzername, wer.passwort, { startseite: false });
 };
-/** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an: So lange braucht der erste Blick. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
 const expectBefundfrei = async (page: Page, umstaende: Umstaende) =>
   expect
     .poll(async () =>
@@ -223,14 +221,13 @@ for (const [breite, hand] of [
     await melde(page, konto);
     await ladeInUmstaenden(page, seite(id), { hand, licht: 'daemmerung', breite });
     await page.getByRole('button', { name: /Trupp Eins/ }).click();
-    await liesKurz(page);
-    await page.getByRole('button', { name: 'Eingearbeitet, nächste' }).dblclick();
+    const weiter = page.getByRole('button', { name: 'Eingearbeitet, nächste' });
+    await liesKurz(weiter);
+    await weiter.dblclick();
+    await liesKurz(page.getByRole('complementary', { name: 'Trupp Zwei' }));
     await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
-    await liesKurz(page);
-    await expect(page.getByRole('complementary', { name: 'Trupp Zwei' })).toBeVisible();
-    await page.getByRole('button', { name: 'Eingearbeitet, nächste' }).click();
-    await expect(page.getByRole('complementary', { name: 'Trupp Drei' })).toBeVisible();
-    await liesKurz(page);
+    await weiter.click();
+    await liesKurz(page.getByRole('complementary', { name: 'Trupp Drei' }));
     await page.getByRole('button', { name: 'Eingearbeitet', exact: true }).click();
     await expect(page.getByRole('complementary')).toHaveCount(0);
     await expect(page).toHaveURL(/\/lagemeldungen$/);
@@ -255,7 +252,7 @@ test('„Bis hier eingearbeitet“ lässt offen, was nach der Frage kam', async 
   await expect(offen.getByRole('heading')).toHaveText('Noch einarbeiten 3');
   await expect(zeilen(page)).toHaveCount(2);
   await expect(page.getByRole('button', { name: '1 neue Lagemeldung' })).toBeVisible();
-  await liesKurz(page);
+  await liesKurz(taste);
   await taste.click();
   await expect(offen.locator('.ll-zeilen-zeile')).toHaveCount(1);
   await expect(offen).toContainText('Trupp Drei');
