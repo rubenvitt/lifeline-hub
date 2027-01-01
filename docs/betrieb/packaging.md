@@ -1,10 +1,14 @@
 # Betrieb: Bauen & Betreiben der Binary
 
-lifeline-hub wird als **eine** ausführbare Datei ausgeliefert. Sie enthält API,
+Lageline wird als **eine** ausführbare Datei `lifeline-hub` ausgeliefert. Sie enthält API,
 eingebettetes Frontend, SQLite und OpenSSL — alles statisch gebündelt, kein
 separater Webserver, keine Laufzeit-Bibliotheken vom Zielsystem. Die frühere
 Ausnahme (System-OpenSSL über WebAuthn/Passkeys, LFH-275) ist seit **LFH-522**
 geschlossen; der nächste Abschnitt erklärt wie und was das kostet.
+
+**Name:** Bis Januar 2027 hieß das Produkt „Lifeline Hub“. Programm, Abbild, Dateinamen der
+Releases, Schalter und Umgebungsvariablen (`LIFELINE_*`), Dienstname und Bundle-Kennungen behalten
+den alten Namen, damit bestehende Installationen ohne Eingriff weiterlaufen (LLH-2801).
 
 Die **Desktop-App** für macOS und Windows ist eine Hülle um genau diese Anwendung und
 beschreibt sich selbst in [desktop-app.md](desktop-app.md).

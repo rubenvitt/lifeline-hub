@@ -176,7 +176,7 @@ export const ANMELDEWEG_TEXT: Record<Anmeldeweg, string> = {
   dev: 'Entwicklung',
   totp: 'Zweiter Faktor',
   geraetecode: 'Gerätecode',
-  systembrowser: 'Lifeline-App',
+  systembrowser: 'Lageline-App',
   unbekannt: '—',
 };
 

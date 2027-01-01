@@ -1,7 +1,7 @@
 //! Adapter-Rahmen (LLH-1632/LLH-2017, ADR-0077, Design-Doc
 //! `docs/superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md`).
 //!
-//! Eine Anbindung an ein Fremdsystem, die Lifeline Hub selbst abruft (Divera, HiOrg, Postfach …),
+//! Eine Anbindung an ein Fremdsystem, die Lageline selbst abruft (Divera, HiOrg, Postfach …),
 //! ist ein Adapter einer [`art::AdapterArt`]. Der Rahmen trägt, was alle brauchen: Geheimnisse
 //! nur verschlüsselt ([`geheimnis`]), einen Abruf im Hintergrund mit Wartezeit nach Fehlern
 //! ([`lauf`], [`zustand`]), einen Weg nach draußen mit Zielschutz ([`ziel`]) und den Zustand je

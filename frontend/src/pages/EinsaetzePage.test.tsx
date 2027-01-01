@@ -106,7 +106,7 @@ describe('EinsaetzePage — Willkommenskarte schiebt nichts', () => {
     expect(screen.queryByTestId('einsaetze-raster')).not.toBeInTheDocument();
     oeffne();
     const raster = await screen.findByTestId('einsaetze-raster');
-    const karte = screen.getByText('Willkommen bei Lifeline Hub');
+    const karte = screen.getByText('Willkommen bei Lageline');
     // Die Karte steht vor dem Raster im Fluss, und beide kamen im selben Bild.
     expect(karte.compareDocumentPosition(raster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -119,7 +119,7 @@ describe('EinsaetzePage — Willkommenskarte schiebt nichts', () => {
     expect(screen.queryByTestId('einsaetze-raster')).not.toBeInTheDocument();
     oeffne();
     expect(await screen.findByText('Hochwasser Nord')).toBeInTheDocument();
-    expect(screen.queryByText('Willkommen bei Lifeline Hub')).not.toBeInTheDocument();
+    expect(screen.queryByText('Willkommen bei Lageline')).not.toBeInTheDocument();
   });
 });
 

@@ -6,7 +6,7 @@ Nutze stattdessen die private Meldung von GitHub:
 [Sicherheitslücke melden](https://github.com/rubenvitt/lifeline-hub/security/advisories/new)
 (Reiter „Security“ → „Report a vulnerability“). Die Meldung sieht nur die Entwicklung.
 
-Ohne GitHub-Konto geht die Meldung an rueckmeldung@lifeline-hub.de, Betreff beginnend mit
+Ohne GitHub-Konto geht die Meldung an rueckmeldung@lageline.app, Betreff beginnend mit
 „Sicherheit:“.
 
 Hilfreich sind die Version (Benutzermenü), betroffene Oberfläche (Browser, Desktop-App,

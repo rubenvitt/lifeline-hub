@@ -12,7 +12,7 @@ import { Bildmarke } from '../marke/Bildmarke';
 import './LoginPage.css';
 
 /**
- * Bestätigung „In der Lifeline-App anmelden als …“ (LFH-818,
+ * Bestätigung „In der Lageline-App anmelden als …“ (LFH-818,
  * `openspec/changes/archive/2026-09-30-lfh-818-anmeldung-im-systembrowser/design.md`, Entscheidung 2).
  * Plattformneutral (t39ltxxi): derselbe Weg dient der macOS- und der iOS-Hülle.
  *
@@ -59,7 +59,7 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
       navigiere(`lifeline://anmeldung?code=${encodeURIComponent(code)}`);
       setZurueck(true);
     } catch (e) {
-      setFehler(fehlerText(e, 'Die Anmeldung für die Lifeline-App ist fehlgeschlagen.'));
+      setFehler(fehlerText(e, 'Die Anmeldung für die Lageline-App ist fehlgeschlagen.'));
     } finally {
       sendetRef.current = false;
       setLaeuft(false);
@@ -72,7 +72,7 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
       <Alert
         type="error"
         showIcon
-        title="Dieser Link ist unvollständig. Starte die Anmeldung in der Lifeline-App erneut."
+        title="Dieser Link ist unvollständig. Starte die Anmeldung in der Lageline-App erneut."
       />
     );
   } else if (endetBald && !zurueck) {
@@ -80,7 +80,7 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
       <Stapel abstand="sm">
         <Typography.Paragraph>
           Die Anmeldung in diesem Browser endet bald. Zuerst hier neu anmelden, dann bleibt die
-          Lifeline-App länger angemeldet.
+          Lageline-App länger angemeldet.
         </Typography.Paragraph>
         <AnmeldeFormular
           zielPfad={`${location.pathname}${location.search}`}
@@ -92,7 +92,7 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
   } else if (zurueck) {
     inhalt = (
       <Typography.Paragraph>
-        An die Lifeline-App übergeben. Dieses Fenster kann zu.
+        An die Lageline-App übergeben. Dieses Fenster kann zu.
       </Typography.Paragraph>
     );
   } else {
@@ -100,19 +100,19 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
       <>
         <Stapel abstand="xs">
           <Textstufe als="h2" stufe="kartentitel">
-            In der Lifeline-App anmelden als {benutzer?.anzeigename}
+            In der Lageline-App anmelden als {benutzer?.anzeigename}
           </Textstufe>
           <Typography.Paragraph type="secondary">
             Konto {benutzer?.benutzername}
           </Typography.Paragraph>
         </Stapel>
-        {/* Gegen untergeschobene Links: der Code geht an die Lifeline-App auf DIESEM Gerät, eine
+        {/* Gegen untergeschobene Links: der Code geht an die Lageline-App auf DIESEM Gerät, eine
             Bestätigung ohne eigenen Anstoß aus der App meldet womöglich eine fremde App an. */}
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: token.marginLG }}
-          title="Nur bestätigen, wenn gerade in der Lifeline-App „Im Browser anmelden“ gewählt wurde."
+          title="Nur bestätigen, wenn gerade in der Lageline-App „Im Browser anmelden“ gewählt wurde."
         />
         {fehler && (
           <Alert type="error" showIcon title={fehler} style={{ marginBottom: token.marginLG }} />
@@ -135,9 +135,9 @@ export default function AppAnmeldungPage({ navigiere = (a) => window.location.as
         <div className="login-marke">
           <div className="login-marke__zeile">
             <Bildmarke hoehe={20} linienFarbe="var(--lfh-text)" quadratFarbe="var(--lfh-marke)" />
-            <h1 className="login-marke__name">lifeline-hub</h1>
+            <h1 className="login-marke__name">Lageline</h1>
           </div>
-          <p className="login-marke__untertitel">Anmeldung für die Lifeline-App</p>
+          <p className="login-marke__untertitel">Anmeldung für die Lageline-App</p>
         </div>
         {inhalt}
       </div>

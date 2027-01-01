@@ -86,7 +86,7 @@ for (const fall of [
     await expect(kopf).not.toContainText('Benachrichtigung');
     await expect(kopf).not.toContainText('SYNC');
     // Unter 1600 px keine Wortmarke (Spec `app-marke`).
-    await expect(kopf.getByRole('link', { name: 'lifeline-hub' })).toHaveCount(0);
+    await expect(kopf.getByRole('link', { name: 'Lageline' })).toHaveCount(0);
   });
 }
 

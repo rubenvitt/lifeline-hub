@@ -1995,7 +1995,7 @@ async fn letzte_schluessel_nennt_nur_halter_bei_verteilender_kopplung() {
     let v = letzte_schluessel(&hub, &hub.admin).await;
     assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
     assert_eq!(v[0]["benutzer_id"], 1);
-    assert_eq!(v[0]["kopplungen"], json!(["Lifeline Hub"]), "{v}");
+    assert_eq!(v[0]["kopplungen"], json!(["Lageline"]), "{v}");
     // Ein Admin einer anderen Org sieht die Halter von Org 1 nicht.
     org_admin(&hub.pool, "Fremde Org", "fremd").await;
     let fremd = common::login_cookie(&hub.app, "fremd", "fremdpw1").await;

@@ -63,7 +63,7 @@ export function baueManifest({ dateien, tag, repo, jetzt }) {
   }
   return {
     version,
-    notes: `Lifeline Hub ${version}: https://github.com/${repo}/releases/tag/${tag}`,
+    notes: `Lageline ${version}: https://github.com/${repo}/releases/tag/${tag}`,
     pub_date: jetzt.toISOString(),
     platforms,
   };

@@ -7,10 +7,10 @@ quellen: [crates/lifeline-fuehrung/src/helfer/vermittlung/sichtung.rs, ios/Helfe
 
 ## Überblick
 
-Mit der App „Lifeline Helfer“ sichten Ersteintreffende Patienten am eigenen Handy: Nummer der
+Mit der App „Lageline Helfer“ sichten Ersteintreffende Patienten am eigenen Handy: Nummer der
 Patiententasche scannen, Kategorie antippen, fertig. Das geht ohne Einrichtung, ohne Server und
 ohne Einsatz, vom ersten Start an, und alles bleibt zunächst nur auf diesem Handy. Läuft später
-ein Einsatz in Lifeline Hub, sendet „An Hub senden“ die gesammelten Patienten dorthin; jeder wird
+ein Einsatz in Lageline, sendet „An Hub senden“ die gesammelten Patienten dorthin; jeder wird
 dort eine betroffene Person mit Registriernummer, und eine PAT-Nummer, die der Einsatz schon
 kennt, ergänzt die vorhandene Person.
 

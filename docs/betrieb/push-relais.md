@@ -3,7 +3,7 @@
 Die iOS-App ([ios-app.md](ios-app.md)) bekommt Alarme und Hinweise über Apples Push-Dienst (APNs).
 APNs nimmt Pushes nur mit dem Schlüssel des Apple-Entwicklerkontos an, und dieser Schlüssel gehört
 nicht auf jeden Einsatzserver. Deshalb gibt es das **Push-Relais** (`push-relais/`): ein kleiner
-Dienst, den Ruben betreibt, hält den Schlüssel und reicht die Pushes der Lifeline-Server an APNs
+Dienst, den Ruben betreibt, hält den Schlüssel und reicht die Pushes der Lageline-Server an APNs
 weiter. Es läuft unter **`https://push.rubeen.dev`**; das ist auch die Standardadresse, die die
 Server ansprechen (`--ios-push-relais` / `LIFELINE_IOS_PUSH_RELAIS`). Server schalten den Weg mit
 `--ios-push` / `LIFELINE_IOS_PUSH` ein, standardmäßig ist er aus. Regeln für den Code:
@@ -104,14 +104,14 @@ docker run -d --name push-relais --restart unless-stopped \
 - Das Abbild läuft als `nonroot` (UID 65532); die `.p8`-Datei muss für diesen Nutzer lesbar sein
   (`chmod 644` oder Besitzer 65532, Modus 400).
 - `/data` ist ein Volume mit der SQLite-Datei. Ohne Volume verliert ein neuer Container alle
-  Registrierungen, und jeder Lifeline-Server müsste sich neu registrieren.
+  Registrierungen, und jeder Lageline-Server müsste sich neu registrieren.
 - Der Start bricht ab, wenn die `.p8`-Datei fehlt oder kein PEM ist.
 - Ausgehend braucht das Relais HTTPS (Port 443) zu `api.push.apple.com` und
   `api.sandbox.push.apple.com`.
 - Prüfung: `curl https://push.rubeen.dev/v1/status` liefert `{"version":"…"}`.
 - Ein `senden`-Aufruf stellt bis zu 16 Nachrichten zugleich zu, wartet je Nachricht höchstens 5 s
   auf Apple und endet spätestens nach 20 s; was bis dahin nicht zugestellt ist, meldet er als
-  `fehler`. Der Lifeline-Server wartet 30 s. Ein Proxy davor darf eine Anfrage also nicht vor 20 s
+  `fehler`. Der Lageline-Server wartet 30 s. Ein Proxy davor darf eine Anfrage also nicht vor 20 s
   abbrechen.
 
 ## Domain und TLS
@@ -156,10 +156,10 @@ Clients bleiben unberührt.
    **Das gilt für jeden Dienst hinter diesem Einstiegspunkt**, nicht nur für das Relais: Was ein
    Client an `X-Forwarded-*` und `X-Real-Ip` an Cloudflare schickt, reicht Traefik dann durch.
    Ein Dienst, der den linken `X-Forwarded-For`-Eintrag, `X-Real-Ip` oder `X-Forwarded-Host` liest,
-   bekommt einen Wert, den der Client gewählt hat. Lifeline-Server und Relais lesen nur
+   bekommt einen Wert, den der Client gewählt hat. Lageline-Server und Relais lesen nur
    `X-Forwarded-For` von rechts und `X-Forwarded-Proto`. Für die übrigen Dienste auf r-server
    prüfen; sonst die Köpfe in einer Cloudflare-Transform-Rule („Modify Request Header“, entfernen)
-   löschen oder Relais und Lifeline-Server über einen eigenen Einstiegspunkt führen.
+   löschen oder Relais und Lageline-Server über einen eigenen Einstiegspunkt führen.
 
 2. **Relais** (`~/server/push-relais/docker-compose.yml`): `PUSH_RELAIS_HINTER_PROXY` entfernen
    (zusammen mit der Liste bricht der Start ab) und setzen:
@@ -171,7 +171,7 @@ Clients bleiben unberührt.
 
    Das Docker-Netz zeigt `docker network inspect <netz>` (Feld `Subnet`).
 
-3. **Lifeline-Server auf demselben Traefik** (`lifeline-hub.rubeen.dev`) haben dasselbe Problem
+3. **Lageline-Server auf demselben Traefik** (`lifeline-hub.rubeen.dev`) haben dasselbe Problem
    für Anmelde-Bremse, Passkey- und SSO-Drossel (LFH-604):
 
    ```text
@@ -216,7 +216,7 @@ docker exec push-relais /usr/local/bin/push-relais entsperren <server_id>
 Die `server_id` steht im Log jeder `senden`-Zeile. Ist sie nicht registriert, endet der Befehl mit
 Fehler. Die Sperre wirkt sofort, ein Neustart ist nicht nötig.
 
-Der gesperrte Lifeline-Server merkt sich den Beginn der Sperre (Spalte `gesperrt_at` in `ios_push_relais`),
+Der gesperrte Lageline-Server merkt sich den Beginn der Sperre (Spalte `gesperrt_at` in `ios_push_relais`),
 warnt beim Beginn der Sperre im Log und nimmt 15 Minuten keinen Kontakt auf. Die Seite „Benachrichtigungen“ zeigt dort
 statt des Schalters „Der Push-Dienst nimmt diesen Server nicht an. Bitte den Betreiber
 informieren.“, die Seite „Instanzkopplung“ der Verwaltung „iOS-Push: Das Relais nimmt diesen
@@ -226,7 +226,7 @@ dort nach etwa 15 Minuten:** Nach Ablauf der Frist fragt der Server von selbst m
 Zugang; nimmt das Relais ihn an, fällt die Sperre, antwortet es wieder 403, wartet der Server
 weitere 15 Minuten („gesperrt seit …“ nennt weiter den Beginn). Ein gesperrter Server erscheint deshalb etwa alle 15 Minuten mit einem
 abgewiesenen `senden` im Log des Relais
-([ADR-0163](../architektur/entscheidungen/ADR-0163-ein-am-relais-gesperrter-server-fragt-alle-15-minuten-mit-leerem-senden-nach.md)). Löscht der Betreiber des Lifeline-Servers die Zeile, meldet sich der Server
+([ADR-0163](../architektur/entscheidungen/ADR-0163-ein-am-relais-gesperrter-server-fragt-alle-15-minuten-mit-leerem-senden-nach.md)). Löscht der Betreiber des Lageline-Servers die Zeile, meldet sich der Server
 beim nächsten Versand mit neuer `server_id` an. **Eine Sperre gilt nur für diese eine
 `server_id`**: ein Betreiber, der sich neu registriert, bekommt eine neue, begrenzt nur durch die
 Registrierungen je IP (IPv6: je /56) und Stunde und die Gesamtgrenze von 60 Registrierungen je
@@ -248,7 +248,7 @@ WARN push_relais::senden: Zugang selbsttätig gesperrt: überwiegend ungültige 
 
 und in der Datenbank an `gesperrt_at`. Die Zähler leben nur im Speicher; ein Neustart des Relais
 setzt sie zurück, eine bestehende Sperre bleibt. Vor dem Aufheben die Ursache klären: ein echter
-Lifeline-Server löscht ein Token nach `token_ungueltig` und schickt es nicht wieder; viele
+Lageline-Server löscht ein Token nach `token_ungueltig` und schickt es nicht wieder; viele
 ungültige Token heißen meist erfundene Token oder Debug-Builds gegen die Produktion (siehe
 [Gerätetest](#gerätetest-debug-build-gegen-sandbox)), den Betreiber erreicht man über den
 `kontakt` der Zeile. Aufgehoben wird mit `entsperren` wie oben; der Zähler beginnt dann neu.
@@ -261,7 +261,7 @@ höchstens 60 Registrierungen je Stunde (`PUSH_RELAIS_REGISTRIERUNGEN_STUNDE_GES
 Ein Zugang, der nie gesendet hat, verfällt 7 Tage nach der Registrierung, einer mit Sendung 365
 Tage nach dem letzten `senden`-Aufruf (Spalte `zuletzt_at`); gesperrte verfallen nie. Gelöscht
 wird beim Start, bei jeder Registrierung und beim Sendeaufruf des verfallenen Zugangs selbst, der
-dann 401 `unbekannt` bekommt. Der Lifeline-Server meldet sich darauf einmal neu an und sendet
+dann 401 `unbekannt` bekommt. Der Lageline-Server meldet sich darauf einmal neu an und sendet
 weiter; das braucht keinen Eingriff. **Bekannte Grenze:** Ist die Gesamtgrenze der
 Registrierungen gerade ausgeschöpft, scheitert diese Neuanmeldung im Alarmpfad; der Push geht
 verloren, der nächste Versand versucht es wieder. Wer einen lange gesperrten Server entsperrt,
@@ -281,7 +281,7 @@ docker run --rm -v push-relais-daten:/data -v "$PWD":/sicherung debian:13-slim \
 ```
 
 Geht die Datenbank verloren, kennt das Relais keinen Server mehr und antwortet mit 401
-`unbekannt`; jeder Lifeline-Server muss sich dann neu registrieren, und Sperren fehlen und sind neu
+`unbekannt`; jeder Lageline-Server muss sich dann neu registrieren, und Sperren fehlen und sind neu
 zu setzen. Im Einsatz selbst geht dabei nichts verloren, nur der iOS-Push fällt bis dahin aus.
 
 ## Gerätetest (Debug-Build gegen Sandbox)
@@ -289,7 +289,7 @@ zu setzen. Im Einsatz selbst geht dabei nichts verloren, nur der iOS-Push fällt
 Ein Push lässt sich nur auf einem echten iPhone prüfen, nicht im Simulator.
 
 1. Das Relais läuft (siehe oben) und `GET /v1/status` antwortet.
-2. Einen Lifeline-Server mit `LIFELINE_IOS_PUSH=true` starten (Relais-Adresse bei Bedarf mit
+2. Einen Lageline-Server mit `LIFELINE_IOS_PUSH=true` starten (Relais-Adresse bei Bedarf mit
    `LIFELINE_IOS_PUSH_RELAIS` auf das Testrelais setzen).
 3. Die App als **Debug-Build** aus Xcode auf das Gerät installieren; Debug-Builds tragen die
    APNs-Umgebung „development“ und melden das Gerät bei der **Sandbox** an. TestFlight-Builds

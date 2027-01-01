@@ -2,7 +2,7 @@
 
 Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Leckprüfung neuer Passwörter, LLH-2284; iOS-Push über das Push-Relais, LLH-1981; Einwurf-Zugang, LLH-1654).
 
-Lifeline Hub ist ein einzelner Server (`lifeline-hub`), der Oberfläche, API und Live-Kanal
+Lageline ist ein einzelner Server (`lifeline-hub`), der Oberfläche, API und Live-Kanal
 ausliefert. An der Systemgrenze stehen Menschen an Geräten und Fremdsysteme, die der Server
 anfragt. Kein Fremdsystem ist für die Arbeit im lokalen Netz nötig: fällt eines aus, liefert der
 Server einen gehaltenen Stand oder einen Status `offline` statt eines Fehlers

@@ -1,7 +1,7 @@
 //! Rückmeldungen und Verfügbarkeit aus Divera 24/7 als Zahl (LLH-2739).
 //!
 //! Divera nennt am Alarm, wer wie geantwortet hat (`ucr_answered`), und über `pull/all` die
-//! Personalverfügbarkeit der Einheit (`monitor`). Lifeline Hub übernimmt davon nur Zahlen: je
+//! Personalverfügbarkeit der Einheit (`monitor`). Lageline übernimmt davon nur Zahlen: je
 //! Rückmeldestatus, wie viele geantwortet haben, und je Verfügbarkeitsstatus, wie viele ihn gesetzt
 //! haben. Benutzer-IDs, Zeitpunkte und Notizen werden hier nur gezählt und gleich verworfen; sie
 //! verlassen diese Datei nicht (Entwurf LLH-2739, Variante B).

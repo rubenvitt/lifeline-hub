@@ -8,7 +8,7 @@ quellen: [frontend/src/arbeitsplatz/, frontend/src/alarm/arbeitsplatzAlarm.ts, f
 ## Überblick
 
 An einem Führungsplatz stehen oft zwei Bildschirme, im Führungsfahrzeug manchmal dazu ein großer
-Fernseher für den ganzen Raum. Lifeline Hub nutzt sie mit mehreren Fenstern derselben Anmeldung:
+Fernseher für den ganzen Raum. Lageline nutzt sie mit mehreren Fenstern derselben Anmeldung:
 Ein Fenster zeigt etwa Meldungen und Einsatztagebuch, das zweite die Lagekarte, der Fernseher die
 **Wand**. Die Fenster wissen voneinander und teilen sich die Arbeit: Ein Alarm klingt einmal,
 der Einsatz wechselt in allen Fenstern mit, und „Auf Karte zeigen“ springt in der Karte nebenan.
@@ -23,7 +23,7 @@ Start wieder her.
 
 In der Desktop-App:
 
-1. Im Menü „Fenster“ (unter Windows und Linux im Menü „Lifeline Hub“) „Neues Fenster“ wählen,
+1. Im Menü „Fenster“ (unter Windows und Linux im Menü „Lageline“) „Neues Fenster“ wählen,
    oder **⌘N** bzw. **Strg+N** drücken.
 2. Das neue Fenster auf den zweiten Bildschirm ziehen und dort die gewünschte Seite öffnen, etwa
    die Lagekarte.
@@ -73,7 +73,7 @@ Für Personen mit Leserecht auf das Lagebild:
    Windows mit **Win+P**, „Erweitern“).
 2. In der neuen Oberfläche links oben den Namen des Einsatzes wählen, dann „Wand öffnen“. In der
    Desktop-App steht „Wand öffnen“ auch im Menü „Fenster“ (unter Windows und Linux im Menü
-   „Lifeline Hub“) und öffnet die Wand des Einsatzes, in dem das vordere Fenster steht.
+   „Lageline“) und öffnet die Wand des Einsatzes, in dem das vordere Fenster steht.
 3. Steht die Wand nicht schon auf dem Fernseher, das Fenster dorthin ziehen. Dann „Vollbild“
    wählen.
 
@@ -86,7 +86,7 @@ Für Personen mit Leserecht auf das Lagebild:
 In der Desktop-App:
 
 1. Fehlte beim Start ein Bildschirm (Laptop allein, Fernseher aus), steht im Menü „Fenster“
-   (unter Windows und Linux im Menü „Lifeline Hub“) etwa „Fehlende Fenster öffnen: Nebenfenster,
+   (unter Windows und Linux im Menü „Lageline“) etwa „Fehlende Fenster öffnen: Nebenfenster,
    Wand“.
 2. Den Bildschirm anschließen und den Eintrag wählen. Jedes fehlende Fenster öffnet auf seinem
    Bildschirm; ist der noch nicht da, versetzt neben dem vorderen Fenster.

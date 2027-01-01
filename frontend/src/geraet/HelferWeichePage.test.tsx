@@ -15,7 +15,7 @@ describe('HelferWeichePage (Helfer-App)', () => {
     window.history.replaceState(null, '', '/helfer#ABCD2345');
     render(<HelferWeichePage />);
 
-    const link = screen.getByRole('link', { name: 'In Lifeline Helfer öffnen' });
+    const link = screen.getByRole('link', { name: 'In Lageline Helfer öffnen' });
     expect(link).toHaveAttribute(
       'href',
       `lifeline-helfer://anmelden?server=${window.location.origin}#ABCD2345`,
@@ -83,7 +83,7 @@ describe('HelferWeichePage (Helfer-App)', () => {
   it('bietet ohne Code keinen App-Link an', () => {
     window.history.replaceState(null, '', '/helfer');
     render(<HelferWeichePage />);
-    expect(screen.queryByRole('link', { name: 'In Lifeline Helfer öffnen' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'In Lageline Helfer öffnen' })).toBeNull();
     expect(screen.getByText(/QR-Code erneut scannen/)).toBeInTheDocument();
   });
 });

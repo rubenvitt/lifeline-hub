@@ -1,5 +1,5 @@
 /**
- * Rückmeldung aus einer E-Mail an rueckmeldung@lifeline-hub.de für den Zunder-Eingang bauen
+ * Rückmeldung aus einer E-Mail an rueckmeldung@lageline.app für den Zunder-Eingang bauen
  * (LLH-2517). Reine Funktionen über eine von postal-mime zerlegte Mail; den Worker drumherum
  * stellt `handler.mjs`, Regeln in `scripts/AGENTS.md`, „Rückmeldungen“.
  *

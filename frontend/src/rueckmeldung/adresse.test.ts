@@ -86,8 +86,8 @@ describe('rueckmeldungsMailto (LLH-2285)', () => {
 
   it('an die Rückmeldeadresse mit Betreff „Rückmeldung“', () => {
     const link = rueckmeldungsMailto(angaben);
-    expect(RUECKMELDUNG_EMAIL).toBe('rueckmeldung@lifeline-hub.de');
-    expect(link.startsWith('mailto:rueckmeldung@lifeline-hub.de?')).toBe(true);
+    expect(RUECKMELDUNG_EMAIL).toBe('rueckmeldung@lageline.app');
+    expect(link.startsWith('mailto:rueckmeldung@lageline.app?')).toBe(true);
     expect(link).toContain('subject=R%C3%BCckmeldung');
   });
 

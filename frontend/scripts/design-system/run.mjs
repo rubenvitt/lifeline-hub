@@ -1,5 +1,5 @@
 // Einstieg `pnpm -C frontend design-system` (Change `uzfj5f43-design-system-aus-code`, design.md
-// D1): erzeugt das Design System „Lifeline Hub“ nach `docs/design/design-system/project/`.
+// D1): erzeugt das Design System „Lageline“ nach `docs/design/design-system/project/`.
 //
 // Der Generator (`generate.tsx`) braucht die Auflösung des Frontends für TS, TSX und die
 // Schriftdateien und für das serverseitige Rendern der Bausteine die jsdom-Umgebung der Tests.

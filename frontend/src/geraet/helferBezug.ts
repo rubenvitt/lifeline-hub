@@ -15,11 +15,11 @@
  *   (`website/src/daten/helfer-app.json`); `helferBezug.guard.test.ts` gleicht beide ab.
  */
 
-/** Öffentlicher TestFlight-Link der Gruppe „Extern“ (App „Lifeline Helfer“, LLH-2400). */
+/** Öffentlicher TestFlight-Link der Gruppe „Extern“ (App „Lageline Helfer“, LLH-2400). */
 export const HELFER_TESTFLIGHT_LINK: string | null = 'https://testflight.apple.com/join/UtP9hGpJ';
 
 /** Seite „Helfer-App“ der Website mit allen Bezugswegen als QR-Code (LLH-2385). */
-export const HELFER_APP_SEITE = 'https://lifeline-hub.de/helfer-app/';
+export const HELFER_APP_SEITE = 'https://lageline.app/helfer-app/';
 
 /**
  * Link der App im App Store (`https://apps.apple.com/app/id6838950939`, nicht gelistet); `null`,

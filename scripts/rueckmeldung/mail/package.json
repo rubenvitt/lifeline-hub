@@ -2,7 +2,7 @@
   "name": "rueckmeldung-mail",
   "private": true,
   "version": "0.0.0",
-  "description": "Cloudflare Email Worker für rueckmeldung@lifeline-hub.de (LLH-2517): wirft Rückmelde-Mails in den Zunder-Eingang ein und leitet sie ans Postfach weiter. Wird nie veröffentlicht.",
+  "description": "Cloudflare Email Worker für rueckmeldung@lageline.app (LLH-2517): wirft Rückmelde-Mails in den Zunder-Eingang ein und leitet sie ans Postfach weiter. Wird nie veröffentlicht.",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {

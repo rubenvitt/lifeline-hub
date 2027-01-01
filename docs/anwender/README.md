@@ -1,6 +1,6 @@
 # Anwenderdokumentation
 
-Für die Menschen, die Lifeline Hub im Einsatz bedienen. Betrieb und Einrichtung einer Instanz
+Für die Menschen, die Lageline im Einsatz bedienen. Betrieb und Einrichtung einer Instanz
 stehen in [`docs/betrieb/`](../betrieb/).
 
 Jedes Kapitel beschreibt typische Abläufe in Schritten, mit Bildschirmfotos, und dazu das

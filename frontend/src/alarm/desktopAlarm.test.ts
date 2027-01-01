@@ -617,10 +617,10 @@ describe('Testbenachrichtigung (LLH-1284)', () => {
     starteMacHuelle({ invoke });
     const { Ctor } = stubNotification('granted');
     setzeHidden(false);
-    expect(showTestMeldung('Testbenachrichtigung', 'Lifeline Hub')).toBe(true);
+    expect(showTestMeldung('Testbenachrichtigung', 'Lageline')).toBe(true);
     expect(invoke).toHaveBeenCalledExactlyOnceWith('benachrichtigung_zeigen', {
       titel: 'Testbenachrichtigung',
-      text: 'Lifeline Hub',
+      text: 'Lageline',
     });
     expect(Ctor).not.toHaveBeenCalled();
   });
@@ -638,8 +638,8 @@ describe('Testbenachrichtigung (LLH-1284)', () => {
   it('geht im Browser mit Erlaubnis bei sichtbarem Tab über den Konstruktor, ohne tag', () => {
     const { Ctor } = stubNotification('granted');
     setzeHidden(false);
-    expect(showTestMeldung('Testbenachrichtigung', 'Lifeline Hub')).toBe(true);
-    expect(Ctor).toHaveBeenCalledExactlyOnceWith('Testbenachrichtigung', { body: 'Lifeline Hub' });
+    expect(showTestMeldung('Testbenachrichtigung', 'Lageline')).toBe(true);
+    expect(Ctor).toHaveBeenCalledExactlyOnceWith('Testbenachrichtigung', { body: 'Lageline' });
   });
 
   it('steht nicht im Buch der offenen Meldungen und bleibt beim Abräumen stehen', () => {
@@ -671,11 +671,11 @@ describe('Testbenachrichtigung (LLH-1284)', () => {
     const { registrierung } = stubServiceWorker();
     await bestaetige();
     setzeHidden(false);
-    expect(showTestMeldung('Testbenachrichtigung', 'Lifeline Hub')).toBe(true);
+    expect(showTestMeldung('Testbenachrichtigung', 'Lageline')).toBe(true);
     await abwarten();
     expect(Ctor).not.toHaveBeenCalled();
     expect(registrierung.showNotification).toHaveBeenCalledWith('Testbenachrichtigung', {
-      body: 'Lifeline Hub',
+      body: 'Lageline',
       data: expect.objectContaining({ art: 'lfh-alarm' }),
     });
     expect(offeneDesktopAlarme()).toBe(0);

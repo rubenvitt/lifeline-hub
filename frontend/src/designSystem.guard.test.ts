@@ -11,7 +11,7 @@ import { checkOutput, listFiles } from '../scripts/design-system/output';
 import { DESIGN_SYSTEM_COMMAND } from '../scripts/design-system/readme';
 
 /**
- * Wächter des Design Systems „Lifeline Hub“ (Change `uzfj5f43-design-system-aus-code`,
+ * Wächter des Design Systems „Lageline“ (Change `uzfj5f43-design-system-aus-code`,
  * design.md D5, Spec `design-system-artifact`, „Drift ist im Gate rot“).
  *
  * `docs/design/design-system/project/` ist erzeugt: Tokens aus `theme/tokens.ts`, README aus
@@ -74,7 +74,7 @@ function write(files: DesignSystemFiles): void {
   }
 }
 
-describe('Design System „Lifeline Hub“', () => {
+describe('Design System „Lageline“', () => {
   it.runIf(WRITE)(
     'schreibt das Erzeugte nach docs/design/design-system/project/',
     async () => {

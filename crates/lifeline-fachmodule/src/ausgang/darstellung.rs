@@ -501,7 +501,7 @@ mod tests {
     const LAGEBERICHT: &str = "# Lagebericht\n\n_Zeitstand: 28.12.2026 18:00_\n\n\
         ## Lageentwicklung\n**Stand:** Pegel steigt\n- Damm hält\n- Keller *voll*\n\n\
         ## Maßnahmen\n_(keine Angabe)_\n\n## Verteiler\n- Leitstelle\n- Stab\n\n\
-        -- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\nGesendet mit Lifeline Hub, 28.12.2026 18:05\n";
+        -- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\nGesendet mit Lageline, 28.12.2026 18:05\n";
 
     #[test]
     fn lagebericht_als_html_mit_ueberschriften_und_fett() {
@@ -518,7 +518,7 @@ mod tests {
         assert!(
             h.ends_with(
                 "<p>-- <br>ÜBUNG – Starkregen Musterstadt<br>S2 (Lage)<br>\
-                 Gesendet mit Lifeline Hub, 28.12.2026 18:05</p>\n"
+                 Gesendet mit Lageline, 28.12.2026 18:05</p>\n"
             ),
             "{h}"
         );
@@ -532,7 +532,7 @@ mod tests {
             "Lagebericht\n\nZeitstand: 28.12.2026 18:00\n\nLageentwicklung\n\n\
              Stand: Pegel steigt\n\n– Damm hält\n– Keller voll\n\nMaßnahmen\n\n(keine Angabe)\n\n\
              Verteiler\n\n– Leitstelle\n– Stab\n\n-- \nÜBUNG – Starkregen Musterstadt\nS2 (Lage)\n\
-             Gesendet mit Lifeline Hub, 28.12.2026 18:05\n"
+             Gesendet mit Lageline, 28.12.2026 18:05\n"
         );
     }
 
@@ -632,7 +632,7 @@ mod tests {
                 vec![lauf("-- ", false)],
                 vec![lauf("ÜBUNG – Starkregen Musterstadt", false)],
                 vec![lauf("S2 (Lage)", false)],
-                vec![lauf("Gesendet mit Lifeline Hub, 28.12.2026 18:05", false)],
+                vec![lauf("Gesendet mit Lageline, 28.12.2026 18:05", false)],
             ]
         );
     }

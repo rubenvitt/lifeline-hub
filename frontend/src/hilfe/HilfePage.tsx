@@ -328,7 +328,7 @@ export default function HilfePage() {
       <header className="hilfe-kopf">
         <div className="hilfe-kopf__marke">
           <Bildmarke hoehe={18} linienFarbe="var(--lfh-text)" quadratFarbe="var(--lfh-marke)" />
-          <span className="hilfe-kopf__name">lifeline-hub</span>
+          <span className="hilfe-kopf__name">Lageline</span>
           <h1 className="hilfe-kopf__titel">Hilfe</h1>
         </div>
         <div className="hilfe-kopf__aktionen">
@@ -439,8 +439,8 @@ export default function HilfePage() {
 
           <div className="hilfe-druckwurzel" data-lfh="druckwurzel" ref={kapitelText}>
             <div className="druckkopf--nur-druck hilfe-druckkopf">
-              Lifeline Hub · Anwenderdokumentation · {einzeln ? einzeln.titel : gruppenName(gruppe)}{' '}
-              · Version {__APP_VERSION__}
+              Lageline · Anwenderdokumentation · {einzeln ? einzeln.titel : gruppenName(gruppe)} ·
+              Version {__APP_VERSION__}
             </div>
             {dargestellt.map((k) => (
               <article key={k.slug} className="hilfe-kapitel" data-lfh="druck-kapitel">

@@ -7,7 +7,7 @@ quellen: [crates/lifeline-einsatz/src/benachrichtigung/adapter.rs, frontend/src/
 
 ## Überblick
 
-Eine **Anbindung** ist der Zugang eines Fremdsystems zu Lifeline Hub: etwa ein Alarm-Adapter
+Eine **Anbindung** ist der Zugang eines Fremdsystems zu Lageline: etwa ein Alarm-Adapter
 der Leitstelle, ein Einsatzbuch oder eine Brücke für Positionen. Das Fremdsystem meldet sich mit
 einem eigenen Schlüssel an und darf nur, was der Zugang an **Rechten** trägt.
 
@@ -16,7 +16,7 @@ aufrufen: BOSWatch, FE2 mit „URL öffnen“ oder OsmAnd. Für sie gibt es
 den **Einwurf-Zugang**. Seine Adresse enthält einen geheimen Schlüssel. Über sie lässt sich nur
 einliefern, nichts lesen.
 
-Ein **Adapter** geht den umgekehrten Weg: Lifeline Hub ruft selbst bei einem Fremdsystem ab, im
+Ein **Adapter** geht den umgekehrten Weg: Lageline ruft selbst bei einem Fremdsystem ab, im
 Hintergrund und in einem festen Takt. Seine Zugangsdaten (Geheimnisse) liegen verschlüsselt auf
 dem Server und lassen sich nur setzen, nie wieder lesen. Das Paneel „Adapter“ erscheint, sobald
 der Server eine Adapterart kennt.
@@ -325,7 +325,7 @@ Werkzeug von Threema ein Schlüsselpaar erzeugen; Threema nennt danach das API-S
    nachgekauft sind.“
 5. Für Empfangs- und Lesebestätigungen die Adresse aus dem Paneel „Callback-URL“ kopieren und im
    Adminbereich von Threema bei der Gateway-ID als Callback eintragen, dort auch eingehende
-   Nachrichten einschalten. Die Adresse ist die, unter der Lifeline Hub gerade geöffnet ist;
+   Nachrichten einschalten. Die Adresse ist die, unter der Lageline gerade geöffnet ist;
    Threema erreicht sie nur über HTTPS mit einem öffentlichen Zertifikat. Ohne diesen Schritt
    bleiben Versände bei „übergeben“.
 
@@ -414,7 +414,7 @@ Der Adapter ist danach samt Geheimnissen und Verlauf gelöscht.
 
 ### Veranstaltungen abrufen
 
-Geplante Sanitätsdienste, Betreuungen und Übungen kann Lifeline Hub aus einer anderen Anwendung
+Geplante Sanitätsdienste, Betreuungen und Übungen kann Lageline aus einer anderen Anwendung
 abrufen, die den Vertrag „Veranstaltungen-Abruf v1“ anbietet (`docs/schnittstellen/veranstaltungen-abruf.md`).
 Für den System-Admin:
 
@@ -430,11 +430,11 @@ Für den System-Admin:
 
 ### Alarme aus Divera 24/7 abrufen
 
-Lifeline Hub kann die Alarme einer Einheit bei Divera 24/7 abrufen und daraus Einsatzvorschläge
+Lageline kann die Alarme einer Einheit bei Divera 24/7 abrufen und daraus Einsatzvorschläge
 machen, wie aus einer Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum
 Einsatzvorschlag“). Für den System-Admin:
 
-1. Bei Divera 24/7 ein eigenes Benutzerkonto nur für Lifeline Hub anlegen, das alle Alarme der
+1. Bei Divera 24/7 ein eigenes Benutzerkonto nur für Lageline anlegen, das alle Alarme der
    Einheit empfängt. Der Abruf sieht genau die Alarme, die dieses Konto sieht.
 2. In den Einstellungen dieses Kontos bei Divera den persönlichen API-Accesskey kopieren.
 3. Hier „Adapter anlegen“ wählen, unter „Art“ „Divera 24/7“ wählen, einen „Name“ eintragen, etwa
@@ -473,7 +473,7 @@ Adapter ruft binnen Sekunden ab. Für den System-Admin:
 4. Beim nächsten Alarm steht im Paneel „Webhook“ unter „Zuletzt aufgerufen“ die Uhrzeit, und
    „Zuletzt erfolgreich“ im Paneel „Zustand“ folgt wenige Sekunden später.
 
-Der Webhook ändert nichts daran, was übernommen wird: Lifeline Hub liest seinen Inhalt nicht,
+Der Webhook ändert nichts daran, was übernommen wird: Lageline liest seinen Inhalt nicht,
 sondern ruft wie sonst bei Divera ab, und ohne Freigabe wird nur abgelegt. Bleibt der Webhook
 aus, ruft der Adapter weiter im Intervall ab. „Neue Adresse …“ ersetzt die Adresse, die alte
 gilt dann sofort nicht mehr; „Adresse entfernen …“ nimmt sie mit Rückfrage zurück. Beides steht
@@ -517,7 +517,7 @@ Mit mehreren Divera-Adaptern steht jeder mit seinem Namen in einer eigenen Zeile
 
 ### Fahrzeugstatus aus Divera 24/7 übernehmen
 
-Lifeline Hub kann den FMS-Status der Fahrzeuge aus Divera 24/7 übernehmen. Wechselt ein Fahrzeug
+Lageline kann den FMS-Status der Fahrzeuge aus Divera 24/7 übernehmen. Wechselt ein Fahrzeug
 in Divera den Status, setzt der Hub ihn bei diesem Fahrzeug in jedem laufenden Einsatz, in dem es
 disponiert ist (Hintergrund: „Fahrzeugstatus aus Divera 24/7“). Für den System-Admin:
 
@@ -545,7 +545,7 @@ bleibt mit der Marke „nicht mehr in Divera“ stehen; sein Status wird nicht m
 
 ### Alarmdepeschen aus einem Postfach abholen
 
-Viele Leitstellen schicken die Einsatzdepesche zusätzlich per E-Mail. Lifeline Hub kann solche
+Viele Leitstellen schicken die Einsatzdepesche zusätzlich per E-Mail. Lageline kann solche
 Mails aus einem eigenen Postfach abholen und daraus Einsatzvorschläge machen, wie aus einer
 Alarmmeldung über einen Einwurf-Zugang (Hintergrund: „Vom Alarm zum Einsatzvorschlag“). Für den
 System-Admin:
@@ -584,8 +584,8 @@ Paneel „Zustand“ zählt sie unter „Abgewiesen“ und nennt den letzten Abs
 ### Stammdaten abrufen
 
 Der Adapter der Art „Stammdaten-Abruf“ holt Personal mit Qualifikationen aus einer
-Helferverwaltung, die ihre Helfer für Lifeline Hub bereitstellt. Adresse und Zugangsschlüssel
-stellt die Helferverwaltung aus, dort unter ihrem Zugang für Lifeline Hub. Für den System-Admin:
+Helferverwaltung, die ihre Helfer für Lageline bereitstellt. Adresse und Zugangsschlüssel
+stellt die Helferverwaltung aus, dort unter ihrem Zugang für Lageline. Für den System-Admin:
 
 1. In der Verwaltung unter „Einstellungen“ „Anbindungen“ im Paneel „Adapter“ „Adapter anlegen“
    wählen und unter „Art“ „Stammdaten-Abruf“ wählen.
@@ -615,7 +615,7 @@ eingeteilten Helfer kommen als Personaldaten zum Prüfen. Für den System-Admin,
 Person, die den HiOrg-Server verwaltet:
 
 1. Im HiOrg-Server unter „System – Einstellungen – API-Keys verwalten“ einen neuen API-Key
-   erstellen, etwa mit der Bemerkung „Lifeline Hub“, und ihn kopieren.
+   erstellen, etwa mit der Bemerkung „Lageline“, und ihn kopieren.
 2. Hier „Adapter anlegen“ wählen, unter „Art“ „HiOrg-Server (EFS)“ wählen und einen „Name“
    eintragen, etwa „HiOrg-Server“. Das „Intervall“ schlägt 30 Minuten vor, kürzer als 10 geht
    nicht. „Anlegen“ wählen.
@@ -632,12 +632,12 @@ Prüfen“.
 
 ### Suchlage anbinden
 
-Suchlage führt die Drohnengruppe; angebunden zeigt Lifeline Hub deren Lage, Livebild und Fotos auf
+Suchlage führt die Drohnengruppe; angebunden zeigt Lageline deren Lage, Livebild und Fotos auf
 der Lagekarte eines Einsatzes (Kapitel [Lagekarte, Zeichnen und Messen](lagekarte.md)). Für den
 System-Admin, zusammen mit einer Person, die Suchlage verwaltet:
 
 1. In Suchlage unter „Einstellungen“ „Großbild“ wählen, eine „Bezeichnung“ eintragen, etwa
-   „Lifeline Hub“, „Fotos für Lifeline Hub“ ankreuzen und „Großbild-Zugang erzeugen“ wählen.
+   „Lageline“, „Fotos für Lifeline Hub“ ankreuzen und „Großbild-Zugang erzeugen“ wählen.
    Suchlage zeigt die Adresse des Zugangs nur dieses eine Mal. Der Teil nach „#“ ist der Zugang.
 2. Hier „Adapter anlegen“ wählen, unter „Art“ „Suchlage (Drohne)“ wählen und einen „Name“
    eintragen, etwa „Drohnengruppe Suchlage“.
@@ -657,7 +657,7 @@ zuschaltet. Ohne „Fotos für Lifeline Hub“ kommen Lage und Livebild, aber ke
 2. Beim nächsten Abruf steht der Hinweis „zum Prüfen“ wieder da, auch wenn sich an der Quelle
    nichts geändert hat.
 
-So kommen Personen zurück, die beim Prüfen ausgelassen oder in Lifeline Hub gelöscht wurden.
+So kommen Personen zurück, die beim Prüfen ausgelassen oder in Lageline gelöscht wurden.
 
 ## Hintergrund
 
@@ -669,7 +669,7 @@ ein neuerer ersetzt ihn. Bringt ein Abruf denselben Stand wie der wartende oder 
 übernommene, entsteht nichts Neues und kein Hinweis; die Reihenfolge der Personen spielt dabei
 keine Rolle. Einen neuen Stand zeigt der Hinweis beim nächsten Laden der Seite.
 
-Den Hinweis sieht und bedient nur der System-Admin. Eine Person, die Lifeline Hub unter derselben
+Den Hinweis sieht und bedient nur der System-Admin. Eine Person, die Lageline unter derselben
 Herkunft und Kennung schon kennt, wird ergänzt oder geändert, nicht doppelt angelegt. Vergibt die
 Helferverwaltung einer Person eine neue Kennung, etwa nach einem Wechsel ihrer eigenen Quelle,
 fragt die Vorschau einmal nach, zu wem sie gehört.
@@ -677,16 +677,16 @@ fragt die Vorschau einmal nach, zu wem sie gehört.
 ### Einsätze aus dem HiOrg-Server
 
 Der HiOrg-Server liefert nur Einsätze, die dort zum Abruf freigegeben sind, und plant sie in
-Schichten oder Abschnitten. Lifeline Hub fasst die Schichten eines Einsatzes zu einem Vorschlag
+Schichten oder Abschnitten. Lageline fasst die Schichten eines Einsatzes zu einem Vorschlag
 zusammen: Beginn ist der der ersten Schicht, Ende das der letzten. Die Bemerkung nennt die
 Dienstnummer, jede Schicht mit ihren Zeiten und die Bemerkung aus dem HiOrg-Server. Den
-Ansprechpartner vor Ort übernimmt Lifeline Hub nicht.
+Ansprechpartner vor Ort übernimmt Lageline nicht.
 
 Nimmt jemand im HiOrg-Server die Freigabe zurück, steht der Einsatz unter „Abgerufene
 Veranstaltungen“ als „entfernt“, und ein offener Vorschlag ist von der Quelle beendet. Ein schon
 angelegter, verknüpfter oder verworfener Vorschlag bleibt, wie er entschieden wurde.
 
-Von den eingeteilten Helfern liest Lifeline Hub Name, Mobilnummer und die Ausbildungen
+Von den eingeteilten Helfern liest Lageline Name, Mobilnummer und die Ausbildungen
 (feuerwehrtechnisch, sanitätsdienstlich, Führung, besondere) als Qualifikationen; die Kennung gilt
 für die Herkunft „HiOrg-Server“. Übernommen wird erst nach dem Prüfen, wie unter „Abgerufene
 Stammdaten“ beschrieben. Wer nicht mehr eingeteilt ist, bleibt in den Stammdaten.
@@ -879,14 +879,14 @@ Tagesgrenze erreicht, lehnt er jeden weiteren Einwurf des Zugangs ab, bis wieder
 
 ### Vom Alarm zum Einsatzvorschlag
 
-Lifeline Hub legt nie selbst einen Einsatz an. Aus einer Alarmmeldung wird ein
+Lageline legt nie selbst einen Einsatz an. Aus einer Alarmmeldung wird ein
 **Einsatzvorschlag**, und ein Mensch, der Einsätze anlegen darf, legt daraus einen Einsatz an,
 verknüpft ihn mit einem laufenden oder verwirft ihn. Das geschieht auf der Einsatzliste (Kapitel
 [Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)).
 
 Das **Profil** sagt, in welcher Form der Absender schickt:
 
-- **Normalform**: die eigene Form von Lifeline Hub (Stichwort, Meldung, Einsatznummer, Ort,
+- **Normalform**: die eigene Form von Lageline (Stichwort, Meldung, Einsatznummer, Ort,
   Koordinate, Meldender, Einsatzmittel). Sie gilt auch für den signierten Maschinenzugang.
 - **BOSWatch**: Aufruf mit RIC, Subric und Text in der Adresse, etwa
   `…?ric={RIC}&subric={SRIC}&text={MSG}` als URL-Vorlage im Http-Plugin. Der Text wird die
@@ -912,11 +912,11 @@ nur Meldung und Meldebild dürfen über mehrere Zeilen gehen. Die Anhangprofile 
 XML- oder JSON-Anhang wie die gleichnamigen Profile des Einwurf-Zugangs. Steht „Einsatzende“,
 „Einsatzabschluss“ oder „Abschlussmeldung“ im Betreff, beendet die Mail den Vorschlag mit derselben Einsatznummer. Ohne
 Einsatznummer gilt die Kennung der Mail; eine zweimal abgeholte Mail wird nicht zweimal ein
-Vorschlag. Die Mail selbst speichert Lifeline Hub nicht, nur die Meldung wie bei jedem anderen
+Vorschlag. Die Mail selbst speichert Lageline nicht, nur die Meldung wie bei jedem anderen
 Absender; Mails größer als 2 MiB bleiben liegen.
 
 Namen Betroffener (bei Fireboard der Name am Einsatzort, bei FE2 und Divera der Patient) übernimmt
-Lifeline Hub nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
+Lageline nicht; das Kennwort, das FE2 mitschickt, wird vor dem Ablegen unkenntlich gemacht. Welche
 Felder ein Absender genau schicken kann, steht in der Anleitung für Entwickler
 (`docs/api/einwurf.md`).
 
@@ -1047,7 +1047,7 @@ ihrem FMS-Status. Für jedes zugeordnete Fahrzeug gilt:
   neuen meldet. Auch ein frisch disponiertes Fahrzeug übernimmt erst den nächsten Wechsel aus
   Divera.
 - **Wie:** wie ein Wechsel von Hand, mit Eintrag im ETB, auf der Zeitachse und als
-  „wieder verfügbar“, wo das gilt. Als Erfasser steht der Name des Adapters. Lifeline Hub
+  „wieder verfügbar“, wo das gilt. Als Erfasser steht der Name des Adapters. Lageline
   schreibt nichts zurück zu Divera.
 
 Gespeichert werden nur Kennung, Funkrufname und Typ aus Divera, der letzte Status mit Zeitpunkt
@@ -1075,7 +1075,7 @@ Gespeichert wird nur der letzte Stand: die Zahlen am Einsatzvorschlag und die Ve
 Adapter, jeweils mit dem Zeitpunkt der letzten Änderung, ohne Verlauf. Eine neue Zahl schreibt
 nichts ins Einsatztagebuch und nichts auf die Zeitachse. Die Verfügbarkeit sieht nur, wer Einsätze
 anlegen darf; die Rückmeldungen im Einsatz sieht, wer dort die Nachforderungen lesen darf.
-Gespeichert und gezeigt wird keine Angabe, an der sich eine Person erkennen lässt. Lifeline Hub
+Gespeichert und gezeigt wird keine Angabe, an der sich eine Person erkennen lässt. Lageline
 schreibt nichts zurück zu Divera.
 
 ### Einwurf nur verschlüsselt
@@ -1200,10 +1200,10 @@ die sich bei einem Hub meldet, hat kein eigenes Matrix-Konto.
 Die Art „Threema Gateway“ ruft nichts ab: ihr regelmäßiger Lauf prüft Zugang, Schlüssel und
 Guthaben. Gesprochen wird nur mit `msgapi.threema.ch`, ohne Weiterleitung.
 
-- **Ende-zu-Ende.** Lifeline Hub verschlüsselt jede Nachricht selbst, auch die Bilder der Anlagen;
+- **Ende-zu-Ende.** Lageline verschlüsselt jede Nachricht selbst, auch die Bilder der Anlagen;
   Threema transportiert sie nur und kann sie nicht lesen. Den Basis-Modus, in dem Threema
-  verschlüsselt, nutzt Lifeline Hub nicht.
-- **Schlüssel der Empfänger.** Beim ersten Versand an eine Threema-ID merkt sich Lifeline Hub
+  verschlüsselt, nutzt Lageline nicht.
+- **Schlüssel der Empfänger.** Beim ersten Versand an eine Threema-ID merkt sich Lageline
   ihren öffentlichen Schlüssel. Meldet Threema später einen anderen, geht an diese ID nichts mehr
   hinaus: die Versandliste zeigt „Verschlüsseln nicht möglich“, das ETB „Der Schlüssel der
   Threema-ID hat sich geändert“. Eine Threema-ID behält ihren Schlüssel sonst dauerhaft; im
@@ -1216,7 +1216,7 @@ Guthaben. Gesprochen wird nur mit `msgapi.threema.ch`, ohne Weiterleitung.
   über HTTPS mit einem öffentlichen Zertifikat erreichbar, wechselt der Versand auf „zugestellt“
   und, wenn der Empfänger Lesebestätigungen eingeschaltet hat, auf „zugestellt · gelesen“ mit
   Uhrzeit. Sonst bleibt er bei „übergeben“. Der Callback ist mit dem API-Secret signiert;
-  Lifeline Hub prüft die Signatur und nimmt nur Bestätigungen für Nachrichten an, die er selbst
+  Lageline prüft die Signatur und nimmt nur Bestätigungen für Nachrichten an, die er selbst
   an genau diese Threema-ID geschickt hat. Antworten der Empfänger werden angenommen und
   verworfen, nirgends gespeichert. Bricht die Verbindung mitten im Senden ab, steht der Versand
   auf „Zustellung unklar“ und wird nicht von selbst wiederholt.

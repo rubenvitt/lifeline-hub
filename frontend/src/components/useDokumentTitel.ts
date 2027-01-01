@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 /** Die Marke am Ende jedes Tab-Titels. */
-const MARKE = 'lifeline-hub';
+const MARKE = 'Lageline';
 
 /** Präfix einer Übung (LLH-1725, Spec `seiten-orientierung`): vorn, damit es im gekürzten Tab bleibt. */
 const UEBUNG = 'ÜBUNG';

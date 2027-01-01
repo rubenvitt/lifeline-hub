@@ -661,6 +661,6 @@ describe('Der Kern läuft genau einmal', () => {
     expect(stroeme()).toHaveLength(1);
     expect(stroeme()[0].closed).toBe(false);
     expect([...abrufe].sort()).toEqual(['/api/incidents/7', '/api/incidents/7/module-access']);
-    expect(titel).toEqual([`${art === 'uebung' ? 'ÜBUNG · ' : ''}ETB · Einsatz 7 · lifeline-hub`]);
+    expect(titel).toEqual([`${art === 'uebung' ? 'ÜBUNG · ' : ''}ETB · Einsatz 7 · Lageline`]);
   });
 });

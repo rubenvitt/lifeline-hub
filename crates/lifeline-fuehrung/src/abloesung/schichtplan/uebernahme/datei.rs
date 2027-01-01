@@ -16,6 +16,7 @@ use chrono::NaiveDate;
 use chrono::{DateTime, LocalResult, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
 
+use super::abgleich::herkunft_norm;
 use super::{
     ImportMeldung, PaketBlock, PaketPerson, PaketPosten, PaketPostenArt, PaketQualiSoll,
     PersonAngabe, PlanPaket, QualiAngabe, HERKUNFT_MAX, KENNUNG_MAX, POSTEN_TEXT_MAX,
@@ -24,7 +25,7 @@ use crate::abloesung::schichtplan::{
     zerlegung, BLOCK_UEBLICH_MAX_MINUTEN, HELFER_QUALIFIKATIONEN_MAX, HELFER_TELEFON_MAX,
     HELFER_TEXT_MAX, SOLL_ANZAHL_MAX,
 };
-use crate::einlesen::namen::{herkunft_norm, norm, telefon_norm};
+use crate::einlesen::namen::{norm, telefon_norm};
 pub use crate::einlesen::tabelle::{excel_seriell, lies_tabelle, Tabelle, Zelle};
 #[cfg(test)]
 use crate::einlesen::tabelle::{

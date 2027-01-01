@@ -180,8 +180,8 @@ describe('AppLayout (globale Topbar)', () => {
       await screen.findByRole('button', { name: 'Benutzermenü' });
       const kopf = screen.getByRole('banner');
       expect(within(kopf).getByLabelText(/^Uhrzeit /)).toBeInTheDocument();
-      expect(within(kopf).queryByText('lifeline-hub')).toBeNull();
-      expect(within(kopf).getByRole('link', { name: 'lifeline-hub' })).toHaveAttribute(
+      expect(within(kopf).queryByText('Lageline')).toBeNull();
+      expect(within(kopf).getByRole('link', { name: 'Lageline' })).toHaveAttribute(
         'href',
         '/einsaetze',
       );
@@ -283,7 +283,7 @@ describe('AppLayout · Orientierung (LFH-954)', () => {
   beforeEach(() => {
     setzeViewportBreite(1366);
     localStorage.clear();
-    document.title = 'lifeline-hub';
+    document.title = 'Lageline';
   });
 
   function Sonde() {
@@ -323,7 +323,7 @@ describe('AppLayout · Orientierung (LFH-954)', () => {
 
   it('setzt den Tab-Titel der Ebene 1', async () => {
     setupAn('/admin/stammdaten/fahrzeuge');
-    await waitFor(() => expect(document.title).toBe('Fahrzeuge · Verwaltung · lifeline-hub'));
+    await waitFor(() => expect(document.title).toBe('Fahrzeuge · Verwaltung · Lageline'));
   });
 
   it('„Verwaltung“ trägt im Verwaltungsbereich aria-current, sonst nicht', async () => {

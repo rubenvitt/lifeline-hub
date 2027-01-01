@@ -1,7 +1,7 @@
 # Vertrag „Stammdaten-Datei“
 
 Eine neutrale Datei, mit der eine andere Anwendung (Fahrzeugverwaltung, Mitgliederverwaltung,
-selbst gepflegte Tabelle) Fahrzeuge, Personal und Qualifikationen an Lifeline Hub übergibt. Lifeline
+selbst gepflegte Tabelle) Fahrzeuge, Personal und Qualifikationen an Lageline übergibt. Lageline
 kennt nur diesen Vertrag, keine Anwendung beim Namen. Ein Export, der ihn erfüllt, genügt.
 
 Eingelesen wird unter **Stammdaten → Fahrzeuge** oder **Stammdaten → Personal** mit dem Knopf
@@ -28,7 +28,7 @@ Schnittstelle: `POST /api/master-data/import/preview` und `POST /api/master-data
   gelesenen Blätter zusammen ebenfalls höchstens 64 MiB.
 - Werte werden getrimmt. Eine leere Zelle heißt „keine Angabe“, nie „leeren“.
 - **Nur diese Spalten.** Jede andere Spalte wird nicht gelesen; die Vorschau zählt ihren Kopf als
-  „nicht übernommen“ auf (nie die Werte). Personenbezogene Felder, die Lifeline nicht nutzt, gehören
+  „nicht übernommen“ auf (nie die Werte). Personenbezogene Felder, die Lageline nicht nutzt, gehören
   nicht in die Datei.
 
 ### Arterkennung bei CSV
@@ -62,7 +62,7 @@ hin.
 | `standort` | nein | Standort |
 
 Je Zeile genau ein OPTA und ein ISSI: das Fahrzeugfunkgerät. Welches Gerät das ist, entscheidet der
-liefernde Export. Lifeline führt keine Gerätetabelle.
+liefernde Export. Lageline führt keine Gerätetabelle.
 
 **Personal**
 
@@ -112,7 +112,7 @@ Dieselbe Datei ein zweites Mal ändert nichts („unverändert“). Eine Datei m
 
 - **Leere Felder werden gefüllt.**
 - Ein schon gefülltes Feld mit anderem Wert ist ein **Hinweis** in der Vorschau; je Zeile kann der
-  Admin „Datei übernehmen“ wählen. Standard ist „Lifeline behalten“. Nichts wird still überschrieben.
+  Admin „Datei übernehmen“ wählen. Standard ist „Lageline behalten“. Nichts wird still überschrieben.
 - Die Erkennungsfelder (Fahrzeug: `funkrufname`, `opta`, `issi`; Personal: `name`, `personalnummer`)
   gehören nur dann zu „Datei übernehmen“, wenn die Zeile über Kennung + Herkunft gefunden wurde;
   sonst bleibt die Abweichung ein Hinweis.
