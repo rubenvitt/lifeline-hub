@@ -4,8 +4,10 @@ import { istEmpfaengerFilter } from '../../auftraege/empfaengerFilterKern';
 import {
   auftraegePfad,
   AUFTRAEGE_NUR_ERLAUBT,
+  parseErteilen,
   parseRouteId,
   RICHTUNG_ERLAUBT,
+  type Erteilen,
 } from '../../routing/deeplinks';
 import { keepPlatzStand, usePlatzAdresse } from '../../routing/platzAdresse';
 import { liesErlaubt, useAdressSuche } from '../../routing/useAdressWert';
@@ -23,9 +25,6 @@ const FRAGE_ERLAUBT: Record<FrageKey, true> = {
   abgeschlossen: true,
 };
 const ART_ERLAUBT = { befehle: true } as const;
-
-/** „Neuer Auftrag“: frei oder aus einer Sofortmeldung. */
-export type Erteilen = 'frei' | number;
 
 /** Was im Platz steht: ein Formular, ein Auftrag oder ein Befehl. Steht mehr als eins in der Adresse, gilt das erste. */
 export const PLATZ_ANGABEN = ['erteilen', 'entwerfen', 'auftrag', 'befehl'] as const;
@@ -74,7 +73,7 @@ export function useAuftraegeAdresse(einsatzId: number) {
   const platz = usePlatzAdresse(grund);
   const readId = (name: (typeof PLATZ_ANGABEN)[number]) =>
     parseRouteId(suche.get(name) ?? undefined) ?? null;
-  const erteilen: Erteilen | null = suche.get('erteilen') === 'frei' ? 'frei' : readId('erteilen');
+  const erteilen = parseErteilen(suche.get('erteilen'));
   /** „Neuer Befehl“. */
   const isEntwerfen = erteilen === null && suche.get('entwerfen') === '1';
   const isFormular = erteilen !== null || isEntwerfen;

@@ -7,13 +7,13 @@ import { zeitMitTagwort } from '../../anzeige/zeitDarstellung';
 import { ladeEinstellungen } from '../../api/einsaetze';
 import { AUFTRAG_EMPFAENGER_MAX } from '../../api/eingabegrenzen';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { Auftrag, Meldung } from '../../api/types';
+import type { Auftrag } from '../../api/types';
 import { EXTERN_KATEGORIE_OPTIONS } from '../../fuehrung/empfaengerKern';
 import { useFunktionsVorschlaege } from '../../fuehrung/useFunktionsVorschlaege';
 import { PRIO_META } from '../../kommunikation/phase';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { serverJetzt } from '../../offline/serveruhr';
-import { auftraegePfad, meldungenPfad } from '../../routing/deeplinks';
+import { auftraegePfad, etbPfad, meldungenPfad } from '../../routing/deeplinks';
 import {
   Akte,
   Feld,
@@ -27,8 +27,10 @@ import {
 } from '../bausteine';
 import { EntwurfZeile } from '../kraefte/EntwurfZeile';
 import { FormularFuss, FormularMeldung, kurzText } from '../kraefte/FormularFuss';
+import { useSchritte } from '../kraefte/SchritteContext';
 import { useEntwurf } from '../kraefte/useEntwurf';
 import { useFormular } from '../kraefte/useFormular';
+import { meldungWeg } from '../kraefte/useRueckwege';
 import { OrtFeld } from '../meldungen/OrtFeld';
 import { useUmstaende } from '../rahmen/useUmstaende';
 import { FristWahl } from './FristWahl';
@@ -43,14 +45,17 @@ import {
   checkEingaben,
   findGesetzte,
   getSignatur,
+  isUmformuliert,
   isTextfeld,
   isVollstaendig,
   keepWerte,
   readZeiten,
   SELTENE,
   tasteText,
+  toErteilen,
   type Angabe,
   type Eingaben,
+  type Herkunft,
 } from './neuerAuftragKern';
 import { nameStellen, StellenWahl, useStellen } from './StellenWahl';
 import type { AuftraegeAdresse } from './useAuftraegeAdresse';
@@ -61,8 +66,8 @@ import './NeuerAuftrag.css';
 
 interface NeuerAuftragProps {
   einsatzId: number;
-  /** Aus welcher Sofortmeldung er wird. */
-  meldung?: Meldung;
+  /** Woraus er wird; fehlt, wenn frei. */
+  herkunft?: Herkunft;
   /** Was vom vorigen bleibt („Werte behalten“). */
   behalten: Eingaben | null;
   /** Beginnt das Formular neu, leer oder mit diesen Werten. */
@@ -88,7 +93,7 @@ const EXTERNE = EXTERN_KATEGORIE_OPTIONS.map((o) => ({ wert: o.value, text: o.la
 /** „Auftrag erteilen“ im Platz der Seite: an wen, was, bis wann. Alles andere steht erst auf Druck da. */
 export function NeuerAuftrag({
   einsatzId,
-  meldung,
+  herkunft,
   behalten,
   onNeu,
   auftraege,
@@ -98,11 +103,12 @@ export function NeuerAuftrag({
   openAuftrag,
   onErteilt,
 }: NeuerAuftragProps) {
-  const { konventionen, formatKoordinate } = useAnzeigeKonventionen();
+  const { konventionen, formatKoordinate, serverText } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
   const { begin } = useAkteEntwurf();
   const melde = useQuittung();
-  const erteile = useAuftragErteilen(einsatzId, meldung);
+  const { wege } = useSchritte();
+  const erteile = useAuftragErteilen(einsatzId, herkunft);
   const merkeVor = useVormerken(einsatzId);
   const vorschlaege = useFunktionsVorschlaege(einsatzId);
   const { katalog } = vorschlaege;
@@ -113,8 +119,9 @@ export function NeuerAuftrag({
   });
 
   // Nicht an Filter oder Suche der Liste: Der Entwurf gehört zum Einsatz und zu seiner Herkunft.
-  const ziel = `${auftraegePfad(einsatzId)}?erteilen=${meldung?.id ?? 'frei'}`;
-  const entwurf = useEntwurf<Eingaben>(ziel, behalten ?? buildStart(meldung));
+  const meldung = herkunft?.art === 'meldung' ? herkunft.aus : undefined;
+  const ziel = auftraegePfad(einsatzId, { erteilen: toErteilen(herkunft) });
+  const entwurf = useEntwurf<Eingaben>(ziel, behalten ?? buildStart(herkunft));
   const { werte, grund } = entwurf;
   const [offen, setOffen] = useState<readonly Angabe[]>(() => findGesetzte(werte, []));
   const [isWeitere, setIsWeitere] = useState(false);
@@ -173,7 +180,8 @@ export function NeuerAuftrag({
     setOffen((alt) => [...alt, angabe]);
   };
 
-  const vorgabe = meldung
+  // Die Routen der Meldung und des Eintrags setzen am Server keine.
+  const vorgabe = herkunft
     ? null
     : einstellungen &&
       (einstellungen.auftrag_quittierung_frist_min ??
@@ -183,7 +191,7 @@ export function NeuerAuftrag({
   const zeit = (at: Dayjs) => zeitMitTagwort(at, konventionen, jetzt);
   const bis = (at: Dayjs | undefined) => at && `Also bis ${zeit(at)}`;
 
-  const isSchonErteilt = !!meldung && hasGeltendenAuftrag(meldung) && !laeuft;
+  const isSchonErteilt = !!meldung && hasGeltendenAuftrag(meldung) && !laeuft && !erteilt;
   // Ohne Katalog ginge eine Funktion als freier Text hinaus.
   const isOhneKatalog =
     katalog.length === 0 && werte.empfaenger.some((wert) => wert.startsWith('funktion:'));
@@ -235,11 +243,12 @@ export function NeuerAuftrag({
     }
     const { id } = neu!;
     setErteilt(auftragName(neu!));
-    const isWeiter = werte.isBehalten && !meldung;
+    const isWeiter = werte.isBehalten && !herkunft;
     onErteilt(neu!, isWeiter);
-    melde({
-      text: `${auftragName(neu!)} an ${joinNamen(neu!.empfaenger.map((e) => e.snap_anzeige))} erteilt`,
-    });
+    const text = `${auftragName(neu!)} an ${joinNamen(neu!.empfaenger.map((e) => e.snap_anzeige))} erteilt`;
+    // Ein Rückweg von davor gehört nicht mehr zum letzten Schritt an der Meldung.
+    if (meldung) wege.end(meldungWeg(meldung.id), text);
+    else melde({ text });
     if (!isWeiter) return entwurf.verwerfen(() => openAuftrag(id, { ersetzt: true }));
     entwurf.verwerfen(() => undefined);
     onNeu(keepWerte(werte));
@@ -252,7 +261,7 @@ export function NeuerAuftrag({
     try {
       await merkeVor(
         buildVormerkung(werte, namen, { ...lage, jetzt: serverJetzt() }, zeit, {
-          meldung,
+          herkunft,
           formatKoordinate,
         }),
       );
@@ -355,6 +364,8 @@ export function NeuerAuftrag({
         );
     }
   };
+  const renderWortlaut = ({ art, aus }: Herkunft) =>
+    art === 'meldung' ? `${aus.absender}: ${aus.inhalt}` : serverText(aus.inhalt, aus.zeitstellen);
   const gesetzte = findGesetzte(werte, offen);
   const uebrige = ANGABEN.filter((a) => !gesetzte.includes(a));
   const saetze = Object.values(fehler);
@@ -411,11 +422,17 @@ export function NeuerAuftrag({
             onNeu(null);
           }}
         />
-        {meldung && (
+        {herkunft && (
           <p className="ll-akte-satz">
-            <Verweis ziel={meldungenPfad(einsatzId, { meldung: meldung.id })}>
-              Aus Nr. {meldung.lfd_nr}
-            </Verweis>
+            {meldung ? (
+              <Verweis ziel={meldungenPfad(einsatzId, { meldung: meldung.id })}>
+                Aus Nr. {meldung.lfd_nr}
+              </Verweis>
+            ) : (
+              <Verweis ziel={etbPfad(einsatzId, { eintrag: herkunft.aus.id })}>
+                Aus Nr. {herkunft.aus.lfd_nr} im Tagebuch
+              </Verweis>
+            )}
           </p>
         )}
         {isSchonErteilt && meldung.auftrag_id != null && (
@@ -436,16 +453,22 @@ export function NeuerAuftrag({
           laeuft={laeuft}
           fehler={fehler.an}
         />
-        <Feld
-          name="Auftrag"
-          mehrzeilig
-          wert={werte.text}
-          onWert={(text) => change({ text })}
-          onUebernehmen={() => void submit()}
-          laeuft={laeuft}
-          fehler={fehler.text}
-          grundImFuss={!!fehler.text && meldungImFuss === fehler.text}
-        />
+        <div className="ll-frist">
+          <Feld
+            name="Auftrag"
+            mehrzeilig
+            wert={werte.text}
+            onWert={(text) => change({ text })}
+            onUebernehmen={() => void submit()}
+            laeuft={laeuft}
+            fehler={fehler.text}
+            grundImFuss={!!fehler.text && meldungImFuss === fehler.text}
+          />
+          {/* Erst danach: Gleich lautend stünde er zweimal da und nähme am Handy den Platz der Einheiten. */}
+          {herkunft && isUmformuliert(herkunft, werte.text) && (
+            <p className="ll-akte-wort ll-akte-neben">Wortlaut: {renderWortlaut(herkunft)}</p>
+          )}
+        </div>
         <FristWahl
           name="Erledigen bis"
           wert={werte.erledigen}
@@ -474,7 +497,7 @@ export function NeuerAuftrag({
             )}
           </div>
         )}
-        {!meldung && (
+        {!herkunft && (
           <Haekchen
             name="Werte behalten"
             neben="Stellen und Dringlichkeit, für den nächsten"
