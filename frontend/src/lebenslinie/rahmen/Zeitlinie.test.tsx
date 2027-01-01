@@ -876,9 +876,11 @@ describe('Zeitlinie: am Handy eine Zeile', () => {
 
 describe('Zeitlinie: wo sie steht', () => {
   it.each([
-    ['Rechner mit Handschuh', { breite: 1440, hand: 'handschuh' }],
-    ['Tablet mit Hand', { breite: 1280, hand: 'hand' }],
-  ])('%s: ja', async (_fall, wo) => {
+    // Mit der Schreibzeile darunter erst ab dieser Höhe.
+    ['Rechner mit Handschuh', { breite: 1440, hand: 'handschuh' }, 1000],
+    ['Tablet mit Hand', { breite: 1280, hand: 'hand' }, 900],
+  ])('%s: ja', async (_fall, wo, hoehe) => {
+    setzeViewportHoehe(hoehe);
     await renderRahmen(wo);
     await waitForSatz(SATZ);
   });

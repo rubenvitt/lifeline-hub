@@ -205,7 +205,7 @@ Ableitungen in `etb/zeitachseModell.ts`)
   (`istGefiltert`): Kopf „Einträge“, kein Filterband (am Handy im neuen Rahmen keine Wahl in der Filterzeile), kein „ohne System“ unter den Merkmalen;
   eingeblendet zählt er in „Filter (n)“. Ein `?eintrag=`, der unter dem Ausschluss ohne Typfilter
   nicht auftaucht, blendet ein und sagt es (auch, wenn es ihn nicht gibt); unter einem Typfilter
-  räumt er still. e2e öffnet Systemeinträge über `etbMitSystem` (`e2e/AGENTS.md`).
+  räumt er still. Ohne geladene Liste (ohne Netz, nach einer Störung) bleibt er stehen und gilt danach. e2e öffnet Systemeinträge über `etbMitSystem` (`e2e/AGENTS.md`).
 - **Systemeinträge leise und gebündelt** (LLH-1106, Spec `etb-zeitachse-darstellung`): ein
   Systemeintrag steht als `Zeitachseneintrag leise` (Text `gedaempft`, `textKlein`, ungekürzt,
   ohne Tönung); „System → System“ entfällt (`etb/systemKennung.ts` spiegelt

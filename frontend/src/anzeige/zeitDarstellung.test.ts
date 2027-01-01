@@ -19,6 +19,8 @@ import {
   zeitpunkt,
   zeitraumVonBis,
   ueberMonatsgrenze,
+  tagAusgeschrieben,
+  zeitMitWochentag,
 } from './zeitDarstellung';
 import type { AnzeigeKonventionen } from './format';
 
@@ -314,5 +316,21 @@ describe('zeitMitTagwort: an der Taste, die einen Zeitpunkt einträgt (LLH-2691)
     expect(zeitMitTagwort('2026-12-31 22:50:00', taktisch, dayjs.utc('2026-12-31 23:35:00'))).toBe(
       'gestern 2350',
     );
+  });
+});
+
+describe('Tag als Kopf und Zeit an einem anderen Tag', () => {
+  // 22:50 UTC ist in Berlin 23:50 am selben Tag, 23:50 UTC schon der nächste.
+  it('schreibt den Tag in der Anzeigezone aus, in jeder Darstellung gleich', () => {
+    expect(tagAusgeschrieben('2026-12-23 22:50:00', taktisch)).toBe('Mittwoch, 23. Dezember 2026');
+    expect(tagAusgeschrieben('2026-12-23 23:50:00', datumUhrzeit)).toBe(
+      'Donnerstag, 24. Dezember 2026',
+    );
+    expect(tagAusgeschrieben(null, taktisch)).toBe('');
+  });
+
+  it('nennt den Tag an der Zeit', () => {
+    expect(zeitMitWochentag('2026-12-23 22:50:00', taktisch)).toBe('232350dez26');
+    expect(zeitMitWochentag('2026-12-23 22:50:00', datumUhrzeit)).toBe('Mi 23:50');
   });
 });

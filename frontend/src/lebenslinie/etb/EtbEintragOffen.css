@@ -1,0 +1,35 @@
+/* Unter der geöffneten Zeile, auf derselben Fläche: kein eigener Kasten. */
+.ll-etb-offen {
+  display: grid;
+  gap: max(var(--ll-b) * 0.4, var(--ll-a));
+}
+
+.ll-etb-offen > p {
+  margin: 0;
+  color: var(--ll-neben);
+}
+
+.ll-etb-dokument {
+  max-width: 56em;
+}
+
+.ll-etb-verweise {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a) calc(var(--ll-b) * 1.2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ll-etb-datei {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+/* „Auftrag“ allein wäre schmaler als ein Handschuh. */
+.ll-etb-offen .ll-verweis {
+  min-width: var(--ll-ziel);
+}

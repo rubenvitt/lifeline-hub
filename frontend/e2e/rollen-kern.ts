@@ -50,7 +50,7 @@ export async function startAdminAnmelden(api: APIRequestContext) {
   expect(festgelegt.ok(), `Admin-Passwort festlegen: ${festgelegt.status()}`).toBe(true);
 }
 
-export type Rolle = 'beobachter' | 'fuehrungskraft' | 'fuehrungspersonal';
+export type Rolle = 'beobachter' | 'fuehrungskraft' | 'fuehrungspersonal' | 'mitarbeit';
 
 export interface Konto {
   id: number;
@@ -117,7 +117,7 @@ export async function mitgliedEintragen(
   page: Page,
   einsatzId: string,
   benutzerId: number,
-  einsatzRolle: 'beobachter' | 'fuehrungspersonal' | 'einsatzleitung',
+  einsatzRolle: 'beobachter' | 'mitarbeit' | 'fuehrungspersonal' | 'einsatzleitung',
 ) {
   const antwort = await page.request.put(`/api/incidents/${einsatzId}/members/${benutzerId}`, {
     data: { einsatz_rolle: einsatzRolle },

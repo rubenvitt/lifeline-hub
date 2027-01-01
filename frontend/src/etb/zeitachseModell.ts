@@ -421,7 +421,7 @@ const KEINE_CLIENT_IDS: ReadonlySet<string> = new Set();
  * Kennung ist er ein Folgeeintrag des Servers auf eine Handlung hin („Auftrag aus ETB-Eintrag
  * erteilen“, Freigaben): vom eigenen Konto gilt er wie bisher als eigener.
  */
-function hierGeschrieben(
+export function hierGeschrieben(
   e: EtbEintragAnzeige,
   eigeneClientIds: ReadonlySet<string>,
   eigeneBenutzerId: number | null | undefined,
