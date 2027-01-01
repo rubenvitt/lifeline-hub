@@ -71,6 +71,15 @@ test.beforeEach(async ({ page }) => {
       body: "export { default } from '/e2e/lebenslinie-seite-probe.tsx';",
     }),
   );
+  // Auf den Inhalt wartet die App zwei Sekunden und bleibt dann mit Absicht oben. Wie lange eine Seite
+  // unter Last lädt, prüft hier keiner; die Frist selbst hält `RollWiederherstellung.test.tsx`.
+  await page.route('**/src/routing/rollGedaechtnis.ts*', async (route) => {
+    const antwort = await route.fetch();
+    const alt = await antwort.text();
+    const body = alt.replace(/(const ROLL_FRIST_MS = )[^;]+;/, '$1600000;');
+    expect(body).not.toBe(alt);
+    await route.fulfill({ response: antwort, body });
+  });
   await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
 });
 

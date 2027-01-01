@@ -299,13 +299,14 @@
   margin-inline-end: var(--lfh-handykopf-luecke);
 }
 
-.lfh-handykopf__teil:has(+ .lfh-handykopf__rest:not(:empty)) > * {
-  margin-inline-end: var(--lfh-luft-1);
+/* Die Lücke als Variable, nicht als `> *`: `theme/hasAllgemein.guard.test.ts`. */
+.lfh-handykopf__teil:has(+ .lfh-handykopf__rest:not(:empty)) {
+  --lfh-handykopf-luecke: var(--lfh-luft-1);
 }
 
 /* Ein Teil, der mit seinem Komma beginnt, schließt an den davor an. */
-.lfh-handykopf__teil:has(+ .lfh-handykopf__rest > .lfh-handykopf__folge:first-child) > * {
-  margin-inline-end: 0;
+.lfh-handykopf__teil:has(+ .lfh-handykopf__rest > .lfh-handykopf__folge:first-child) {
+  --lfh-handykopf-luecke: 0px;
 }
 
 /* Tasten weichen nie, auch nicht um einen Bruchteil. Manche Seite reicht ihre eigene Reihe herein, die

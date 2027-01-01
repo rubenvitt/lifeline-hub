@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,26 @@ describe('Der eigene Eintrag, wo man ihn nicht sieht', () => {
     await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
     await waitFor(() => expect(ort()).toBe('etb'));
     expect(quittung()).not.toHaveTextContent('Systemeinträge');
+  });
+
+  it('gilt auch, wenn die Antwort kommt, bevor der gewählte Filter gezeichnet ist', async () => {
+    renderSeite();
+    await screen.findByText('Deich gesichert');
+    let antworte = () => {};
+    stand.haltSenden = new Promise((r) => (antworte = r));
+    await sende('Pumpe läuft');
+    await waitFor(() => expect(stand.gesendet).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: /^Filter(:|$)/ }));
+    // Solange `act` offen ist, zeichnet React nichts.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /^Anordnung/ }));
+      antworte();
+      await vi.waitFor(() =>
+        expect(stand.abrufe).toContainEqual(expect.stringMatching(/typ=anordnung.*limit=1(&|$)/)),
+      );
+      expect(texte()).toContain('Deich gesichert');
+    });
+    await waitFor(() => expect(quittung()).toHaveTextContent(/außerhalb des Filters$/));
   });
 
   it('passt er zum Filter, steht nur die Nummer da', async () => {

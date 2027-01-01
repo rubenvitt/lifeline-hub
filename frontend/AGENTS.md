@@ -876,6 +876,9 @@ Erfassungsmodule teilen den Block `components/erfassungsAnhaenge/ErfassungsAnhae
   `Segmented`, eigene `Segmentleiste`) eine Strichlinie nach innen (`index.css`, `sprache.css`).
   Gestrichelt heißt nur gesperrt: die Knopfvariante `dashed` ist gesperrt
   (`theme/gesperrtZeichen.guard.test.ts`).
+- **Kein `X:has(…) > *`** (`theme/hasAllgemein.guard.test.ts`): Ein Ziel ohne Klasse, Typ oder
+  Attribut hinter einem `:has()` macht jedes eingefügte Element zur Neugestaltung der ganzen Seite.
+  Am Träger eine Variable setzen oder die Kinder benennen.
 
 **Lagekarte** (auch `pages/LagekartePage.tsx`): `frontend/src/pages/lagekarte/AGENTS.md`.
 

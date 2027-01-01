@@ -27,6 +27,8 @@ import {
 // - Die Deckung unten ist nicht gemessen → „„Eintragen“ und Tastatur …“ (192 und 228 px verdeckt).
 // - Der eigene Eintrag wartet wie fremde → „der eigene Eintrag erscheint sofort …“.
 // - Die Stelle ist nicht gemerkt → „Zurück hält die Zeile“, „Neuladen …“.
+// - `:has(…) > *` im Seitenkopf, `readBild` geht alle Zeilen durch, `zeile` ist je Zeichnung neu →
+//   „3000 Einträge …“.
 
 let einsatzId: string;
 let konto: { benutzername: string; passwort: string };
@@ -462,43 +464,74 @@ test('ein Verweis führt zum Eintrag statt ans Ende', async ({ page }) => {
   await expect(zeile(page, 1120)).not.toBeInViewport();
 });
 
-test('3000 Einträge: rollen, Neues und Öffnen bleiben flüssig', async ({ page }) => {
+/** Was der Browser für einen Schritt tat, bis er gezeichnet war. Zeiten hingen an der Maschine. */
+async function zaehleArbeit(page: Page, tuWas: () => Promise<unknown>) {
+  const browser = page.context().browser()!;
+  await browser.startTracing(page, { categories: ['devtools.timeline'] });
+  const vorher = await page.evaluate(() => window.probeGezeichnet ?? 0);
+  await tuWas();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+  });
+  const gezeichnet = (await page.evaluate(() => window.probeGezeichnet ?? 0)) - vorher;
+  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as {
+    traceEvents: { name: string; args: { elementCount?: number } }[];
+  };
+  const stile = traceEvents.filter((e) => e.name === 'UpdateLayoutTree');
+  // Ohne ein einziges Ereignis hätte die Aufzeichnung nichts gesehen, und jede Grenze hielte.
+  expect(stile.length).toBeGreaterThan(0);
+  return { gezeichnet, gestaltet: stile.reduce((n, e) => n + (e.args.elementCount ?? 0), 0) };
+}
+
+test('3000 Einträge: Rollen, Neues und Öffnen fassen nur an, was sich ändert', async ({ page }) => {
   await open(page, SCHIRME[2], '?zahl=3000');
   await expectAmEnde(page);
   await rolleHoch(page, 3000);
-  const werte = await page.evaluate(async () => {
-    const bild = () => new Promise<number>((r) => requestAnimationFrame(r));
-    const messe = async (tuWas: () => void) => {
-      const start = performance.now();
-      tuWas();
-      await bild();
-      await bild();
-      return performance.now() - start;
+  const gemessen = await page.evaluate(async () => {
+    const bild = () => new Promise((r) => requestAnimationFrame(r));
+    const roh = Element.prototype.getBoundingClientRect;
+    let zahl = 0;
+    Element.prototype.getBoundingClientRect = function () {
+      zahl++;
+      return roh.call(this);
     };
-    const sende = (detail: object) =>
-      window.dispatchEvent(new CustomEvent('probe-strom', { detail }));
-    // Rollen: Anteil der Bilder, die länger als zwei Takte brauchten.
-    let langsam = 0;
-    let vorher = await bild();
-    const BILDER = 120;
-    for (let i = 0; i < BILDER; i++) {
+    const je: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      zahl = 0;
       window.scrollBy({ top: -120, behavior: 'instant' });
-      const jetzt = await bild();
-      if (jetzt - vorher > 34) langsam++;
-      vorher = jetzt;
+      await bild();
+      await bild();
+      je.push(zahl);
     }
-    const wartet = await messe(() => sende({ art: 'fremd', zahl: 1 }));
-    const zeile = document.elementsFromPoint(400, 450).find((e) => e.closest('.ll-strom-zeile'))!;
-    const oeffnen = await messe(() => zeile.closest<HTMLElement>('.ll-strom-zeile')!.click());
-    const eigen = await messe(() => sende({ art: 'eigen' }));
-    const aeltere = await messe(() => sende({ art: 'aeltere', zahl: 100 }));
-    return { langsam: langsam / BILDER, wartet, oeffnen, eigen, aeltere };
+    Element.prototype.getBoundingClientRect = roh;
+    return je;
   });
-  console.log('3000 Einträge', JSON.stringify(werte));
-  test.info().annotations.push({ type: '3000 Einträge', description: JSON.stringify(werte) });
-  expect(werte.langsam).toBeLessThan(0.1);
-  for (const [name, ms] of Object.entries(werte))
-    if (name !== 'langsam') expect.soft(ms, name).toBeLessThan(500);
+  const alle = await page.locator('*').count();
+  const arbeit = {
+    wartet: await zaehleArbeit(page, () => tu(page, { art: 'fremd', zahl: 1 })),
+    oeffnen: await zaehleArbeit(page, () =>
+      page.evaluate(() =>
+        document
+          .elementsFromPoint(400, 450)
+          .find((e) => e.closest('.ll-strom-zeile'))!
+          .closest<HTMLElement>('.ll-strom-zeile')!
+          .click(),
+      ),
+    ),
+    eigen: await zaehleArbeit(page, () => tu(page, { art: 'eigen' })),
+    aeltere: await zaehleArbeit(page, () => tu(page, { art: 'aeltere', zahl: 100 })),
+  };
+  const werte = JSON.stringify({ alle, gemessen, arbeit });
+  test.info().annotations.push({ type: '3000 Einträge', description: werte });
+  // Rollen sucht die Zeilen im Bild durch Halbieren: etwa 50 Messungen je Bild, nicht eine je Eintrag.
+  expect(Math.max(...gemessen), werte).toBeLessThan(200);
+  const ZEILEN = { wartet: 1, oeffnen: 20, eigen: 20, aeltere: 400 };
+  for (const [name, { gezeichnet, gestaltet }] of Object.entries(arbeit)) {
+    expect.soft(gezeichnet, `${name}: gezeichnete Zeilen`).toBeLessThan(ZEILEN[name as keyof typeof ZEILEN]);
+    // Was wartet, gibt jedem `li` einmal einen Stil, gut ein Zehntel der Seite. Eine Regel in
+    // irgendeinem CSS, die die ganze Seite trifft, brächte hier jeden Schritt auf das Ganze.
+    expect.soft(gestaltet, `${name}: neu gestaltete Elemente`).toBeLessThan(alle / 4);
+  }
 });
 
 for (const { hand, breite, licht } of [
