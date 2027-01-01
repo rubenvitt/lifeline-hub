@@ -276,7 +276,7 @@ Die Pflicht-Attribution aktiver, nicht-offline Fachebenen wird in der Karten-Att
   nSv/h das ganze Netz auf „stark erhöht"). Der Server liefert gzip (81 KB statt 890 KB),
   der Fachebenen-Client handelt es noch nicht aus — bei 8-s-Gesamtschranke kann der
   Kaltstart über eine schwache Mobilfunkverbindung `offline` ergeben (**LFH-599**).
-- **Die ODL-Stufen sind eine Einteilung des Lifeline Hub, KEIN Schwellenwert des BfS.** Das
+- **Die ODL-Stufen sind eine Einteilung von Lageline, KEIN Schwellenwert des BfS.** Das
   BfS veröffentlicht keinen absoluten Wert für „erhöht". Es nennt 0,05–0,2 µSv/h als
   natürlichen Bereich in Deutschland, kurzzeitige Erhöhungen durch Regen „bis etwa einen
   Faktor 3" und einen Anlass zur Besorgnis erst bei längerer signifikanter Erhöhung „bzw.
@@ -427,7 +427,7 @@ Die Pflicht-Attribution aktiver, nicht-offline Fachebenen wird in der Karten-Att
     Meldung.
   * **„Nicht zu gewerblichen Zwecken“: erfüllt.** Die Daten ruft die betreibende Stelle ab
     (Hilfsorganisation, Behörde, BOS) und nutzt sie für die Gefahrenabwehr im Einsatz, also
-    nicht gewerblich. Lifeline Hub selbst gibt die Meldungen nicht weiter: Jede Instanz holt sie
+    nicht gewerblich. Lageline selbst gibt die Meldungen nicht weiter: Jede Instanz holt sie
     selbst bei warnung.bund.de, und die Software enthält keine Meldungen.
   * **Folgeaufgaben:** Link zur Vollmeldung auf warnung.bund.de im Inspector (LLH-2103:
     Authentizität, Handlungsanweisung). Die Abschaltung je Instanz für einen gewerblichen

@@ -7,7 +7,7 @@ quellen: [frontend/src/rueckmeldung/, frontend/src/hilfe/HilfePage.tsx, frontend
 
 ## Überblick
 
-Fehler, Wünsche und Fragen zu Lifeline Hub gehen als Rückmeldung per E-Mail an die Entwicklung, an
+Fehler, Wünsche und Fragen zu Lageline gehen als Rückmeldung per E-Mail an die Entwicklung, an
 rueckmeldung@lifeline-hub.de. Ein Konto bei einem fremden Dienst braucht es dafür nicht. Die
 Übersicht der Hilfe bietet die E-Mail an, mit Version, Oberfläche und Bereich der App schon im
 Text.

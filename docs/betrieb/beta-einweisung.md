@@ -1,7 +1,7 @@
 # Betrieb: Beta-Einweisung für Tester (LLH-2625)
 
 Beta 1 (`1.0.0-beta.N`) geht an bekannte Tester, die vorher eingewiesen sind. Ziel der Beta ist,
-Lifeline Hub in Übungen und auf echten Geräten zu prüfen. Einige Grenzen dieser Beta sind bewusst
+Lageline in Übungen und auf echten Geräten zu prüfen. Einige Grenzen dieser Beta sind bewusst
 in Kauf genommen (Entscheidungen zu LLH-2317 und LLH-2624). Tragbar sind sie nur, wenn jede
 teilnehmende Installation sie kennt. Diese Checkliste ist die Einweisung: Sie wird einmal vor dem
 ersten Einsatz abgearbeitet, von oben nach unten.

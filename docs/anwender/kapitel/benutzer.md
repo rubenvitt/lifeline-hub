@@ -8,7 +8,7 @@ quellen: [frontend/src/pages/BenutzerPage.tsx, frontend/src/einsatz/rollenVokabu
 ## Überblick
 
 Unter „Benutzer“ in der Verwaltung legen System-Admins die Konten der Personen an, die mit
-Lifeline Hub arbeiten, vergeben ihre Rollen in System und Organisation, sehen ihre laufenden
+Lageline arbeiten, vergeben ihre Rollen in System und Organisation, sehen ihre laufenden
 Anmeldungen, vergeben ein Einmalpasswort, wenn jemand sein Passwort vergessen hat, setzen einen
 verlorenen zweiten Faktor zurück und deaktivieren Konten, die nicht mehr gebraucht werden. Was
 eine Person in einem einzelnen Einsatz darf, regelt dagegen ihre Rolle im Einsatz, siehe

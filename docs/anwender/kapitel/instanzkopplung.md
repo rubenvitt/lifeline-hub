@@ -7,7 +7,7 @@ quellen: [frontend/src/instanz/InstanzkopplungSeite.tsx, frontend/src/einsatz/sp
 
 ## Überblick
 
-Zwei Lifeline-Hub-Installationen lassen sich **koppeln**, etwa der Server im
+Zwei Lageline-Installationen lassen sich **koppeln**, etwa der Server im
 Einsatzleitwagen und ein öffentlich erreichbarer Server der Organisation. Die Kopplung legt
 fest, dass beide einander vertrauen. Über sie kommen die **Stammdaten** der Organisation vom
 Hub zum ELW: Konten, Fahrzeuge, Personal, Material, Qualifikationen, Fahrzeug- und

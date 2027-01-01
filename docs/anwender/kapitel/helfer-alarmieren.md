@@ -15,7 +15,7 @@ mit der Antwort am Einsatz angemeldet und wartet dort auf die Bestätigung wie n
 
 Alarmiert wird je **Gruppe**. Gruppen legen System-Admins an, dort, wo sie Helfergeräte
 freischalten, und ordnen ihnen die freigeschalteten Handys zu. Die Helfenden schalten den Empfang
-in der App „Lifeline Helfer“ selbst ein. Wie ein Handy eingerichtet, freigeschaltet und am Einsatz
+in der App „Lageline Helfer“ selbst ein. Wie ein Handy eingerichtet, freigeschaltet und am Einsatz
 bestätigt wird, steht in [Helfer anmelden](helfer-anmelden.md).
 
 Das Kapitel richtet sich an System-Admins (Gruppen), an die Einsatzverwaltung (Alarmieren,
