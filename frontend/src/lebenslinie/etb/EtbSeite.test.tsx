@@ -6,6 +6,8 @@ import { erzeugeQueryClient } from '../../api/queryClient';
 import { einsatzKeys } from '../../api/queryKeys';
 import { setzeEtbOrdnung } from '../../etb/ordnungStore';
 import {
+  abgelehntEntfernen,
+  abgelehntLaden,
   queueAblehnen,
   queueEinreihen,
   queueLaden,
@@ -816,6 +818,20 @@ describe('Zustände', () => {
     expect(await screen.findByText(/^Noch kein Eintrag\./)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Systemeinträge zeigen' }));
     await waitFor(() => expect(texte()).toEqual(['Text 1']));
+  });
+
+  it('leer, aber etwas vorgemerkt oder abgelehnt: behauptet nicht, es gebe keinen Eintrag', async () => {
+    stand.buch = [];
+    await queueEinreihen(1, 7, { typ: 'meldung', inhalt: 'Der erste', client_id: 'x-1' });
+    const [erster] = await queueLaden(1, 7);
+    await queueAblehnen(1, erster, 'Zu früh');
+    renderSeite();
+    await screen.findByText('Der erste');
+    await waitFor(() => expect(screen.queryByText('Einträge werden geladen')).toBeNull());
+    expect(screen.queryByText(/Noch kein Eintrag/)).toBeNull();
+    const [abgelehnter] = await abgelehntLaden(1, 7);
+    await act(async () => void (await abgelehntEntfernen(1, abgelehnter.id!)));
+    expect(await screen.findByText(/^Noch kein Eintrag\./)).toBeInTheDocument();
   });
 
   it('kein Treffer: sagt es und hebt den Filter auf', async () => {

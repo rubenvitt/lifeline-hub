@@ -465,6 +465,8 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
           <Taste onClick={clear}>Filter aufheben</Taste>
         </>
       );
+    // Was noch nicht gesendet oder abgelehnt ist, steht gleich darunter.
+    if (vorgemerkt.length > 0) return null;
     return (
       <>
         <p>Noch kein Eintrag.{hasEintragen && ' Mit „Eintragen“ beginnt das Tagebuch.'}</p>

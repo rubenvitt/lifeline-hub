@@ -478,7 +478,6 @@ export function useSchreibzeile({
     });
   };
 
-  /** Am Spiegel kommt auch ein angenommener Eintrag ohne Nummer zurück: Er wartet dann nicht hier. */
   /** Ein übernommenes Von oder An steht danach unter „Zuletzt verwendet“, wie aus dem ETB. */
   const learnSeite = () => {
     if (bearbeitet !== 'von' && bearbeitet !== 'an') return;
