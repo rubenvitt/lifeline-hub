@@ -1,3 +1,29 @@
+## [1.0.0-alpha.290](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.289...v1.0.0-alpha.290) (2027-01-01)
+
+### Wichtige Änderungen
+
+- **Neuer Produktname:** Aus Lifeline Hub wird **Lageline**. Der neue Name gilt in der Oberfläche, in Nachrichten, PDF-Dokumenten, Exporten, Kalendern, der Lizenzanzeige, der öffentlichen API und in der Dokumentation.
+- **Neue Adressen:** Website und fest eingebaute Adressen, etwa die Rückmeldeadresse in der Hilfe, verweisen jetzt auf lageline.app.
+- **Unverändert:** Die Daten, die interne Anwendungskennung und das Adressschema `lifeline://` bleiben bestehen. Auch weitere technische Kennungen behalten den alten Namen. Bestehende Installationen und Datenbestände müssen deshalb nicht umgestellt werden.
+
+### Betrieb und Installation
+
+- **Update von Lifeline Hub auf Lageline:** Die Desktop-App löst die bisherige Installation beim Update ab.
+  - **Windows:** Der Installer stellt vorhandene Verknüpfungen auf Lageline um und entfernt die alte Installation. Argumente, Tastenkürzel, Symbol und Fenstermodus der Verknüpfungen bleiben erhalten.
+  - **macOS:** Nach dem Update zeigt die App den neuen Namen, obwohl der Dateiname noch der alte ist. Liegt eine alte App neben der neuen, kommt sie in den Papierkorb.
+- **Sicherer Austausch:** Die alte Installation wird nur entfernt, wenn Lageline tatsächlich vorhanden ist. Scheitert die Installation, etwa wegen eines gesperrten Ordners oder durch den Virenschutz, bleibt die alte Version erhalten. War Lifeline Hub bereits deinstalliert, lässt der Installer den alten Ordner unangetastet. Dieselbe App unter anderem Pfad oder in anderer Schreibweise wird erkannt und nicht versehentlich gelöscht.
+
+### Verwaltung
+
+- **Schichtplanung:** Ordner und Hilfsdateien des Schichtplans aus früheren Ständen gelten beim Abgleich weiterhin als eigene.
+- **Anmeldung mit Zweitfaktor:** Authenticator-Apps zeigen für den Zeitcode-Eintrag (TOTP) den Namen Lageline an.
+
+### Dokumentation
+
+- Anwenderdokumentation, Betriebshandbuch, API-Beschreibung, Datenschutz, Schnittstellen und Architekturübersicht sprechen durchgängig von Lageline. Die Bilder der Anwenderdokumentation wurden neu aufgenommen.
+- Die Betriebsdokumentation beschreibt den Übergang von Lifeline Hub auf Lageline bei Desktop-Updates.
+- Die Beta-Einweisung enthält einen kurzen Abschnitt zum Umstieg von Beta 1 bis 3. Sie erklärt außerdem die Alarmübernahme, die einen Einsatzvorschlag erzeugt, der erst nach Freigabe wirksam wird. Zudem nennt sie die Grenze zum Desktop-Update.
+
 ## [1.0.0-alpha.289](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.288...v1.0.0-alpha.289) (2027-01-01)
 
 ### Hinweis zu diesem Release
