@@ -55,7 +55,7 @@ flowchart LR
   fachb --> kern
   fach --> kern
   hub -- "HTTP + Bearer-Token<br/>(Region-Bau)" --> ks
-  ks -- "make tiles" --> kb
+  ks -- "make tiles-start" --> kb
   ks -- "MBTiles + Manifest" --> s3
   hub -.-|Wire-Typen| katalog
   ks -.-|Wire-Typen| katalog
@@ -98,7 +98,7 @@ zurück, eingehängt als Router-Fallback in `src/app.rs`. Der Workspace umfasst 
 `karten-service` ist optional: ohne `LIFELINE_KARTEN_SERVICE_URL` und
 `LIFELINE_KARTEN_SERVICE_TOKEN` ist der Region-Bau aus (`crates/lifeline-fachmodule/src/config.rs`); die Proxy-Routen
 `/api/map/offline-maps/build|buildable-regions|build-status` stehen in `src/app.rs`. Der
-`karten-service` ruft `make tiles` im Verzeichnis von `karten-build`
+`karten-service` ruft `make tiles-start` im Verzeichnis von `karten-build`
 (`karten-service/src/build/make_runner.rs`) und schreibt über `karten-service/src/storage/s3.rs`.
 
 ## 5.2 Ebene 2: Backend `lifeline-hub`
@@ -571,7 +571,9 @@ SQLite-Tabelle `server` (Hash des Geheimnisses, Kontakt, Version, Sperre), `conf
 Eigenes Binary im Workspace (`karten-service/Cargo.toml`, Abbild `karten-service/Dockerfile`).
 `karten-service/src/api.rs` trägt die HTTP-API, `regions.rs` den Regionssatz, `jobs.rs`,
 `worker.rs` und `scheduler.rs` Job-Registry, Abarbeitung (ein Build-Slot) und zeitgesteuerte
-Bauten mit Warteschlangengrenze, `build/` den `MakeRunner` (ruft `make tiles` in `karten-build`)
+Bauten mit Warteschlangengrenze, `queue_file.rs` die gespeicherte Warteschlange, `build/` den
+`MakeRunner` (ruft `make tiles-start` in `karten-build` und übernimmt nach einem Neustart den
+laufenden Container)
 und die Validierung, `storage/s3.rs` die Ablage, `manifest.rs` den veröffentlichten Bestand. Lokal
 dient Garage als S3-Speicher (`compose.yml`).
 

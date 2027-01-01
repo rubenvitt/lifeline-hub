@@ -11,7 +11,7 @@
 # Basis-Abbilder mit Tag und Index-Digest wie im Hauptabbild (../Dockerfile, LLH-2214).
 #
 # WARUM KEIN DISTROLESS wie beim Hauptabbild: der Service baut nicht selbst, er ruft
-# `make -C karten-build tiles`, das Makefile ruft `docker run versatiles/…`, und nach dem Bau
+# `make -C karten-build tiles-start`, das Makefile ruft `docker run versatiles/…`, und nach dem Bau
 # liest der Runner die Bounds per `sqlite3`-CLI (karten-service/src/build/make_runner.rs).
 # Er braucht also eine Shell für make, GNU make, die sqlite3-CLI und die Docker-CLI.
 #
@@ -40,8 +40,9 @@ COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --chmod=755 dist/linux-${TARGETARCH}/karten-service /usr/local/bin/karten-service
 COPY karten-build/Makefile /opt/karten-build/Makefile
 
-# out/ trägt den Quelldaten-Cache (Wasser-Polygone, ~880 MB) und die Ergebnisse — er gehört
-# auf ein Volume, sonst lädt jeder Neustart alles neu.
+# out/ trägt den Quelldaten-Cache (Wasser-Polygone, ~880 MB), die Ergebnisse und die Warteschlange
+# (auftraege.json, LLH-2769) — er gehört auf ein Volume, sonst lädt jeder Neustart alles neu und
+# vergisst die offenen Aufträge.
 VOLUME ["/opt/karten-build/out"]
 
 ENV KS_KARTEN_BUILD_DIR=/opt/karten-build \

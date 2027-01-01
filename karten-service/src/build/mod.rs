@@ -15,6 +15,7 @@ use karten_katalog::signatur::{
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub struct BuildArtefakt {
     pub datei: PathBuf,
@@ -24,20 +25,45 @@ pub struct BuildArtefakt {
     pub adressindex: Option<PathBuf>,
 }
 
+/// Bau eines früheren Dienstes, den der neue übernehmen kann (LLH-2769).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Resumable {
+    /// Der Container läuft seit dieser Zeit.
+    Running(Duration),
+    /// Der Container endete erfolgreich, sein Ergebnis liegt da.
+    Finished,
+}
+
 #[async_trait]
 pub trait BuildRunner: Send + Sync {
     async fn baue(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt>;
     /// Räumt nach einem gescheiterten oder abgebrochenen Bau auf: Container stoppen,
     /// Teilartefakte löschen (LFH-927). Default: nichts zu tun.
     async fn raeume_ab(&self, _geofabrik_area: &str) {}
+    /// Hat ein früherer Dienst für diese Area einen Bau gestartet, der noch läuft oder fertig
+    /// daliegt (LLH-2769)? `None` heißt neu bauen; ein Fehler, dass es sich nicht klären ließ.
+    async fn resumable(&self, _geofabrik_area: &str) -> anyhow::Result<Option<Resumable>> {
+        Ok(None)
+    }
+    /// Führt den Bau zu Ende, den [`Self::resumable`] gemeldet hat.
+    async fn resume(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt> {
+        self.baue(geofabrik_area).await
+    }
+    /// Entfernt beim Start die eigenen Bau-Container, zu denen kein Auftrag mehr gehört; der von
+    /// `keep` bleibt. Dateien löscht das nicht.
+    async fn cleanup_orphans(&self, _keep: Option<&str>) {}
 }
 
 /// Baut, prüft und lädt die Datei einer Region hoch. Die lokale Ergebnisdatei samt Beilagen wird
 /// danach in jedem Fall gelöscht — nach dem Upload wird sie nicht mehr gebraucht, nach einem
 /// Fehlschlag ist sie unbrauchbar; sonst füllt `out/result/` Quartal für Quartal die Platte
 /// (LFH-927). Den Bestand ändert das nicht: der wird erst nach dem Manifest-Upload gesetzt.
+///
+/// Mit `resumable` führt er den Bau eines früheren Dienstes zu Ende, statt neu zu beginnen
+/// (LLH-2769).
 pub async fn build_region(
     reg: &Region,
+    resumable: Option<Resumable>,
     heute: NaiveDate,
     runner: &dyn BuildRunner,
     storage: &dyn Storage,
@@ -48,15 +74,27 @@ pub async fn build_region(
     // `kill_on_drop`). Den Upload deckt sie bewusst nicht ab — ein mitten im Multipart-Upload
     // verworfener Future hinterließe einen unvollständigen Upload im Bucket; der Upload hat die
     // Zeitschranken des object_store-Clients.
+    // Ein übernommener Bau hat einen Teil der Frist schon verbraucht, sonst verlängerte jeder
+    // Neustart sie.
     let frist = reg.max_dauer();
-    let art = tokio::time::timeout(frist, runner.baue(reg.geofabrik_area))
-        .await
-        .map_err(|_| {
-            anyhow::anyhow!(
-                "Zeitüberschreitung: Bau länger als {} h",
-                frist.as_secs() / 3600
-            )
-        })??;
+    let bau = match resumable {
+        Some(r) => {
+            tracing::info!(slug = reg.slug, stand = ?r, "Bau übernommen");
+            let verbraucht = match r {
+                Resumable::Running(seit) => seit,
+                Resumable::Finished => Duration::ZERO,
+            };
+            let rest = frist.saturating_sub(verbraucht);
+            tokio::time::timeout(rest, runner.resume(reg.geofabrik_area)).await
+        }
+        None => tokio::time::timeout(frist, runner.baue(reg.geofabrik_area)).await,
+    };
+    let art = bau.map_err(|_| {
+        anyhow::anyhow!(
+            "Zeitüberschreitung: Bau länger als {} h",
+            frist.as_secs() / 3600
+        )
+    })??;
     let ergebnis = lade_hoch(reg, heute, &art, storage, bestand).await;
     entferne_artefakt(&art.datei).await;
     if let Some(index) = &art.adressindex {
@@ -169,15 +207,23 @@ pub async fn fahre_build(
     bestand: Arc<Mutex<Vec<PublishedVersion>>>,
     signierer: Option<Arc<Signierer>>,
 ) {
+    let interrupted = registry.is_interrupted(job_id);
     registry.set_status(job_id, JobStatus::Building);
     let heute = chrono::Utc::now().date_naive();
     let snapshot = bestand.lock().unwrap().clone();
-    let gebaut = build_region(reg, heute, runner.as_ref(), storage.as_ref(), &snapshot).await;
-    // LFH-927: Nach einem Fehlschlag oder einer Zeitüberschreitung räumt der Runner Container und
-    // Teilartefakte ab; der Aufrufer gibt den Guard danach regulär frei.
-    if gebaut.is_err() {
-        runner.raeume_ab(reg.geofabrik_area).await;
+    let resumable = if interrupted {
+        runner.resumable(reg.geofabrik_area).await
+    } else {
+        Ok(None)
+    };
+    if let Ok(Some(Resumable::Running(_))) = resumable {
+        // Der Bau kommt voran, der Neustart zählt nicht als Abbruch im Kreis.
+        registry.reset_interruptions(job_id);
     }
+    let gebaut = match resumable {
+        Ok(r) => build_region(reg, r, heute, runner.as_ref(), storage.as_ref(), &snapshot).await,
+        Err(e) => Err(e),
+    };
     match gebaut {
         Ok(neu) => {
             registry.set_status(job_id, JobStatus::Publishing);
@@ -191,6 +237,11 @@ pub async fn fahre_build(
         }
         Err(e) => registry.set_status(job_id, JobStatus::Failed(e.to_string())),
     }
+    // Der Runner räumt Container und Teilartefakte ab, nach einem Fehlschlag oder einer
+    // Zeitüberschreitung (LFH-927) wie nach dem Veröffentlichen. Erst nach dem Status (LLH-2769):
+    // endet der Dienst dazwischen, ist der Container verwaist und geht beim nächsten Start weg;
+    // andersherum begänne ein fertiger Bau von vorn. Der Aufrufer gibt den Guard danach frei.
+    runner.raeume_ab(reg.geofabrik_area).await;
 }
 
 /// Beim Start: den aktuellen Manifest-Stand aus dem Storage laden, damit ein einzelner Rebuild
@@ -316,7 +367,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &OkRunner(f.path().into()), &s, &[])
+        let neu = build_region(by, None, d, &OkRunner(f.path().into()), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -363,7 +414,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        build_region(by, d, &runner, &s, &[]).await.unwrap();
+        build_region(by, None, d, &runner, &s, &[]).await.unwrap();
         assert!(s.inhalt("bayern.20260705.shortbread.mbtiles").is_some());
         assert_eq!(dateien(dir.path()), Vec::<String>::new());
     }
@@ -378,7 +429,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        assert!(build_region(by, d, &runner, &s, &[]).await.is_err());
+        assert!(build_region(by, None, d, &runner, &s, &[]).await.is_err());
         assert_eq!(dateien(dir.path()), Vec::<String>::new());
     }
     /// LLH-1119: Der Adressindex geht neben der Karte hoch und steht mit Größe und Prüfsumme im
@@ -405,7 +456,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &MitIndex(karte, index), &s, &[])
+        let neu = build_region(by, None, d, &MitIndex(karte, index), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -446,7 +497,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &KaputterIndex(f.path().into()), &s, &[])
+        let neu = build_region(by, None, d, &KaputterIndex(f.path().into()), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -460,9 +511,11 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        assert!(build_region(by, d, &FalschRunner(f.path().into()), &s, &[])
-            .await
-            .is_err());
+        assert!(
+            build_region(by, None, d, &FalschRunner(f.path().into()), &s, &[])
+                .await
+                .is_err()
+        );
         assert!(s.inhalt("bayern.20260705.shortbread.mbtiles").is_none());
     }
 }
@@ -708,6 +761,35 @@ mod fahrt_tests {
         assert_eq!(*runner.abgeraeumt.lock().unwrap(), ["bayern"]);
         assert!(bestand.lock().unwrap().is_empty());
         assert!(s.inhalt("offline-katalog-manifest.json").is_none());
+    }
+
+    /// LLH-2769: Ein Neustart verlängert die Frist nicht, sie zählt ab Start des Containers.
+    #[tokio::test(start_paused = true)]
+    async fn uebernommener_bau_behaelt_seine_frist() {
+        struct Uebernommen;
+        #[async_trait::async_trait]
+        impl BuildRunner for Uebernommen {
+            async fn baue(&self, _a: &str) -> anyhow::Result<BuildArtefakt> {
+                panic!("wird übernommen, nicht neu gebaut")
+            }
+            async fn resume(&self, _a: &str) -> anyhow::Result<BuildArtefakt> {
+                std::future::pending().await
+            }
+        }
+        let by = regions::finde("bayern").unwrap();
+        let stunden = |n: u64| Duration::from_secs(n * 3600);
+        let start = tokio::time::Instant::now();
+        let ergebnis = build_region(
+            by,
+            Some(Resumable::Running(stunden(5))),
+            chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap(),
+            &Uebernommen,
+            &FakeStorage::neu("https://cdn.example/maps"),
+            &[],
+        )
+        .await;
+        assert!(ergebnis.is_err());
+        assert_eq!(start.elapsed(), by.max_dauer() - stunden(5));
     }
 
     #[tokio::test]

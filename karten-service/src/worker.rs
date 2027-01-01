@@ -2,6 +2,7 @@ use crate::build::{fahre_build, BuildRunner};
 use crate::jobs::{JobStatus, Registry};
 use crate::manifest::PublishedVersion;
 use crate::{regions, storage::Storage};
+use chrono::{DateTime, Utc};
 use karten_katalog::signatur::Signierer;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,9 +21,15 @@ pub struct WorkerState {
 /// Nimmt — wenn der Build-Slot frei ist — genau den ältesten queued Job und fährt ihn zu Ende.
 /// `true`, wenn gearbeitet wurde.
 pub async fn tick(st: &WorkerState) -> bool {
+    tick_at(st, Utc::now()).await
+}
+
+/// [`tick`] zu einer gegebenen Uhrzeit; nach ihr richtet sich, was nachgeholt wird.
+pub async fn tick_at(st: &WorkerState, now: DateTime<Utc>) -> bool {
     let Some(_guard) = st.registry.try_lock_build() else {
         return false;
     };
+    st.registry.enqueue_due_retries(now);
     let Some((id, slug)) = st.registry.naechster_queued() else {
         return false;
     };
@@ -50,8 +57,20 @@ pub async fn tick(st: &WorkerState) -> bool {
     true
 }
 
+/// Räumt vor dem ersten Bau Container weg, deren Auftrag es nicht mehr gibt; der des
+/// unterbrochenen Auftrags bleibt, ihn übernimmt der erste [`tick`] (LLH-2769).
+async fn cleanup(st: &WorkerState) {
+    let keep = st
+        .registry
+        .interrupted()
+        .and_then(|(_, slug)| regions::finde(&slug))
+        .map(|r| r.geofabrik_area);
+    st.runner.cleanup_orphans(keep).await;
+}
+
 /// Endlos-Loop: solange Jobs queued sind, sofort weiterarbeiten; sonst kurz pollen.
 pub async fn run(st: WorkerState) {
+    cleanup(&st).await;
     loop {
         if !tick(&st).await {
             tokio::time::sleep(Duration::from_millis(500)).await;
