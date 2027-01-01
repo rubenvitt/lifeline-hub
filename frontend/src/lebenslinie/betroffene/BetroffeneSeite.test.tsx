@@ -58,6 +58,20 @@ describe('Liste', () => {
     expect(ort()).toBe('personen');
   });
 
+  it('sagt von Vermissten nicht, sie seien nicht gesichtet', async () => {
+    renderSeite();
+    const zeile = await taste(/Beispiel/);
+    expect(zeile).toHaveTextContent(/^vermisst/);
+    expect(zeile).not.toHaveTextContent('nicht gesichtet');
+  });
+
+  it('sagt in der Zeile, wer kontaminiert ist', async () => {
+    stand.personen = [person(1, { name: 'Muster', kontamination: true }), person(2)];
+    renderSeite();
+    expect(await taste(/Muster/)).toHaveTextContent('kontaminiert');
+    expect(screen.getAllByText('kontaminiert')).toHaveLength(1);
+  });
+
   it('öffnet mit einem Tipp die Akte und sagt vorher, dass es protokolliert wird', async () => {
     renderSeite();
     expect(await steht('Antippen öffnet die Akte, das wird protokolliert.')).toBeInTheDocument();

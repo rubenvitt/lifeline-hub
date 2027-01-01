@@ -19,6 +19,7 @@ export const PersonZeile = memo(function PersonZeile({
   isOhneZustand,
   ort,
   isVerbleibOffen,
+  isKontaminiert,
   seit,
 }: PersonZeileProps) {
   return (
@@ -41,6 +42,7 @@ export const PersonZeile = memo(function PersonZeile({
           )}
           <span className="ll-person-seit">{seit}</span>
         </span>{' '}
+        {isKontaminiert && <Stand art="beachten">kontaminiert</Stand>}{' '}
         {isVerbleibOffen && <Stand art="beachten">Verbleib offen</Stand>}
       </span>
     </span>

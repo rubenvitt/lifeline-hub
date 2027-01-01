@@ -8,4 +8,8 @@
     line-height: 1.05; /* zwei Zeilen passen in ein Ziel von 48 px */
     text-align: start;
   }
+
+  .ll-fragen:has(.ll-sichtungsleiste-ohne) .ll-fragen-frage {
+    padding-inline: calc(var(--ll-b) * 0.35);
+  }
 }

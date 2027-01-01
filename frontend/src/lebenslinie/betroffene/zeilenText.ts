@@ -32,6 +32,7 @@ export interface PersonText {
   /** Leer, wenn es nichts zu sagen gibt: Zu Vermissten fehlt kein Ort. */
   ort: string;
   isVerbleibOffen: boolean;
+  isKontaminiert: boolean;
   /** „gesichtet 1816“. */
   seit: string;
 }
@@ -113,6 +114,7 @@ export function buildPersonText(p: Person, umfeld: Umfeld): PersonText {
     ...buildZustand(p, umfeld),
     ort: buildOrt(p, umfeld),
     isVerbleibOffen: lueckenVon(p).verbleib,
+    isKontaminiert: p.kontamination === true,
     seit: buildSeit(p, umfeld),
   };
 }

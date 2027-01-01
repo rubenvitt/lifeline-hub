@@ -64,6 +64,7 @@ export function Vorgemerkte({
                   isOhneZustand={!d.zustand}
                   ort={d.antreff_ort ? `Fundort ${d.antreff_ort}` : ''}
                   isVerbleibOffen={false}
+                  isKontaminiert={false}
                   seit={`erfasst ${zeit(erstellt_at)}`}
                 />
               </li>

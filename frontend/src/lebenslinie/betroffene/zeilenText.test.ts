@@ -99,3 +99,8 @@ describe('buildPersonText', () => {
     expect(text({ status: 'vermisst' }).seit).toBe('gemeldet 1800');
   });
 });
+it('sagt „kontaminiert“ nur, wo es festgestellt ist', () => {
+  expect(text({ kontamination: true }).isKontaminiert).toBe(true);
+  expect(text({ kontamination: false }).isKontaminiert).toBe(false);
+  expect(text({ kontamination: null }).isKontaminiert).toBe(false);
+});
