@@ -529,7 +529,10 @@ export const ERINNERUNGEN_NUR_ERLAUBT: Record<ErinnerungenNur, true> = { faellig
 export function personenPfad(
   einsatzId: number,
   opts: {
+    /** Öffnet ihre Akte: Der Server hält jeden Aufruf fest. */
     person?: number;
+    /** Der Seitenblick neben der neuen Liste, aus deren Stand: Er lädt nichts und schreibt nichts ins Protokoll. */
+    blick?: number;
     neu?: boolean;
     /**
      * Die Sicht ist Zustand der Adresse (LLH-1826, `personen/usePersonenSicht.ts`): sie bleibt
@@ -556,6 +559,7 @@ export function personenPfad(
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'personen'), {
     person: opts.person,
+    blick: opts.blick,
     neu: opts.neu ? 1 : undefined,
     filter: opts.filter,
     ansicht: opts.ansicht,

@@ -54,6 +54,8 @@ export const meldungWeg = (meldungId: number) => `meldung-${meldungId}`;
 export const auftragWeg = (auftragId: number) => `auftrag-${auftragId}`;
 /** Ein Befehl: die Quittungen in seinem Verteiler. */
 export const befehlWeg = (befehlId: number) => `befehl-${befehlId}`;
+/** Eine betroffene Person: ihre Sichtung und ihr Status. {@link personWeg} meint die eigenen Kräfte. */
+export const betroffenWeg = (personId: number) => `betroffen-${personId}`;
 /** Ein ungeprüfter Eingang von einem Fremdsystem. */
 export const eingangWeg = (vorschlagId: number) => `eingang-${vorschlagId}`;
 

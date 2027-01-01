@@ -1,0 +1,54 @@
+/* Der Seitenblick: zuerst die Flächen, darunter, was die Liste zur Person weiß. */
+.ll-seitenblick,
+.ll-sichten {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.6);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-seitenblick-lage {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6em;
+}
+
+/* Die Zeile steht immer da: Kommt „inzwischen“ dazu, rutscht keine Fläche unter dem Finger weg. */
+.ll-sichten-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.8em;
+  margin: 0;
+}
+
+.ll-sichten-titel,
+.ll-sichten-kopf > [role='status'] {
+  font-weight: 600;
+}
+
+/* Was „Akte öffnen“ auslöst, steht neben der Taste. */
+.ll-seitenblick-akte {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  column-gap: 0.8em;
+  color: var(--ll-neben);
+}
+
+.ll-akte[data-handy] > .ll-akte-fuss > .ll-seitenblick-akte .ll-taste-platz > .ll-taste {
+  flex: none;
+}
+
+/* Am queren Handy mit Handschuh stehen nur so beide Tasten ganz im Fuß. Der Satz ist kein Ziel. */
+@media (max-height: 500px) {
+  .ll-akte-folge.ll-sichten-zurueck {
+    margin-block: calc(var(--ll-a) * -0.5);
+    line-height: 1.2;
+  }
+
+  /* Solange die Taste gesperrt ist, braucht ihr Grund die Zeile. */
+  .ll-taste-platz[data-zustand='gesperrt'] + .ll-sichten-zurueck {
+    display: none;
+  }
+}

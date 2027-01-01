@@ -5,6 +5,7 @@ import { NICHT_GELADEN, nichtGeladen } from '../../offline/lagebildKuerzung';
 import { hatKoordinate } from '../../personen/koordinate';
 import { istAngetroffen, lueckenVon, verbleibKlasse } from '../../personen/personenBilanz';
 import { GESCHLECHT_KURZ } from '../../personen/personBefehl';
+import { ANLASS_WORT } from '../../personen/personMeta';
 import { HILFSSTELLE } from './gruppen';
 
 /** Das schreibt der Server in ein geschwärztes Pflichtfeld; die übrigen leert er. */
@@ -40,20 +41,23 @@ export interface PersonText {
 const zeige = (wert: string) => (wert === GESCHWAERZT ? 'geschwärzt' : wert);
 
 /** „Muster, Ida“. Name und Vorname sind je für sich geschwärzt oder leer. */
-const buildName = ({ name, vorname }: Person, ohne: string): string =>
+const buildName = ({ name, vorname }: Person, { hasGeschwaerztes }: Umfeld): string =>
   [
     ...new Set([name, vorname].filter((t) => t != null && t.trim() !== '').map((t) => zeige(t!))),
-  ].join(', ') || ohne;
+  ].join(', ') || (hasGeschwaerztes ? 'Unbekannt oder geschwärzt' : 'Unbekannt');
 
-function buildAngaben(p: Person): string {
+/** „w ~41“; leer, wenn beides fehlt. */
+function buildWer(p: Person): string {
   const alter = p.geburtsdatum
     ? formatKalenderdatum(p.geburtsdatum)
     : p.alter_geschaetzt != null
       ? `~${p.alter_geschaetzt}`
       : null;
-  const wer = [p.geschlecht && GESCHLECHT_KURZ[p.geschlecht], alter].filter(Boolean).join(' ');
-  return [registrierAnzeige(p.registrier_nr), wer].filter(Boolean).join(', ');
+  return [p.geschlecht && GESCHLECHT_KURZ[p.geschlecht], alter].filter(Boolean).join(' ');
 }
+
+const buildAngaben = (p: Person): string =>
+  [registrierAnzeige(p.registrier_nr), buildWer(p)].filter(Boolean).join(', ');
 
 /** Was in einem leeren Feld steht: Ohne Beleg behauptet es nicht, es sei nichts bekannt. */
 const fehlt = (was: string, { hasGeschwaerztes }: Umfeld) =>
@@ -109,7 +113,7 @@ function buildSeit(p: Person, { zeit }: Umfeld): string {
 /** Was in der Zeile einer Person steht, alles aus der Liste: Ihre Akte lädt dafür niemand. */
 export function buildPersonText(p: Person, umfeld: Umfeld): PersonText {
   return {
-    name: buildName(p, umfeld.hasGeschwaerztes ? 'Unbekannt oder geschwärzt' : 'Unbekannt'),
+    name: buildName(p, umfeld),
     angaben: buildAngaben(p),
     ...buildZustand(p, umfeld),
     ort: buildOrt(p, umfeld),
@@ -117,4 +121,57 @@ export function buildPersonText(p: Person, umfeld: Umfeld): PersonText {
     isKontaminiert: p.kontamination === true,
     seit: buildSeit(p, umfeld),
   };
+}
+
+/** „R-012 Muster, Ida“: der Titel des Seitenblicks, nie der des Tabs. */
+export const buildTitel = (p: Person, umfeld: Umfeld): string =>
+  `${registrierAnzeige(p.registrier_nr)} ${buildName(p, umfeld)}`;
+
+/** „gesichtet 1816, w ~41“: unter dem Titel des Seitenblicks. */
+export const buildKopf = (p: Person, umfeld: Umfeld): string =>
+  [buildSeit(p, umfeld), buildWer(p)].filter(Boolean).join(', ');
+
+/** `nichtGeladen`, geschwärzt, der Wert oder „—“: Ein leeres Feld behauptet nie, es gebe nichts. */
+function buildWert(
+  p: Person,
+  feld: keyof Person & string,
+  wert: string | null | undefined,
+  { hasGeschwaerztes }: Pick<Umfeld, 'hasGeschwaerztes'>,
+): string {
+  if (nichtGeladen(p, feld)) return NICHT_GELADEN;
+  if (wert?.trim()) return zeige(wert);
+  return hasGeschwaerztes ? 'leer oder geschwärzt' : '—';
+}
+
+const KONTAMINATION = { true: 'kontaminiert', false: 'nicht kontaminiert' } as const;
+
+/**
+ * Was der Seitenblick nennt, alles aus der Liste. Adresse, Melder und Notiz fehlen mit Absicht: Sie
+ * stehen nur in der Akte, und wer sie dort liest, steht im Protokoll.
+ */
+export function buildPersonAngaben(p: Person, umfeld: Umfeld): { name: string; wert: string }[] {
+  const ohne = { hasGeschwaerztes: false };
+  const isOffen = verbleibKlasse(p) === 'offen';
+  const fundort =
+    !p.antreff_ort?.trim() && !nichtGeladen(p, 'antreff_ort') && hatKoordinate(p)
+      ? 'auf der Karte'
+      : buildWert(p, 'antreff_ort', p.antreff_ort, umfeld);
+  return [
+    { name: 'Zustand', wert: buildWert(p, 'zustand', p.zustand, umfeld) },
+    { name: 'Fundort', wert: fundort },
+    {
+      name: 'Verbleib',
+      wert: !isOffen ? buildOrt(p, umfeld) : lueckenVon(p).verbleib ? 'offen' : '—',
+    },
+    {
+      name: 'Transportziel',
+      wert: buildWert(p, 'transport_zielklinik', p.transport_zielklinik, umfeld),
+    },
+    { name: 'Anlass', wert: buildWert(p, 'anlass', p.anlass && ANLASS_WORT[p.anlass], ohne) },
+    {
+      name: 'Kontamination',
+      wert: p.kontamination == null ? '—' : KONTAMINATION[`${p.kontamination}`],
+    },
+    ...(p.pat_nummer ? [{ name: 'PAT-Nummer', wert: p.pat_nummer }] : []),
+  ];
 }

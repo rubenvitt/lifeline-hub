@@ -3,6 +3,7 @@ import {
   use,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type SetStateAction,
@@ -116,6 +117,12 @@ export function useEntwurf<T extends object>(ziel: string, leer: T) {
         grund,
       }));
     },
+    /** Es ist gesendet, und die Akte bleibt offen: Sie beginnt leer. */
+    clear: () => {
+      isHier.current = isGehalten;
+      setZuletzt(beginne(leer));
+      setAlle((bisher) => new Map([...bisher].filter(([andere]) => andere !== key)));
+    },
     verwerfen: (weiter?: () => void) => {
       isHier.current = true;
       setAlle((bisher) => new Map([...bisher].filter(([andere]) => andere !== key)));
@@ -129,6 +136,18 @@ export function useHasEntwurf(ziel: string): boolean {
   const kontext = use(EntwuerfeContext);
   const person = useAuth().benutzer?.id;
   return kontext?.[0].has(`${person}|${ziel}`) ?? false;
+}
+
+/** Unter welchen Adressen noch ein begonnener Text steht, für die Zeilen einer Liste. */
+export function useZieleMitText(): ReadonlySet<string> {
+  const alle = use(EntwuerfeContext)?.[0];
+  const vorn = `${useAuth().benutzer?.id}|`;
+  return useMemo(() => {
+    const ziele = [...(alle ?? [])]
+      .filter(([key, e]) => key.startsWith(vorn) && (e.werte as { text?: string }).text?.trim())
+      .map(([key]) => key.slice(vorn.length));
+    return new Set(ziele);
+  }, [alle, vorn]);
 }
 
 interface RejectAngaben<T> {

@@ -72,13 +72,6 @@ describe('Liste', () => {
     expect(screen.getAllByText('kontaminiert')).toHaveLength(1);
   });
 
-  it('öffnet mit einem Tipp die Akte und sagt vorher, dass es protokolliert wird', async () => {
-    renderSeite();
-    expect(await steht('Antippen öffnet die Akte, das wird protokolliert.')).toBeInTheDocument();
-    await userEvent.click(await taste(/Muster, Ida/));
-    expect(ort()).toBe('personen/101');
-  });
-
   // Jeder Abruf einer einzelnen Person schreibt eine Zeile ins Protokoll der Zugriffe.
   it('lädt nie eine einzelne Person, auch nicht beim Filtern, Suchen und Zeigen', async () => {
     renderSeite();
@@ -189,7 +182,7 @@ describe('Erfassen', () => {
     await userEvent.click(await imRahmen('Person erfassen'));
     await erfasse();
     expect(await steht('Erfasst als R-002')).toBeInTheDocument();
-    expect(ort()).toBe('personen');
+    await waitFor(() => expect(ort()).toBe('personen'));
     await zeigt('Nicht gesichtet 2: person-101, person-102');
     await userEvent.click(await taste('Hinweis schließen'));
     expect(screen.queryByText('Erfasst als R-002')).toBeNull();

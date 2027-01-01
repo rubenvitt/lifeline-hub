@@ -187,7 +187,7 @@ test('am Handy stehen drei Kategorien da und hinter „Filter“ alle', async ({
   await expect(leiste.getByRole('button', { name: /^SK IV/ })).toBeVisible();
 });
 
-test('nichts lädt eine einzelne Person, bis jemand ihre Zeile antippt', async ({ page }) => {
+test('nichts lädt eine einzelne Person, bis jemand ihre Akte öffnet', async ({ page }) => {
   const einzeln: string[] = [];
   page.on('request', (r) => {
     if (/\/persons\/\d+/.test(r.url())) einzeln.push(r.url());
@@ -202,6 +202,11 @@ test('nichts lädt eine einzelne Person, bis jemand ihre Zeile antippt', async (
   await expect(page).toHaveTitle(/Betroffene/);
   expect(await page.title()).not.toContain('Beispiel');
   await zeilen(page).first().click();
+  await expect(page).toHaveURL(/blick=\d+$/);
+  const akte = page.locator('.ll-akte').getByRole('button', { name: 'Akte öffnen' });
+  await liesKurz(akte);
+  expect(einzeln).toEqual([]);
+  await akte.click();
   await expect(page).toHaveURL(/\/personen\/\d+$/);
   await expect.poll(() => einzeln.length).toBeGreaterThan(0);
 });

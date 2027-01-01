@@ -97,11 +97,3 @@
   padding: 0;
   list-style: none;
 }
-
-/* Gehört zur Liste darunter und rückt an sie heran. */
-.ll-person-hinweis {
-  margin: calc(var(--ll-a) * -0.8) 0;
-  color: var(--ll-neben);
-  font-size: var(--ll-t1);
-  line-height: 1.2;
-}

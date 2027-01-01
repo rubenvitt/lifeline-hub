@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Person } from '../../api/types';
 import { gesichtet, kuerzeFuerPlatte, person } from './personFixture';
-import { buildPersonText } from './zeilenText';
+import { buildPersonAngaben, buildPersonText } from './zeilenText';
 
 const text = (teil: Partial<Person>, mehr: Partial<Parameters<typeof buildPersonText>[1]> = {}) =>
   buildPersonText(person(12, teil), {
@@ -103,4 +103,42 @@ it('sagt „kontaminiert“ nur, wo es festgestellt ist', () => {
   expect(text({ kontamination: true }).isKontaminiert).toBe(true);
   expect(text({ kontamination: false }).isKontaminiert).toBe(false);
   expect(text({ kontamination: null }).isKontaminiert).toBe(false);
+});
+
+describe('buildPersonAngaben', () => {
+  const umfeld = { uhsName: () => undefined, zeit: () => '', hasGeschwaerztes: false };
+  const angaben = (p: Person, mehr = {}) =>
+    Object.fromEntries(
+      buildPersonAngaben(p, { ...umfeld, ...mehr }).map(({ name, wert }) => [name, wert]),
+    );
+
+  it('nennt leere Angaben „—“ und nie „nicht kontaminiert“, wenn es niemand weiß', () => {
+    expect(angaben(person(1))).toEqual({
+      Zustand: '—',
+      Fundort: '—',
+      Verbleib: 'offen',
+      Transportziel: '—',
+      Anlass: '—',
+      Kontamination: '—',
+    });
+    expect(angaben(person(1, { kontamination: false })).Kontamination).toBe('nicht kontaminiert');
+  });
+
+  it('sagt von der Platte „nicht geladen“ und mit Geschwärztem, dass es das sein kann', () => {
+    const voll = person(1, { zustand: 'Atemnot', antreff_ort: 'Kai 4' });
+    expect(angaben(kuerzeFuerPlatte(voll)).Zustand).toBe('nicht geladen');
+    expect(angaben(person(1), { hasGeschwaerztes: true }).Zustand).toBe('leer oder geschwärzt');
+  });
+
+  // Adresse, Melder und Notiz liest man nur in der Akte, und dort wird es protokolliert.
+  it('nennt Adresse, Melder und Notiz nicht einmal als Feld', () => {
+    const p = person(1, {
+      adresse: 'Hafenstraße 12',
+      melder_name: 'Melderin',
+      notiz: 'vertraulich',
+    } as Partial<Person>);
+    expect(JSON.stringify(buildPersonAngaben(p, umfeld))).not.toMatch(
+      /Hafenstraße|Melder|vertraulich/,
+    );
+  });
 });

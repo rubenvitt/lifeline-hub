@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -11,13 +18,20 @@ import { listeUhs } from '../../api/einsatzUhs';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Person } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { modulName } from '../../einsatz/modulRegistry';
+import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
+import { useVorgemerkteSchreibaktionen } from '../../offline/useVorgemerkteSchreibaktionen';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { istAngetroffen } from '../../personen/personenBilanz';
 import { personDetailPfad, personenPfad } from '../../routing/deeplinks';
 import { Seite, Taste, Zustandszeile } from '../bausteine';
+import { sichtungKurz } from '../bausteine/sichtungText';
+import { useZieleMitText } from '../kraefte/useEntwurf';
+import { AkteOhneDing } from '../liste/AkteOhneDing';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
@@ -26,10 +40,13 @@ import { buildListe, frageText, OHNE_SICHTUNG } from './fragen';
 import { buildGruppen, ZUERST, type Gliederung } from './gruppen';
 import { PersonErfassen } from './PersonErfassen';
 import { PersonZeile } from './PersonZeile';
+import { findSichtungSperre, Seitenblick } from './Seitenblick';
+import { sichtenZiel } from './Sichten';
 import { Sichtungsleiste } from './Sichtungsleiste';
 import { useBetroffeneAdresse } from './useBetroffeneAdresse';
 import { useBetroffeneErfassen } from './useBetroffeneErfassen';
 import { useErfasste } from './useErfasste';
+import { usePersonSchritte } from './usePersonSchritte';
 import { useVorgemerkte, Vorgemerkte } from './Vorgemerkte';
 import { buildPersonText } from './zeilenText';
 import '../liste/Listenseite.css';
@@ -116,8 +133,50 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
   const [runde, setRunde] = useState(0);
   const reload = () => void query.refetch().finally(() => setRunde((alt) => alt + 1));
 
-  /** Was ein Tipp auf die Zeile öffnet: die Akte von heute. Der Server hält jeden Aufruf fest. */
-  const openPerson = (id: number) => void navigate(personDetailPfad(einsatzId, id));
+  const schritte = usePersonSchritte(einsatzId);
+  // Nach einem Schritt steht die Person in einer anderen Gruppe, und an ihrer Stelle eine andere: Der
+  // zweite Tipp eines Doppeltipps träfe sie.
+  const riegel = useBestaetigungsRiegel();
+  const [fertige, setFertige] = useState(0);
+  useLayoutEffect(() => {
+    if (fertige > 0) riegel.angefragt();
+  }, [fertige, riegel]);
+
+  /** Was ein Tipp auf die Zeile öffnet: den Seitenblick. Er lädt die Person nicht und wird nicht protokolliert. */
+  const openPerson = (id: number) => {
+    if (!riegel.gesperrt()) adresse.openBlick(id);
+  };
+  /** Die Akte von heute: Der Server hält jeden Aufruf fest. */
+  const openAkte = (id: number) => void navigate(personDetailPfad(einsatzId, id));
+
+  const { platz, blickId, hasBlick } = adresse;
+  const imBlick = personen?.find((p) => p.id === blickId);
+  // Storniert sie jemand, fehlt sie in der nächsten Liste. Der Seitenblick hält dann ihren letzten Stand.
+  const [letzte, setLetzte] = useState(imBlick);
+  const naechste = imBlick ?? (letzte?.id === blickId ? letzte : undefined);
+  if (naechste !== letzte) setLetzte(naechste);
+  /** Eben angelegt kennt sie ein alter Stand noch nicht: Erst der neue entscheidet. */
+  const isOhnePerson =
+    hasBlick && (blickId === null || (!!personen && !naechste && !query.isFetching));
+
+  /** In der Folge, wie sie gerade am Schirm steht: Solange die Liste stillhält, gilt ihre, nicht die neue. */
+  const blaettere = (richtung: 1 | -1) => {
+    const ids = [...document.querySelectorAll('.ll-listenseite .ll-zeilen-zeile')].map((z) =>
+      Number(z.id.slice('person-'.length)),
+    );
+    const ziel = ids[ids.indexOf(blickId ?? 0) + richtung];
+    if (ziel) adresse.openBlick(ziel, { ersetzt: true });
+  };
+
+  const vorgemerkteSichtungen = useVorgemerkteSchreibaktionen(benutzerId, einsatzId, 'sichtung');
+  /** „SK I vorgemerkt“; die letzte zählt. In die Zahlen geht sie erst, wenn der Server sie hat. */
+  const findVorgemerkt = (id: number): string | null => {
+    const [v] = vorgemerkteSichtungen.filter((x) => x.aktion.person_id === id).reverse();
+    return v
+      ? `${sichtungKurz(v.aktion.daten.kategorie)} ${v.antrag ? 'beantragt' : 'vorgemerkt'}`
+      : null;
+  };
+  const zieleMitText = useZieleMitText();
 
   const umfeld = {
     uhsName,
@@ -132,6 +191,8 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         {...buildPersonText(p, umfeld)}
         status={istAngetroffen(p) ? null : p.status}
         sichtung={p.aktuelle_sichtung ?? null}
+        vorgemerkt={findVorgemerkt(p.id)}
+        isTextOffen={zieleMitText.has(sichtenZiel(einsatzId, p.id))}
       />
     ),
   });
@@ -219,7 +280,7 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         ansicht={JSON.stringify([wahl, gliederung])}
         schritt={`${runde}, ${erfasste.nummern.length}`}
         nennt={nenntNeues}
-        aktiv={null}
+        aktiv={naechste ? toZiel(naechste) : null}
         onWahl={(ziel) => openPerson(Number(ziel.slice('person-'.length)))}
         unten={renderAbgeschlossene(liste)}
         leer={
@@ -263,6 +324,18 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
           onErneut={reload}
         />
       )}
+      {isOhnePerson && (
+        <div className="ll-listenseite-zeile">
+          <p role="status">Die Person aus dem Link steht nicht in der Liste.</p>
+          {blickId !== null && (
+            <>
+              <Taste onClick={() => openAkte(blickId)}>Akte öffnen</Taste>
+              <span>wird protokolliert</span>
+            </>
+          )}
+          <Taste onClick={platz.close}>Hinweis schließen</Taste>
+        </div>
+      )}
       {liste?.hinweis && (
         <div className="ll-listenseite-zeile">
           <p role="status">{liste.hinweis}</p>
@@ -270,9 +343,6 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         </div>
       )}
       <Vorgemerkte personen={vorgemerkte} zeit={zeit} />
-      {gezeigt.length > 0 && (
-        <p className="ll-person-hinweis">Antippen öffnet die Akte, das wird protokolliert.</p>
-      )}
       {renderListe()}
       <PersonErfassen
         einsatzId={einsatzId}
@@ -284,15 +354,55 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
     </div>
   );
 
+  const einsatz = einsatzQuery.data;
+  const renderBlick = () => {
+    if (!hasBlick || isOhnePerson) return null;
+    if (!naechste)
+      return (
+        <AkteOhneDing
+          key={blickId}
+          was="Person"
+          zustand={zustand}
+          fehler={query.error}
+          onErneut={reload}
+        />
+      );
+    return (
+      <Seitenblick
+        key={naechste.id}
+        einsatzId={einsatzId}
+        person={naechste}
+        umfeld={umfeld}
+        lage={{
+          sperre: findSichtungSperre(naechste, !!personen && !imBlick) ?? erfassen.gesperrt ?? null,
+          isLadend: erfassen.isLadend,
+          ohneNetz,
+          isAntrag: einsatz?.spiegel != null,
+          statusSperre:
+            einsatz && !darfImEinsatzSchreiben(einsatz, 'personen')
+              ? einsatzRechteGrund(einsatz, 'personen')
+              : undefined,
+        }}
+        schritte={schritte}
+        vorgemerkt={findVorgemerkt(naechste.id)}
+        onAkte={() => openAkte(naechste.id)}
+        onBlaettern={blaettere}
+        onFertig={() => setFertige((alt) => alt + 1)}
+      />
+    );
+  };
+
   const go = (wohin: Parameters<typeof personenPfad>[1]) => () =>
     void navigate(personenPfad(einsatzId, wohin));
   return (
     <Seite
       {...betroffeneAngaben(
         {
-          onClick: () => erfassen.setOffen('erfassen'),
+          // Am Handy geht der Seitenblick nach dem Sichten zu, und sie steht, wo eben seine Taste war.
+          onClick: () => !riegel.gesperrt() && erfassen.setOffen('erfassen'),
           gesperrt: erfassen.gesperrt,
           laeuft: erfassen.isLadend,
+          ruhig: hasBlick && !isOhnePerson,
         },
         [
           {
@@ -314,6 +424,9 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         ],
       )}
       inhalt={inhalt}
+      adresse={platz}
+      zeile={naechste && toZiel(naechste)}
+      platz={renderBlick()}
     />
   );
 }

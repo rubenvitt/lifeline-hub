@@ -399,7 +399,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `toFormWerte`. Was noch nicht abgeschickt ist, hält nur die Seite.
   - **`begin()` hängt an `onInput` und `onClick`, nie am Einfangen** (`…Capture`): Der Browser zeichnet
     zwischen Einfangen und Feld neu, und der erste Buchstabe wäre weg. jsdom zeigt das nicht.
-- **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
+- **Kürzel ohne Zusatztaste** (`liste/useTasten.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
   Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
   sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
 - **Die Sicht „Lage“** (`/lagemeldungen`, dieselbe Seite; `lageSicht.ts`, `LageListe.tsx`):
@@ -435,6 +435,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Wahl in ihr hebt das auf. „offen“ heißt nur der Verbleib, ohne Sichtung heißt „nicht gesichtet“.
   - **Ein leeres Feld behauptet nichts:** „nicht geladen“, wenn die Platte es nicht trägt; „fehlt oder
     geschwärzt“, sobald im Einsatz etwas geschwärzt ist, denn wer, sagt der Server nicht.
+  - **Ein Tipp öffnet den Seitenblick** (`?blick=`, `Seitenblick.tsx`), ganz aus der Liste. Auch er lädt die
+    Person nie, nicht nach 409 und nicht nach dem Schreiben (`usePersonSchritte.ts`). Was er nicht hat,
+    nennt er und führt zur Akte; dort steht „wird protokolliert“ an der Taste.
+  - **Gesichtet wird mit Fläche und Taste** (`Sichten.tsx`), nichts ist vorgewählt. Die Wahl gilt für diese
+    eine Person bis zum Schließen und kommt nicht wieder; nur die Begründung bleibt an ihr stehen und
+    steht an der Zeile. Einen Rückweg gibt es nicht, nur eine neue Sichtung.
+  - **Nach jedem Schritt öffnet ein Tipp auf die Liste kurz niemanden:** Die Person wechselt die Gruppe, und
+    an ihrer Stelle steht eine andere.
 - **Eine Sichtung zeigt nur `Sichtung`**, immer mit Ziffer oder Wort. Ihre Farben sind in jedem Licht
   dieselben und stehen in `theme/rollen.css`; `grund.css` verweist nur darauf.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
