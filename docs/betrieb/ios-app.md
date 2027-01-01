@@ -458,7 +458,8 @@ Namen: nur so bleibt es für Apple dieselbe App und ein Update über die vorhand
 2. Unter „Lokalisierbare Informationen“, Deutsch: **Name** auf „Lageline“ bzw. „Lageline Helfer“
    setzen und sichern. Das geht nur, solange eine Version bearbeitbar ist (etwa „Zur Übermittlung
    vorbereiten“).
-3. TestFlight → **Testinformationen**: Beschreibung auf den neuen Namen prüfen.
+3. TestFlight → **Testinformationen**: Beschreibung auf den neuen Namen prüfen, bei der Helfer-App auch
+   die Datenschutz-URL (`ios/Helfer/Store/datenschutz-url.txt`).
 
 Meldet Apple, der Name sei vergeben, einen Zusatz wählen („Lageline Einsatz“); auf dem Gerät steht
 trotzdem „Lageline“. Bei der Helfer-App setzt `scripts/ios/appstore-vorbereiten.mjs` den Namen auch

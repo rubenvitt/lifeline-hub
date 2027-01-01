@@ -69,8 +69,8 @@ test('storeTexte: die Texte im Repo halten Apples Grenzen', () => {
   assert.ok(TEXTE.beschreibung.length > 100);
   assert.ok([...TEXTE.untertitel].length <= 30);
   assert.ok(Buffer.byteLength(TEXTE.schluesselwoerter) <= 100);
-  assert.match(TEXTE.supportUrl, /^https:\/\/lifeline-hub\.de\//);
-  assert.match(TEXTE.datenschutzUrl, /^https:\/\/lifeline-hub\.de\/datenschutz\/helfer-app\/$/);
+  assert.match(TEXTE.supportUrl, /^https:\/\/lageline\.app\//);
+  assert.match(TEXTE.datenschutzUrl, /^https:\/\/lageline\.app\/datenschutz\/helfer-app\/$/);
   assert.match(TEXTE.reviewNotizen, /unlisted distribution/i);
   assert.match(TEXTE.reviewNotizen, /^Zugang: </m);
 });
@@ -85,7 +85,7 @@ test('storeTexte: zu langer Untertitel, Adresse ohne https und fehlender Pflicht
   writeFileSync(join(d, 'de-DE', 'untertitel.txt'), 'x'.repeat(31));
   assert.throws(() => storeTexte(d), /untertitel\.txt: 31 Zeichen, Apple erlaubt höchstens 30/);
   d = kopie();
-  writeFileSync(join(d, 'datenschutz-url.txt'), 'http://lifeline-hub.de/');
+  writeFileSync(join(d, 'datenschutz-url.txt'), 'http://lageline.app/');
   assert.throws(() => storeTexte(d), /datenschutz-url\.txt: erwartet eine https-Adresse/);
   d = kopie();
   writeFileSync(join(d, 'de-DE', 'beschreibung.txt'), '  \n');
