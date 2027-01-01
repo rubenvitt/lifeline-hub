@@ -29,6 +29,10 @@ Die zugrundeliegende CLI ist `generate_tiles --area <name> --format mbtiles --ch
 Format wäre `versatiles`, deshalb `--format mbtiles` explizit). `docker run` ohne Args startet einen
 interaktiven Wizard.
 
+Der karten-service ruft statt `tiles` das Ziel **`tiles-start`**: derselbe Bau, aber abgekoppelt, mit
+Label und ohne `--rm`, damit ein Neustart des Dienstes ihn nicht verliert (LLH-2769,
+[Runbook](../docs/ops/lfh-204-karten-service-ops-runbook.md), 6.4). Von Hand bleibt `tiles` richtig.
+
 ## Adressindex (LLH-1119)
 Zu jeder Region baut der karten-service aus demselben OSM-Extrakt einen **Offline-Adressindex**
 (`osm.<area>.adressen.sqlite`, SQLite mit FTS5 und R*-Baum: Straße, Hausnummer, PLZ, Ort, Ortsteil,
