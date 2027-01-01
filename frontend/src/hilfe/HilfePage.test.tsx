@@ -259,7 +259,7 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
     zeige('/hilfe');
     const region = await abschnitt();
     // Erst nach dem Laden der Sitzung: bis dahin ist offen, ob das ein gekoppeltes Gerät ist.
-    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lifeline-hub\.de\?/);
+    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lageline\.app\?/);
     expect(within(region).getByText('rueckmeldung@lageline.app')).toBeInTheDocument();
     expect(within(region).getByRole('link', { name: /Lizenzen/ })).toHaveAttribute(
       'href',
@@ -354,7 +354,7 @@ describe('HilfePage — Rückmeldung und Lizenzen (LLH-1642, LLH-2285)', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Zur Anmeldung' })).toBeInTheDocument(),
     );
-    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lifeline-hub\.de\?/);
+    expect(await mailLink()).toMatch(/^mailto:rueckmeldung@lageline\.app\?/);
   });
 
   // LLH-1825: wer ein Kürzel nicht versteht, findet das Glossar über das Kürzel selbst.
