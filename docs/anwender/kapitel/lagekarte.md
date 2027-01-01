@@ -815,8 +815,8 @@ selbst.
 
 ### Drohnenbild aus Suchlage
 
-Suchlage führt die Drohnengruppe: Fluggeräte, Flüge, Suchgebiete, Livebild und Fotos. Lifeline
-Hub zeigt davon, was der laufende Einsatz in Suchlage meldet, auf der Lagekarte des Einsatzes, an
+Suchlage führt die Drohnengruppe: Fluggeräte, Flüge, Suchgebiete, Livebild und Fotos. Lageline
+ zeigt davon, was der laufende Einsatz in Suchlage meldet, auf der Lagekarte des Einsatzes, an
 dem die Quelle zugeschaltet ist.
 
 - **Ein Einsatz je Quelle:** Eine Drohnenquelle ist höchstens an einem laufenden Einsatz

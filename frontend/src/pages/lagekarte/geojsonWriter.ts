@@ -53,7 +53,7 @@ export function writeGeojson(
     {
       type: 'FeatureCollection',
       'lfh:stand': utcStand(meta.stand),
-      'lfh:quelle': 'Lifeline Hub',
+      'lfh:quelle': 'Lageline',
       'lfh:hinweis': EXPORT_OHNE,
       features: objekte.map((o) => ({
         type: 'Feature',

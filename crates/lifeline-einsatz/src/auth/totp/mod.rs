@@ -12,7 +12,7 @@ use totp_rs::{Algorithm, Builder, Secret, Totp};
 use crate::error::AppError;
 
 /// TOTP-Issuer, wie er in der otpauth-URL erscheint (Anzeige in der Authenticator-App).
-pub const TOTP_ISSUER: &str = "lifeline-hub";
+pub const TOTP_ISSUER: &str = "Lageline";
 
 /// Anbieter-Kennung im Auth-Audit für eine Anmeldung, die mit dem Zweitfaktor abschließt
 /// (LFH-792). Der Passwortschritt davor schreibt keinen Eintrag.
@@ -269,13 +269,13 @@ mod tests {
     fn otpauth_url_ist_byte_gleich_zum_bisherigen_format() {
         assert_eq!(
             otpauth_url(TEST_SECRET, "max.mustermann").unwrap(),
-            "otpauth://totp/lifeline-hub:max.mustermann\
-             ?secret=OBWGC2LOFVZXI4TJNZTS243FMNZGK5BNGEZDG&issuer=lifeline-hub"
+            "otpauth://totp/Lageline:max.mustermann\
+             ?secret=OBWGC2LOFVZXI4TJNZTS243FMNZGK5BNGEZDG&issuer=Lageline"
         );
         assert_eq!(
             otpauth_url(TEST_SECRET, "Max Muster@thw").unwrap(),
-            "otpauth://totp/lifeline-hub:Max%20Muster%40thw\
-             ?secret=OBWGC2LOFVZXI4TJNZTS243FMNZGK5BNGEZDG&issuer=lifeline-hub"
+            "otpauth://totp/Lageline:Max%20Muster%40thw\
+             ?secret=OBWGC2LOFVZXI4TJNZTS243FMNZGK5BNGEZDG&issuer=Lageline"
         );
     }
 

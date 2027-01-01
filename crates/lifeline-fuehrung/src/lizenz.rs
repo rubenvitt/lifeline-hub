@@ -23,7 +23,7 @@ pub fn hinweis_kurz() -> String {
 pub fn kasten() -> String {
     let linie = "=".repeat(78);
     format!(
-        "\n{linie}\nLIZENZ VON LIFELINE HUB\n{linie}\n\n{}\n\n{linie}\nVolltext jederzeit: \
+        "\n{linie}\nLIZENZ VON LAGELINE\n{linie}\n\n{}\n\n{linie}\nVolltext jederzeit: \
          `lifeline-hub lizenz`\n{linie}\n",
         TEXT.trim_end()
     )

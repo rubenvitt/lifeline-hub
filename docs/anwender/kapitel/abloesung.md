@@ -920,7 +920,7 @@ Person in einer Schicht. Zeilen mit gleichem Posten, Beginn und Ende bilden eine
 | Soll-Qualifikationen | nein | etwa „1 Notfallsanitäter, 2 Sanitäter“ |
 | Nachname, Vorname | nein | ohne Namen ein Block ohne Person |
 | Telefon, Organisation, Qualifikationen | nein | für neue Helfer; Qualifikationen durch Komma getrennt |
-| Kennung, Herkunft | nein | Kennung der Person und der Name ihrer Quelle, etwa „Helferplanung“; in einer Mappe aus Lifeline Hub der eigene Bezug (siehe unten) |
+| Kennung, Herkunft | nein | Kennung der Person und der Name ihrer Quelle, etwa „Helferplanung“; in einer Mappe aus Lageline der eigene Bezug (siehe unten) |
 
 Eine Zeit mit Versatz (`+02:00`) gilt, wie sie ist. Eine Zeit ohne Versatz und eine Datumszelle
 aus Excel gelten als Ortszeit in der Zone des Einsatzes; die Vorschau nennt das als Hinweis. In
@@ -931,21 +931,22 @@ Unbekannte Spalten und Qualifikationen, die der Katalog der Organisation nicht k
 Hinweise und fallen weg.
 
 **Wer wer ist.** Eine Person der Datei wird in dieser Reihenfolge gesucht: der eigene Bezug
-(Herkunft „Lifeline Hub“, siehe unten); Kennung und Herkunft gleich einem Helfer des Plans; Kennung gleich der Personalnummer einer Person im Dienst (mit
+(Herkunft „Lageline“, siehe unten); Kennung und Herkunft gleich einem Helfer des Plans; Kennung gleich der Personalnummer einer Person im Dienst (mit
 passendem Namen gefunden, sonst unsicher); Name und Telefon; der Name allein (unsicher). Sonst
 wird sie Helfer des Plans mit Kennung und Herkunft und steht damit nicht in den Stammdaten der
 Organisation. Ein Posten wird über den Namen gefunden, im genannten Abschnitt zuerst, ein
 Fahrzeug auch über den Funkrufnamen.
 
-**Eigene Bezüge.** Eine Mappe aus Lifeline Hub nennt in „Kennung“ und „Herkunft“, wer die Person
+**Eigene Bezüge.** Eine Mappe aus Lageline nennt in „Kennung“ und „Herkunft“, wer die Person
 hier ist. Hat sie eine Kennung aus einer eingelesenen Datei, bleibt diese mit ihrer Herkunft.
-Sonst steht die Herkunft „Lifeline Hub“ mit `personal-17` (Stamm-Personal), `einsatzkraft-9`
+Sonst steht die Herkunft „Lageline“ mit `personal-17` (Stamm-Personal), `einsatzkraft-9`
 (Einsatzkraft ohne Stammdaten) oder `helfer-4` (Helfer des Plans); ein Helfer einer Planung trägt
 seine Nummer und die Herkunft `vorplanung`. Beim Einlesen trifft ein solcher Bezug sicher, wenn
 die Person dieser Organisation bzw. dieses Einsatzes so heißt; trägt schon ein Helfer des Plans
-genau diese Kennung mit der Herkunft „Lifeline Hub“, bleibt es bei ihm. Sonst, etwa in einem anderen
+genau diese Kennung mit der Herkunft „Lageline“, bleibt es bei ihm. Sonst, etwa in einem anderen
 Einsatz, wird die Person wie jede andere gesucht und, wenn nötig, Helfer mit Kennung und
-Herkunft; ein zweiter Lauf trifft sie dann wieder.
+Herkunft; ein zweiter Lauf trifft sie dann wieder. Mappen aus der Zeit vor der Umbenennung tragen
+die Herkunft „Lifeline Hub“; sie gilt wie „Lageline“.
 
 **Was das Einlesen ändert.** Es legt Blöcke, Helfer und fehlende Einheiten oder UHS an und
 trägt Personen in bestehende Blöcke nach. Es löscht nichts, ändert kein Soll und keine Notiz,

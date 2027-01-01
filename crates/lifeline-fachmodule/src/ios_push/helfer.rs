@@ -1,6 +1,6 @@
 //! iOS-Push an die Helfer-App (Stufe 2, ADR-0111; Alarme ADR-0176): je Anmeldung einer
 //! Helfer-Kopplung (Auftrag) oder eines Helfergeräts (Alarm) eine verschlüsselte Nutzlast wie bei
-//! der Lifeline-App (ADR-0090), mit `thema` = Helfer-Bundle an das Relais. Ein vom Relais als
+//! der Lageline-App (ADR-0090), mit `thema` = Helfer-Bundle an das Relais. Ein vom Relais als
 //! ungültig gemeldetes Token löscht die Anmeldung. Kein Wiederholen.
 
 use super::relais::{RelaisErgebnis, RelaisNachricht, Stufe};

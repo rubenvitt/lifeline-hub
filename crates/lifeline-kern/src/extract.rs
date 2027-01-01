@@ -49,7 +49,7 @@ impl<S: Send + Sync> FromRequestParts<S> for PeerIp {
 }
 
 /// Extractor für eine GET-Route mit Wirkung (LLH-2187, ADR-0116; LLH-2190, ADR-0141,
-/// `src/AGENTS.md`, „Herkunftsprüfung“): Die Anfrage kommt aus Lifeline Hub selbst oder ist
+/// `src/AGENTS.md`, „Herkunftsprüfung“): Die Anfrage kommt aus Lageline selbst oder ist
 /// eingetippt, nicht über einen Link oder eine Einbettung von einer anderen Seite.
 ///
 /// Eine Top-Level-Navigation trägt das `SameSite=Lax`-Sitzungscookie, auch von einer fremden
@@ -85,7 +85,7 @@ pub fn pruefe_herkunft(headers: &HeaderMap, ziel_pruefen: bool) -> Result<(), Ap
             .is_some_and(|wert| wert != "empty" && wert != "document");
     if fremde_seite || eingebettet {
         return Err(AppError::ForbiddenMit(
-            "Diese Adresse lässt sich nur aus Lifeline Hub selbst oder eingetippt abrufen, \
+            "Diese Adresse lässt sich nur aus Lageline selbst oder eingetippt abrufen, \
              nicht über einen Link von einer anderen Seite."
                 .into(),
         ));

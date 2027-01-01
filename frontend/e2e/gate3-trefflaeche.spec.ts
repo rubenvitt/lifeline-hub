@@ -1063,7 +1063,7 @@ test('Globale Kopfzeile: Logo, Verwaltungs-Link, Suchzugang und Benutzermenü fo
     await expect(kopf, 'genau eine Kopfzeile auf der Einsatzauswahl').toHaveCount(1);
 
     const logo = await haeltStufe(
-      kopf.getByRole('link', { name: 'lifeline-hub', exact: true }),
+      kopf.getByRole('link', { name: 'Lageline', exact: true }),
       BODEN.staffel[dichte],
       `Logo-Link (${dichte})`,
     );
@@ -1134,7 +1134,7 @@ test('Globale Kopfzeile (ohne Verwaltungsrecht): Logo, Suchzugang und Benutzerme
 
     // ── Die übrigen Kopfziele. Der gedämpfte Eintrag selbst ist kein Ziel.
     const logo = await haeltStufe(
-      kopf.getByRole('link', { name: 'lifeline-hub', exact: true }),
+      kopf.getByRole('link', { name: 'Lageline', exact: true }),
       BODEN.staffel[dichte],
       `Logo-Link (${dichte})`,
     );

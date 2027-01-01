@@ -5,13 +5,13 @@
 //! Abschnitt; UHS nach Bezeichnung; Pause ist immer die Pause. Ein Treffer ist sicher, wenn er
 //! eindeutig ist; mehrere sind unsicher; keiner heißt neu.
 //!
-//! **Personen**, erster Treffer gilt: (0) ein eigener Bezug aus einer Mappe von Lifeline Hub
+//! **Personen**, erster Treffer gilt: (0) ein eigener Bezug aus einer Mappe von Lageline
 //! ([`eigener_treffer`], LLH-1557); (1) Kennung und Herkunft gleich einem Helfer des Plans;
 //! (2) Kennung gleich der Personalnummer einer Stamm-Person im Dienst, sicher nur mit passendem
 //! Namen; (3) Name und Telefon; (4) Name allein, unsicher; (5) sonst neu.
 
 use super::{PaketPostenArt, PersonAngabe, PersonZiel, PostenZiel, Treffer, TrefferGrund};
-pub use crate::einlesen::namen::{herkunft_norm, name_passt, namensformen, norm, telefon_norm};
+pub use crate::einlesen::namen::{name_passt, namensformen, norm, telefon_norm};
 
 // ---------------------------------------------------------------------------------------------
 // Posten
@@ -227,7 +227,22 @@ fn helfer_ziel(h: &BestandHelfer) -> PersonZiel {
 // ---------------------------------------------------------------------------------------------
 
 /// Herkunft der eigenen Bezüge, die die Excel-Mappe in den Austausch schreibt.
-pub const EIGENE_HERKUNFT: &str = "Lifeline Hub";
+pub const EIGENE_HERKUNFT: &str = "Lageline";
+
+/// Die eigene Herkunft in Mappen und Plänen aus der Zeit vor dem neuen Produktnamen (bis
+/// 1.0.0-beta.3, LLH-2802). Sie gilt beim Abgleich wie [`EIGENE_HERKUNFT`], sonst kämen dieselben
+/// Personen aus einer älteren Mappe doppelt in den Plan.
+const FRUEHERE_EIGENE_HERKUNFT: &str = "Lifeline Hub";
+
+/// Herkunft zum Vergleichen: fehlend wie leer, der frühere eigene Name wie der heutige.
+pub fn herkunft_norm(h: Option<&str>) -> String {
+    let n = crate::einlesen::namen::herkunft_norm(h);
+    if n == norm(FRUEHERE_EIGENE_HERKUNFT) {
+        norm(EIGENE_HERKUNFT)
+    } else {
+        n
+    }
+}
 
 /// Herkunft eines Helfers der Vorplanung; seine Kennung ist die Kennung des Helfers der Planung
 /// (vereinbart in LLH-1556/LLH-1561 für die Übernahme einer Planung, LLH-1587).
@@ -642,8 +657,33 @@ mod tests {
         fremd.herkunft = Some("Helferplanung".into());
         assert!(eigener_treffer(&fremd, &s, &[], &h).is_none());
         // Herkunft ohne Rücksicht auf Groß/klein und Leerraum.
-        fremd.herkunft = Some("  lifeline   HUB ".into());
+        fremd.herkunft = Some("  lageline ".into());
         assert!(eigener_treffer(&fremd, &s, &[], &h).is_some());
+    }
+
+    #[test]
+    fn eine_mappe_mit_dem_frueheren_produktnamen_trifft_weiter() {
+        let s = [stamm(7, "Sophie Vorlage", None, None)];
+        let mut alt = eigen("Sophie Vorlage", "personal-7");
+        alt.herkunft = Some("  lifeline   HUB ".into());
+        let v = eigener_treffer(&alt, &s, &[], &[]).unwrap();
+        assert!(matches!(v.ziel, PersonZiel::Stamm { personal_id: 7, .. }));
+
+        // Ein vor dem Wechsel angelegter Helfer und eine neue Mappe (und umgekehrt) sind dieselbe
+        // Person.
+        for (bestand, mappe) in [("Lifeline Hub", "Lageline"), ("Lageline", "Lifeline Hub")] {
+            let h = [helfer(
+                12,
+                "Sophie Vorlage",
+                Some("personal-7"),
+                Some(bestand),
+            )];
+            let mut angabe = eigen("Sophie Vorlage", "personal-7");
+            angabe.herkunft = Some(mappe.into());
+            assert!(eigener_treffer(&angabe, &s, &[], &h).is_none());
+            let v = person_vorschlag(&angabe, &s, &h);
+            assert!(matches!(v.ziel, PersonZiel::Helfer { helfer_id: 12, .. }));
+        }
     }
 
     #[test]
@@ -653,7 +693,7 @@ mod tests {
             12,
             "Sophie Vorlage",
             Some("personal-7"),
-            Some("Lifeline Hub"),
+            Some("Lageline"),
         )];
         let angabe = eigen("Sophie Vorlage", "personal-7");
         assert!(eigener_treffer(&angabe, &s, &[], &h).is_none());

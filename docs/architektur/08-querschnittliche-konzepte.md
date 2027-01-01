@@ -542,7 +542,7 @@ sie von den gemeinsamen Fällen unter `src-tauri/faelle/`, die alle drei Suiten 
 
 ## 8.32 Geheimnisse und Abrufe der Adapter
 
-Was Lifeline Hub selbst bei einem Fremdsystem abruft (Divera, HiOrg, Postfach …), ist ein Adapter
+Was Lageline selbst bei einem Fremdsystem abruft (Divera, HiOrg, Postfach …), ist ein Adapter
 einer Art im Rahmen `crates/lifeline-fachmodule/src/adapter/` ([ADR-0077](entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md),
 Design-Doc [`2026-11-21-r19tuh60-adapter-rahmen-design.md`](../superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md)).
 

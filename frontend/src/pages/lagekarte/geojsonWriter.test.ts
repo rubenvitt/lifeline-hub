@@ -55,7 +55,7 @@ describe('writeGeojson', () => {
     const fc = lies([punkt()]);
     expect(fc.type).toBe('FeatureCollection');
     expect(fc['lfh:stand']).toBe('2026-11-24 09:05:07');
-    expect(fc['lfh:quelle']).toBe('Lifeline Hub');
+    expect(fc['lfh:quelle']).toBe('Lageline');
     expect(fc['lfh:hinweis']).toBe(EXPORT_OHNE);
     expect('crs' in fc).toBe(false);
   });

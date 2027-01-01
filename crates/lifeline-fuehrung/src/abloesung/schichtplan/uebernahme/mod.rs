@@ -343,7 +343,7 @@ wire_enum! {
         NameTelefon => "name_telefon",
         /// Nur der Name.
         Name => "name",
-        /// Fester Bezug aus dem Paket oder ein eigener Bezug aus einer Mappe von Lifeline Hub
+        /// Fester Bezug aus dem Paket oder ein eigener Bezug aus einer Mappe von Lageline
         /// (Regel 0, LLH-1557).
         Bezug => "bezug",
         /// Von Hand gewählt.

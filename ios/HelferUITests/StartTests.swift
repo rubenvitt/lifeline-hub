@@ -171,7 +171,16 @@ final class StartTests: XCTestCase {
         let menue = app.buttons["menue"]
         XCTAssertTrue(menue.waitForExistence(timeout: 15))
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        // iOS darf die App gleich anhalten: `wait(for: .runningBackground)` verpasst dann den
+        // Zwischenschritt und läuft in die Frist. Beide Hintergrundzustände zählen.
+        let frist = Date().addingTimeInterval(10)
+        while app.state == .runningForeground, Date() < frist {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertTrue(
+            [.runningBackground, .runningBackgroundSuspended].contains(app.state),
+            "nach der Home-Taste im Zustand \(app.state.rawValue)"
+        )
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         menue.tap()

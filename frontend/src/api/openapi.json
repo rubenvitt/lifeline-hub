@@ -30371,7 +30371,7 @@
       },
       "Unterschrift": {
         "type": "string",
-        "description": "Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lifeline Hub\nvermerkt nur, ob es sie gibt. Nur zusammen mit [`GegenRat`].",
+        "description": "Unterschrift zu einer Ablehnung gegen Rat (LLH-1568): sie bleibt auf Papier, Lageline\nvermerkt nur, ob es sie gibt. Nur zusammen mit [`GegenRat`].",
         "enum": [
           "liegt_vor",
           "verweigert"

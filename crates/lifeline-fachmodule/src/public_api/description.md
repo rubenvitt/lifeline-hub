@@ -1,4 +1,4 @@
-Öffentliche API von Lifeline Hub für Fremdsysteme (Alarmübernahme, Lagemonitore, Einsatzbuch,
+Öffentliche API von Lageline für Fremdsysteme (Alarmübernahme, Lagemonitore, Einsatzbuch,
 eigene Skripte). Grundlage: ADR-0193.
 
 ## Stabilitätszusage

@@ -7,7 +7,7 @@ quellen: [frontend/src/components/druck/DruckKnopf.tsx, frontend/src/components/
 
 ## Überblick
 
-Lifeline Hub druckt über den Browser. Es gibt zwei Druckknöpfe, und ihr Name sagt, was passiert:
+Lageline druckt über den Browser. Es gibt zwei Druckknöpfe, und ihr Name sagt, was passiert:
 
 - **„Drucken / als PDF“** öffnet sofort den Druckdialog des Browsers; dort lässt sich auf Papier
   drucken oder als PDF speichern.

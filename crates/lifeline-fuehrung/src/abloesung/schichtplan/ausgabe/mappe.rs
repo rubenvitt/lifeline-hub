@@ -506,9 +506,9 @@ mod tests {
             ]
         );
         assert_eq!(a[3][7], "Sophie Vorlage");
-        assert_eq!(a[3][9..], ["", "", "", "personal-7", "Lifeline Hub"]);
+        assert_eq!(a[3][9..], ["", "", "", "personal-7", "Lageline"]);
         assert_eq!(a[4][..3], ["UHS Markt", "", "UHS"]);
-        assert_eq!(a[4][12..], ["einsatzkraft-30", "Lifeline Hub"]);
+        assert_eq!(a[4][12..], ["einsatzkraft-30", "Lageline"]);
         assert_eq!(a[5][..3], ["Pause", "", "Pause"]);
     }
 

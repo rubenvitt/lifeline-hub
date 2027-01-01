@@ -1,4 +1,4 @@
-//! Instanzkopplung (LLH-1490): zwei Lifeline-Hub-Instanzen, etwa ein ELW und ein öffentlicher Hub,
+//! Instanzkopplung (LLH-1490): zwei Lageline-Instanzen, etwa ein ELW und ein öffentlicher Hub,
 //! erkennen einander über je ein Ed25519-Schlüsselpaar, koppeln sich per Einmal-Code eines
 //! Org-Admins und sprechen nur über signierte Nachrichten. Herleitung:
 //! `openspec/changes/archive/2026-11-08-ckq15vzr-instanzkopplung-schluessel/design.md`
@@ -209,9 +209,9 @@ pub fn set_name(name: String) {
     let _ = NAME.set(name);
 }
 
-/// Name dieser Instanz, wie gekoppelte Instanzen ihn anzeigen; ungesetzt (Tests) „Lifeline Hub“.
+/// Name dieser Instanz, wie gekoppelte Instanzen ihn anzeigen; ungesetzt (Tests) „Lageline“.
 pub fn name() -> &'static str {
-    NAME.get().map(String::as_str).unwrap_or("Lifeline Hub")
+    NAME.get().map(String::as_str).unwrap_or("Lageline")
 }
 
 static INSTANZ_KENNUNG: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();

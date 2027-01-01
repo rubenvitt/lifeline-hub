@@ -32,7 +32,7 @@ export const EIGENPOSITION_SPERRGRUND: Record<
  */
 export function meldungVerweigert(): string {
   return huelleIstApp()
-    ? 'Standortzugriff verweigert – in den Einstellungen des Geräts für Lifeline freigeben, dann erneut einschalten.'
+    ? 'Standortzugriff verweigert – in den Einstellungen des Geräts für Lageline freigeben, dann erneut einschalten.'
     : 'Standortzugriff verweigert – im Browser für diese Seite freigeben, dann erneut einschalten.';
 }
 export const MELDUNG_KEIN_STANDORT = 'Kein Standort ermittelbar.';

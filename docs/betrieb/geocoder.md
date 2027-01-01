@@ -35,7 +35,7 @@ Wikipedia-Wichtigkeit.
 | Sicherung | keine: die Datenbank lässt sich aus den Auszügen neu aufbauen (Neuimport rund 16 h plus Download der Auszüge, am 20.12.2026 zusammen knapp ein Tag) |
 | Platte | Datenbank mit Update-Tabellen 375 GB (Stand 21.12.2026), ohne Flatnode-Datei; ein Wächter bricht den Import ab, wenn auf dem Server weniger als 120 GB frei bleiben |
 
-Ein Lifeline-Server schickt seine Abrufe wie an jeden Geocoder mit Kennung im User-Agent
+Ein Lageline-Server schickt seine Abrufe wie an jeden Geocoder mit Kennung im User-Agent
 (`LifelineHub-Geocoder/<Version> (+…; <Kontakt>)`, LLH-1547) und höchstens einem Abruf je Sekunde.
 Für den eigenen Geocoder ist `--betreiber-kontakt` nicht nötig, schadet aber nicht.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Referenz-Beispiel für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
+"""Referenz-Beispiel für den Maschinenzugang der öffentlichen API von Lageline (ADR-0193,
 Doku docs/api/maschinenzugang.md). Signiert hybrid: Ed25519 und ML-DSA-65 (FIPS 204). Braucht
 nur `cryptography` mit ML-DSA (ab 47, pip install "cryptography>=47").
 

@@ -28,7 +28,7 @@ use crate::public_api::einwurf::ablage::{self, AlarmInhalt, ROHDATEN_MAX};
 /// Eine Meldung, wie eine Alarm-Art sie abgerufen hat.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdapterAlarm {
-    /// Die Rohdaten für die Ablage (ohne Felder, die Lifeline Hub nicht annimmt, G6).
+    /// Die Rohdaten für die Ablage (ohne Felder, die Lageline nicht annimmt, G6).
     pub inhalt: AlarmInhalt,
     /// Die Normalform; `None`, wenn die Art nichts Brauchbares darin fand (Deutung
     /// `ungedeutet`).

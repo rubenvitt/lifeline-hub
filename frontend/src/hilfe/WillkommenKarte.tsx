@@ -52,7 +52,7 @@ export default function WillkommenKarte() {
         showIcon
         closable={{ 'aria-label': 'Willkommen schließen' }}
         onClose={schliesse}
-        title="Willkommen bei Lifeline Hub"
+        title="Willkommen bei Lageline"
         description={
           <>
             <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>

@@ -1,8 +1,8 @@
 {
-  // Lifeline Hub — Dev Container
+  // Lageline — Dev Container
   // Backend: Rust (axum + sqlx/SQLite, bundled libsqlite3, rustls).
   // Frontend: React/TS via pnpm + Vite; wird per rust-embed ins Binary gebacken.
-  "name": "Lifeline Hub",
+  "name": "Lageline",
 
   // Rust-Basisimage (Debian bookworm) bringt cargo, rustup, build-essential und
   // pkg-config mit — letztere braucht libsqlite3-sys (feature = "bundled") zum

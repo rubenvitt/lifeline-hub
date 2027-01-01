@@ -1,5 +1,5 @@
 /**
- * Generator des Design Systems „Lifeline Hub“ (Change `uzfj5f43-design-system-aus-code`,
+ * Generator des Design Systems „Lageline“ (Change `uzfj5f43-design-system-aus-code`,
  * design.md D1–D4). Erzeugt den Inhalt von `docs/design/design-system/project/` aus dem Code:
  * `tokens.json`, `README.md`, je Baustein `components/<Name>/{README.md,preview.html}`, das
  * Deckblatt `components/Cover/preview.html` und die Schriften unter `fonts/`.
@@ -501,7 +501,7 @@ export async function generateDesignSystem(): Promise<DesignSystemFiles> {
   const radius = buildRadius();
   checkTokens({ color, spacing, size, radius });
   const tokens = {
-    name: 'Lifeline Hub',
+    name: 'Lageline',
     version: 1,
     color: { themes: THEMES, tokens: color },
     type: buildType(files),

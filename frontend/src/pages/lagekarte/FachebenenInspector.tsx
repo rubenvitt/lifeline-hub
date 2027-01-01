@@ -457,7 +457,7 @@ const ODL_FAKTOR = new Intl.NumberFormat('de-DE', {
 });
 
 /**
- * Die Stufen sind eine Einteilung des Lifeline Hub (Faktor 3 nennt das BfS als Anlass zur
+ * Die Stufen sind eine Einteilung von Lageline (Faktor 3 nennt das BfS als Anlass zur
  * Besorgnis), keine amtliche Grenze; Regen hebt die Werte kurzzeitig bis zum Dreifachen.
  */
 const ODL_VORBEHALT = 'Kein amtlicher Schwellenwert · Regen kann kurzzeitig bis 3 × anheben';

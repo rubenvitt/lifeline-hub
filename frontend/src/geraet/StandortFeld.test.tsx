@@ -70,7 +70,7 @@ describe('StandortFeld verweigert (LLH-2071)', () => {
     render(<StandortFeld sofort onChange={vi.fn()} />);
     expect(
       await screen.findByText(
-        'Standortzugriff verweigert – in den Einstellungen des Geräts für Lifeline freigeben, dann erneut einschalten.',
+        'Standortzugriff verweigert – in den Einstellungen des Geräts für Lageline freigeben, dann erneut einschalten.',
       ),
     ).toBeTruthy();
   });

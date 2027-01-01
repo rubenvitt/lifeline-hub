@@ -11,7 +11,7 @@
  *
  * DER WEG: Wer GitHub nutzt, meldet über das Formular `.github/ISSUE_TEMPLATE/rueckmeldung.yml`
  * im öffentlichen Repo; App und Kapitel nennen seit LLH-2285 nur die E-Mail an
- * rueckmeldung@lifeline-hub.de, das Formular ist nicht mehr verlinkt. Dieses Skript schickt jede Meldung an den Zunder-Eingang
+ * rueckmeldung@lageline.app, das Formular ist nicht mehr verlinkt. Dieses Skript schickt jede Meldung an den Zunder-Eingang
  * (`POST /intake/v1/tasks`, Token `zi_…` nur als Actions-Secret) in das Eingangsprojekt
  * „Lifeline Hub Eingang“; dort wird sie triagiert. Das Issue bleibt der Gesprächsort, die
  * Zunder-Aufgabe verweist darauf. Später bearbeitete Texte und Kommentare wandern nicht nach.

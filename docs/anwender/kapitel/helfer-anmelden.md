@@ -7,8 +7,8 @@ quellen: [frontend/src/pages/einstellungen/EinsatzHelfer.tsx, frontend/src/pages
 
 ## Überblick
 
-Mit der App „Lifeline Helfer“ melden sich Helfende an einem laufenden Einsatz an, ohne ein Konto
-in Lifeline Hub zu haben. Sie empfangen Aufträge und melden, wenn sie es wollen, ihre Position an
+Mit der App „Lageline Helfer“ melden sich Helfende an einem laufenden Einsatz an, ohne ein Konto
+in Lageline zu haben. Sie empfangen Aufträge und melden, wenn sie es wollen, ihre Position an
 die Einsatzleitung. Der Regelfall ist das **eigene Handy**: Es wird einmal eingerichtet, mit dem
 QR-Code der Organisation (Org-QR) und einem Profil aus Name, Qualifikationen und Telefon. Ein
 System-Admin schaltet es einmal frei. Danach zeigt die App die laufenden Einsätze der
@@ -30,30 +30,30 @@ gruppenweise in einen Einsatz rufen ([Helfer alarmieren](helfer-alarmieren.md)).
 
 Für Helfende, einmal je Handy:
 
-1. Die App „Lifeline Helfer“ installieren. Die Seite „Helfer-App“ der Website
-   (`lifeline-hub.de/helfer-app/`) zeigt die Wege mit QR-Code, auch als Blatt zum Drucken; die
+1. Die App „Lageline Helfer“ installieren. Die Seite „Helfer-App“ der Website
+   (`lageline.app/helfer-app/`) zeigt die Wege mit QR-Code, auch als Blatt zum Drucken; die
    Organisation gibt die Adresse oder das Blatt weiter:
-   - **iPhone:** „iPhone: App Store“ wählen und „Lifeline Helfer“ laden. Die App ist im App
+   - **iPhone:** „iPhone: App Store“ wählen und „Lageline Helfer“ laden. Die App ist im App
      Store nicht über die Suche zu finden, nur über diesen Link. Steht dort „iPhone: TestFlight“
      (Test-Stände), erst die App „TestFlight“ aus dem App Store laden, dann den Link wählen (oder
-     den TestFlight-Link der Organisation öffnen) und „Lifeline Helfer“ installieren; ein Stand
+     den TestFlight-Link der Organisation öffnen) und „Lageline Helfer“ installieren; ein Stand
      läuft dort nach 90 Tagen ab.
    - **Android:** „Android: App laden“ wählen, die Datei öffnen und die Installation aus dieser
      Quelle zulassen. Neue Stände holt die App selbst. Während einer Anmeldung meldet sie nur
      „Neue Version bereit“; erst „Installieren“ spielt sie ein, weil die Ortung dabei stoppt.
-2. Die App öffnen. Die Seite „Lifeline Helfer auf deinem Handy“ mit „Los geht's“ bestätigen. Wer
+2. Die App öffnen. Die Seite „Lageline Helfer auf deinem Handy“ mit „Los geht's“ bestätigen. Wer
    das Gerät mit anderen teilt, wählt stattdessen „Das ist ein geteiltes Gerät“ (siehe
    „Geteiltes Gerät einrichten und nutzen“).
 3. Auf der Seite „Org-QR scannen“ den QR-Code der Organisation mit der Kamera erfassen. Liegt der
    Org-QR als Bild vor, etwa als Bildschirmfoto oder aus einem Chat, „Bild wählen“ antippen und
    das Bild aussuchen; die App liest den Code auf dem Handy und lädt das Bild nirgends hoch. Aus
-   Fotos oder der Vorschau eines Bildschirmfotos geht es auch über „Teilen“ und „Lifeline
-   Helfer“ (siehe „Ein Bild an Lifeline Helfer teilen“). Ohne
+   Fotos oder der Vorschau eines Bildschirmfotos geht es auch über „Teilen“ und „Lageline
+   Helfer“ (siehe „Ein Bild an Lageline Helfer teilen“). Ohne
    Kamera und Bild „Adresse eingeben“ wählen und „Adresse“ und „Org-Code · freiwillig“ eintragen,
    wie sie unter dem Org-QR stehen. Mit Org-Code geht es weiter wie nach dem Scan. Ohne Org-Code
    merkt sich die App nur den Server, und angemeldet wird mit dem Einsatz-QR.
    Wurde der Org-QR mit der Kamera des Handys statt in der App gescannt, öffnet sich im Browser die
-   Seite „Zugang der Organisation“ mit „Adresse“ und „Org-Code“. Dort öffnet „In Lifeline Helfer
+   Seite „Zugang der Organisation“ mit „Adresse“ und „Org-Code“. Dort öffnet „In Lageline Helfer
    öffnen“ die App mit dem Org-QR. Hat die App schon eine andere Heimat, fragt sie „Heimat
    ändern?“.
 4. Auf der Seite „Wer bist du?“ den „Name“ eintragen, die „Qualifikationen“ wählen und das
@@ -95,7 +95,7 @@ Für System-Admins:
 „Widerrufen …“ nimmt den Org-QR ganz zurück. Freigeschaltete Geräte bleiben in beiden Fällen.
 
 Je Organisation stehen höchstens 100 Anträge unter „Beantragt“. Ist die Grenze erreicht, weist
-Lifeline Hub neue Anträge ab, und über der Liste steht „100 offene Anträge: neue Anträge aus der
+Lageline neue Anträge ab, und über der Liste steht „100 offene Anträge: neue Anträge aus der
 App werden abgewiesen.“ Freischalten oder Ablehnen gibt Platz frei. Stammen die Anträge nicht aus
 der eigenen Organisation, ist der Org-QR in fremde Hände geraten: „Org-QR ersetzen …“ am Hinweis
 legt einen neuen an, danach die fremden Anträge ablehnen.
@@ -145,18 +145,18 @@ Für Helfende, auf dem freigeschalteten Handy:
 Steht bei einem Einsatz „Nur vor Ort per QR“, nimmt die App dort keine Anmeldung aus der Liste
 an; dann den Einsatz-QR der Einsatzleitung scannen.
 
-### Ein Bild an Lifeline Helfer teilen
+### Ein Bild an Lageline Helfer teilen
 
 Ein Org-QR oder Einsatz-QR, der als Bildschirmfoto oder Foto vorliegt, geht ohne Umweg über die
 App:
 
 1. Das Bild in Fotos, im Chat oder in der Vorschau eines Bildschirmfotos öffnen und „Teilen“
    antippen.
-2. „Lifeline Helfer“ wählen.
+2. „Lageline Helfer“ wählen.
    - **Android:** Die App öffnet sich und macht weiter wie nach dem Scan.
    - **iPhone:** Ein Blatt zeigt „Zugang der Organisation“ oder „Einladung zum Einsatz“ mit dem
-     Server. „In Lifeline Helfer öffnen“ öffnet die App, die weitermacht wie nach dem Scan. Meldet
-     das Blatt „Lifeline Helfer konnte nicht geöffnet werden.“, „Schließen“ antippen und die App
+     Server. „In Lageline Helfer öffnen“ öffnet die App, die weitermacht wie nach dem Scan. Meldet
+     das Blatt „Lageline Helfer konnte nicht geöffnet werden.“, „Schließen“ antippen und die App
      innerhalb von zehn Minuten selbst öffnen.
 3. Ohne QR-Code im Bild meldet die App „Im Bild ist kein QR-Code.“, bei einem fremden QR-Code
    „Das ist kein QR-Code einer Helfer-Einladung.“
@@ -170,9 +170,9 @@ läuft.
 Für Helfende, ohne Freischaltung oder an einem fremden Server:
 
 1. Den QR-Code der Einsatzleitung scannen: in der App mit „Einsatz-QR scannen“ oder mit der
-   Kamera des Geräts; die Seite im Browser bietet „In Lifeline Helfer öffnen“ an. Liegt der
+   Kamera des Geräts; die Seite im Browser bietet „In Lageline Helfer öffnen“ an. Liegt der
    QR-Code als Bild vor, im Scanner „Bild wählen“ antippen und das Bild aussuchen oder das Bild an
-   „Lifeline Helfer“ teilen. Ohne QR-Code im
+   „Lageline Helfer“ teilen. Ohne QR-Code im
    „Menü“ „Code eingeben“ wählen und Server und Code eintragen. Wer den QR-Code ohne die App
    scannt, landet auf einer Seite mit den Wegen unter „Noch keine App?“ und dem Verweis
    „Installationsanleitung“.
@@ -342,7 +342,7 @@ Für Helfende, die einen Einsatz über Funk bekommen haben und danach wieder fre
 
 1. Auf „Angemeldet“ „Frei“ wählen. Ein Tipp genügt, es gibt keine Rückfrage.
 2. Unter dem Knopf steht „Frei gemeldet“ mit Uhrzeit. Das Fahrzeug oder die Einheit, an der die
-   Anmeldung hängt, und die zugeordnete Person stehen in Lifeline Hub wieder auf frei.
+   Anmeldung hängt, und die zugeordnete Person stehen in Lageline wieder auf frei.
 3. Ist ein eigener Auftrag angenommen, steht „Frei“ nicht da: dann den Auftrag mit „Erledigt“
    abschließen.
 4. Steht „Bitte über Funk melden“ da, hat die Meldung den Server nicht erreicht: dann über Funk
@@ -376,14 +376,14 @@ unter `docs/datenschutz/dsfa-vorlage-ortung.md`.
 Der Org-QR gilt ohne Ablauf, bis er ersetzt oder widerrufen wird; je Organisation gilt nur einer.
 Wer ihn scannt, beantragt die Freischaltung mit dem Namen aus dem Profil und dem Gerätenamen
 (Hersteller und Modell). Die App erhält dabei einen Geräteschlüssel, der nur die Liste und die
-Anmeldung öffnet; er ist kein Zugang zu Lifeline Hub. Ein abgelehnter Antrag wird gelöscht. Ein
+Anmeldung öffnet; er ist kein Zugang zu Lageline. Ein abgelehnter Antrag wird gelöscht. Ein
 gesperrtes Gerät sieht keine Liste mehr und meldet sich nicht mehr selbst an; eine laufende
 Anmeldung bleibt, bis sie endet oder die Einsatzverwaltung sie entfernt. Die App zeigt dann „Dieses
 Gerät ist nicht mehr freigeschaltet.“, und angemeldet wird mit dem Einsatz-QR. Ein entferntes
 Gerät beantragt neu. In einem Helfer-Alarm, den es schon bekam, bleibt es mit Name und Antwort
 stehen und trägt „entfernt“.
 
-Ein Gerät meldet sich höchstens zehnmal in der Stunde neu an. Danach antwortet Lifeline Hub mit
+Ein Gerät meldet sich höchstens zehnmal in der Stunde neu an. Danach antwortet Lageline mit
 „Zu viele Anmeldungen von diesem Gerät. Bitte später erneut versuchen.“; eine laufende Anmeldung
 bleibt davon unberührt.
 
@@ -461,7 +461,7 @@ raus“ lässt Heimat, Schlüssel und Profil stehen. Ein geteiltes Gerät speich
 
 Am Server der Heimat steht zum Helfergerät der Name beim Antrag, der Gerätename, ob es geteilt
 ist, sein Zustand und die Zeitpunkte von Antrag, Freischaltung und letztem Kontakt, kein Profil.
-Ein Gerät ohne Kontakt seit 12 Monaten löscht Lifeline Hub selbst, außer es ist gerade an einem
+Ein Gerät ohne Kontakt seit 12 Monaten löscht Lageline selbst, außer es ist gerade an einem
 Einsatz angemeldet; das [Zugangsprotokoll](zugangsprotokoll.md) zeigt es als „Helfergerät
 entfernt“. Die App beantragt danach neu.
 Name, Qualifikationen und Telefon gehen erst mit einer Anmeldung an einen Einsatz und stehen dort
@@ -500,7 +500,7 @@ App“, nie dauerhaft im Hintergrund ohne diese Anzeige.
   ebenfalls. Vor der Bestätigung, nach dem Ende der Anmeldung und nach dem Einsatzende kommt
   nichts mehr an. Aufträge an Abschnitte, Funktionen und externe Stellen gehen nicht an Helfer.
 - **Quittung:** „Annehmen“ und „Ablehnen“ quittieren die Empfängerzeile, wie die Quittung in
-  Lifeline Hub. Die erste zählt; der Ersteller des Auftrags erfährt sie wie gewohnt.
+  Lageline. Die erste zählt; der Ersteller des Auftrags erfährt sie wie gewohnt.
 - **Je Empfänger:** Annehmen, Ablehnen und Erledigt gelten für die eigene Empfängerzeile. Die erste
   Annahme setzt den Auftrag auf „in Bearbeitung“. Erledigt ist der ganze Auftrag erst, wenn kein
   Empfänger mehr offen ist und mindestens einer erledigt gemeldet hat; vorher steht im

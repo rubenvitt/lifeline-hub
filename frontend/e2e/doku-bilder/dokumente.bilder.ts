@@ -29,7 +29,7 @@ import {
  */
 
 const KAPITEL = 'dokumente';
-const PDF = Buffer.from('%PDF-1.4 Lifeline Hub Doku\n%%EOF\n');
+const PDF = Buffer.from('%PDF-1.4 Lageline Doku\n%%EOF\n');
 
 /** CRC-32 (PNG-Chunks), ohne Abhängigkeit von der Node-Version. */
 function crc32(daten: Buffer): number {

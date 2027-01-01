@@ -20,7 +20,7 @@ describe('anmeldewegText', () => {
     ['dev', 'Entwicklung'],
     ['totp', 'Zweiter Faktor'],
     ['geraetecode', 'Gerätecode'],
-    ['systembrowser', 'Lifeline-App'],
+    ['systembrowser', 'Lageline-App'],
     ['unbekannt', '—'],
   ])('%s → %s', (id, text) => {
     expect(anmeldewegText(id)).toBe(text);

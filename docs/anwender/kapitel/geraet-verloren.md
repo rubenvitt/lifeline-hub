@@ -7,7 +7,7 @@ quellen: [crates/lifeline-einsatz/src/auth/session.rs, src/routes/benutzer.rs, s
 
 ## Überblick
 
-Wer ein Gerät verliert, auf dem Lifeline Hub angemeldet war, meldet das **sofort** der
+Wer ein Gerät verliert, auf dem Lageline angemeldet war, meldet das **sofort** der
 Einsatzverwaltung oder der Administration der Organisation, auch wenn das Gerät gesperrt war. Die
 Person selbst, die Administration und die Einsatzverwaltung können die Anmeldung auf dem verlorenen
 Gerät beenden, jede auf ihrem Weg. War auf dem Gerät die Authenticator-App für den zweiten Faktor,
@@ -123,7 +123,7 @@ Zwei Grenzen bleiben:
 
 ### Vorbeugen
 
-- Jedes Gerät mit Lifeline Hub hat eine **Bildschirmsperre**, die sich nach kurzer Zeit von selbst
+- Jedes Gerät mit Lageline hat eine **Bildschirmsperre**, die sich nach kurzer Zeit von selbst
   einschaltet, und eine eingeschaltete **Geräteverschlüsselung**. Bei Telefonen und Tablets mit
   Code ist sie ab Werk an, bei Windows-Rechnern ohne BitLocker oft nicht. Am UHS-Tablet und
   UHS-Laptop ist die Bildschirmsperre Pflicht: sie halten Patientendaten ohne Netz bis zu

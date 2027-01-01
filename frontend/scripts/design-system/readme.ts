@@ -123,7 +123,7 @@ export function buildReadme(
   previews: readonly PreviewEntry[],
 ): string {
   const parts: string[] = [
-    '# Lifeline Hub — Design System',
+    '# Lageline — Design System',
     '',
     'Aus dem Code erzeugt. Quelle der Wahrheit ist das Repo `rubenvitt/lifeline-hub`: Farbrollen,',
     'Paletten, Schrift und Dichten aus `frontend/src/theme/tokens.ts` und',

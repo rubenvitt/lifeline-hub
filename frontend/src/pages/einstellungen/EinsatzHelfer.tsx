@@ -745,7 +745,7 @@ export default function EinsatzHelfer({ einsatzId, einsatz, darf: darfRecht }: P
                 style={{ margin: 0, paddingInlineStart: token.paddingLG }}
               >
                 <li>
-                  App „Lifeline Helfer“ installieren. Ohne App führt der QR-Code zu den Links für
+                  App „Lageline Helfer“ installieren. Ohne App führt der QR-Code zu den Links für
                   iPhone (TestFlight) und Android.
                 </li>
                 <li>QR-Code mit der Kamera scannen oder den Code in der App eingeben.</li>

@@ -19,7 +19,7 @@ describe('HelferOrgWeichePage (Org-QR)', () => {
     expect(screen.getByRole('heading', { name: 'Zugang der Organisation' })).toBeInTheDocument();
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
     expect(screen.getByText('K7RM-4QX2')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'In Lifeline Helfer öffnen' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'In Lageline Helfer öffnen' })).toHaveAttribute(
       'href',
       `lifeline-helfer://heimat?server=${window.location.origin}#K7RM4QX2`,
     );
@@ -61,7 +61,7 @@ describe('HelferOrgWeichePage (Org-QR)', () => {
   it('bietet ohne Code weder Zugang noch App-Link an', () => {
     window.history.replaceState(null, '', '/helfer-org');
     render(<HelferOrgWeichePage testflightLink={null} apkLink={null} />);
-    expect(screen.queryByRole('link', { name: 'In Lifeline Helfer öffnen' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'In Lageline Helfer öffnen' })).toBeNull();
     expect(screen.queryByText('Org-Code')).toBeNull();
     expect(screen.getByText(/Zugang einer Organisation/)).toBeInTheDocument();
     expect(screen.getByText('iPhone: über TestFlight')).toBeInTheDocument();

@@ -64,18 +64,18 @@ describe('AppAnmeldungPage (LFH-818)', () => {
     );
     setup(`/app-anmeldung?challenge=${CHALLENGE}`);
     expect(
-      await screen.findByRole('heading', { name: 'In der Lifeline-App anmelden als Gerda Maier' }),
+      await screen.findByRole('heading', { name: 'In der Lageline-App anmelden als Gerda Maier' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'In der App anmelden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mit anderem Konto' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Nur bestätigen, wenn gerade in der Lifeline-App „Im Browser anmelden“ gewählt wurde.',
+        'Nur bestätigen, wenn gerade in der Lageline-App „Im Browser anmelden“ gewählt wurde.',
       ),
     ).toBeInTheDocument();
     expect(ausgestellt).not.toHaveBeenCalled();
     // Plattformneutral (t39ltxxi): die Seite dient Mac- und iOS-App.
-    expect(screen.getByText('Anmeldung für die Lifeline-App')).toBeInTheDocument();
+    expect(screen.getByText('Anmeldung für die Lageline-App')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Mac|iOS/);
   });
 
@@ -114,7 +114,7 @@ describe('AppAnmeldungPage (LFH-818)', () => {
     );
     expect(body).toEqual({ challenge: CHALLENGE });
     expect(
-      await screen.findByText('An die Lifeline-App übergeben. Dieses Fenster kann zu.'),
+      await screen.findByText('An die Lageline-App übergeben. Dieses Fenster kann zu.'),
     ).toBeInTheDocument();
     // Der Code steht nie auf der Seite.
     expect(document.body.textContent).not.toContain(CODE);
@@ -150,7 +150,7 @@ describe('AppAnmeldungPage (LFH-818)', () => {
       const { unmount } = renderMitProviders(<AppAnmeldungPage navigiere={vi.fn()} />, { route });
       expect(
         await screen.findByText(
-          'Dieser Link ist unvollständig. Starte die Anmeldung in der Lifeline-App erneut.',
+          'Dieser Link ist unvollständig. Starte die Anmeldung in der Lageline-App erneut.',
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'In der App anmelden' })).toBeNull();

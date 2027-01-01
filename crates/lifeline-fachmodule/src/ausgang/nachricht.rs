@@ -62,7 +62,7 @@ fn fuss(einsatz: &str, absender: &Absenderzeile, zeit: &str) -> String {
         Some(f) => format!("{} ({f})", absender.name),
         None => absender.name.clone(),
     };
-    format!("\n-- \n{einsatz}\n{person}\nGesendet mit Lifeline Hub, {zeit}\n")
+    format!("\n-- \n{einsatz}\n{person}\nGesendet mit Lageline, {zeit}\n")
 }
 
 fn mit_fuss(inhalt: &str, einsatz: &str, absender: &Absenderzeile, zeit: &str) -> String {
@@ -625,7 +625,7 @@ mod tests {
         assert!(s.inhalt.contains("Pegel steigt"));
         assert!(s
             .inhalt
-            .contains("\n\n-- \nHochwasser Süd\nErika Muster (S3)\nGesendet mit Lifeline Hub, "));
+            .contains("\n\n-- \nHochwasser Süd\nErika Muster (S3)\nGesendet mit Lageline, "));
     }
 
     /// LLH-2435: der Schnappschuss steht ganz in der Schreibweise des Versands: Betreff, die

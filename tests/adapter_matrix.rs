@@ -299,7 +299,7 @@ async fn anlegen(app: &axum::Router, admin: &str, homeserver: &str) -> (StatusCo
     let body = json!({
         "art": "matrix",
         "name": "Matrix",
-        "einstellungen": { "homeserver": homeserver, "anzeigename": "Lifeline Hub" }
+        "einstellungen": { "homeserver": homeserver, "anzeigename": "Lageline" }
     });
     anfrage_json(app, "POST", LISTE, admin, Some(&body)).await
 }
@@ -832,7 +832,7 @@ async fn anzeigename_bleibt_in_der_frist_der_pruefung() {
         tokio::spawn(async move {
             let mut einstellungen = Map::new();
             einstellungen.insert("homeserver".into(), Value::from(uri));
-            einstellungen.insert("anzeigename".into(), Value::from("Lifeline Hub"));
+            einstellungen.insert("anzeigename".into(), Value::from("Lageline"));
             let geheimnisse: HashMap<String, SecretString> = [
                 ("access_token", token.as_str()),
                 ("speicher_passphrase", "passphrase-des-speichers"),

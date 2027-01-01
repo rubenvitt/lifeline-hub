@@ -2,7 +2,7 @@
 
 Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Superpowers statt OpenSpec, LLH-1967).
 
-Lifeline Hub ist eine Anwendung zur Führungsunterstützung in Einsatzlagen des
+Lageline ist eine Anwendung zur Führungsunterstützung in Einsatzlagen des
 Bevölkerungsschutzes. Sie bündelt Einsatztagebuch, Lagekarte, Kräfteübersicht, Betroffenen- und
 Schadenserfassung, Meldungen und Aufträge und arbeitet weiter, wenn das Netz ausfällt
 ([`README.md`](../../README.md), Abschnitt „Warum überhaupt“). Das Projekt ist in früher Alpha:
@@ -38,7 +38,7 @@ Die fünf wichtigsten Qualitätsziele, nach Gewicht geordnet. Dieselben fünf Me
 Qualitätsbaum und die Szenarien in [Kapitel 10](10-qualitaetsanforderungen.md); die Ansätze dazu
 stehen in [Kapitel 4](04-loesungsstrategie.md).
 
-| Nr. | Qualitätsziel | Bedeutung für Lifeline Hub | Beleg |
+| Nr. | Qualitätsziel | Bedeutung für Lageline | Beleg |
 | --- | --- | --- | --- |
 | Q1 | **Einsatztauglichkeit** | Bedienbar unter Druck: Trefflächen, Dichte, Kontrast und Farbrollen folgen einer ausformulierten Bedien-Leitlinie mit den Kontexten Fükw, Führungs-Tablet, ortsfeste Stelle und mobil, Dichtestufen bis `handschuh` und Farbe als Signal. Die Oberfläche folgt der Führungslogik (Stärke F/UF/M//Ges, Sichtungskategorien, Sachgebiete S1 bis S6). | [`README.md`](../../README.md); Bedien-Leitlinie in [`frontend/AGENTS.md`](../../frontend/AGENTS.md); Specs [`einsatztauglichkeit-layout`](../../openspec/specs/einsatztauglichkeit-layout/spec.md), [`bedien-dichte`](../../openspec/specs/bedien-dichte/spec.md), [`farbrollen-kontrast`](../../openspec/specs/farbrollen-kontrast/spec.md) |
 | Q2 | **Verfügbarkeit ohne Netz und Aktualität** | Der Server läuft vor Ort als eine ausführbare Datei mit eingebetteter Oberfläche, SQLite und OpenSSL und braucht im lokalen Netz kein Internet; Kartenkacheln, Schriften und Zeichen bringt er mit. Reißt die Verbindung eines Geräts ab, bleibt die Lage mit dem letzten Stand lesbar, neue Einträge gehen später von selbst hinaus. Mit Verbindung halten Live-Ereignisse das Lagebild aktuell. Ein Ausfall einer Fremdquelle oder des Identitätsanbieters legt die Arbeit nicht lahm. | [`README.md`](../../README.md), Abschnitte „Warum überhaupt“ und „Starten“; [`frontend/src/offline/AGENTS.md`](../../frontend/src/offline/AGENTS.md); Specs [`lagebild-offline-lesen`](../../openspec/specs/lagebild-offline-lesen/spec.md), [`live-abgleich`](../../openspec/specs/live-abgleich/spec.md); [`docs/fachebenen-quellen.md`](../fachebenen-quellen.md); Kopf von `crates/lifeline-einsatz/src/auth/oidc/mod.rs` |

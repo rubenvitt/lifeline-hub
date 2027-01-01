@@ -162,7 +162,7 @@ export function Markenzelle({ alsLink = false }: { alsLink?: boolean }) {
     return (
       <Link
         to={einsaetzePfad()}
-        aria-label="lifeline-hub"
+        aria-label="Lageline"
         data-lfh="kopf-marke"
         style={{ ...stil, minHeight: Math.max(KOPF_HOEHE, token.controlHeight) }}
       >
@@ -201,12 +201,12 @@ export function wortmarkeStil(token: { controlHeight: number; paddingXS: number 
   };
 }
 
-/** Wortmarke `lifeline-hub` (Mono 12, gedämpft) — führt zur Einsatzliste. */
+/** Wortmarke `Lageline` (Mono 12, gedämpft) — führt zur Einsatzliste. */
 export function Wortmarke() {
   const { token } = theme.useToken();
   return (
     <Link to={einsaetzePfad()} style={wortmarkeStil(token)}>
-      lifeline-hub
+      Lageline
     </Link>
   );
 }

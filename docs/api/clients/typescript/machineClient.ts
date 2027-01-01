@@ -1,5 +1,5 @@
 /**
- * Referenz-Client für den Maschinenzugang der öffentlichen API von Lifeline Hub (ADR-0193,
+ * Referenz-Client für den Maschinenzugang der öffentlichen API von Lageline (ADR-0193,
  * Doku `docs/api/maschinenzugang.md`). Signiert hybrid: Ed25519 und ML-DSA-65 (FIPS 204). Nur
  * WebCrypto, keine Abhängigkeit, für Node ab 24.7 (ML-DSA in WebCrypto). Die API erlaubt kein
  * CORS; Browser-Clients fremder Seiten gibt es nicht.
