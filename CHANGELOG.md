@@ -1,3 +1,11 @@
+## [1.0.0-alpha.289](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.288...v1.0.0-alpha.289) (2027-01-01)
+
+### Hinweis zu diesem Release
+
+Diese Version enthält keine Änderungen an Funktionen, Bedienung oder Betrieb von Lifeline Hub. Es gibt keine Breaking Changes. Eine Anpassung von Konfiguration, Daten oder Installation ist nicht nötig.
+
+Enthalten sind ausschließlich interne Verbesserungen an der automatisierten Qualitätssicherung der Entwicklung. Sie wirken sich nicht auf die ausgelieferte Anwendung aus.
+
 ## [1.0.0-alpha.288](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.287...v1.0.0-alpha.288) (2027-01-01)
 
 ### Aufträge und Befehle
