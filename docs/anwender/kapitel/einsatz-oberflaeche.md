@@ -514,8 +514,10 @@ Schalter an ist; Vorgabe ist „aus“. In echten Einsätzen und an gekoppelten 
 bisherigen Oberfläche. Der Wert gehört dieser Instanz: An gekoppelte Instanzen wird er nicht
 verteilt, und das Zugangsprotokoll führt ihn nicht.
 
-Neu sind der Rahmen und die Seite „Kräfte“ mit der Akte jeder Einheit (Kapitel
-[Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md)). Alle anderen Seiten stehen mit
+Neu sind der Rahmen, die Seite „Kräfte“ mit der Akte jeder Einheit (Kapitel
+[Einheiten](einheiten.md) und [Fahrzeuge und FMS](fahrzeuge.md)), die
+[Meldungen](meldungen.md) mit den [Lagemeldungen](lagemeldungen.md) und das
+[Einsatztagebuch](einsatztagebuch.md). Alle anderen Seiten stehen mit
 demselben Inhalt im neuen Rahmen, nur ruhiger gestaltet. Beide Oberflächen zeigen und ändern
 dieselben Daten; wer die neue nutzt, arbeitet mit allen anderen zusammen.
 
@@ -554,7 +556,7 @@ dieselben Daten; wer die neue nutzt, arbeitet mit allen anderen zusammen.
   Helligkeit; das Benutzermenü trägt sie hier nicht, und die Einsatz-Einstellungen haben keinen
   Reiter „Umstände“. Es sind dieselben Einstellungen wie in der bisherigen Oberfläche, sie gelten
   für das Gerät, auch wenn sich jemand anderes anmeldet. Zusätzlich gibt es das Licht „Nacht“; es
-  gilt nur auf der neuen Seite „Kräfte“, auf den anderen Seiten und in der bisherigen Oberfläche
+  gilt nur auf den neuen Seiten, auf den anderen Seiten und in der bisherigen Oberfläche
   steht so lange die Dämmerung. Folgt das Licht dem Gerät, steht das unter der Leiste; zurück zu
   „Gerät“ führt die Sprungpalette („Licht: Gerät“).
 - **Zeitlinie:** Über der Schreibzeile stehen die letzten Stunden mit den Einträgen des

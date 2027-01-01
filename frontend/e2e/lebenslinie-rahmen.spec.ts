@@ -173,10 +173,10 @@ for (const fall of FAELLE) {
     test('eine alte Seite steht zwischen Kopf und Bereichen, nichts liegt darunter', async ({
       page,
     }) => {
-      await open(page, 'etb', fall);
-      const feld = page.getByPlaceholder('Inhalt …').first();
+      await open(page, 'infotelefon', fall);
+      const feld = page.locator('.etb-erfassung-sticky');
       await expect(feld).toBeVisible();
-      const fuss = await box(page.locator('.etb-erfassung-sticky'));
+      const fuss = await box(feld);
       const leiste = page.locator('.ll-rahmen-unten');
       const grenze = (await leiste.count()) ? (await box(leiste)).y : fall.height;
       expect(fuss.unten).toBeLessThanOrEqual(grenze + 0.5);
@@ -188,7 +188,7 @@ for (const fall of FAELLE) {
       const istHandy = fall.width < 768 || fall.height < 500;
       const oben = istHandy
         ? page.locator('[data-lfh="seitenkopf-aktionen"]')
-        : page.getByRole('heading', { name: 'ETB' }).first();
+        : page.getByRole('heading', { name: 'Informationstelefon' }).first();
       expect((await box(oben)).y).toBeGreaterThan((await box(kopf(page))).unten);
       expect(await isFrei(oben)).toBe(true);
     });

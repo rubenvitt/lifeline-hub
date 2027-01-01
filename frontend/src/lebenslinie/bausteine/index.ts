@@ -35,6 +35,7 @@ export {
 export { Rueckfrage } from './Rueckfrage';
 export { Seite } from './Seite';
 export { Stand } from './Stand';
+export { Strom, type StromLage } from './Strom';
 export { Tafel, TafelZielName } from './Tafel';
 export { Taste } from './Taste';
 export { TastenRuheContext } from './tastenRuhe';
@@ -42,6 +43,7 @@ export { focusStelle, showSpalte } from './useTafelSeiten';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';
 export { Zahl } from './Zahl';
+export { useInsBild, zeigeEintrag } from './zeigeEintrag';
 export { Zeilen } from './Zeilen';
 export { Zuerst } from './Zuerst';
 export { Zustandszeile } from './Zustandszeile';

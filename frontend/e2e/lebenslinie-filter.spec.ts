@@ -174,7 +174,6 @@ const EIGENE = [
   },
   { name: 'Aufträge', wahl: 'richtung=intern', text: 'Richtung: Intern' },
   { name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true },
-  { name: 'Einsatztagebuch', wahl: 'typ=meldung', text: 'Typ: Meldung' },
 ];
 const textsuche = (page: Page) =>
   page.locator('main .lfh-filterbereich').locator('input[type="text"], input[type="search"]');

@@ -1,0 +1,23 @@
+/* Eine Reihe von Tasten unter einem Eintrag. Reicht die Breite nicht, bricht sie um; eine Rückfrage und
+   die Fristen stehen auf eigener Zeile. */
+.ll-etb-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ll-a);
+}
+
+.ll-etb-tasten > .ll-etb-tasten {
+  flex-basis: 100%;
+  scroll-margin-block-end: calc(var(--ll-strom-verdeckt, 0px) + var(--ll-b));
+}
+
+.ll-etb-ablehnung {
+  margin: var(--ll-a) 0 0;
+  color: var(--ll-rottext);
+}
+
+.ll-etb-offen > .ll-etb-ablehnung {
+  margin: 0;
+  color: var(--ll-rottext);
+}

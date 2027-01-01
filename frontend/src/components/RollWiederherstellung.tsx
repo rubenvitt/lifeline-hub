@@ -6,21 +6,11 @@ import {
   loescheRolle,
   merkeRolle,
   ROLL_FRIST_MS,
+  rollSchluessel,
   setRollZiel,
   traegtZiel,
 } from '../routing/rollGedaechtnis';
 import { isGleicheSeite, isPlatzOffen } from '../routing/platzAdresse';
-
-/**
- * Schlüssel eines Verlaufseintrags im Gedächtnis. Ein frisch geladener Eintrag ohne eigenen
- * Schlüssel heißt bei react-router immer `default`; er gilt deshalb nur für dieselbe Adresse,
- * sonst rollte ein später geöffnetes Lesezeichen auf die Position einer anderen Seite.
- */
-function schluesselVon(location: Location): string {
-  return location.key === 'default'
-    ? `default:${location.pathname}${location.search}`
-    : location.key;
-}
 
 /**
  * Rollposition beim Zurück wiederherstellen (LLH-1826, Entwurf D5; Regel `frontend/AGENTS.md`,
@@ -45,7 +35,7 @@ export default function RollWiederherstellung(): null {
   const abbrechen = useRef<(() => void) | null>(null);
   const vorigerSchluessel = useRef<string | null>(null);
   const vorigerOrt = useRef<Location | null>(null);
-  const schluessel = schluesselVon(location);
+  const schluessel = rollSchluessel(location);
   // Während die nächste Seite lädt, steht noch die alte Adresse, aber oft schon ein kürzeres
   // Gerippe: der Browser klemmt die Position, und das Ereignis gehörte nicht zur alten Seite.
   const laedt = useNavigation().state !== 'idle';

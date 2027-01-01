@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialogSteht, eingeblendet } from './dialog-kern';
-import { etbMitSystem, systemBuendelAufklappen } from './etb-kern';
+import { etbMitSystem } from './etb-kern';
 import {
   bereiteMessungVor,
   expectGanzImBild,
@@ -116,12 +116,22 @@ async function reloadEinheit(page: Page, name: string) {
   return openEinheit(page, name);
 }
 
-/** Was im Einsatztagebuch steht, gelesen auf seiner Seite. */
-async function expectImTagebuch(page: Page, ...texte: (string | RegExp)[]) {
+/**
+ * Jeder Eintrag des Einsatztagebuchs als Text, gelesen auf seiner Seite. Gebündelte Systemeinträge
+ * stehen erst aufgeklappt im Dokument, und es steht immer nur eine Zeile offen.
+ */
+async function readTagebuch(page: Page): Promise<string[]> {
   await page.goto(etbMitSystem(einsatz));
-  await systemBuendelAufklappen(page);
-  for (const text of texte)
-    await expect(page.getByRole('region', { name: 'Einsatztagebuch' })).toContainText(text);
+  const zeilen = page.locator('.ll-strom-zeile');
+  await expect(zeilen.first()).toBeVisible();
+  const buendel = zeilen.filter({ hasText: /\d+ Systemeinträge, Nr\./ });
+  const texte = await zeilen.filter({ hasNotText: /\d+ Systemeinträge, Nr\./ }).allTextContents();
+  for (let i = 0; i < (await buendel.count()); i++) {
+    await buendel.nth(i).click();
+    await expect(buendel.nth(i)).toHaveAttribute('aria-expanded', 'true');
+    texte.push(...(await page.locator('.ll-etb-folge > li > button').allTextContents()));
+  }
+  return texte;
 }
 
 /** Ganz im Bild, und weder Kopf noch Zeitlinie noch Schreibzeile liegen darauf. */
@@ -206,7 +216,7 @@ for (const u of [RECHNER, HANDY])
       await showEinheit(page, 'Trupp Logistik');
       await expect(zuerst.getByRole('button', { name: 'Rückmeldung eintragen' })).toHaveCount(0);
       await expect(await openEinheit(page, 'Trupp Logistik')).toContainText('Lage unverändert');
-      await expectImTagebuch(page, 'Lage unverändert');
+      expect((await readTagebuch(page)).join('\n')).toContain('Lage unverändert');
     });
 
     test('Entlassen: die Einheit geht mit ihren Kräften und kommt mit ihnen zurück', async ({
@@ -239,14 +249,11 @@ for (const u of [RECHNER, HANDY])
       await expect(
         page.locator('.ll-einheit-name').filter({ hasText: 'Trupp Logistik' }),
       ).toHaveCount(0);
-      await expectImTagebuch(page);
       // Der erste Eintrag gehört zur zurückgenommenen Entlassung.
-      await expect(
-        page
-          .getByRole('region', { name: 'Einsatztagebuch' })
-          .getByTestId('etb-ereigniszeile')
-          .filter({ hasText: /Trupp Logistik[^.]* entlassen/ }),
-      ).toHaveCount(2);
+      const entlassen = (await readTagebuch(page)).filter((t) =>
+        /Trupp Logistik[^.]* entlassen/.test(t),
+      );
+      expect(entlassen).toHaveLength(2);
     });
 
     test('Einheit aus Vorlage: Personen anhaken, Material kommt mit, ein Eintrag im Tagebuch', async ({
@@ -286,10 +293,9 @@ for (const u of [RECHNER, HANDY])
       await expect(staffel).toContainText(m.decken);
       await expect(staffel).toContainText(m.rucksack);
 
-      await expectImTagebuch(page, 'aus Vorlage', m.decken, m.rucksack);
-      await expect(
-        page.getByTestId('etb-ereigniszeile').filter({ hasText: 'aus Vorlage' }),
-      ).toHaveCount(1);
+      const tagebuch = await readTagebuch(page);
+      for (const text of [m.decken, m.rucksack]) expect(tagebuch.join('\n')).toContain(text);
+      expect(tagebuch.filter((t) => t.includes('aus Vorlage'))).toHaveLength(1);
     });
   });
 
@@ -456,7 +462,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
       await page.goto(seite('personal'));
       await expect(page.locator('[data-lfh="entlassen-block"]')).toBeVisible();
       await expect(liste.getByRole('link', { name: PERSON })).toHaveCount(0);
-      await expectImTagebuch(page, /Exempel, Tim[^.]* entlassen/);
+      expect((await readTagebuch(page)).join('\n')).toMatch(/Exempel, Tim[^.]* entlassen/);
     });
 
   for (const { width, height, hand } of [
@@ -566,7 +572,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
       page,
       context,
     }) => {
-      for (const pfad of ['etb', 'personen']) {
+      for (const pfad of ['nachforderungen', 'personen']) {
         await ladeInUmstaenden(page, seite(pfad), { ...HANDY, hand });
         const kopf = page.locator('[data-lfh="seitenkopf"]').first();
         const stand = kopf.getByText(/^Stand \d{4}/);

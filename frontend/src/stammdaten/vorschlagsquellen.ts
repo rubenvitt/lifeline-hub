@@ -26,6 +26,7 @@ import { listeEinheiten } from '../api/einheiten';
 import { listeEinsatzFahrzeuge } from '../api/einsatzFahrzeuge';
 import { createExterneStelle } from '../api/externeStellen';
 import { listeFahrzeuge } from '../api/fahrzeuge';
+import type { FRAME_QUERY } from '../api/frameQuery';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type {
   EinsatzFahrzeug,
@@ -84,9 +85,15 @@ export function funkrufnamenAusEinsatz(
 /**
  * Die Funkrufnamen des Einsatzes (disponierte Fahrzeuge + Einheiten). Jede Liste nur mit
  * Modulrecht (LLH-1839): ohne liefe ein 403 und mit ihm eine Benutzerprüfung (`api/client.ts`).
+ * `options`: im Rahmen `FRAME_QUERY`, auf einer Seite nichts.
  */
-export function useFunkrufnamenEinsatz(einsatzId: number, aktiv = true): Vorschlag[] {
+export function useFunkrufnamenEinsatz(
+  einsatzId: number,
+  aktiv = true,
+  options?: typeof FRAME_QUERY,
+): Vorschlag[] {
   const freigaben = useQuery({
+    ...options,
     queryKey: einsatzKeys.modulFreigaben(einsatzId),
     queryFn: () => ladeModulFreigaben(einsatzId),
     enabled: aktiv,
@@ -94,11 +101,13 @@ export function useFunkrufnamenEinsatz(einsatzId: number, aktiv = true): Vorschl
   const fahrzeugeFrei = istKeyFreigegeben('fahrzeuge', freigaben);
   const einheitenFrei = istKeyFreigegeben('einheiten', freigaben);
   const fahrzeuge = useQuery({
+    ...options,
     queryKey: einsatzKeys.fahrzeuge(einsatzId),
     queryFn: () => listeEinsatzFahrzeuge(einsatzId),
     enabled: aktiv && fahrzeugeFrei,
   });
   const einheiten = useQuery({
+    ...options,
     queryKey: einsatzKeys.einheiten(einsatzId),
     queryFn: () => listeEinheiten(einsatzId),
     enabled: aktiv && einheitenFrei,
@@ -256,13 +265,16 @@ export function useFunkrufnamenQuellen({
   funktionen = KEINE_VORSCHLAEGE,
   uebernahme,
   aktiv = true,
+  options,
 }: {
   einsatzId: number;
   funktionen?: FunktionsVorschlaege;
   uebernahme: boolean;
   aktiv?: boolean;
+  /** Für die Abfragen des Einsatzes, wie bei {@link useFunkrufnamenEinsatz}. */
+  options?: typeof FRAME_QUERY;
 }): Vorschlagsquelle[] {
-  const funkrufnamen = useFunkrufnamenEinsatz(einsatzId, aktiv);
+  const funkrufnamen = useFunkrufnamenEinsatz(einsatzId, aktiv, options);
   const fahrzeuge = useFahrzeugeStammdatenQuelle(aktiv);
   const stellen = useExterneStellenQuelle({ uebernahme, aktiv });
   const zuletzt = useZuletztQuelle(KONTEXT_FUNKRUFNAME);

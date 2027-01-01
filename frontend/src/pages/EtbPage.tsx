@@ -1,8 +1,6 @@
 import { Alert, App, Breadcrumb, Button } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
-  onlineManager,
-  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -11,7 +9,6 @@ import {
 } from '@tanstack/react-query';
 import { isNichtGeladen } from '../api/abrufZustand';
 import { ladeEinsatz, ladeModulFreigaben } from '../api/einsaetze';
-import { listeDokumente } from '../api/dokumente';
 import { useHandyRahmen } from '../einsatz/neuerRahmen';
 import { istKeyFreigegeben, modulName } from '../einsatz/modulRegistry';
 import {
@@ -26,10 +23,7 @@ import { useAuth } from '../auth/AuthContext';
 import { listeBausteine } from '../api/etbBaustein';
 import {
   erteileAuftragAusEtb,
-  ladeEtbLesemarke,
-  ladeEtbZaehler,
   listeEtb,
-  SEITENGROESSE,
   type EtbFilterWerte,
   type EtbOrdnung,
   type NeuerEintrag,
@@ -38,13 +32,7 @@ import { listeAbschnitte } from '../api/einsatzabschnitte';
 import { listeEinheiten } from '../api/einheiten';
 import { einsatzKeys, globalKeys } from '../api/queryKeys';
 import type { EtbEintragAnzeige, NeuerAuftrag } from '../api/types';
-import {
-  etbDruckPfad,
-  etbFilterPfad,
-  etbPfad,
-  parseEtbFilter,
-  parseRouteId,
-} from '../routing/deeplinks';
+import { etbDruckPfad, etbFilterPfad, etbPfad, parseEtbFilter } from '../routing/deeplinks';
 import { useLinkAuftrag } from '../routing/useLinkAuftrag';
 import { ModulGerippeSeite } from '../einsatz/ModulWechselGerippe';
 import { SeitenFehler, SeitenLeer } from '../components/SeitenZustand';
@@ -72,14 +60,7 @@ import {
   ETB_KOPF_UNTERKANTE_WERT,
   useEtbKopfKleben,
 } from '../etb/etbKopfKleben';
-import EtbLesemarkeBanner, { useEtbLesemarke } from '../etb/EtbLesemarkeBanner';
-import {
-  buchstandDerSeiten,
-  lesemarkeVorAbruf,
-  seiteMitStand,
-  teilenMitStaenden,
-  type Seitenstaende,
-} from '../etb/buchstandDerListe';
+import EtbLesemarkeBanner from '../etb/EtbLesemarkeBanner';
 import { istUngelesen, lesemarkeImFenster } from '../etb/lesemarkeModell';
 import { Select } from '../components/Select';
 import EtbFilterleiste, { EtbVolltext, type LeistenFilter } from '../etb/EtbFilterleiste';
@@ -92,7 +73,7 @@ import ZeitraumWahl from '../anzeige/ZeitraumWahl';
 import { zeitraumBeschriftung } from '../anzeige/zeitfenster';
 import { filterMerkmale } from '../etb/filterMerkmale';
 import { serverJetzt } from '../offline/serveruhr';
-import { alsBackendZeit, alsZeitpunkt } from '../anzeige/zeitEingabe';
+import { alsZeitpunkt } from '../anzeige/zeitEingabe';
 import { zeitKurz } from '../anzeige/zeitDarstellung';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { useLetzteLagebesprechung } from '../lagebesprechung/useLetzteLagebesprechung';
@@ -105,24 +86,18 @@ import { useEntwurfsDateien } from '../etb/entwuerfe/useEntwurfsDateien';
 import { useEntwurfsVersand } from '../etb/entwuerfe/useEntwurfsVersand';
 import { useEtbErfassung } from '../offline/useEtbErfassung';
 import { abgelehntSchluessel, baueZeilen } from '../etb/etbZeile';
-import {
-  ETB_CURSOR,
-  ETB_CURSOR_ZEIT,
-  etbListenFilter,
-  etbSeitenAbfrage,
-  etbSeitenAbfrageZeit,
-  sprungRichtung,
-  type EtbZeitCursor,
-} from '../etb/seitenfenster';
+import { etbSeitenAbfrageZeit, type EtbZeitCursor } from '../etb/seitenfenster';
 import EtbOrdnungWahl from '../etb/EtbOrdnungWahl';
-import { setzeEtbOrdnung, useEtbOrdnung } from '../etb/ordnungStore';
-import { eigeneZeileZiel, sprungAnker } from '../etb/ordnungSprung';
-import {
-  fensterOptionen,
-  useKopfAnnehmen,
-  type FensterParam,
-} from '../components/fensterBeideRichtungen';
-import { kopfVerlassen, zuAnker, zumKopf as fensterZumKopf } from '../components/listenFenster';
+import { useEtbOrdnung } from '../etb/ordnungStore';
+import { eigeneZeileZiel } from '../etb/ordnungSprung';
+import { useEtbDokumente } from '../etb/useEtbDokumente';
+import { useEtbLesemarke } from '../etb/useEtbLesemarke';
+import { useEtbListe, wechsleEtbOrdnung } from '../etb/useEtbListe';
+import { anfangDerNachtraege, useEtbNachtraege } from '../etb/useEtbNachtraege';
+import { useEtbSprung } from '../etb/useEtbSprung';
+import { useEtbZaehler } from '../etb/useEtbZaehler';
+import { type FensterParam } from '../components/fensterBeideRichtungen';
+import { zuAnker } from '../components/listenFenster';
 import { funkprotokollFolge } from '../components/useFunkprotokollLauf';
 import { scrolleZurZeile } from '../components/Datensicht';
 import type { AbgelehnterEintrag } from '../offline/queue';
@@ -146,7 +121,6 @@ import { DRUCKANSICHT } from '../components/druck/useDruckNebenwege';
 import { neueClientId } from '../offline/clientId';
 import { etbTyp, etbTypFarbe } from '../theme/statusFarben';
 import {
-  dokumenteJeEintrag,
   filterZusammenfuehren,
   istGefiltert,
   kopfMeta,
@@ -177,38 +151,15 @@ function leistenFilterZahl(filter: EtbFilterWerte): number {
   );
 }
 
-/** Der Cursor der Liste: die laufende Nummer, nach Ereigniszeit der Eintrag (LLH-2289). */
-type EtbCursor = number | EtbZeitCursor;
-
-/**
- * Die Fenster-Optionen der Liste je Ordnung. Beide Adapter bedienen dieselbe Liste; die Seite deutet
- * den Seitenparameter in `queryFn` je Ordnung, der Cache-Schlüssel trennt sie (`etbListenFilter`).
- */
-function fensterJeOrdnung(ordnung: EtbOrdnung) {
-  const optionen =
-    ordnung === 'zeit'
-      ? fensterOptionen(ETB_CURSOR_ZEIT, SEITENGROESSE)
-      : fensterOptionen(ETB_CURSOR, SEITENGROESSE);
-  /*
-   * Der Doppelschritt über `unknown` ist sicher, weil keine Seite je beide Cursorarten sieht: der
-   * Schlüssel trägt die Ordnung (`etbListenFilter`, `ordnung: 'zeit'` nur nach Zeit), also hat jede
-   * Ordnung ihren eigenen Cache-Eintrag. Ein Seitenparameter, den der eine Adapter schrieb, kommt
-   * nur zum selben Adapter und zur `queryFn` derselben Ordnung zurück. Fiele die Ordnung aus dem
-   * Schlüssel, läse der Zeit-Adapter Nummern und umgekehrt — dann trüge der Cast nicht mehr.
-   */
-  return optionen as unknown as ReturnType<typeof fensterOptionen<EtbEintragAnzeige, EtbCursor>>;
-}
-
 export default function EtbPage() {
   const { id } = useParams();
   const einsatzId = Number(id);
   const { benutzer } = useAuth();
   const [searchParams] = useSearchParams();
-  // Schnellaktion `?neu=1` und Sprung `?eintrag=` gelten einmal je Verlaufseintrag
-  // (`useLinkAuftrag`, LLH-1558) und räumen aus einer Kopie statt der Instanz, die Render und andere
-  // Effekte lesen. Bis der Router die Räumung committet, steht der Auftrag noch in `searchParams`.
+  // Die Schnellaktion `?neu=1` gilt einmal je Verlaufseintrag (`useLinkAuftrag`, LLH-1558) und räumt
+  // aus einer Kopie statt der Instanz, die Render und andere Effekte lesen. Bis der Router die
+  // Räumung committet, steht der Auftrag noch in `searchParams`.
   const neuAuftrag = useLinkAuftrag();
-  const eintragAuftrag = useLinkAuftrag();
   const navigate = useNavigate();
   // Live-Updates über useEinsatzLiveStream im EinsatzLayout: der etb-Listener invalidiert ['etb',
   // einsatzId] (der Prefix deckt die gefilterte Liste ab).
@@ -339,168 +290,28 @@ export default function EtbPage() {
   const abschnitte = abschnitteFrei ? abschnitteQuery.data : undefined;
   const einheiten = einheitenFrei ? einheitenQuery.data : undefined;
 
-  /**
-   * Seitenfenster (LFH-947, `etb/seitenfenster.ts`; seit LLH-2036 über
-   * `components/fensterBeideRichtungen.ts`): höchstens `FENSTER_MAX_SEITEN` Seiten, in beide
-   * Richtungen blätterbar. Ein Live-Ereignis lädt damit höchstens so viele Seiten neu, wie im
-   * Fenster liegen — nicht so viele, wie je geblättert wurde. Eine nicht volle `neuer`-Seite vorn
-   * wird zum Kopf (`useKopfAnnehmen`), damit das nächste Neuladen die neuesten Einträge liest.
-   */
-  /*
-   * Ordnung der Liste (LLH-2289, `etb/ordnungStore.ts`): nach Nummer wie bisher, oder nach
-   * Ereigniszeit. Nur dann trägt der Listenschlüssel `ordnung: 'zeit'` und die Abfrage Eintrags-
-   * Cursor (`etb/seitenfenster.ts`); nach Nummer bleiben Schlüssel und Parameter unverändert.
-   */
   const ordnung = useEtbOrdnung();
-  const listenFilter = useMemo(() => etbListenFilter(filter, ordnung), [filter, ordnung]);
-  const etbListenSchluessel = einsatzKeys.etbListe(einsatzId, listenFilter);
+  const liste = useEtbListe(einsatzId, filter, ordnung);
+  const { query: etbQuery, listenFilter, eintraege, zumKopf } = liste;
   const qc = useQueryClient();
-  /*
-   * Höchststand des Buchs je Seite (LLH-2518, `etb/buchstandDerListe.ts`): nach Zeit trägt jede
-   * Seite den Stand der Lesemarke von vor ihrem Abruf. Die Achse nimmt ihn statt der Lesemarke,
-   * die einem eben committeten Nachtrag vorauseilen kann.
-   */
-  const [seitenstaende] = useState<Seitenstaende>(() => new WeakMap());
-  const etbQuery = useInfiniteQuery({
-    queryKey: etbListenSchluessel,
-    // Die Casts tragen aus demselben Grund wie in `fensterJeOrdnung`: der Schlüssel trennt die
-    // Caches der Ordnungen, ein Seitenparameter kommt nur zu seiner eigenen Ordnung zurück.
-    queryFn: ({ pageParam }) =>
-      ordnung === 'zeit'
-        ? seiteMitStand(
-            seitenstaende,
-            () =>
-              lesemarkeVorAbruf(qc, einsatzKeys.etbLesemarke(einsatzId, !!filter.ohne_system), () =>
-                ladeEtbLesemarke(einsatzId, !!filter.ohne_system),
-              ),
-            () =>
-              listeEtb(einsatzId, {
-                ...listenFilter,
-                ...etbSeitenAbfrageZeit(pageParam as FensterParam<EtbZeitCursor>),
-              }),
-          )
-        : listeEtb(einsatzId, {
-            ...filter,
-            ...etbSeitenAbfrage(pageParam as FensterParam<number>),
-          }),
-    structuralSharing: teilenMitStaenden(seitenstaende),
-    ...fensterJeOrdnung(ordnung),
-  });
-  useKopfAnnehmen(etbListenSchluessel, etbQuery.data, SEITENGROESSE);
-
-  /*
-   * Exakte Zählungen (LFH-612, Spec `etb-zaehler`, kwc2yszv D7), alle unter dem `etb`-Präfix, das
-   * `etb`-Live-Ereignis zieht sie mit. Gleiche Filter ergeben gleiche Schlüssel: ohne Typfilter
-   * teilen sich Kopf und Segmente EINE Abfrage.
-   *  - Kopf: über denselben Filter wie die Liste („n Treffer“ ist genau ihre Menge).
-   *  - Typ-Segmente: derselbe Filter ohne den Typ — ein Segment nennt, was ein Wechsel zeigte.
-   *  - System: dazu ohne den Ausschluss — die Zahl am Umschaltknopf und „m Systemeinträge
-   *    ausgeblendet“ im Kopf (LFH-958).
-   */
-  const zaehlerQuery = useQuery({
-    queryKey: einsatzKeys.etbZaehler(einsatzId, filter),
-    queryFn: () => ladeEtbZaehler(einsatzId, filter),
-  });
-  const filterOhneTyp = useMemo<EtbFilterWerte>(() => {
-    const { typ: _typ, ...rest } = filter;
-    void _typ;
-    return rest;
-  }, [filter]);
-  const segmentQuery = useQuery({
-    queryKey: einsatzKeys.etbZaehler(einsatzId, filterOhneTyp),
-    queryFn: () => ladeEtbZaehler(einsatzId, filterOhneTyp),
-  });
-  const filterMitSystem = useMemo<EtbFilterWerte>(() => {
-    const { ohne_system: _aus, ...rest } = filterOhneTyp;
-    void _aus;
-    return rest;
-  }, [filterOhneTyp]);
-  const systemZaehlerQuery = useQuery({
-    queryKey: einsatzKeys.etbZaehler(einsatzId, filterMitSystem),
-    queryFn: () => ladeEtbZaehler(einsatzId, filterMitSystem),
-  });
-  /*
-   * Die Gesamtzahl für das Filterband (LLH-1071, „n von m“): dieselbe Zählung ohne Filter, aber mit
-   * der Vorgabe der Systemeinträge — „7 von 112“ vergleicht dieselbe Art Einträge. Unter demselben
-   * Präfix und in derselben Bauart wie der Kopf: der Modulzähler liefe über ein anderes
-   * Sammelfenster und stünde kurz neben einer unpassenden Trefferzahl.
-   */
-  const gesamtFilter = useMemo<EtbFilterWerte>(
-    () => (filter.ohne_system ? { ohne_system: true } : {}),
-    [filter.ohne_system],
-  );
-  const gesamtQuery = useQuery({
-    queryKey: einsatzKeys.etbZaehler(einsatzId, gesamtFilter),
-    queryFn: () => ladeEtbZaehler(einsatzId, gesamtFilter),
-    enabled: filterAktiv,
-  });
+  const {
+    treffer: zaehlerQuery,
+    jeTyp: segmentQuery,
+    mitSystem: systemZaehlerQuery,
+    gesamt: gesamtQuery,
+  } = useEtbZaehler(einsatzId, filter);
   const systemZahlId = useId();
   const systemAnzahl = systemZaehlerQuery.data?.je_typ.system;
 
-  // Dokumente der Ablage mit ETB-Bezug (LFH-743): EINE Sammelabfrage über die Dokumentenliste,
-  // nach Eintrag zugeordnet. Das Modulrecht `dokumente` bleibt maßgeblich — ohne Freigabe (auch
-  // solange sie lädt oder scheitert) geht keine Anfrage und es erscheint kein Verweis. Live über
-  // das Ereignis `dokument` (derselbe Key wie die Dokumentenseite).
-  const dokumenteFrei = istKeyFreigegeben('dokumente', modulFreigabenQuery.data);
+  const dokumenteZuEintrag = useEtbDokumente(
+    einsatzId,
+    istKeyFreigegeben('dokumente', modulFreigabenQuery.data),
+  );
   // Die letzte Lagebesprechung für „Seit letzter Lagebesprechung“ (LLH-1080): Freigabe und
   // Minutengrenze im gemeinsamen Hook, dieselben Regeln wie in den Lagemeldungen (LLH-1322).
-  const { stand: letzteLbStand, von: letzteLb } = useLetzteLagebesprechung(einsatzId);
-
-  /*
-   * Nachträge vor der Lagebesprechung (LLH-1071/LLH-1080, Entscheidung Ruben 17.10.2026): „seit
-   * LB“ grenzt nach Ereigniszeit ab. Wer nach der Besprechung einen früheren Funkspruch nachträgt,
-   * fiele still heraus. Eine Seite mit denselben Filtern bis zur Besprechung, absteigend nach
-   * Nummer: was eine höhere Kennung als der Besprechungseintrag trägt (die Kennung wächst mit der
-   * Nummer, `etb/seitenfenster.ts`), wurde danach erfasst. Mehr als eine Seite zählt „99+“.
-   */
-  const seitLb =
-    letzteLbStand != null &&
-    filter.von != null &&
-    filter.bis == null &&
-    alsZeitpunkt(filter.von)?.isSame(alsZeitpunkt(letzteLb)) === true;
-  const filterOhneZeit = useMemo<EtbFilterWerte>(() => {
-    const { von: _v, bis: _b, ...rest } = filter;
-    void _v;
-    void _b;
-    return rest;
-  }, [filter]);
-  const lbZeit = letzteLb ?? undefined;
-  const lbEintrag = letzteLbStand?.etb_eintrag_id;
-  /*
-   * `?? null`, nie `undefined` im Schlüssel (LLH-1412): TanStack lässt `undefined` beim Hashen weg.
-   * Ohne Lagebesprechung und ohne Zeitfilter lag die Abfrage sonst im Fach der Seitenkette oben,
-   * und deren Neuladen lief mit den Optionen dieser Abfrage (ohne `getNextPageParam`).
-   */
-  const nachtraegeQuery = useQuery({
-    queryKey: einsatzKeys.etbListe(einsatzId, {
-      ...filterOhneZeit,
-      nachtraegeVorLb: lbEintrag ?? null,
-    }),
-    queryFn: () => listeEtb(einsatzId, { ...filterOhneZeit, bis: lbZeit }),
-    enabled: seitLb && lbZeit != null && lbEintrag != null,
-  });
-  const nachtraege = useMemo(() => {
-    const lb = alsZeitpunkt(lbZeit);
-    if (!seitLb || lb == null || lbEintrag == null) return [];
-    return (nachtraegeQuery.data ?? []).filter(
-      (e) => e.id > lbEintrag && (alsZeitpunkt(e.ereigniszeit)?.isBefore(lb) ?? false),
-    );
-  }, [nachtraegeQuery.data, seitLb, lbZeit, lbEintrag]);
-  const dokumenteQuery = useQuery({
-    queryKey: einsatzKeys.dokumente(einsatzId),
-    queryFn: () => listeDokumente(einsatzId),
-    enabled: dokumenteFrei,
-  });
-  const dokumenteListe = dokumenteFrei ? dokumenteQuery.data : undefined;
-  const dokumenteZuEintrag = useMemo(
-    () => (dokumenteListe ? dokumenteJeEintrag(dokumenteListe) : undefined),
-    [dokumenteListe],
-  );
-
-  // Die leere Ersatzliste bleibt, die Chronologie braucht ein Array. Lade- und Fehler-Gate stehen
-  // in `leerInhalt` weiter unten.
-  const etbSeiten = etbQuery.data?.pages;
-  const eintraege = useMemo(() => etbSeiten?.flat() ?? [], [etbSeiten]);
+  const lagebesprechung = useLetzteLagebesprechung(einsatzId);
+  const letzteLb = lagebesprechung.von;
+  const nachtraege = useEtbNachtraege(einsatzId, filter, lagebesprechung);
 
   const { message } = App.useApp();
   const [berichtigungZu, setBerichtigungZu] = useState<EtbEintragAnzeige | null>(null);
@@ -701,113 +512,14 @@ export default function EtbPage() {
     neuAuftrag.raeume('neu');
   }, [searchParams, neuAuftrag]);
 
-  // Deeplink ?eintrag=<id>: die Seite blättert in die Richtung des Ziels (LFH-947, design.md D4:
-  // die Kennung wächst mit der laufenden Nummer), bis es im Fenster liegt; mit `maxPages` fällt
-  // dabei das andere Ende weg, das Ziel liegt in der zuletzt geholten Seite. Ist in der Richtung
-  // nichts mehr zu holen, wird der Param ohne Highlight geräumt.
-  const zielEintragId = parseRouteId(searchParams.get('eintrag') ?? undefined);
-  /*
-   * Läuft oder lief schon ein Anker-Abruf für dieses Ziel in dieser Liste (Ziel und Filter)? Der
-   * Effekt läuft bei jeder Änderung neu, auch bevor eine Navigation mit eingeblendeten
-   * Systemeinträgen committet ist (sie läuft als Transition).
-   */
-  const ankerFuer = useRef<string | null>(null);
-  // Das Ziel kann ein ausgeblendeter Systemeintrag sein (LFH-958, seit kwc2yszv D6 die Vorgabe).
-  const ausgeblendetMoeglich = !!filter.ohne_system && filter.typ == null;
-  useEffect(() => {
-    if (zielEintragId == null) return;
-    if (eintragAuftrag.verbraucht()) return;
-    if (etbQuery.isLoading) return;
-    if (etbQuery.isFetchingNextPage || etbQuery.isFetchingPreviousPage) return;
-    const richtung = sprungRichtung(etbQuery.data?.pages ?? [], zielEintragId);
-    if (richtung === 'da') {
-      ankerFuer.current = null;
-      setHervorhebung((v) => ({ id: zielEintragId, marke: (v?.marke ?? 0) + 1 }));
-      eintragAuftrag.raeume('eintrag');
-      return;
-    }
-    /*
-     * Nach Ereigniszeit sagt die Kennung nichts über die Lage in der Liste (LLH-2289): ein Ziel
-     * außerhalb des Fensters öffnet das Fenster an ihm, statt dorthin zu blättern. Die Ankerseite
-     * beginnt mit dem Ziel, wenn es zum Filter passt. Passt es nicht, kommt sie trotzdem (200,
-     * ohne das Ziel; 422 heißt nur „nicht in diesem Einsatz“): bei der Vorgabe ist es vielleicht
-     * ein ausgeblendeter Systemeintrag — dann wie unten einblenden, sonst den Param räumen. Ein
-     * zweiter Abruf liefe ins selbe Fenster ohne Ziel und ersetzte es bei jedem Datenwechsel.
-     */
-    const anker = sprungAnker(ordnung, richtung, zielEintragId);
-    if (anker != null) {
-      const ankerSchluessel = `${zielEintragId}|${JSON.stringify(listenFilter)}`;
-      if (ankerFuer.current === ankerSchluessel) return;
-      ankerFuer.current = ankerSchluessel;
-      let zielGeladen = false;
-      void zuAnker(
-        qc,
-        etbListenSchluessel,
-        () =>
-          listeEtb(einsatzId, { ...listenFilter, ...etbSeitenAbfrageZeit(anker) }).then((seite) => {
-            zielGeladen = seite.some((e) => e.id === zielEintragId);
-            return seite;
-          }),
-        anker,
-      ).then((ok) => {
-        // Erst nach der Entscheidung frei: ein Lauf dazwischen holte die Ankerseite noch einmal.
-        // Mit dem Ziel im Fenster läuft der Effekt mit den neuen Daten wieder und hebt es hervor.
-        if (ok && zielGeladen) {
-          ankerFuer.current = null;
-          return;
-        }
-        if (ok && ausgeblendetMoeglich) {
-          // Die Marke bleibt: für diese Liste ist entschieden, die eingeblendete hat einen anderen
-          // Schlüssel und holt ihren eigenen Anker.
-          navigate(etbFilterPfad(einsatzId, filterMitSystem, { eintrag: zielEintragId }), {
-            replace: true,
-          });
-          message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen');
-          return;
-        }
-        ankerFuer.current = null;
-        eintragAuftrag.raeume('eintrag');
-      });
-      return;
-    }
-    // Scheiterte das letzte Blättern an einer Serverantwort, gibt der Sprung auf: sonst riefe der
-    // Effekt nach jedem Fehler sofort wieder ab (ohne Wiederholung, `api/queryClient.ts`).
-    const gescheitert = etbQuery.isFetchNextPageError || etbQuery.isFetchPreviousPageError;
-    if (!gescheitert && richtung === 'aelter' && etbQuery.hasNextPage) {
-      etbQuery.fetchNextPage();
-      return; // nach dem Laden re-läuft der Effekt (etbQuery.data ändert sich)
-    }
-    if (!gescheitert && richtung === 'neuer' && etbQuery.hasPreviousPage) {
-      etbQuery.fetchPreviousPage();
-      return;
-    }
-    if (!gescheitert && ausgeblendetMoeglich) {
-      // Das Ziel kann ein ausgeblendeter Systemeintrag sein (LFH-958, design.md D5; seit kwc2yszv D6
-      // die Vorgabe): einblenden und erneut suchen. Der zweite Durchlauf findet ihn oder räumt den
-      // Param wie sonst. Unter einem Typfilter verbirgt der Ausschluss nichts, was der Filter zeigen
-      // würde.
-      navigate(etbFilterPfad(einsatzId, filterMitSystem, { eintrag: zielEintragId }), {
-        replace: true,
-      });
-      message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen');
-      return;
-    }
-    eintragAuftrag.raeume('eintrag');
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    zielEintragId,
-    etbQuery.data,
-    etbQuery.hasNextPage,
-    etbQuery.hasPreviousPage,
-    etbQuery.isFetchingNextPage,
-    etbQuery.isFetchingPreviousPage,
-    etbQuery.isFetchNextPageError,
-    etbQuery.isFetchPreviousPageError,
-    etbQuery.isLoading,
-    filter.ohne_system,
-    eintragAuftrag,
+  const zielEintragId = useEtbSprung({
+    einsatzId,
+    filter,
     ordnung,
-  ]);
+    liste,
+    onZiel: (id) => setHervorhebung((v) => ({ id, marke: (v?.marke ?? 0) + 1 })),
+    onEingeblendet: () => message.info('Systemeinträge eingeblendet, um den Eintrag zu zeigen'),
+  });
 
   useEffect(() => {
     if (hervorhebung == null) return;
@@ -886,13 +598,9 @@ export default function EtbPage() {
    * eigene Zeile kurz „Neu“, anders als die Zählung des Servers.
    */
   const lesemarkeDaten = lesemarkeQuery.data;
-  /*
-   * Lesestand der Achse nach Zeit: gesichtet wie die Lesemarke, der Höchststand aber der, den die
-   * geladenen Seiten kennen (LLH-2518, `buchstandDerSeiten`), nicht der der Lesemarke selbst.
-   * Je Render gerechnet (wenige Seiten), nicht gemerkt: ein Abruf, der eine Seite unverändert
-   * lässt, hebt ihren Stand (`teilenMitStaenden`), ohne dass die Seiten ihre Identität ändern.
-   */
-  const buchstandDerListe = buchstandDerSeiten(etbSeiten, seitenstaende);
+  // Lesestand der Achse nach Zeit: gesichtet wie die Lesemarke, der Höchststand aber der, den die
+  // geladenen Seiten kennen (LLH-2518).
+  const buchstandDerListe = liste.buchstand;
   const lesestand = useMemo(
     () =>
       lesemarkeDaten && {
@@ -976,33 +684,9 @@ export default function EtbPage() {
     ende: { spalte: zeitachsenSpalte, fussVariable: FOKUSABSTAND_ETB },
   });
 
-  /**
-   * Steht das Fenster tief im Tagebuch, läge der eigene neue Eintrag außerhalb (LFH-947): das
-   * Neuladen nach dem Senden beginnt bei der ersten gehaltenen Seite. Die Seite holt deshalb den
-   * Kopf und ersetzt das Fenster durch ihn (`zumKopf` in `components/listenFenster.ts`, LLH-2036):
-   * Scheitert der Abruf, bleibt das Fenster, wie es ist — kein `resetQueries`, das ließe bei
-   * schlechtem Netz eine leere Zeitachse zurück. Kam während des Abrufs ein Live-Ereignis, wird der
-   * Kopf noch einmal geholt.
-   */
-  async function zumKopf() {
-    await fensterZumKopf(qc, einsatzKeys.etbListe(einsatzId, listenFilter), () =>
-      listeEtb(einsatzId, listenFilter),
-    );
-  }
-
-  /**
-   * Umschalten der Ordnung (LLH-2289, I3): die neue Ordnung lädt vom Kopf, wie beim Öffnen. Ein
-   * Fenster der Zielordnung ohne Kopf (Sprung-Anker, „Neuere laden“) wird vorher verworfen, sonst
-   * käme es unverändert zurück. Ohne Netz bleibt es: verworfen ließe es nur einen Ladekreis
-   * (dieselbe Abwägung wie `useKopfBeimVerlassen`). Ans Ende rollt `useFunkprotokollLauf` (`start`).
-   */
+  /** Ans Ende rollt danach `useFunkprotokollLauf` (`start`). */
   function ordnungWechseln(neu: EtbOrdnung) {
-    if (neu === ordnung) return;
-    const ziel = einsatzKeys.etbListe(einsatzId, etbListenFilter(filter, neu));
-    if (onlineManager.isOnline() && kopfVerlassen(qc.getQueryData(ziel))) {
-      qc.removeQueries({ queryKey: ziel, exact: true });
-    }
-    setzeEtbOrdnung(neu);
+    if (neu !== ordnung) wechsleEtbOrdnung(qc, einsatzId, filter, neu);
   }
 
   /**
@@ -1015,6 +699,9 @@ export default function EtbPage() {
    * Sprung unter dem Cursor (WCAG 3.2.5 zielt auf ungefragte Änderungen). Der Fokus bleibt im
    * Feld. Bei einer Ablehnung rollt nichts: der Wortlaut steht noch im Feld, der Grund an der
    * Erfassung (`Schnellerfassung`, LFH-1077), kein Toast.
+   *
+   * Steht das Fenster tief im Tagebuch, läge der eigene neue Eintrag außerhalb (LFH-947): das
+   * Neuladen nach dem Senden beginnt bei der ersten gehaltenen Seite. Die Seite holt deshalb den Kopf.
    */
   async function erfassenUndZeigen(e: NeuerEintrag) {
     const angenommen = await erfassen(e);
@@ -1247,7 +934,7 @@ export default function EtbPage() {
   // er kehrt mit dem alten nicht zurück.
   if (ausserhalb != null && ausserhalb.fuer !== filterText) setAusserhalb(null);
   const ausserhalbHier = ausserhalb != null && ausserhalb.fuer === filterText ? ausserhalb : null;
-  const nachtragsGrenze = alsZeitpunkt(lbZeit);
+  const nachtragsGrenze = alsZeitpunkt(letzteLb);
   const bandZusaetze = [
     ausserhalbHier && (
       <span key="ausserhalb">
@@ -1272,26 +959,14 @@ export default function EtbPage() {
           {nachtraege.length > 99 ? '99+' : nachtraege.length}
         </span>{' '}
         {nachtraege.length === 1 ? 'Nachtrag' : 'Nachträge'} vor{' '}
-        <span style={monoStil('monoKlein')}>{zeitKurz(lbZeit!, konventionen, serverJetzt())}</span>{' '}
+        <span style={monoStil('monoKlein')}>
+          {zeitKurz(letzteLb!, konventionen, serverJetzt())}
+        </span>{' '}
         erfasst ·{' '}
         <Button
           type="link"
           style={{ paddingInline: 0 }}
-          onClick={() =>
-            filterAendern({
-              // Auf die volle Minute wie jede Grenze der Zeitraumwahl: „seit 0810“ zeigt
-              // dann auch, was um 08:10:20 geschah, wenn der früheste Nachtrag um
-              // 08:10:35 lag.
-              von: alsBackendZeit(
-                alsZeitpunkt(
-                  nachtraege.reduce(
-                    (frueh, e) => (e.ereigniszeit < frueh ? e.ereigniszeit : frueh),
-                    nachtraege[0].ereigniszeit,
-                  ),
-                )!.startOf('minute'),
-              ),
-            })
-          }
+          onClick={() => filterAendern({ von: anfangDerNachtraege(nachtraege) })}
         >
           anzeigen
         </Button>

@@ -149,10 +149,12 @@ for (const oberflaeche of OBERFLAECHEN) {
     test('Tagebuch quer: Art, Zeit, Felder und Haken liegen nebeneinander', async ({ page }) => {
       await page.setViewportSize(QUER);
       await open(page, seite('Einsatztagebuch'), oberflaeche);
-      const zeile = page.locator('[data-lfh="etb-feldzeile"]');
+      // Im neuen Rahmen steht statt der Erfassung die Suche samt „Filter“ und „Mehr“ in einer Zeile.
+      const isNeu = oberflaeche === 'neu';
+      const zeile = page.locator(isNeu ? '.ll-ort' : '[data-lfh="etb-feldzeile"]');
       await expect(zeile).toBeVisible();
       const ziele = 'button, input, label, .ant-select, [data-lfh="etb-feld"] > [aria-hidden]';
-      expect((await ueberdeckt(zeile, ziele)).gemessen).toBeGreaterThan(6);
+      expect((await ueberdeckt(zeile, ziele)).gemessen).toBeGreaterThan(isNeu ? 4 : 6);
       await expect.poll(async () => (await ueberdeckt(zeile, ziele)).befunde).toEqual([]);
     });
 
