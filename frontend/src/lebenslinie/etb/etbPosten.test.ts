@@ -5,6 +5,7 @@ import { abgelehnt, eintrag, system, vorgemerkt } from './etbFixture';
 import {
   buildPosten,
   buildVorgemerkt,
+  findMerkbarBis,
   findUngelesenAb,
   keyVon,
   tagesKopf,
@@ -136,6 +137,30 @@ describe('findUngelesenAb', () => {
     const liste = posten(vomServer(eintrag(5), eintrag(6)));
     expect(findUngelesenAb(liste, istNeu, { marke, hasAeltere: true })).toBeNull();
     expect(findUngelesenAb(liste, istNeu, { marke, hasAeltere: false })).toBe('c-5');
+  });
+});
+
+describe('findMerkbarBis', () => {
+  const marke = { gesichtet_lfd_nr: 2, neue_anzahl: 4, hoechste_lfd_nr: 6 };
+  const istNeu = (e: EtbEintragAnzeige) => e.lfd_nr > 2 && e.erfasser_id !== 1;
+  const folge = posten(vomServer(eintrag(3), system(4), system(5), system(6)));
+
+  it('ohne Wartendes bis zum Höchststand', () => {
+    expect(findMerkbarBis(marke, [], istNeu)).toBe(6);
+    expect(findMerkbarBis({ ...marke, gesichtet_lfd_nr: undefined }, [], istNeu)).toBe(6);
+  });
+
+  it('bis vor das Erste, das wartet, auch in einem Bündel', () => {
+    expect(nummern(folge)).toEqual([3, [4, 5, 6]]);
+    expect(findMerkbarBis(marke, folge.slice(1), istNeu)).toBe(3);
+  });
+
+  it('nichts, wenn alles Neue wartet, auch nach einem eigenen Eintrag', () => {
+    expect(findMerkbarBis(marke, folge, istNeu)).toBeNull();
+    const wartet = posten([eintrag(4)]);
+    expect(
+      findMerkbarBis({ ...marke, neue_anzahl: 1, hoechste_lfd_nr: 4 }, wartet, istNeu),
+    ).toBeNull();
   });
 });
 

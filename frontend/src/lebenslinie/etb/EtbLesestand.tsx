@@ -35,7 +35,8 @@ export function EtbLesestand({
   zurStelle,
 }: {
   text: string;
-  onMerken: () => void;
+  /** Fehlt, wenn alles Neue noch wartet. */
+  onMerken?: () => void;
   /** Führt hin und antwortet, ob es gelang. Fehlt ohne gemerkte Stelle. */
   zurStelle?: () => Promise<boolean>;
 }) {
@@ -58,7 +59,7 @@ export function EtbLesestand({
           Zur Stelle
         </Taste>
       )}
-      <Taste onClick={onMerken}>{MERKEN}</Taste>
+      {onMerken && <Taste onClick={onMerken}>{MERKEN}</Taste>}
       {isGescheitert && <p role="alert">Die Stelle ließ sich nicht laden.</p>}
     </div>
   );

@@ -383,7 +383,8 @@ In Übungen und nur, wo sie eingeschaltet ist (Kapitel
 8. Kommen Einträge an, während jemand weiter oben liest oder einen Eintrag offen hat, bleibt alles
    stehen, und unten steht etwa „3 neue zeigen“. Am Ende der Seite erscheinen sie von selbst.
 9. „Als gelesen merken“ wählen, wenn die neuen Einträge gelesen sind. Von selbst gilt nichts als
-   gelesen. Steht der erste neue nicht im geladenen Teil, führt „Zur Stelle“ hin.
+   gelesen; was noch hinter „3 neue zeigen“ steht, bleibt neu. Steht der erste neue nicht im geladenen
+   Teil, führt „Zur Stelle“ hin.
 10. Zum Drucken oben „Mehr“ und „Druckansicht“ wählen; der Filter geht mit.
 
 Was ohne Netz eingetragen wurde, steht am Ende unter „Vorgemerkt“, noch ohne Nummer, und wird von selbst

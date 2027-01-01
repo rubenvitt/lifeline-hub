@@ -46,7 +46,7 @@ import { etbAngaben } from './EtbGerippe';
 import { EtbLeiste } from './EtbLeiste';
 import { EtbLesestand, MERKEN, neuSeitText } from './EtbLesestand';
 import { EtbSchritte } from './EtbSchritte';
-import { findUngelesenAb, keyVon, tagesKopf, type EtbPosten } from './etbPosten';
+import { findMerkbarBis, findUngelesenAb, keyVon, tagesKopf, type EtbPosten } from './etbPosten';
 import { EtbZeile } from './EtbZeile';
 import { buildErneutRecht, buildSchritteRecht } from './schritteRecht';
 import { useEtbAdresse } from './useEtbAdresse';
@@ -201,10 +201,17 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
         : null,
     [isLinieMoeglich, neuSeit, marke, posten, istNeu, query.hasNextPage],
   );
-  const bis = marke?.hoechste_lfd_nr;
-  const merke = () => {
-    if (bis != null && !merken.isPending) merken.mutate(bis);
-  };
+  const [wartend, setWartend] = useState<readonly EtbPosten[]>(NICHTS);
+  const merkbarBis = useMemo(
+    () => findMerkbarBis(marke, wartend, istNeu),
+    [marke, wartend, istNeu],
+  );
+  const merke =
+    merkbarBis === null
+      ? undefined
+      : () => {
+          if (!merken.isPending) merken.mutate(merkbarBis);
+        };
   const goZurStelle = async () => {
     const erste = ordnung === 'zeit' ? [...eintraege].reverse().find(istNeu) : undefined;
     if (erste) {
@@ -409,10 +416,13 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       <EtbLesestand
         key="lesestand"
         text={neuSeit}
-        onMerken={() => {
-          merke();
-          nach();
-        }}
+        onMerken={
+          merke &&
+          (() => {
+            merke();
+            nach();
+          })
+        }
         zurStelle={
           marke?.gesichtet_lfd_nr == null
             ? undefined
@@ -511,6 +521,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                 }}
                 vorgemerkt={vorgemerkt}
                 isEigen={isEigen}
+                onWartend={setWartend}
                 ungelesenAb={ungelesenAb}
                 neuSeit={neuSeit ? { text: neuSeit, taste: MERKEN, onTaste: merke } : undefined}
                 onAeltere={

@@ -122,6 +122,27 @@ export function buildVorgemerkt(
   );
 }
 
+const eintraegeIn = (posten: readonly EtbPosten[]): EtbEintragAnzeige[] =>
+  posten
+    .flatMap((p) => (p.art === 'buendel' ? p.zeilen : p.art === 'eintrag' ? [p] : []))
+    .map((p) => p.eintrag);
+
+/**
+ * Bis zu welcher Nummer „Als gelesen merken“ rückt: höchstens bis vor das Erste, das noch wartet, denn
+ * das hat niemand gesehen. `null`, wenn nichts zu merken ist, auch wenn alles Neue noch wartet.
+ */
+export function findMerkbarBis(
+  marke: EtbLesemarke | undefined,
+  wartend: readonly EtbPosten[],
+  istNeu: (e: EtbEintragAnzeige) => boolean,
+): number | null {
+  if (marke?.hoechste_lfd_nr == null) return null;
+  const wartende = eintraegeIn(wartend);
+  if (wartende.length > 0 && wartende.filter(istNeu).length >= marke.neue_anzahl) return null;
+  const bis = Math.min(marke.hoechste_lfd_nr, ...wartende.map((e) => e.lfd_nr - 1));
+  return bis > (marke.gesichtet_lfd_nr ?? 0) ? bis : null;
+}
+
 /**
  * Vor welcher Zeile „Neu seit“ steht: der ersten, die jemand anders seither schrieb. `null`, wenn
  * zwischen der Marke und dem Fenster Einträge fehlen; die Linie stünde dann zu weit unten.
@@ -133,10 +154,7 @@ export function findUngelesenAb(
 ): string | null {
   const nr = marke.gesichtet_lfd_nr;
   if (nr == null) return null;
-  const alle = posten.flatMap((p) =>
-    p.art === 'buendel' ? p.zeilen : p.art === 'eintrag' ? [p] : [],
-  );
-  if (hasAeltere && !alle.some((p) => p.eintrag.lfd_nr <= nr)) return null;
+  if (hasAeltere && !eintraegeIn(posten).some((e) => e.lfd_nr <= nr)) return null;
   const erste = posten.find((p) =>
     p.art === 'buendel'
       ? p.zeilen.some((z) => istNeu(z.eintrag))

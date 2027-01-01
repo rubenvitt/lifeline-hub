@@ -332,7 +332,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     solange sie überholt sein kann, bleibt der Auftrag in der Adresse und gilt nach der nächsten Antwort.
   - **Die Lesemarke rückt nur mit „Als gelesen merken“.** Fehlt die Linie im Strom (Filter, nach Zeit,
     Marke vor dem Geladenen), steht dasselbe darüber, mit „Zur Stelle“. Beim Öffnen wartet der Strom auf
-    die Marke, einen Versuch lang: Käme sie danach, rückte alles.
+    die Marke, einen Versuch lang: Käme sie danach, rückte alles. Sie rückt höchstens bis vor das Erste,
+    das noch hinter „3 neue zeigen“ wartet; ist sonst nichts neu, fehlt die Taste (`findMerkbarBis`).
   - **Was offen ist, merkt sich die Seite je Verlaufseintrag:** Zurück aus einem Auftrag steht dieselbe
     Zeile an derselben Stelle offen, auch gefiltert und nach Zeit.
     Ein geöffneter Systemeintrag geht danach in keinem Bündel auf (`useOffen.ts`); was nach ihm kommt,

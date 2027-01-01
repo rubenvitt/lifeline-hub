@@ -53,6 +53,8 @@ export interface StromProps<T> {
   vorgemerkt?: readonly T[];
   /** Auf diesem Gerät eingetragen: Es steht sofort da und wird angesteuert. */
   isEigen?: (eintrag: T) => boolean;
+  /** Was neu ist und noch nicht dasteht, bei jeder Änderung: Gelesen ist davon nichts. */
+  onWartend?: (eintraege: readonly T[]) => void;
   /** Schlüssel des ersten ungelesenen Eintrags; davor steht `neuSeit`. */
   ungelesenAb?: string | null;
   neuSeit?: { text: string; taste?: string; onTaste?: () => void };
@@ -121,6 +123,7 @@ export function Strom<T>({
   onOeffnen,
   vorgemerkt = NICHTS,
   isEigen = isNie,
+  onWartend,
   ungelesenAb = null,
   neuSeit,
   onAeltere,
@@ -190,6 +193,12 @@ export function Strom<T>({
     return gemerkt.sichtbar;
   }, [gemerkt, haelt, teile, eintraege]);
   const wartend = haelt ? teile.wartend : NICHTS;
+  useLayoutEffect(() => {
+    onWartend?.(
+      wartend.length > 0 ? eintraege.filter((_, i) => wartend.includes(keys[i])) : NICHTS,
+    );
+  }, [onWartend, wartend, eintraege, keys]);
+  useLayoutEffect(() => () => onWartend?.(NICHTS), [onWartend]);
 
   const mitTasten = useMemo(
     () =>

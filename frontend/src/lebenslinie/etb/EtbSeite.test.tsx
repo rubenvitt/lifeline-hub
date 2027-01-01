@@ -738,6 +738,56 @@ describe('Lesemarke', () => {
     await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
   });
 
+  describe('solange Neues unten wartet', () => {
+    const merken = () => screen.queryByRole('button', { name: 'Als gelesen merken' });
+    /** Jemand liest Nr. 2, da kommen zwei dazu. */
+    const openMitWartenden = async (pfad: string) => {
+      const { client } = renderSeite(pfad);
+      await geladen();
+      await userEvent.click(zeile('Pegel steigt'));
+      stand.buch.push(eintrag(5), eintrag(6));
+      stand.marke = { ...stand.marke, neue_anzahl: 3, hoechste_lfd_nr: 6 };
+      await act(() => client.invalidateQueries({ queryKey: einsatzKeys.etb(7) }));
+      await screen.findByText(/^Neu seit 012134, 3 Einträge$/);
+      return screen.findByRole('button', { name: '2 neue zeigen' });
+    };
+
+    it('merkt nur, was dasteht; gezeigt ist der Rest noch neu', async () => {
+      const zeigen = await openMitWartenden('etb');
+      await userEvent.click(merken()!);
+      await waitFor(() => expect(linie()).toBeNull());
+      expect(stand.gemerkt).toEqual([4]);
+      expect(merken()).toBeNull();
+      await userEvent.click(zeigen);
+      await waitFor(() => expect(linie()).toHaveTextContent('Neu seit 012134, 2 Einträge'));
+      expect(linie()!.nextElementSibling).toHaveTextContent('Text 5');
+      await userEvent.click(merken()!);
+      await waitFor(() => expect(linie()).toBeNull());
+      expect(stand.gemerkt).toEqual([4, 6]);
+    });
+
+    it('bietet es unter einem Filter nicht an, wenn nur noch Wartendes übrig ist', async () => {
+      const zeigen = await openMitWartenden('etb?typ=meldung');
+      await userEvent.click(merken()!);
+      expect(await screen.findByText(/^Neu seit 012134, 2 Einträge$/)).toBeInTheDocument();
+      expect(stand.gemerkt).toEqual([4]);
+      expect(merken()).toBeNull();
+      expect(screen.getByRole('button', { name: 'Zur Stelle' })).toBeInTheDocument();
+      await userEvent.click(zeigen);
+      await userEvent.click(await screen.findByRole('button', { name: 'Als gelesen merken' }));
+      await waitFor(() => expect(screen.queryByText(/^Neu seit/)).toBeNull());
+      expect(stand.gemerkt).toEqual([4, 6]);
+    });
+
+    it('wartet nach einem Filterwechsel nichts mehr, merkt es alles', async () => {
+      await openMitWartenden('etb');
+      act(() => stand.geh('/einsaetze/7/etb?typ=lage'));
+      await screen.findByText('Kein Eintrag passt.');
+      await userEvent.click(merken()!);
+      await waitFor(() => expect(stand.gemerkt).toEqual([6]));
+    });
+  });
+
   it('steht darüber, wenn zwischen Marke und Fenster Einträge fehlen', async () => {
     stand.buch = langesBuch(150);
     stand.marke = { ...stand.marke, gesichtet_lfd_nr: 5, hoechste_lfd_nr: 150, neue_anzahl: 145 };

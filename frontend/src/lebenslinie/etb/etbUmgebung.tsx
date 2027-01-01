@@ -197,7 +197,8 @@ export const resetStand = () => {
         return HttpResponse.json({ error: 'Störung' }, { status: stand.stoerung.marke });
       const { bis_lfd_nr: bis } = (await request.json()) as { bis_lfd_nr: number };
       stand.gemerkt.push(bis);
-      stand.marke = { ...stand.marke, neue_anzahl: 0, gesichtet_lfd_nr: bis };
+      const neue = stand.buch.filter((e) => e.lfd_nr > bis && e.erfasser_id !== 1);
+      stand.marke = { ...stand.marke, neue_anzahl: neue.length, gesichtet_lfd_nr: bis };
       return HttpResponse.json(stand.marke);
     }),
   );
