@@ -30,7 +30,7 @@ pub fn cron_lauf(registry: &Registry) -> usize {
 
 /// Holt einen Lauf nach, dessen Termin in die Ausfallzeit des Dienstes fiel (LLH-2769). `true`,
 /// wenn es einen gab.
-pub fn catch_up(registry: &Registry, now: DateTime<Utc>) -> bool {
+fn catch_up(registry: &Registry, now: DateTime<Utc>) -> bool {
     let Some(termin) = registry.next_run().filter(|t| *t <= now) else {
         return false;
     };
@@ -39,9 +39,27 @@ pub fn catch_up(registry: &Registry, now: DateTime<Utc>) -> bool {
     true
 }
 
+/// Startet den Quartalslauf für `serve`: Cron, verpasster Termin, Vormerken des nächsten. Erst der
+/// Cron, dann das Nachholen, damit kein Termin in die Lücke dazwischen fällt.
+pub async fn start_cron_lauf(
+    cron: &str,
+    registry: &Registry,
+) -> anyhow::Result<(JobScheduler, uuid::Uuid)> {
+    let r = registry.clone();
+    let (sched, id) = starte(cron, move || {
+        // Je Cron-Lauf ein eigener Trace (LLH-2522).
+        tracing::info_span!(parent: None, "lauf", otel.name = "Cron-Lauf")
+            .in_scope(|| cron_lauf(&r));
+    })
+    .await?;
+    catch_up(registry, Utc::now());
+    tokio::spawn(track_next_run(sched.clone(), id, registry.clone()));
+    Ok((sched, id))
+}
+
 /// Hält den nächsten Termin in der Warteschlange fest, damit [`catch_up`] ihn nach einem Neustart
 /// vermissen kann. Ein Termin, der gerade auslöst, steht noch kurz als nächster da und zählt nicht.
-pub async fn track_next_run(mut sched: JobScheduler, id: uuid::Uuid, registry: Registry) {
+async fn track_next_run(mut sched: JobScheduler, id: uuid::Uuid, registry: Registry) {
     loop {
         match sched.next_tick_for_job(id).await {
             Ok(Some(t)) if t > Utc::now() => registry.set_next_run(Some(t)),
@@ -126,10 +144,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn naechster_termin_steht_in_der_warteschlange() {
-        let (mut sched, id) = super::starte("0 0 3 1 1,4,7,10 *", || {}).await.unwrap();
-        let r = Registry::neu(1);
-        let lauf = tokio::spawn(super::track_next_run(sched.clone(), id, r.clone()));
+    async fn start_holt_verpassten_lauf_nach_und_merkt_den_naechsten_vor() {
+        let r = Registry::neu(super::offene_cap());
+        r.set_next_run(Some(chrono::Utc::now() - chrono::TimeDelta::hours(1)));
+        let (mut sched, _) = super::start_cron_lauf("0 0 3 1 1,4,7,10 *", &r)
+            .await
+            .unwrap();
+        assert_eq!(r.alle().len(), crate::regions::fuer_cron().count());
         tokio::time::timeout(std::time::Duration::from_secs(10), async {
             while r.next_run().is_none() {
                 tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -138,7 +159,6 @@ mod tests {
         .await
         .expect("Termin eingetragen");
         assert!(r.next_run().unwrap() > chrono::Utc::now());
-        lauf.abort();
         sched.shutdown().await.unwrap();
     }
 

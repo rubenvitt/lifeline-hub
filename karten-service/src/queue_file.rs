@@ -46,6 +46,15 @@ impl Default for StoredQueue {
     }
 }
 
+impl StoredQueue {
+    fn fresh() -> Self {
+        Self {
+            next_id: Utc::now().timestamp().max(1) as u64,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct QueueFile(PathBuf);
 
@@ -56,13 +65,16 @@ impl QueueFile {
 
     /// Liest den Stand. Eine unlesbare Datei hält den Dienst nicht an: sie wandert nach
     /// `<datei>.defekt`, und der Dienst beginnt mit leerer Warteschlange.
+    ///
+    /// Ohne lesbaren Stand beginnen die Nummern bei der Unixzeit statt bei 1: der Hub sucht einen
+    /// Auftrag nur über die Nummer und träfe sonst den einer anderen Region.
     pub fn load(&self) -> StoredQueue {
         let fehler = match std::fs::read(&self.0) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {
                 Ok(stand) => return stand,
                 Err(e) => e.to_string(),
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return StoredQueue::default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return StoredQueue::fresh(),
             Err(e) => e.to_string(),
         };
         let defekt = self.sibling(".defekt");
@@ -74,7 +86,7 @@ impl QueueFile {
         if let Err(e) = std::fs::rename(&self.0, &defekt) {
             tracing::warn!("Unlesbare Warteschlange nicht beiseitegelegt: {e}");
         }
-        StoredQueue::default()
+        StoredQueue::fresh()
     }
 
     /// Schreibt erst in eine Nebendatei und benennt dann um, damit ein Abbruch mittendrin den

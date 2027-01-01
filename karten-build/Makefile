@@ -34,7 +34,7 @@ tiles: vorbereiten
 	  --area $(AREA) --format $(FORMAT) --checksum
 	@echo "Fertig. Fertige Datei liegt in $(CURDIR)/$(OUT)/result/osm*.$(FORMAT) (+ .sha256; Abbild 2026-11-09: osm-vector.<area>.<datum>)."
 	@echo "Diese .mbtiles hosten und URL + Groesse + SHA256 in crates/lifeline-fachmodule/src/config.rs::default_offline_katalog() pinnen."
-	@echo "Rest von $(OUT)/ (Quelldaten/tmp, mehrere hundert MB) kann geloescht werden."
+	@echo "$(OUT)/sources und $(OUT)/tmp (mehrere hundert MB) koennen geloescht werden."
 
 # LLH-2769: Bau durch den karten-service. Der Container läuft abgekoppelt und ohne --rm, damit ein
 # Neustart des Dienstes ihn nicht verliert: der neue Dienst erkennt ihn am Label, wartet auf sein

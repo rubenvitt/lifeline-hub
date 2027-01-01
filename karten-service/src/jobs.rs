@@ -23,8 +23,8 @@ pub const VERLAUF_MAX: usize = 100;
 pub const RETRY_DELAYS: [TimeDelta; 2] = [TimeDelta::hours(1), TimeDelta::hours(24)];
 
 /// Nach so vielen Neustarts mitten in demselben Auftrag gilt er als gescheitert. Sonst blockierte
-/// ein Bau, der den Dienst selbst abstürzen lässt, die Warteschlange für immer. Die Welt braucht
-/// bis zu drei Tage und erlebt dabei leicht ein Dutzend Ausrollungen.
+/// ein Bau, der den Dienst selbst abstürzen lässt, die Warteschlange für immer. Läuft der Container
+/// beim Neustart noch, zählt der Neustart nicht ([`Registry::reset_interruptions`]).
 pub const MAX_INTERRUPTIONS: u32 = 20;
 
 #[derive(Clone)]
@@ -181,6 +181,14 @@ impl Registry {
             .iter()
             .find(|j| j.interrupted)
             .map(|j| (j.job.id, j.job.slug.clone()))
+    }
+    /// Der Bau lief über den Neustart hinweg weiter, die Zählung beginnt neu.
+    pub fn reset_interruptions(&self, id: u64) {
+        let mut v = self.inner.lock().unwrap();
+        if let Some(j) = v.jobs.iter_mut().find(|j| j.job.id == id) {
+            j.interruptions = 0;
+            self.save(&v);
+        }
     }
     pub fn is_interrupted(&self, id: u64) -> bool {
         self.interrupted().is_some_and(|(i, _)| i == id)
@@ -451,7 +459,12 @@ mod tests {
         let defekt = dir.path().join("auftraege.json.defekt");
         assert_eq!(std::fs::read_to_string(defekt).unwrap(), "{halb");
         r.enqueue("bremen").unwrap();
-        assert_eq!(Registry::open(4, &datei).alle().len(), 1);
+        let jobs = Registry::open(4, &datei).alle();
+        assert_eq!(jobs.len(), 1);
+        assert!(
+            jobs[0].id > 1_700_000_000,
+            "keine Nummer, die der Hub von früher kennen könnte"
+        );
     }
 
     #[test]
@@ -484,6 +497,19 @@ mod tests {
             JobStatus::Failed(_)
         ));
         assert_eq!(r.naechster_queued().unwrap().0, danach);
+    }
+
+    #[test]
+    fn bau_der_weiterlaeuft_uebersteht_beliebig_viele_neustarts() {
+        let dir = tempfile::tempdir().unwrap();
+        let datei = dir.path().join("auftraege.json");
+        let welt = Registry::open(4, &datei).enqueue("planet").unwrap();
+        for _ in 0..2 * MAX_INTERRUPTIONS {
+            let r = Registry::open(4, &datei);
+            assert_eq!(r.naechster_queued().unwrap().0, welt);
+            r.set_status(welt, JobStatus::Building);
+            r.reset_interruptions(welt);
+        }
     }
 
     #[test]

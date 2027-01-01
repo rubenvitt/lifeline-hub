@@ -1,8 +1,8 @@
 //! LLH-2769: Ein Kartenlauf übersteht den Neustart des Dienstes und einen einmaligen Fehler.
-use karten_service::build::{BuildArtefakt, BuildRunner};
+use karten_service::build::{BuildArtefakt, BuildRunner, Resumable};
 use karten_service::jobs::{JobStatus, Registry};
 use karten_service::storage::FakeStorage;
-use karten_service::worker::{cleanup, tick, WorkerState};
+use karten_service::worker::{run, tick, tick_at, WorkerState};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -70,8 +70,9 @@ impl BuildRunner for HostRunner {
     async fn raeume_ab(&self, _area: &str) {
         *self.host.container.lock().unwrap() = None;
     }
-    async fn resumable(&self, area: &str) -> Option<Duration> {
-        (self.host.container.lock().unwrap().as_deref() == Some(area)).then_some(Duration::ZERO)
+    async fn resumable(&self, area: &str) -> anyhow::Result<Option<Resumable>> {
+        let laeuft = self.host.container.lock().unwrap().as_deref() == Some(area);
+        Ok(laeuft.then_some(Resumable::Running(Duration::ZERO)))
     }
     async fn resume(&self, area: &str) -> anyhow::Result<BuildArtefakt> {
         self.notiere("übernimm", area);
@@ -102,6 +103,22 @@ fn dienst(dir: &Path, host: &Arc<Host>, haengt: Option<&'static str>) -> WorkerS
     }
 }
 
+/// Der Worker wie in `serve`, bis nichts mehr wartet.
+async fn arbeite_ab(st: &WorkerState) {
+    let worker = tokio::spawn(run(st.clone()));
+    tokio::time::timeout(Duration::from_secs(10), async {
+        // Einmal Luft holen, damit der Worker auch ohne Aufträge angelaufen ist.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let offen = |s: &JobStatus| !matches!(s, JobStatus::Done | JobStatus::Failed(_));
+        while st.registry.alle().iter().any(|j| offen(&j.status)) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("Warteschlange abgearbeitet");
+    worker.abort();
+}
+
 fn status(st: &WorkerState) -> Vec<(String, bool)> {
     st.registry
         .alle()
@@ -127,9 +144,8 @@ async fn neustart_mitten_im_lauf_veroeffentlicht_trotzdem_alle_regionen() {
     drop(alt);
 
     let neu = dienst(dir.path(), &host, None);
-    cleanup(&neu).await;
     host.fertig.notify_one();
-    while tick(&neu).await {}
+    arbeite_ab(&neu).await;
     assert_eq!(
         *host.aufrufe.lock().unwrap(),
         [
@@ -165,8 +181,7 @@ async fn einmaliger_fehler_laesst_keine_region_ausfallen() {
         ]
     );
     let spaeter = chrono::Utc::now() + chrono::TimeDelta::minutes(61);
-    st.registry.enqueue_due_retries(spaeter);
-    while tick(&st).await {}
+    assert!(tick_at(&st, spaeter).await);
     assert_eq!(status(&st).last().unwrap(), &("saarland".into(), true));
 }
 
@@ -176,6 +191,6 @@ async fn container_ohne_auftrag_geht_beim_start_weg() {
     let host = Arc::new(Host::default());
     *host.container.lock().unwrap() = Some("hessen".into());
     let st = dienst(dir.path(), &host, None);
-    cleanup(&st).await;
+    arbeite_ab(&st).await;
     assert!(host.container.lock().unwrap().is_none());
 }

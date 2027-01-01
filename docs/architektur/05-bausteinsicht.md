@@ -55,7 +55,7 @@ flowchart LR
   fachb --> kern
   fach --> kern
   hub -- "HTTP + Bearer-Token<br/>(Region-Bau)" --> ks
-  ks -- "make tiles" --> kb
+  ks -- "make tiles-start" --> kb
   ks -- "MBTiles + Manifest" --> s3
   hub -.-|Wire-Typen| katalog
   ks -.-|Wire-Typen| katalog

@@ -1,7 +1,8 @@
 use clap::Parser;
 use karten_katalog::signatur::{self, Signierer};
 use karten_service::{
-    api, build,
+    api,
+    build::{self, make_runner::MakeRunner},
     config::{Command, ServiceConfig},
     jobs::{JobStatus, Registry},
     regions, scheduler,
@@ -42,13 +43,11 @@ async fn main() -> anyhow::Result<()> {
     let signierer = signierer_aus(&cfg.manifest_schluessel, &cfg.manifest_schluessel_pq)?;
 
     let storage: Arc<dyn Storage> = Arc::new(S3Storage::neu(&cfg.storage_bucket, &cfg.base_url)?);
-    let runner: Arc<dyn build::BuildRunner> = Arc::new(build::make_runner::MakeRunner::new(
-        cfg.karten_build_dir.clone(),
-        match &cfg.command {
-            Command::Serve => "serve",
-            _ => "build",
-        },
-    ));
+    let dir = cfg.karten_build_dir.clone();
+    let runner: Arc<dyn build::BuildRunner> = Arc::new(match &cfg.command {
+        Command::Serve => MakeRunner::for_service(dir),
+        _ => MakeRunner::new(dir),
+    });
     // Nur der Dienst merkt sich seine Aufträge (LLH-2769); `build` arbeitet seine Liste ab und endet.
     let registry = match &cfg.command {
         Command::Serve => Registry::open(
@@ -68,7 +67,6 @@ async fn main() -> anyhow::Result<()> {
     match cfg.command.clone() {
         Command::Serve => {
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
-            scheduler::catch_up(&registry, chrono::Utc::now());
             let ws = worker::WorkerState {
                 registry: registry.clone(),
                 runner: runner.clone(),
@@ -78,22 +76,12 @@ async fn main() -> anyhow::Result<()> {
             };
             tokio::spawn(worker::run(ws));
 
-            let reg_for_cron = registry.clone();
             // Finding (Task 11/13): benannt binden und über die gesamte serve-Dauer halten —
             // `let _ = ...` würde den JobScheduler sofort droppen und den Cron stoppen.
             // LFH-993: Scheduler + Job-ID wandern zusätzlich in den AppState (`GET /zeitplan`); die
             // Bindung hier hält ihn trotzdem über die ganze serve-Dauer.
-            let (cron_scheduler, cron_job) = scheduler::starte(&cfg.schedule, move || {
-                // Je Cron-Lauf ein eigener Trace (LLH-2522).
-                tracing::info_span!(parent: None, "lauf", otel.name = "Cron-Lauf")
-                    .in_scope(|| scheduler::cron_lauf(&reg_for_cron));
-            })
-            .await?;
-            tokio::spawn(scheduler::track_next_run(
-                cron_scheduler.clone(),
-                cron_job,
-                registry.clone(),
-            ));
+            let (cron_scheduler, cron_job) =
+                scheduler::start_cron_lauf(&cfg.schedule, &registry).await?;
 
             let state = api::AppState {
                 token: cfg.token.clone(),

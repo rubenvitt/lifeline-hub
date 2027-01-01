@@ -144,8 +144,9 @@ Bundesländer entsprechend weniger.
 **Empfehlung:** dedizierte Platte/Volume mit **mindestens 20–30 GB** frei einplanen (Puffer
 für Wasser-Polygone + größtes Regions-Ergebnis + `tmp` gleichzeitig, plus Marge, da es
 aktuell keinen automatisierten Disk-Guard gibt). `out/` ist gitignored und kann bei Bedarf
-manuell geleert werden (`out/sources/` außer den `.osm.pbf`/`renumbered.osm.pbf` bleibt
-sinnvoll gecacht, siehe README/Makefile-Kommentar zu LFH-200).
+manuell geleert werden, solange der Dienst steht und kein Bau läuft. Dabei `auftraege.json` liegen
+lassen: das ist die Warteschlange (Abschnitt 6.4). Auch `out/sources/` außer den
+`.osm.pbf`/`renumbered.osm.pbf` bleibt sinnvoll gecacht (README und Makefile-Kommentar zu LFH-200).
 
 **Ganze Welt (`planet`) ist ein eigener Fall (LFH-929):** etwa **70–80 GB Download** und
 rund **300 GB Build-Platte**, dazu ein Planetiler-Lauf mit hohem RAM-Bedarf im zweistelligen
@@ -484,14 +485,20 @@ zu tun:
 - **Warteschlange:** `out/auftraege.json` im Volume, geschrieben bei jeder Änderung. Der
   unterbrochene Auftrag kommt nach dem Start zuerst dran, dann die wartenden in ihrer Reihenfolge.
   Die Auftragsnummern laufen weiter. Eine unlesbare Datei liegt danach als
-  `auftraege.json.defekt` daneben, der Dienst startet leer und warnt im Log.
+  `auftraege.json.defekt` daneben, der Dienst startet leer und warnt im Log. Ohne lesbare Datei
+  beginnen die Nummern bei der Unixzeit, damit der Hub keinen alten Auftrag verwechselt.
 - **Laufender Bau:** Der Bau-Container läuft abgekoppelt weiter. Der neue Dienst erkennt ihn am Label
   `lifeline.karten-service`, wartet auf sein Ende (Log „Bau übernommen“) oder liest das fertige
   Ergebnis. Scheiterte der Container in der Zwischenzeit, beginnt der Bau neu. Die Frist aus 6.3
   zählt ab Start des Containers. Beim Start entfernt der Dienst eigene Container ohne offenen
   Auftrag; Container ohne Label (`make tiles` von Hand) und Dateien in `out/result/` bleiben.
 - **Abbruch im Kreis:** Beendet ein Bau den Dienst immer wieder, gilt der Auftrag nach 20
-  Neustarts als gescheitert, und die übrigen laufen weiter.
+  Neustarts als gescheitert, und die übrigen laufen weiter. Lief der Container beim Neustart noch,
+  zählt dieser nicht.
+- **Docker antwortet nicht:** Der Dienst fragt fünf Minuten lang alle 10 s nach, bevor ein Auftrag
+  scheitert. Läuft der Container danach noch, wartet er weiter auf ihn.
+- **`karten-service build`** auf der Kommandozeile merkt sich nichts: der Container läuft im
+  Vordergrund und endet mit einem Abbruch.
 - **Abruf des Planetiler-Abbilds:** drei Versuche mit 20 s Pause.
 - **Gescheiterte Region eines Cron-Laufs:** wird nach einer Stunde und, falls nötig, einen Tag
   später noch einmal gebaut, jeweils als eigener Auftrag. Ist sie inzwischen gebaut, entfällt das.

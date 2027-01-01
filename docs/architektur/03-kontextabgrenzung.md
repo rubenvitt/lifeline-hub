@@ -79,7 +79,7 @@ flowchart LR
   hub -- "Bearer: /regions, /builds" --> ks
   hub -- "Offline-Karten laden" --> s3
   ks -- "Kartendateien, Manifest" --> s3
-  ks -- "make tiles" --> kb
+  ks -- "make tiles-start" --> kb
   kb -- "Region-Extrakt" --> geofabrik
   hub --> nominatim
   hub --> brightsky
@@ -119,7 +119,7 @@ diese nur unter `/api/v1/`.
 | Katalog-Manifest der Offline-Karten | Server → Manifest-URL | HTTPS, JSON, höchstens 1 MiB | `crates/lifeline-fachmodule/src/karte/katalog.rs`; Override `--offline-katalog-manifest-url` |
 | karten-service | Server → karten-service | HTTP mit Bearer-Token; `GET /regions`, `GET`/`POST /builds` | `src/routes/karte.rs` (`KARTEN_SERVICE_CLIENT`), `karten-service/src/api.rs`, Vertragstypen `crates/karten-katalog` |
 | Kartenspeicher | karten-service → S3 | S3-API; Lesepfad öffentlich über `KS_BASE_URL` | `karten-service/src/storage/`; Dev-Instanz in [`compose.yml`](../../compose.yml), [`garage.toml`](../../garage.toml) |
-| Kartenbau | karten-service → `karten-build` → Geofabrik | `make tiles` mit Planetiler-Abbild, Region-Extrakt per HTTPS | `karten-service/src/build/`, [`karten-build/README.md`](../../karten-build/README.md) |
+| Kartenbau | karten-service → `karten-build` → Geofabrik | `make tiles-start` mit Planetiler-Abbild, Region-Extrakt per HTTPS | `karten-service/src/build/`, [`karten-build/README.md`](../../karten-build/README.md) |
 | Geocoding und Ortssuche | Server → Geocoder | HTTPS, Nominatim-API; 1 Anfrage/s, Zeitlimit 1,5 s | `crates/lifeline-fachmodule/src/geocoding/` (`NOMINATIM_DEFAULT`, URL je Organisation überschreibbar) |
 | Wetter | Server → Bright Sky | HTTPS, `/alerts`, `/weather`, `/current_weather` | `crates/lifeline-fachmodule/src/wetter/abruf.rs`, `BRIGHTSKY_BASIS_URL` in `crates/lifeline-fachmodule/src/karte/mod.rs` |
 | Pegel | Server → PEGELONLINE | HTTPS, Stationen, Messreihe `W`, Vorhersage `WV` | `crates/lifeline-fachmodule/src/pegel/abruf.rs`, `crates/lifeline-fachmodule/src/pegel/vorhersage.rs`, `PEGELONLINE_BASIS_URL` in `crates/lifeline-fachmodule/src/karte/mod.rs` |

@@ -1,4 +1,4 @@
-use super::{BuildArtefakt, BuildRunner};
+use super::{BuildArtefakt, BuildRunner, Resumable};
 use async_trait::async_trait;
 use karten_katalog::adressindex::ADRESSINDEX_ENDUNG;
 use sha2::{Digest, Sha256};
@@ -6,20 +6,30 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::process::Command;
 
-/// Label der Bau-Container (LLH-2769). Der Wert nennt Betriebsart und `out/` des Hosts, damit zwei
-/// Dienste auf einem Host und ein `build` auf der Kommandozeile einander nichts wegräumen.
+/// Label der Bau-Container des Dienstes (LLH-2769). Der Wert ist das `out/` des Hosts, damit zwei
+/// Dienste auf einem Host einander nichts wegräumen.
 const LABEL: &str = "lifeline.karten-service";
+
+/// So oft und in diesem Abstand fragt der Runner Docker, bevor er es für nicht erreichbar hält. Ein
+/// Neustart des Docker-Dienstes dauert Sekunden und soll keinen laufenden Bau kosten.
+const DOCKER_ATTEMPTS: u32 = 30;
+const DOCKER_PAUSE: Duration = Duration::from_secs(10);
 
 pub struct MakeRunner {
     karten_build_dir: PathBuf,
-    owner: String,
+    /// Wert des Labels; `None` baut im Vordergrund, ohne dass jemand den Container übernimmt.
+    owner: Option<String>,
     docker: PathBuf,
+    docker_pause: Duration,
     sqlite3: PathBuf,
 }
 
 #[async_trait]
 impl BuildRunner for MakeRunner {
     async fn baue(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt> {
+        // Ohne Docker gar nicht erst anfangen: sonst scheiterte bei einem Ausfall eine Region nach
+        // der anderen.
+        self.inspect(geofabrik_area).await?;
         let result_dir = self.karten_build_dir.join("out/result");
         let tmp_dir = self.karten_build_dir.join("out/tmp");
         // LFH-927: Reste früherer Läufe dieser Area und die Arbeitsdaten in `out/tmp/` vorab weg.
@@ -32,34 +42,43 @@ impl BuildRunner for MakeRunner {
         .await??;
 
         // `kill_on_drop`: Verwirft `fahre_build` den Bau nach Ablauf der Frist, stirbt make mit;
-        // den Container räumt danach `raeume_ab` (LFH-927). Er läuft abgekoppelt und überlebt
-        // deshalb auch ein Ende des Dienstes (LLH-2769).
-        let status = Command::new("make")
-            .arg("-C")
+        // den Container räumt danach `raeume_ab` (LFH-927).
+        let mut make = Command::new("make");
+        make.arg("-C")
             .arg(&self.karten_build_dir)
-            .arg("tiles-start")
             .arg(format!("AREA={geofabrik_area}"))
-            .arg(format!("LABEL={LABEL}={}", self.owner))
             .arg(format!("DOCKER={}", self.docker.display()))
-            .kill_on_drop(true)
-            .status()
-            .await?;
+            .kill_on_drop(true);
+        let ziel = match &self.owner {
+            // Abgekoppelt: der Container überlebt ein Ende des Dienstes (LLH-2769).
+            Some(owner) => {
+                make.arg(format!("LABEL={LABEL}={owner}"));
+                "tiles-start"
+            }
+            None => "tiles",
+        };
+        let status = make.arg(ziel).status().await?;
         anyhow::ensure!(
             status.success(),
-            "make tiles-start AREA={geofabrik_area} fehlgeschlagen ({status})"
+            "make {ziel} AREA={geofabrik_area} fehlgeschlagen ({status})"
         );
-        self.finish(geofabrik_area, "all").await
+        if self.owner.is_some() {
+            self.wait(geofabrik_area, "all").await?;
+        }
+        self.read_result(geofabrik_area).await
     }
 
-    async fn resumable(&self, geofabrik_area: &str) -> Option<Duration> {
-        let c = self.inspect(geofabrik_area).await?;
-        if c.owner != self.owner {
-            return None;
+    async fn resumable(&self, geofabrik_area: &str) -> anyhow::Result<Option<Resumable>> {
+        let Some(c) = self.inspect(geofabrik_area).await? else {
+            return Ok(None);
+        };
+        if self.owner.as_ref() != Some(&c.owner) {
+            return Ok(None);
         }
-        match (c.status.as_str(), c.exit_code) {
+        Ok(match (c.status.as_str(), c.exit_code) {
             ("running", _) => {
-                let alter = chrono::Utc::now().signed_duration_since(c.started_at);
-                Some(alter.to_std().unwrap_or_default())
+                let seit = chrono::Utc::now().signed_duration_since(c.started_at);
+                Some(Resumable::Running(seit.to_std().unwrap_or_default()))
             }
             // Ohne Ergebnisdatei bliebe nur ein Fehler: dann lieber neu bauen. Sie fehlt, wenn der
             // Dienst zwischen Hochladen und Veröffentlichen endete.
@@ -68,21 +87,25 @@ impl BuildRunner for MakeRunner {
                 let area = geofabrik_area.to_string();
                 let da =
                     tokio::task::spawn_blocking(move || waehle_artefakt(&result_dir, &area)).await;
-                matches!(da, Ok(Ok(_))).then_some(Duration::ZERO)
+                matches!(da, Ok(Ok(_))).then_some(Resumable::Finished)
             }
             _ => None,
-        }
+        })
     }
 
     async fn resume(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt> {
-        self.finish(geofabrik_area, "20").await
+        self.wait(geofabrik_area, "20").await?;
+        self.read_result(geofabrik_area).await
     }
 
     async fn cleanup_orphans(&self, keep: Option<&str>) {
+        let Some(owner) = &self.owner else {
+            return;
+        };
         let keep = keep.map(container_name);
-        let filter = format!("label={LABEL}={}", self.owner);
+        let filter = format!("label={LABEL}={owner}");
         let namen = match self
-            .docker(&["ps", "--all", "--filter", &filter, "--format", "{{.Names}}"])
+            .docker_patient(&["ps", "--all", "--filter", &filter, "--format", "{{.Names}}"])
             .await
         {
             Ok(n) => n,
@@ -105,8 +128,13 @@ impl BuildRunner for MakeRunner {
     /// Area. Beides darf scheitern, ohne dass es den Worker aufhält.
     async fn raeume_ab(&self, geofabrik_area: &str) {
         let name = container_name(geofabrik_area);
-        if let Err(e) = self.docker(&["rm", "-f", &name]).await {
-            tracing::warn!(container = name, "Bau-Container nicht entfernt: {e}");
+        match self.docker(&["rm", "-f", &name]).await {
+            Err(e) if !is_missing(&e) => {
+                // Er schreibt womöglich noch; die Dateien räumt der nächste Bau der Region.
+                tracing::warn!(container = name, "Bau-Container nicht entfernt: {e}");
+                return;
+            }
+            _ => {}
         }
         let result_dir = self.karten_build_dir.join("out/result");
         let area = geofabrik_area.to_string();
@@ -126,9 +154,39 @@ struct ContainerState {
     owner: String,
 }
 
+impl ContainerState {
+    fn parse(text: &str) -> Option<Self> {
+        // Der Eigner steht am Ende, weil sein Pfad Leerzeichen enthalten darf.
+        let mut teile = text.splitn(4, ' ');
+        Some(Self {
+            status: teile.next()?.to_string(),
+            exit_code: teile.next()?.parse().ok()?,
+            started_at: teile.next()?.parse().ok()?,
+            owner: teile.next()?.to_string(),
+        })
+    }
+}
+
+/// Sagt Docker, dass es den Container nicht gibt (statt dass es selbst nicht antwortet)?
+fn is_missing(e: &anyhow::Error) -> bool {
+    e.to_string().to_lowercase().contains("no such container")
+}
+
 impl MakeRunner {
-    /// `mode` trennt den Dienst (`serve`) von einem Bau auf der Kommandozeile (`build`).
-    pub fn new(karten_build_dir: PathBuf, mode: &str) -> Self {
+    /// Für `build` auf der Kommandozeile: der Container läuft im Vordergrund und endet mit einem
+    /// Abbruch (Strg-C).
+    pub fn new(karten_build_dir: PathBuf) -> Self {
+        Self {
+            karten_build_dir,
+            owner: None,
+            docker: "docker".into(),
+            docker_pause: DOCKER_PAUSE,
+            sqlite3: "sqlite3".into(),
+        }
+    }
+
+    /// Für `serve`: der Container läuft abgekoppelt, und ein neuer Dienst übernimmt ihn.
+    pub fn for_service(karten_build_dir: PathBuf) -> Self {
         // Derselbe Ordner, den das Makefile an den Container gibt (`HOST_OUT`).
         let out = std::env::var("HOST_OUT").unwrap_or_else(|_| {
             let dir = karten_build_dir
@@ -137,10 +195,8 @@ impl MakeRunner {
             dir.join("out").display().to_string()
         });
         Self {
-            karten_build_dir,
-            owner: format!("{mode}:{out}"),
-            docker: "docker".into(),
-            sqlite3: "sqlite3".into(),
+            owner: Some(out),
+            ..Self::new(karten_build_dir)
         }
     }
 
@@ -162,37 +218,72 @@ impl MakeRunner {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
 
-    /// `None`, wenn es den Container nicht gibt oder seine Angaben nicht lesbar sind.
-    async fn inspect(&self, geofabrik_area: &str) -> Option<ContainerState> {
+    /// Wie [`Self::docker`], wartet aber einen kurzen Ausfall von Docker ab. Dass es den Container
+    /// nicht gibt, ist eine Antwort und kein Ausfall.
+    async fn docker_patient(&self, args: &[&str]) -> anyhow::Result<String> {
+        let mut versuch = 1;
+        loop {
+            match self.docker(args).await {
+                Err(e) if versuch < DOCKER_ATTEMPTS && !is_missing(&e) => {
+                    tracing::warn!(versuch, "Docker antwortet nicht, neuer Versuch folgt: {e}");
+                    versuch += 1;
+                    tokio::time::sleep(self.docker_pause).await;
+                }
+                ergebnis => return ergebnis,
+            }
+        }
+    }
+
+    /// `Ok(None)`, wenn es den Container nicht gibt oder seine Angaben nicht lesbar sind.
+    async fn inspect(&self, geofabrik_area: &str) -> anyhow::Result<Option<ContainerState>> {
         let format = format!(
             "{{{{.State.Status}}}} {{{{.State.ExitCode}}}} {{{{.State.StartedAt}}}} \
              {{{{index .Config.Labels \"{LABEL}\"}}}}"
         );
         let name = container_name(geofabrik_area);
-        let text = self
-            .docker(&["container", "inspect", "--format", &format, &name])
+        match self
+            .docker_patient(&["container", "inspect", "--format", &format, &name])
             .await
-            .ok()?;
-        // Der Eigner steht am Ende, weil sein Pfad Leerzeichen enthalten darf.
-        let mut teile = text.splitn(4, ' ');
-        Some(ContainerState {
-            status: teile.next()?.to_string(),
-            exit_code: teile.next()?.parse().ok()?,
-            started_at: teile.next()?.parse().ok()?,
-            owner: teile.next()?.to_string(),
-        })
+        {
+            Ok(text) => Ok(ContainerState::parse(&text)),
+            Err(e) if is_missing(&e) => Ok(None),
+            Err(e) => Err(e),
+        }
     }
 
-    /// Wartet auf das Ende des Containers und liest sein Ergebnis. Seine Ausgabe geht währenddessen
-    /// ins Log des Dienstes, ab den letzten `tail` Zeilen.
-    async fn finish(&self, geofabrik_area: &str, tail: &str) -> anyhow::Result<BuildArtefakt> {
+    /// Wartet auf das Ende des Containers. Reißt die Verbindung zu Docker dabei ab, zählt, was
+    /// `inspect` danach sagt: läuft er noch, wartet der Dienst weiter.
+    async fn wait(&self, geofabrik_area: &str, tail: &str) -> anyhow::Result<()> {
         let name = container_name(geofabrik_area);
+        let mut tail = tail;
+        let exit_code = loop {
+            match self.wait_once(&name, tail).await {
+                Ok(code) => break code,
+                Err(e) => tracing::warn!(container = name, "Warten auf den Bau abgerissen: {e}"),
+            }
+            tail = "0";
+            match self.inspect(geofabrik_area).await? {
+                Some(c) if c.status == "running" => tokio::time::sleep(self.docker_pause).await,
+                Some(c) => break c.exit_code,
+                None => anyhow::bail!("Bau-Container {name} ist verschwunden"),
+            }
+        };
+        anyhow::ensure!(
+            exit_code == 0,
+            "Bau-Container {name} endete mit Exit-Code {exit_code}"
+        );
+        Ok(())
+    }
+
+    /// Ein `docker wait`; liefert den Exit-Code. Die Ausgabe des Containers geht währenddessen ins
+    /// Log des Dienstes, ab den letzten `tail` Zeilen.
+    async fn wait_once(&self, name: &str, tail: &str) -> anyhow::Result<i64> {
         let logs = Command::new(&self.docker)
-            .args(["logs", "--follow", "--tail", tail, &name])
+            .args(["logs", "--follow", "--tail", tail, name])
             .kill_on_drop(true)
             .spawn();
         let out = Command::new(&self.docker)
-            .args(["wait", &name])
+            .args(["wait", name])
             .kill_on_drop(true)
             .output()
             .await?;
@@ -201,14 +292,14 @@ impl MakeRunner {
         }
         anyhow::ensure!(
             out.status.success(),
-            "docker wait {name}: {}",
+            "docker wait: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         );
-        let exit_code = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        anyhow::ensure!(
-            exit_code == "0",
-            "Bau-Container {name} endete mit Exit-Code {exit_code}"
-        );
+        Ok(String::from_utf8_lossy(&out.stdout).trim().parse()?)
+    }
+
+    /// Liest das Ergebnis eines beendeten Baus und baut den Adressindex dazu.
+    async fn read_result(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt> {
         let result_dir = self.karten_build_dir.join("out/result");
         // LFH-927: kein blockierendes std::fs/std::process auf der Laufzeit von axum und Cron.
         let area = geofabrik_area.to_string();
@@ -660,9 +751,13 @@ mod tests {
 cd "$(dirname "$0")"
 echo "$*" >> aufrufe
 case "$1" in
-  container) cat zustand 2>/dev/null ;;
+  container)
+    if [ -e docker_weg ]; then mv docker_weg docker_war_weg; echo "Cannot connect to the Docker daemon" >&2; exit 1; fi
+    cat zustand 2>/dev/null || { echo "Error response from daemon: No such container: x" >&2; exit 1; } ;;
   run) echo x > out/result/osm-vector.bremen.2027-01-01.mbtiles ;;
-  wait) cat exit ;;
+  wait)
+    if [ -e wait_reisst_ab ]; then mv wait_reisst_ab wait_riss_ab; echo "unexpected EOF" >&2; exit 1; fi
+    cat exit ;;
   ps) cat namen 2>/dev/null ;;
 esac
 exit $?
@@ -677,8 +772,9 @@ exit $?
             std::fs::write(d.join("exit"), "0\n").unwrap();
             let runner = MakeRunner {
                 karten_build_dir: d.into(),
-                owner: "serve:/host/mein out".into(),
+                owner: Some("/host/mein out".into()),
                 docker: d.join("docker"),
+                docker_pause: Duration::ZERO,
                 sqlite3: d.join("sqlite3"),
             };
             Self { dir, runner }
@@ -714,7 +810,7 @@ exit $?
         let aufrufe = a.aufrufe();
         let start = aufrufe.iter().find(|a| a.starts_with("run")).unwrap();
         assert!(
-            start.contains("--label lifeline.karten-service=serve:/host/mein out "),
+            start.contains("--label lifeline.karten-service=/host/mein out "),
             "{start}"
         );
         assert!(aufrufe.iter().any(|a| a == "wait ks-bremen"));
@@ -733,10 +829,13 @@ exit $?
         let a = Attrappe::neu();
         a.schreibe(
             "zustand",
-            &format!("running 0 {} serve:/host/mein out\n", vor_einer_stunde()),
+            &format!("running 0 {} /host/mein out\n", vor_einer_stunde()),
         );
-        let alter = a.runner.resumable("bremen").await.expect("läuft noch");
-        assert!((3600..3700).contains(&alter.as_secs()), "{alter:?}");
+        let seit = match a.runner.resumable("bremen").await.unwrap() {
+            Some(Resumable::Running(seit)) => seit,
+            anders => panic!("läuft noch, war {anders:?}"),
+        };
+        assert!((3600..3700).contains(&seit.as_secs()), "{seit:?}");
         a.lege_ergebnis_an();
         a.runner.resume("bremen").await.unwrap();
         assert!(
@@ -748,30 +847,79 @@ exit $?
     #[tokio::test]
     async fn fertiger_container_wird_nur_mit_ergebnis_uebernommen() {
         let a = Attrappe::neu();
-        let zustand = format!("exited 0 {} serve:/host/mein out\n", vor_einer_stunde());
+        let zustand = format!("exited 0 {} /host/mein out\n", vor_einer_stunde());
         a.schreibe("zustand", &zustand);
-        assert_eq!(a.runner.resumable("bremen").await, None, "Datei fehlt");
+        assert_eq!(
+            a.runner.resumable("bremen").await.unwrap(),
+            None,
+            "Datei fehlt"
+        );
         a.lege_ergebnis_an();
-        // Die Frist zählt nicht mehr: der Bau ist fertig.
-        assert_eq!(a.runner.resumable("bremen").await, Some(Duration::ZERO));
+        assert_eq!(
+            a.runner.resumable("bremen").await.unwrap(),
+            Some(Resumable::Finished)
+        );
     }
 
     #[tokio::test]
     async fn alles_andere_wird_neu_gebaut() {
         let a = Attrappe::neu();
         a.lege_ergebnis_an();
-        assert_eq!(a.runner.resumable("bremen").await, None, "kein Container");
+        assert_eq!(
+            a.runner.resumable("bremen").await.unwrap(),
+            None,
+            "kein Container"
+        );
         let t = vor_einer_stunde();
         for zustand in [
-            format!("exited 1 {t} serve:/host/mein out"),
+            format!("exited 1 {t} /host/mein out"),
             // Der Dienst endete zwischen Anlegen und Start: Exit-Code 0, aber nie gelaufen.
-            "created 0 0001-01-01T00:00:00Z serve:/host/mein out".to_string(),
-            format!("running 0 {t} serve:/host/fremd"),
+            "created 0 0001-01-01T00:00:00Z /host/mein out".to_string(),
+            format!("running 0 {t} /host/fremd"),
             format!("running 0 {t} "),
         ] {
             a.schreibe("zustand", &zustand);
-            assert_eq!(a.runner.resumable("bremen").await, None, "{zustand}");
+            assert_eq!(
+                a.runner.resumable("bremen").await.unwrap(),
+                None,
+                "{zustand}"
+            );
         }
+    }
+
+    /// Ein kurzer Ausfall von Docker ist kein fehlender Container: der laufende Bau bleibt.
+    #[tokio::test]
+    async fn docker_ausfall_kostet_den_laufenden_bau_nicht() {
+        let a = Attrappe::neu();
+        a.schreibe(
+            "zustand",
+            &format!("running 0 {} /host/mein out\n", vor_einer_stunde()),
+        );
+        a.schreibe("docker_weg", "");
+        let stand = a.runner.resumable("bremen").await.unwrap();
+        assert!(matches!(stand, Some(Resumable::Running(_))), "{stand:?}");
+
+        // Auch wenn die Verbindung erst beim Warten abreißt.
+        a.schreibe("docker_weg", "");
+        a.schreibe("wait_reisst_ab", "");
+        a.lege_ergebnis_an();
+        a.runner.resume("bremen").await.unwrap();
+        let wartet = |a: &String| a.starts_with("wait");
+        assert_eq!(a.aufrufe().iter().filter(|a| wartet(a)).count(), 2);
+    }
+
+    #[tokio::test]
+    async fn bau_auf_der_kommandozeile_bleibt_im_vordergrund() {
+        let mut a = Attrappe::neu();
+        a.runner.owner = None;
+        a.runner.baue("bremen").await.unwrap();
+        a.runner.cleanup_orphans(None).await;
+        let aufrufe = a.aufrufe();
+        let start = aufrufe.iter().find(|a| a.starts_with("run")).unwrap();
+        assert!(start.contains("--rm"), "{start}");
+        assert!(!aufrufe
+            .iter()
+            .any(|a| a.starts_with("wait") || a.starts_with("ps")));
     }
 
     #[tokio::test]
@@ -781,7 +929,7 @@ exit $?
         a.lege_ergebnis_an();
         a.runner.cleanup_orphans(Some("bremen")).await;
         let aufrufe = a.aufrufe();
-        assert!(aufrufe[0].contains("--filter label=lifeline.karten-service=serve:/host/mein out"));
+        assert!(aufrufe[0].contains("--filter label=lifeline.karten-service=/host/mein out"));
         assert_eq!(aufrufe[1..], ["rm -f ks-hessen"]);
         assert!(
             waehle_artefakt(&a.dir.path().join("out/result"), "bremen").is_ok(),
