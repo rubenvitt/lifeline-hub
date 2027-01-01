@@ -306,7 +306,8 @@ abgelehnt oder erledigt hat, lässt sich hier nicht zurücknehmen, und Aufheben 
 Trifft etwas ein, während jemand in der Liste zielt oder rollt, wartet es wie bei den
 [Meldungen](meldungen.md). Hat jemand anderes den Vollzug schon gemeldet oder den Auftrag aufgehoben, steht
 das im geöffneten Auftrag; getippter Text bleibt zum Lesen stehen und wird nicht gesendet. Eine Quittung,
-die schon eingetragen ist, bleibt, wie sie ist.
+die schon eingetragen ist, bleibt, wie sie ist: Unten steht dann „inzwischen quittiert“ mit der Zeit, ohne
+„Zurücknehmen“.
 
 Ohne Netz bleibt alles lesbar, was geladen war; den Text eines Befehls gibt es nur, wenn er schon geöffnet
 war. Die Schritte sind gesperrt. Ein neuer Auftrag lässt sich dann mit „Als Tagebucheintrag vormerken“

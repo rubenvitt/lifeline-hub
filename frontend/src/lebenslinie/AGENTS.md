@@ -201,6 +201,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Ein Schritt
     ohne Rückweg quittiert mit `end` am selben Eintrag und nimmt den Rückweg davor mit: „Zurücknehmen“
     gehört immer zum letzten Schritt. Die Quittung nennt den Ort, den der Server meldet.
+    **Einen Rückweg gibt es nur für das Eigene.** Sagt der Server auch Ja, wenn jemand schneller war,
+    zählen Person und Zeit aus seiner Antwort (`liste/gesetzt.ts`); nennt sie beides nicht, sieht der
+    Schritt vorher frisch nach. War jemand schneller, steht „inzwischen …“ da, mit `end`.
     Ausnahme ist „Ich übernehme das“ an einer Meldung (`useMeldungSchritte.ts`): Erst geht die Übernahme
     zurück, dann der Status; blieb der, sagt es die Quittung.
   - **Ohne Antwort heißt es „ungewiss“**, nie „ausgegeben“, „zurückgenommen“ oder „nicht …“
@@ -357,6 +360,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Die Zeile schreibt nur, was eindeutig ist:** eine einzige fehlende Quittung oder die Abnahme. Fehlen
     mehrere Quittungen oder braucht der Schritt Text, führt sie in die Akte.
   - **Rot und Gelb rechnet die Serveruhr**, ohne Frist Gelb nach 15 Minuten, bei „sofort“ nach 5.
+  - **Rücken Tasten nach oder heißen anders, ruhen sie kurz und zeigen es** (`liste/useRuhe.ts`): im Fuß,
+    bei Empfängern und Verteiler, im Verlauf und an der Zeile. Was sie verschiebt, gehört in `stelle`.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
