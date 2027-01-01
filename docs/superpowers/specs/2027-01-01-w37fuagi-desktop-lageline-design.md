@@ -32,6 +32,18 @@ Ein Zusatz zum Installer (`src-tauri/nsis/umbenennung.nsh`) räumt deshalb auf:
    der Taskleiste.
 5. Die Daten liegen unter der Bundle-ID. Der Zusatz fasst sie nicht an.
 
+Entfernt wird nur, was sicher das alte Programm ist (Befunde aus dem Review):
+
+- Ist das neue Programm nicht angekommen (gesperrter Ordner, Virenschutz), bleibt alles Alte stehen.
+- War Lifeline Hub schon deinstalliert, bleibt der alte Ordner unberührt. Dort kann inzwischen ein
+  anderes Programm liegen.
+- Derselbe Ordner unter anderem Pfad (Netzlaufwerk, Junction) wird erkannt.
+- Verknüpfungen werden geändert, nicht neu angelegt. Argumente, Tastenkürzel, Fenstermodus und ein
+  eigenes Symbol bleiben.
+
+Ein selbst gewählter Ordner gilt nur bis zu diesem Update: Lageline installiert sich dabei in den
+Standardordner des Kontos. Wer es anders will, startet den Installer von Hand und wählt den Ordner.
+
 Einen Autostart legt die App selbst nicht an.
 
 ## macOS
@@ -62,7 +74,7 @@ Englisch im Bündel. macOS nimmt den lokalisierten Namen nur, wenn `CFBundleDisp
 
 **Installation aus dem Disk-Image:** Wer Lageline von Hand in „Programme“ zieht, hat Lifeline Hub
 noch daneben. Lageline legt die alte App dann beim Start in den Papierkorb, wenn alles zutrifft:
-gleicher Ordner, Name `Lifeline Hub.app`, gleiche Bundle-ID. Gelingt es nicht, steht
+gleicher Ordner, Name `Lifeline Hub.app`, gleiche Bundle-ID, nicht das eigene Bündel. Gelingt es nicht, steht
 das im Protokoll, und Lageline startet normal.
 
 ## Updater
