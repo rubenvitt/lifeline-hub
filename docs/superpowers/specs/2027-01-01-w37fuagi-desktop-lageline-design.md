@@ -45,12 +45,16 @@ echten Dock-Symbol:
 | Menüleiste | Lageline | Lageline |
 | vom System gemeldeter Name (Finder) | Lageline | Lageline |
 | Datei auf der Platte | `Lifeline Hub.app` | `Lageline.app` |
-| festes Dock-Symbol | funktioniert, Beschriftung bleibt „Lifeline Hub“ | führt ins Leere, daneben erscheint ein zweites Symbol |
+| festes Dock-Symbol | funktioniert, heißt nach dem ersten Klick „Lageline“ | führt ins Leere, daneben erscheint ein zweites Symbol |
 | zusätzlicher Neustart | nein | ja, einmal |
 
 **Empfehlung: A.** Das Dock-Symbol bleibt heil, und die App muss sich nicht selbst verschieben. Der
-alte Name bleibt nur im Dateinamen und in der Dock-Beschriftung sichtbar. Wer das Symbol löst und
-neu anheftet, sieht auch dort Lageline. Neue Installationen heißen auch als Datei `Lageline.app`.
+alte Name bleibt nur im Dateinamen sichtbar. Neue Installationen heißen auch als Datei
+`Lageline.app`.
+
+Nach einem Update im laufenden Betrieb zeigt das Dock neben dem festen Symbol ein zweites unter
+„zuletzt benutzt“. Das liegt nicht am Namen: Die Kontrolle ohne Namenswechsel zeigt es genauso
+(gemessen 01.01.2027).
 
 Technisch: `LSHasLocalizedDisplayName` in `Info.plist` und `InfoPlist.strings` für Deutsch und
 Englisch im Bündel. macOS nimmt den lokalisierten Namen nur, wenn `CFBundleDisplayName` in

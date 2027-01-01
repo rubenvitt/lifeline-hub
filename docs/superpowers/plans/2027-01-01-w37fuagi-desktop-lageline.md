@@ -32,31 +32,31 @@ liegende alte App beim Start in den Papierkorb.
 Dateien: `src-tauri/tauri.conf.json`, `Info.plist`, `ui/*`, `src/menue.rs`, `src/main.rs`,
 `src/update.rs`, `scripts/release/desktop-manifest.mjs` samt Test.
 
-- [ ] Test `der_name_ist_ueberall_lageline`: `productName` ist `Lageline`, Bundle-ID und Schema
+- [x] Test `der_name_ist_ueberall_lageline`: `productName` ist `Lageline`, Bundle-ID und Schema
       sind unverändert, keine Oberflächendatei und keine Rust-Quelle mit sichtbaren Texten nennt den
       alten Namen. Test für `notes` im Manifest.
-- [ ] Rot sehen, umstellen, grün sehen, Commit.
+- [x] Rot sehen, umstellen, grün sehen, Commit.
 
 ### 2: macOS
 
 Dateien: `src-tauri/tauri.macos.conf.json`, `src-tauri/macos/{de,en}.lproj/InfoPlist.strings`,
 `src-tauri/src/alter_name.rs`, `Info.plist`.
 
-- [ ] Auf dem Runner messen, welcher `CFBundleDisplayName` am alten und am neuen Dateinamen
+- [x] Auf dem Runner messen, welcher `CFBundleDisplayName` am alten und am neuen Dateinamen
       „Lageline“ zeigt.
-- [ ] Tests für `daneben(programm: &Path) -> Option<PathBuf>`: `…/Lageline.app` liefert
+- [x] Tests für `daneben(programm: &Path) -> Option<PathBuf>`: `…/Lageline.app` liefert
       `…/Lifeline Hub.app`; am alten Dateinamen und außerhalb eines Bündels `None`.
-- [ ] `aufraeumen(kennung: &str)`, Aufruf in `setup`, Commit.
+- [x] `aufraeumen(kennung: &str)`, Aufruf in `setup`, Commit.
 
 ### 3: Windows
 
 Datei: `src-tauri/nsis/umbenennung.nsh`, eingetragen in `tauri.conf.json`.
 
-- [ ] `NSIS_HOOK_PREINSTALL` (alten Ordner merken, alte App beenden) und `NSIS_HOOK_POSTINSTALL`
+- [x] `NSIS_HOOK_PREINSTALL` (alten Ordner merken, alte App beenden) und `NSIS_HOOK_POSTINSTALL`
       (Verknüpfungen umziehen, alte Programmdatei, Deinstaller, Ordner und Schlüssel entfernen).
 
 ### 4: Prüfung auf Runnern (Wegwerf)
 
-- [ ] Windows: veröffentlichte Beta 3 mit den Argumenten des Updaters, still von Hand, Testbau mit
+- [x] Windows: veröffentlichte Beta 3 mit den Argumenten des Updaters, still von Hand, Testbau mit
       echtem Updater. macOS: Tausch, Disk-Image, Testbau mit echtem Updater.
-- [ ] Wegwerf-Dateien entfernen, Regel in `src-tauri/AGENTS.md`, `check-all.sh --geaendert --ohne-e2e`.
+- [x] Wegwerf-Dateien entfernen, Regel in `src-tauri/AGENTS.md`, `check-all.sh --geaendert --ohne-e2e`.
