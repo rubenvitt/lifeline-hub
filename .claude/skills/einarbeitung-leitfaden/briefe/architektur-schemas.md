@@ -24,7 +24,7 @@ Punkt behält seinen Haken nur, wenn auch der Schlüssel gleich bleibt.
 ## Pfadformen (werden in Links eingesetzt)
 
 - `adr_themen[].adrs[].datei`: **nur der Dateiname** (`ADR-0001-ein-binary-….md`). Die Seite baut
-  daraus `lifeline-hub.de/architektur/entscheidungen/<datei ohne .md>/`.
+  daraus `lageline.app/architektur/entscheidungen/<datei ohne .md>/`.
 - `betrieb[].datei`, `konzeptpapiere[].datei`: **repo-relativer Pfad** (`docs/betrieb/packaging.md`),
   die Seite verlinkt ihn auf GitHub.
 - `teile[].pfad`: repo-relativer Ordner (`src/`, `frontend/`), wird nur angezeigt.
@@ -71,7 +71,7 @@ Wertebereiche sind exakt einzuhalten. `prioritaet` steuert Filter und Haken
 
 ```json
 {
-  "gesamtbild": "Lifeline Hub ist ein einzelner Server in einer ausführbaren Datei: …",
+  "gesamtbild": "Lageline ist ein einzelner Server in einer ausführbaren Datei: …",
   "schichtung": "Eine Anfrage trifft zuerst auf einen Schutz unterhalb des Routers, …",
   "teile": [{ "name": "Backend lifeline-hub", "pfad": "src/", "art": "server",
               "wozu": "Ein Binary: REST-API, Live-Kanal per Server-Sent Events, …",
@@ -126,7 +126,7 @@ Wertebereiche sind exakt einzuhalten. `prioritaet` steuert Filter und Haken
 {
   "randbedingungen": ["Ein Rust-Prozess (axum, tokio, sqlx) bedient API, Live-Kanal und …"],
   "verteilung": {
-    "ueberblick": "Lifeline Hub läuft als ein Serverprozess mit …",
+    "ueberblick": "Lageline läuft als ein Serverprozess mit …",
     "formen": [{ "name": "Server-Binary", "wozu": "Für den Betrieb direkt auf einem Rechner …",
                  "start": "Datei kopieren und starten, etwa mit lifeline-hub --db-path … --bind …" }],
     "prozesse_ports": "Der Server lauscht in der Vorgabe auf 127.0.0.1:8080, …",

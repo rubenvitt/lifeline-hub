@@ -2,7 +2,7 @@
 
 ## Wozu das Ganze
 
-Lifeline Hub (Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz, Repo
+Lageline (Führungsunterstützung für Einsatzlagen im Bevölkerungsschutz, Repo
 `{REPO}`) wurde fast vollständig von Coding-Agenten gebaut. Der Besitzer des
 Projekts muss vor der Beta genau wissen, was die Anwendung kann, sie selbst bedienen und sie
 anderen beibringen können. Ich baue ihm dafür einen Einarbeitungs-Leitfaden als HTML-Seite:
