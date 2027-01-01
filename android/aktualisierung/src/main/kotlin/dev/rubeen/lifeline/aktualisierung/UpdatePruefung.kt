@@ -30,7 +30,7 @@ object UpdatePruefung {
 
     /**
      * Name der regelmäßigen Prüfung bis LLH-2373: ihre Arbeit hieß `dev.rubeen.lifeline.android.update.Pruefarbeit`.
-     * Mit `KEEP` bliebe sie in installierten Lifeline-Apps stehen und scheiterte an der fehlenden
+     * Mit `KEEP` bliebe sie in installierten Lageline-Apps stehen und scheiterte an der fehlenden
      * Klasse; [planen] räumt sie deshalb weg und plant unter [PRUEFUNG] neu.
      */
     const val PRUEFUNG_ALT = "update-pruefung"

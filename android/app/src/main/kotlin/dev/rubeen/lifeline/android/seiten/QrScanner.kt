@@ -105,7 +105,7 @@ fun MitQrScan(
 }
 
 private const val KAMERA_GESPERRT =
-    "Die Kamera ist für Lifeline nicht freigegeben (Einstellungen → Apps → Lifeline → Berechtigungen → Kamera)."
+    "Die Kamera ist für Lageline nicht freigegeben (Einstellungen → Apps → Lageline → Berechtigungen → Kamera)."
 
 /**
  * Vollbild-Scanner mit CameraX und dem Barcode-Leser von ML Kit (Modell in der App, keine

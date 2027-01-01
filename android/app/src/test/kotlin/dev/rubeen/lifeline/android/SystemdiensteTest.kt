@@ -31,7 +31,7 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Die Systemdienste der Brücke (Entwurf D6): Haptik nach Android-Version, der Schalter
- * „Haptik“, Meldungen im Kanal „Lifeline“ nach der Berechtigung `POST_NOTIFICATIONS`.
+ * „Haptik“, Meldungen im Kanal „Lageline“ nach der Berechtigung `POST_NOTIFICATIONS`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -135,7 +135,7 @@ class SystemdiensteTest {
     }
 
     @Test
-    fun `mit Berechtigung erscheint die Meldung im Kanal Lifeline`() {
+    fun `mit Berechtigung erscheint die Meldung im Kanal Lageline`() {
         shadowOf(activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
         val antwort = runBlocking {
@@ -145,7 +145,7 @@ class SystemdiensteTest {
         assertNull(antwort!!.fehler)
         val verwaltung = activity.getSystemService(NotificationManager::class.java)
         val kanal = verwaltung.getNotificationChannel(Systemdienste.KANAL)
-        assertEquals("Lifeline", kanal.name)
+        assertEquals("Lageline", kanal.name)
         val meldung = shadowOf(verwaltung).allNotifications.single()
         assertEquals(Systemdienste.KANAL, meldung.channelId)
         assertEquals("Neue Lage", meldung.extras.getString("android.title"))

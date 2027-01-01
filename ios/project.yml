@@ -95,7 +95,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline
+        CFBundleDisplayName: Lageline
         # Aus App/Version.xcconfig (scripts/ios/version.sh); gelesen von LifelineKern.AppVersion.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -105,9 +105,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         NSCameraUsageDescription: Die Kamera liest den QR-Code mit der Adresse des Einsatzservers.
-        NSLocalNetworkUsageDescription: Lifeline verbindet sich mit dem Einsatzserver im lokalen Netz, etwa mit elw.local.
+        NSLocalNetworkUsageDescription: Lageline verbindet sich mit dem Einsatzserver im lokalen Netz, etwa mit elw.local.
         # Standort nur im Vordergrund (LLH-2071): kein Always, kein UIBackgroundModes location.
-        NSLocationWhenInUseUsageDescription: Lifeline zeigt deinen Standort auf der Lagekarte und übernimmt ihn auf Wunsch in Ortsfelder. Er bleibt auf dem Gerät, bis du ihn selbst speicherst.
+        NSLocationWhenInUseUsageDescription: Lageline zeigt deinen Standort auf der Lagekarte und übernimmt ihn auf Wunsch in Ortsfelder. Er bleibt auf dem Gerät, bis du ihn selbst speicherst.
         CFBundleURLTypes:
           - CFBundleURLName: dev.rubeen.lifeline.ios
             CFBundleURLSchemes:
@@ -160,7 +160,7 @@ targets:
     info:
       path: Benachrichtigungsdienst/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline
+        CFBundleDisplayName: Lageline
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LifelineSchluesselbundGruppe: $(AppIdentifierPrefix)dev.rubeen.lifeline.ios.gemeinsam
@@ -235,7 +235,7 @@ targets:
       - target: HelferAktivitaet
       # Wird als App-Erweiterung eingebettet (PlugIns/HelferDienst.appex).
       - target: HelferDienst
-      # Teilen → Lifeline Helfer (PlugIns/HelferTeilen.appex, ADR-0187).
+      # Teilen → Lageline Helfer (PlugIns/HelferTeilen.appex, ADR-0187).
       - target: HelferTeilen
     configFiles:
       Debug: Helfer/App/Version.xcconfig
@@ -251,7 +251,7 @@ targets:
     info:
       path: Helfer/App/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline Helfer
+        CFBundleDisplayName: Lageline Helfer
         # Aus Helfer/App/Version.xcconfig (scripts/ios/helfer-version.sh).
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -260,8 +260,8 @@ targets:
         LifelineSchluesselbundGruppe: group.dev.rubeen.lifeline.helfer
         LSRequiresIPhoneOS: true
         NSCameraUsageDescription: Zum Scannen des QR-Codes der Einsatzleitung und der Nummer auf Patiententaschen beim Sichten.
-        NSLocalNetworkUsageDescription: Lifeline Helfer verbindet sich mit dem Einsatzserver im lokalen Netz, etwa mit elw.local.
-        NSLocationWhenInUseUsageDescription: Lifeline Helfer sendet deine Position an die Einsatzleitung, solange du am Einsatz angemeldet bist. Beim Sichten speichert die App einmal den Fundort am Patienten, nur auf diesem Handy.
+        NSLocalNetworkUsageDescription: Lageline Helfer verbindet sich mit dem Einsatzserver im lokalen Netz, etwa mit elw.local.
+        NSLocationWhenInUseUsageDescription: Lageline Helfer sendet deine Position an die Einsatzleitung, solange du am Einsatz angemeldet bist. Beim Sichten speichert die App einmal den Fundort am Patienten, nur auf diesem Handy.
         # Ortung im Hintergrund nur für eine bestehende Helfer-Kopplung (ADR-0101).
         UIBackgroundModes:
           - location
@@ -318,7 +318,7 @@ targets:
     info:
       path: Helfer/Aktivitaet/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline Helfer
+        CFBundleDisplayName: Lageline Helfer
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -364,7 +364,7 @@ targets:
     info:
       path: Helfer/Dienst/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline Helfer
+        CFBundleDisplayName: Lageline Helfer
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LifelineSchluesselbundGruppe: group.dev.rubeen.lifeline.helfer
@@ -412,7 +412,7 @@ targets:
     info:
       path: Helfer/Teilen/Info.plist
       properties:
-        CFBundleDisplayName: Lifeline Helfer
+        CFBundleDisplayName: Lageline Helfer
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LifelineSchluesselbundGruppe: group.dev.rubeen.lifeline.helfer
@@ -420,7 +420,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TeilenController
           NSExtensionAttributes:
-            # Genau ein Bild, sonst taucht „Lifeline Helfer“ nicht im Teilen-Menü auf.
+            # Genau ein Bild, sonst taucht „Lageline Helfer“ nicht im Teilen-Menü auf.
             NSExtensionActivationRule:
               NSExtensionActivationSupportsImageWithMaxCount: 1
 

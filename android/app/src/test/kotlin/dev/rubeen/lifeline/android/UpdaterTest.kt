@@ -549,20 +549,20 @@ class UpdaterTest {
 
         val meldung = shadowOf(verwaltung).allNotifications.single()
         assertEquals("lifeline", meldung.channelId)
-        assertEquals("Lifeline aktualisiert – zum Öffnen tippen", meldung.extras.getString("android.title"))
+        assertEquals("Lageline aktualisiert – zum Öffnen tippen", meldung.extras.getString("android.title"))
         assertEquals(MainActivity::class.java.name, shadowOf(meldung.contentIntent).savedIntent.component!!.className)
     }
 
     // Oberfläche
 
     @Test
-    fun `Start mit bereitem Update zeigt die Seite Lifeline wird aktualisiert`() {
+    fun `Start mit bereitem Update zeigt die Seite Lageline wird aktualisiert`() {
         workManager()
         app.updater = bereit()
         app.webviewFabrik = AttrappenFabrik()
 
         ActivityScenario.launch(MainActivity::class.java).use { szenario ->
-            compose.onNodeWithText("Lifeline wird aktualisiert").assertExists()
+            compose.onNodeWithText("Lageline wird aktualisiert").assertExists()
             szenario.onActivity { activity ->
                 assertNull("die Oberfläche lädt nicht", activity.modell.webView)
                 assertEquals(1, sitzungen.size)
@@ -572,7 +572,7 @@ class UpdaterTest {
                 assertFalse(activity.modell.zeigtUpdate)
                 assertSame(Ablauf.Seite.Onboarding, activity.modell.seite)
             }
-            compose.onNodeWithText("Lifeline wird aktualisiert").assertDoesNotExist()
+            compose.onNodeWithText("Lageline wird aktualisiert").assertDoesNotExist()
         }
     }
 
@@ -614,7 +614,7 @@ class UpdaterTest {
         app.webviewFabrik = AttrappenFabrik()
 
         ActivityScenario.launch(MainActivity::class.java).use { szenario ->
-            compose.onNodeWithText("Lifeline wird aktualisiert").assertExists()
+            compose.onNodeWithText("Lageline wird aktualisiert").assertExists()
             // Die Rückfrage des Systems verdeckt die App und geht ohne Ergebnis weg.
             status(PackageInstaller.STATUS_PENDING_USER_ACTION, vordergrund = true, Intent("android.content.pm.action.CONFIRM_INSTALL"))
             szenario.moveToState(Lifecycle.State.STARTED)
@@ -631,7 +631,7 @@ class UpdaterTest {
             assertEquals("der Hinweis bleibt", Updatestand.BEREIT, app.updater.stand.value)
             // Die übergebene Sitzung ist verworfen: das System installiert nicht später unter der Oberfläche.
             assertTrue(sitzungen.isEmpty())
-            compose.onNodeWithText("Lifeline wird aktualisiert").assertDoesNotExist()
+            compose.onNodeWithText("Lageline wird aktualisiert").assertDoesNotExist()
         }
     }
 

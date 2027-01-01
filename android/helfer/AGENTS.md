@@ -4,7 +4,7 @@ Gilt für `android/helfer/` und den Kern `android/helferkern/`, zusätzlich zu `
 und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026-11-24-vakwvkpg-helfer-app-design.md`.
 
 - **Eigene native App** (`dev.rubeen.lifeline.helfer`, Compose), kein WebView. „Keine
-  Anwendungslogik in der Hülle“ aus `android/AGENTS.md` gilt hier nicht; die Lifeline-Hülle
+  Anwendungslogik in der Hülle“ aus `android/AGENTS.md` gilt hier nicht; die Lageline-Hülle
   bleibt davon unberührt.
 - **Logik im Kern:** was ohne Android-SDK geht, steht in `android/helferkern` mit Tests (nur ein
   JDK nötig). `android/helfer` bleibt dünn: Oberfläche, Dienst, Systemdienste.
@@ -19,7 +19,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Qualifikationen, Telefon) liegt nur auf dem Handy; der Server sieht es erst mit einer Anmeldung.
   Ein Org-QR ohne Profil wartet in der `Heimatablage` (Server und Code) bis „Speichern“ auf der Seite
   „Profil“; nach einem Neustart beginnt die App dann wieder dort, Zurück führt zur Heimat.
-- **Teilen → Lifeline Helfer** (LLH-2531, ADR-0187): `MainActivity` nimmt `ACTION_SEND` mit
+- **Teilen → Lageline Helfer** (LLH-2531, ADR-0187): `MainActivity` nimmt `ACTION_SEND` mit
   genau einem `image/*` an, liest den QR-Code einmal je Intent (`liesQr`, nicht nach einem
   Neuaufbau) und gibt die Texte an `HelferModell.geteilt`; ein Org-QR oder eine Einladung gilt dann
   wie ein geöffneter Link (`oeffne`), sonst die Meldung wie bei „Bild wählen“.
@@ -114,7 +114,7 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   Die Bilder der Anwenderdoku (Kapitel `helfer-anmelden`) macht `DokuBilderTest` über
   `scripts/helfer/doku-bilder.sh`; im gewöhnlichen Testlauf überspringt er sich
   (`docs/anwender/AGENTS.md`, „Bilder der Helfer-App“).
-- **Ausliefern:** derselbe Signierschlüssel wie die Lifeline-App (`android/AGENTS.md`,
+- **Ausliefern:** derselbe Signierschlüssel wie die Lageline-App (`android/AGENTS.md`,
   „Signierschlüssel wechselt nie“), aber nur am Release-Tag: `android-helfer.yml`, Job `tag`
   (Handstart am Tag, auch aus `artefakte.yml`), Environment `signatur` nach der Tag-Herkunft
   (ADR-0132). Version: `HELFER_VERSION` in `scripts/ios/helfer-version.sh` (eine Zählung für
@@ -129,11 +129,11 @@ und der Wurzel. Entscheidung: ADR-0101; Herleitung: `docs/superpowers/specs/2026
   `HELFER_VERSION` selten steigt. **Solange eine Kopplung besteht, installiert der Updater nie
   von selbst** (`inArbeit`, ein Update beendet Ortung und Empfang), nur der Hinweis „Neue
   Version bereit“ mit Folgesatz. Ohne Kopplung nach 15 Minuten im Hintergrund ohne Rückfrage
-  des Systems; einen Installationsweg beim Start vor der Oberfläche wie die Lifeline-App hat die
+  des Systems; einen Installationsweg beim Start vor der Oberfläche wie die Lageline-App hat die
   Helfer-App nicht. Texte des Hinweises in `Aktualisierung` (Kern).
 - **PR-APKs sind Test-Pakete** (LLH-2211, Nachtrag ADR-0101): mit dem Label `apk-helfer` baut der
   Job `pr` den Build-Typ `pr` (`:helfer:assemblePr`): Paket `dev.rubeen.lifeline.helfer.pr`, Name
-  „Lifeline Helfer PR“ (`src/pr/res`), signiert mit dem eingecheckten Debug-Schlüssel
+  „Lageline Helfer PR“ (`src/pr/res`), signiert mit dem eingecheckten Debug-Schlüssel
   `pr-debug.keystore` (Passwort `android`, kein Geheimnis). Sie liegt neben der echten App und ist
   nie ein Update für sie. Den Schlüssel nie gegen einen geheimen tauschen, nie den
   Produktionsschlüssel an einen PR-Bau geben.

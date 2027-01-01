@@ -111,7 +111,7 @@ struct OrtungsHinweise: View {
         if modell.ortungVerweigert {
             VStack(alignment: .leading, spacing: LifelineAbstand.abstandKomfortabelSm) {
                 Hinweis(
-                    text: "Die Ortung ist nicht erlaubt. Erlaube sie unter Einstellungen → Lifeline Helfer → Standort → „Beim Verwenden der App“.",
+                    text: "Die Ortung ist nicht erlaubt. Erlaube sie unter Einstellungen → Lageline Helfer → Standort → „Beim Verwenden der App“.",
                     farbe: Farbe.alarmText, flaeche: Farbe.alarmFlaeche)
                 if let einstellungen = URL(string: UIApplication.openSettingsURLString) {
                     Link("Einstellungen öffnen", destination: einstellungen)

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Privacy-Manifest der Helfer-App (ADR-0101). Die App verfolgt niemanden. Was sie an den Server der
-  Kopplung schickt, gilt vorsichtig als erhoben (LLH-2404, wie LLH-2071 bei der Lifeline-App),
+  Kopplung schickt, gilt vorsichtig als erhoben (LLH-2404, wie LLH-2071 bei der Lageline-App),
   obwohl der Anbieter es nicht sieht: der Server gehört der einladenden Organisation. Alles ist mit
   der Anmeldung verknüpft, nur für die Funktion der App, ohne Tracking:
   - Name: Anzeigename bzw. Name aus dem Profil (ADR-0153);

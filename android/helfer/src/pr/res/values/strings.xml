@@ -2,5 +2,5 @@
 <!-- PR-Bau (Build-Typ `pr`, LLH-2211): eigener Name, damit das Test-Paket neben der echten App
      erkennbar bleibt. -->
 <resources>
-    <string name="app_name">Lifeline Helfer PR</string>
+    <string name="app_name">Lageline Helfer PR</string>
 </resources>
