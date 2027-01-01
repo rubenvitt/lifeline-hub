@@ -1,7 +1,7 @@
 # Desktop-App heißt Lageline: Entwurf
 
 Aufgabe: https://zunder.rubeen.dev/#/aufgabe/w37fuagibt5qg4oajrxchx3e
-Stand: 01.01.2027, zur Freigabe
+Stand: 01.01.2027. macOS-Variante A hat der Koordinator des Projekts gewählt.
 
 ## Was sich ändert
 
@@ -22,14 +22,17 @@ einem Update aus der App heraus legt der Installer keine Verknüpfungen an.
 Ein Zusatz zum Installer (`src-tauri/nsis/umbenennung.nsh`) räumt deshalb auf:
 
 1. Vor dem Kopieren: läuft das alte Programm noch, wird es wie bei jedem Update beendet.
-2. Erst wenn Lageline vollständig installiert ist: den alten Ordner aus der Registry lesen, den
-   alten Deinstaller still laufen lassen, seine Reste und den alten Registry-Eintrag entfernen.
-   Scheitert die Installation vorher, bleibt Lifeline Hub unberührt.
-3. Verknüpfung im Startmenü neu anlegen, auf dem Desktop nur, wenn dort vorher eine lag. Ein Pin in
-   der Taskleiste zeigt danach auf Lageline.
-4. Die Daten liegen unter der Bundle-ID. Der Zusatz fasst sie nicht an.
+2. Erst wenn Lageline vollständig installiert ist, geht es an die alte Installation. Scheitert die
+   Installation vorher, bleibt Lifeline Hub unberührt.
+3. Jede Verknüpfung auf das alte Programm in Startmenü, Desktop, Autostart-Ordner und Taskleiste
+   zeigt danach auf Lageline. Die vom Installer angelegte heißt „Lageline“, eine selbst benannte
+   behält ihren Namen.
+4. Altes Programm, alter Deinstaller, Ordner und Registry-Einträge werden entfernt. Fremde Dateien
+   im Ordner bleiben liegen. Der alte Deinstaller läuft dabei nicht: Er löst angeheftete Symbole aus
+   der Taskleiste.
+5. Die Daten liegen unter der Bundle-ID. Der Zusatz fasst sie nicht an.
 
-Einen Autostart legt die App nicht an. Es gibt dort nichts umzuziehen.
+Einen Autostart legt die App selbst nicht an.
 
 ## macOS
 
@@ -50,11 +53,12 @@ alte Name bleibt nur im Dateinamen und in der Dock-Beschriftung sichtbar. Wer da
 neu anheftet, sieht auch dort Lageline. Neue Installationen heißen auch als Datei `Lageline.app`.
 
 Technisch: `LSHasLocalizedDisplayName` in `Info.plist` und `InfoPlist.strings` für Deutsch und
-Englisch im Bündel.
+Englisch im Bündel. macOS nimmt den lokalisierten Namen nur, wenn `CFBundleDisplayName` in
+`Info.plist` dem Dateinamen gleicht (gemessen). Dort bleibt deshalb „Lifeline Hub“ stehen.
 
 **Installation aus dem Disk-Image:** Wer Lageline von Hand in „Programme“ zieht, hat Lifeline Hub
 noch daneben. Lageline legt die alte App dann beim Start in den Papierkorb, wenn alles zutrifft:
-gleicher Ordner, Name `Lifeline Hub.app`, gleiche Bundle-ID, läuft nicht. Gelingt es nicht, steht
+gleicher Ordner, Name `Lifeline Hub.app`, gleiche Bundle-ID. Gelingt es nicht, steht
 das im Protokoll, und Lageline startet normal.
 
 ## Updater
