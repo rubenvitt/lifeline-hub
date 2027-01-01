@@ -1,3 +1,75 @@
+## [1.0.0-alpha.287](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.286...v1.0.0-alpha.287) (2027-01-01)
+
+### Aufträge und Befehle
+
+- **Neue Oberfläche:** Aufträge und Befehle stehen jetzt im neuen Rahmen. Die Liste ist nach dem gegliedert, was noch fehlt, und zu jedem Eintrag gibt es eine Akte zum Lesen.
+- **Reihenfolge und Farben:** Überfällige Aufträge stehen in ihrer Gruppe zuerst, danach folgen Dringlichkeit, Frist und Alter. Rot richtet sich nach den Angaben des Servers. Gelb erscheint ohne Frist nach 15 Minuten, bei „sofort“ nach 5 Minuten.
+- **Ehrliche Listen:** Sind nicht alle Aufträge geladen, nennt der Gruppenkopf keine feste Zahl mehr. Gibt es weitere Seiten, heißt es „Unter den geladenen ist keiner abgenommen.“, auch bei einer Suche.
+- **Neuer Auftrag:** Das Formular braucht zunächst nur „An wen, was, bis wann“, alles Weitere klappt auf Druck auf. Die Stellen lassen sich aus den Einheiten des Einsatzes antippen.
+  - Der Entwurf bleibt an Einsatz und Herkunft erhalten.
+  - Geht die Antwort des Servers verloren, prüft die Oberfläche zuerst den aktuellen Stand, bevor sie etwas erneut sendet.
+  - Ohne Netz lässt sich der Auftrag als Tagebucheintrag vormerken.
+  - An einer Sofortmeldung wird er über deren eigenen Weg erteilt.
+  - Die Frist wird in Formular und Akte gleich geprüft. „1400“ um 14:20 wird nicht mehr still zur Frist von morgen, stattdessen erscheint „Diese Zeit ist schon vorbei.“
+- **Schritte in Zeile und Akte:** Quittung, Bearbeitung, Vollzug, Abnahme, Aufheben und Berichtigen sowie Erinnerung und Druck lassen sich direkt an Zeile und Akte ausführen. „Bearbeitung beginnen“ steht beim Stand, solange eine Quittung fehlt. Die Sammelquittung heißt jetzt „Alle quittieren“.
+- **Zurücknehmen mit Sicherung:** Quittung, Vollzug und Abnahme gehen mit einem Druck und lassen sich zurücknehmen, solange der Server das zulässt.
+  - „Zurücknehmen“ gibt es nur für die eigene, eben gesetzte Quittung. War jemand schneller, steht „inzwischen quittiert“ mit Uhrzeit da, ohne Rückweg.
+  - Ein Rückweg über mehrere Quittungen macht nach einem Nein weiter und nennt, bei wem es nicht ging und warum.
+  - Ohne Netz ist „Zurücknehmen“ gesperrt und sagt das vorher.
+  - Eine Quittung lässt sich auch nach der Abnahme nachtragen.
+- **Schutz vor Doppeltipps:** Tasten in Empfängern, Verteiler und Verlauf ruhen kurz nach jeder Änderung und zeigen das an. Ein zweiter Tipp trifft so nicht versehentlich die Nachbartaste. Das gilt auch, wenn jemand anders den Schritt einer Zeile wechselt.
+- **Befehle in der Akte:** Eine Zeile zeigt, dass sie ein Befehl ist, welche Fassung gilt und bei wem die Quittung fehlt. Die Akte zeigt den gegliederten Text und quittiert nach denselben Regeln wie ein Auftrag. Gilt inzwischen eine neuere Fassung, weist die Akte darauf hin und führt dorthin. Entwerfen geht über „Mehr“, und der Titel nimmt die Eingabe sofort an. Schreiben, Freigeben, Senden und Drucken bleiben auf der Vollseite und führen von dort zurück in die Akte.
+- **Am Rechner:** Bei breiter Liste stehen Erteilt, Quittiert, Vollzogen und Abgenommen als Spalten. Fehlt ein Schritt, sitzt seine Taste in der Spalte, dazu „Quittungen öffnen“ bei mehreren und „Vollzug melden“. Neben der offenen Akte sagt weiterhin ein Satz, was fehlt.
+- **Zustellung und Rückmeldungen:**
+  - Eine Ablehnung aus der Helfer-App steht jetzt an der Zeile.
+  - „Ohne Zustellung“ erscheint nur dort, wo eine Zustellung möglich gewesen wäre.
+  - Am Empfänger steht keine Zustellung ohne Uhrzeit mehr.
+  - Ist ein Text am Auftrag schon angekommen, gilt er als gesendet: Der Entwurf schließt bei Vollzug und Aufheben, und „Der Text ist nicht gesendet“ erscheint nicht mehr daneben.
+- **Abgelaufene Erledigungsfristen:** Läuft eine Frist ab, lädt die Auftragsliste neu, und der Auftrag bleibt nicht mehr grau. Das gilt für alle Oberflächen.
+
+### Meldungen
+
+- Lesen, Erledigen und Öffnen einer Meldung prüft vorher den frischen Stand, damit eine schnellere Änderung anderer nicht überschrieben oder zurückgenommen wird.
+- Der Text einer Sofortmeldung nutzt in den Spalten die volle Breite, der Stand steht darunter. Das gilt auch neben einer Taste bis 62em Breite.
+- Das Vormerken ohne Netz nennt jetzt Kartenpunkt und Meldung.
+
+### Bedienung auf Handy und Tablet
+
+- **Quer am Handy:** Suche und „Filter“ stehen im Kopf der Seite, ab 768 px samt der gestellten Frage. So bleibt der erste Eintrag mit seiner Taste auch mit Handschuh im Bild. Beim Drehen bleiben Text, Schreibmarke und Fokus im Suchfeld erhalten.
+- **Tablet und queres Handy:** Die Taste einer Zeile steht rechts neben dem Text, in allen Listen und damit auch bei den Meldungen. Am Handy hochkant bleibt sie unten. Die Rückfrage neben der Taste hält mit Handschuh den nötigen Abstand.
+- **Ruhigere Listen:** Die Liste springt nicht mehr, wenn oben im Rahmen eine Zeile verschwindet. Aufgeklapptes über der Liste rollt nicht mehr unter den Kopf.
+- **Alarme:** Sie bleiben samt Fokus, Rollstand und halb ausgeführtem Druck erhalten, wenn die Seite dahinter fertig lädt.
+- **Weitere Korrekturen:**
+  - „Mehr“ klappt im Fuß einer Akte am Rechner nicht mehr hinter die Leisten unten.
+  - Zwischen zwei Teilen einer Akte steht nur noch eine Linie.
+  - Fremder Wortlaut behält seine eigene Schreibrichtung.
+
+### Dokumentation
+
+- Das Anwenderhandbuch beschreibt die neue Oberfläche für Aufträge und Befehle.
+
+## [1.0.0-alpha.286](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.285...v1.0.0-alpha.286) (2027-01-01)
+
+### Einsatztagebuch
+
+- Das Tagebuch bleibt auch bei sehr vielen Einträgen flüssig. Bisher wurde bei jeder neuen Eingabe die ganze Seite neu gestaltet. Bei 3.000 Einträgen betraf das rund 24.300 Elemente je Schritt, jetzt sind es 46. Das Erscheinungsbild ändert sich nicht.
+- Wer direkt nach einem Filterwechsel „Eintragen“ wählt, bekommt nun zuverlässig den Hinweis „außerhalb des Filters“. Das gilt auch, wenn die Antwort schon vor dem Zeichnen des Filters eintrifft.
+
+### Lagekarte
+
+- Koordinaten und Kreisradien werden beim Bearbeiten exakt verglichen. Zuvor meldete der Server in Einzelfällen fälschlich einen Konflikt („veraltet“, 409), obwohl niemand etwas geändert hatte. Betroffen waren Werte, die nicht über JSON in die Datenbank gelangt waren.
+- Kartenläufe überstehen Neustarts und Netzfehler:
+  - Ein laufender Kartenbau wird nach einem Neustart des Dienstes übernommen. Der neue Dienst wartet auf ihn oder liest sein Ergebnis.
+  - Fällt Docker kurzzeitig aus, geht ein laufender Bau nicht verloren.
+  - Der Abruf des Abbilds wird bis zu dreimal versucht.
+  - Fehlgeschlagene Regionen des Quartalslaufs werden nach 1 und nach 24 Stunden erneut versucht. Ein verpasster Termin wird beim Start nachgeholt.
+
+### Anzeige und Meldungen
+
+- Alarmzeiten erscheinen in der Zeitzone und Schreibweise des Einsatzes. Der Unwetteralarm zeigte sie zuvor manchmal in der Zeitzone des Browsers und in der Standardschreibweise, weil er die Einstellungen vor der übrigen Anzeige erhielt.
+- Nachgereichte Alarme und Eingänge erscheinen sofort. Zeit und Detailzeile werden still berichtigt, sobald die Einstellungen geladen sind oder sich ändern.
+- „Heute“ in Vorlagen wird erst festgelegt, wenn die Zeitzone feststeht.
+
 ## [1.0.0-alpha.285](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.284...v1.0.0-alpha.285) (2027-01-01)
 
 ### Einsatztagebuch

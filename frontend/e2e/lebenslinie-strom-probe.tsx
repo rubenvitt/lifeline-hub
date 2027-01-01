@@ -6,8 +6,14 @@ import { Seite, Strom, Taste, type StromLage } from '../src/lebenslinie/baustein
  * Musterseite für `lebenslinie-strom.spec.ts`: ein Strom, wie ihn das Tagebuch baut, mit erfundenen
  * Einträgen. Die Spec liefert sie anstelle von „Material“ aus; Rahmen, „Eintragen“, Router und CSS sind
  * die der App. Der Test bestimmt mit dem Ereignis `probe-strom`, was wann ankommt. Mit `?zahl=3000`
- * beginnt sie mit so vielen, `?ziel=12` steuert einen an, `?ungelesen=30` setzt die Marke.
+ * beginnt sie mit so vielen, `?ziel=12` steuert einen an, `?ungelesen=30` setzt die Marke. Wie oft eine
+ * Zeile gezeichnet wurde, zählt `window.probeGezeichnet`.
  */
+declare global {
+  interface Window {
+    probeGezeichnet?: number;
+  }
+}
 
 interface Eintrag {
   key: string;
@@ -122,19 +128,22 @@ const uhr = (minute: number) =>
 const keyVon = (e: Eintrag) => e.key;
 const kopfVon = (e: Eintrag) => `Tag ${1 + Math.floor(e.minute / 1440)}`;
 const isEigen = (e: Eintrag) => e.isEigen === true;
-const zeile = (e: Eintrag, { isVorgemerkt }: StromLage) => (
-  <span className="probe-zeile">
-    <span>{uhr(e.minute)}</span>
-    <span>{isVorgemerkt ? '' : e.nr}</span>
-    <span className={e.art === 'Anordnung' || e.art === 'Entscheidung' ? 'probe-fett' : ''}>
-      {e.art}
+const zeile = (e: Eintrag, { isVorgemerkt }: StromLage) => {
+  window.probeGezeichnet = (window.probeGezeichnet ?? 0) + 1;
+  return (
+    <span className="probe-zeile">
+      <span>{uhr(e.minute)}</span>
+      <span>{isVorgemerkt ? '' : e.nr}</span>
+      <span className={e.art === 'Anordnung' || e.art === 'Entscheidung' ? 'probe-fett' : ''}>
+        {e.art}
+      </span>
+      <span>
+        {e.von} an {e.an}
+      </span>
+      <span>{e.text}</span>
     </span>
-    <span>
-      {e.von} an {e.an}
-    </span>
-    <span>{e.text}</span>
-  </span>
-);
+  );
+};
 const offen = (e: Eintrag) => (
   <div className="probe-offen">
     <p>{`${e.text}\nErfasst am Führungswagen.`}</p>

@@ -75,7 +75,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const darfFremdeModule = useGeraetDarf()('fremde-module');
 
   const adresse = useEtbAdresse(einsatzId);
-  const { filter, change, replace } = adresse;
+  const { filter, getNeuester, change, replace } = adresse;
   const isGefiltert = istGefiltert(filter);
   const ordnung = useEtbOrdnung();
   const liste = useEtbListe(einsatzId, filter, ordnung);
@@ -188,7 +188,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const [isFlaecheOffen, setIsFlaecheOffen] = useState(false);
   const zielEintrag = ziel === null ? undefined : eintraege.find((e) => e.id === ziel);
 
-  useEtbSicht(einsatzId, filter, ordnung, liste);
+  useEtbSicht(einsatzId, getNeuester, ordnung, liste);
 
   const istNeu = useCallback(
     (e: EtbEintragAnzeige) =>

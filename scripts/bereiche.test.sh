@@ -88,6 +88,16 @@ fall src-tauri/faelle/helfer-vorsichtung.json "rust ios android"
 fall ios/HelferKern/Sources/HelferKern/Tokens.swift "ios"
 fall android/helferkern/src/main/kotlin/dev/rubeen/lifeline/helferkern/Tokens.kt "android"
 
+# Eigene Rust-Dienste neben dem Hub (LLH-2789): nur ihre Rust-Tests, kein anderer Lauf liest sie. Was
+# sie mit dem Hub teilen, liegt in `crates/` und trifft weiterhin auch e2e.
+fall karten-service/src/jobs.rs "rust"
+fall karten-service/Cargo.toml "rust"
+fall karten-build/Makefile "rust"
+fall karten-build/README.md ""
+fall push-relais/src/apns.rs "rust"
+fall push-relais/migrations/0001_server.sql "rust"
+fall crates/karten-katalog/src/lib.rs "rust e2e"
+
 ausgabe() { # <name> <erwartet> <pfade…>
   local name="$1" soll="$2" ist
   shift 2
@@ -99,6 +109,10 @@ ausgabe "nur Website und Doku → keine Suite" "rust=false frontend=false e2e=fa
 ausgabe "Frontend und Doku → Frontend und e2e" "rust=false frontend=true e2e=true ios=false android=false " \
   frontend/src/a.tsx openspec/x.md
 ausgabe "Backend und Hülle → Rust, Frontend, e2e" "rust=true frontend=true e2e=true ios=false android=false " src/a.rs src-tauri/b.rs
+ausgabe "nur Kartendienst → nur Rust" "rust=true frontend=false e2e=false ios=false android=false " \
+  karten-service/src/worker.rs karten-build/Makefile docs/x.md
+ausgabe "Kartendienst und Unbekanntes → alle" "rust=true frontend=true e2e=true ios=true android=true " \
+  karten-service/src/worker.rs gibt-es-noch-nicht/datei
 ausgabe "leere Liste → alle (im Zweifel prüfen)" "rust=true frontend=true e2e=true ios=true android=true " ""
 ausgabe "gemeinsame Fälle → Desktop-, iOS- und Android-Prüfung" "rust=true frontend=false e2e=false ios=true android=true " \
   src-tauri/faelle/links.json
@@ -153,7 +167,12 @@ pruefe_literal() { # <suite> <datei> <literal> <basis…>
   for basis in "$@"; do
     case "$basis" in
       @) basis="${datei%/*}" ;;
-      @crate) case "$datei" in src-tauri/*) basis=src-tauri ;; *) basis=. ;; esac ;;
+      @crate)
+        case "$datei" in
+          src-tauri/* | karten-service/* | push-relais/*) basis="${datei%%/*}" ;;
+          *) basis=. ;;
+        esac
+        ;;
     esac
     normalisieren "$basis/$lit"
     kandidat="$NORM"
@@ -194,8 +213,8 @@ quellen_pruefen() { # <suite> <quote> <basis…> -- <git-pathspec…>
 anzahl() { (cd "$ROOT" && git ls-files -- "$@" | wc -l | tr -d ' '); }
 
 # Rust: relativ zur Wurzel (cargo test im Haupt-Crate), zur Datei (include_*!) und zum Crate der
-# Hülle (cargo test -p lifeline-desktop läuft in src-tauri/).
-RUST_DATEIEN=('src/*.rs' 'tests/*.rs' 'crates/*.rs' 'src-tauri/*.rs' build.rs)
+# Hülle und der eigenen Dienste (cargo test läuft dort in src-tauri/, karten-service/, push-relais/).
+RUST_DATEIEN=('src/*.rs' 'tests/*.rs' 'crates/*.rs' 'src-tauri/*.rs' 'karten-service/*.rs' 'push-relais/*.rs' build.rs)
 quellen_pruefen rust '"' . @ @crate -- "${RUST_DATEIEN[@]}"
 
 # Vitest: relativ zur Datei (import.meta.url), zu frontend/ (process.cwd()) und zur Vite-Wurzel

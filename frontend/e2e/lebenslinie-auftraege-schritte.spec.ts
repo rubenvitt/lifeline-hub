@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   await anmeldenAlsAdmin(page, { startseite: false });
   const neu = await benutzerAnlegen(page, 'fuehrungskraft');
   await sende(page, `/api/users/${neu.id}`, { neue_oberflaeche: true }, 'PATCH');
-  for (let n = 1; n <= 13; n++) {
+  for (let n = 1; n <= 27; n++) {
     const { id } = await sende(page, '/api/incidents', {
       bezeichnung: `Übung Schritte ${n}`,
       einsatzart: 'uebung',
@@ -56,6 +56,54 @@ const bild = async (page: Page, name: string) => {
 };
 const TEXT = 'Zufahrt zur Verletztensammelstelle über die Nordseite freiräumen und offen halten.';
 
+/**
+ * Die Quittung liegt am Rechner auf der Schreibzeile, bis jemand weiterschreibt
+ * (`lebenslinie/AGENTS.md`, „Der Platz der Quittung“). Nur dieses Paar: Sonst misst niemand die Akte,
+ * solange die Quittung steht.
+ */
+const QUITTUNG_AUF_ZEILE =
+  /^Abstand textarea\.ll-feld-eingabe „“ neben button\.ll-taste „Zurücknehmen[^“]*“: -\d+ statt 8$/;
+
+/** Was jeder Test an der Akte braucht, in Hand, Licht und Breite. */
+function beginne(page: Page, einsatz: string, umstaende: Umstaende) {
+  const { hand, licht, breite } = umstaende;
+  const akte = page.getByRole('complementary', { name: /^Auftrag \d+$/ });
+  const fuss = akte.locator('.ll-akte-fuss');
+  const isHandy = breite === 390 || breite === 844;
+  const bildVon = (name: string) => bild(page, `${name}-${breite}-${hand}-${licht}`);
+  return {
+    akte,
+    fuss,
+    bildVon,
+    anlegen: (mehr: Parameters<typeof erteile>[4]) =>
+      erteile(page, einsatz, 12, TEXT, { frist_at: wireVor(-240), ...mehr }),
+    lade: () => ladeInUmstaenden(page, seite(einsatz), umstaende),
+    pruefe: async (name: string) => {
+      await bildVon(name);
+      await expect
+        .poll(
+          async () =>
+            (await sammle(page, umstaende)).befunde.filter((b) => !QUITTUNG_AUF_ZEILE.test(b)),
+          { message: name },
+        )
+        .toEqual([]);
+      const tasten = await fuss.getByRole('button').count();
+      if (isHandy) expect(tasten, `${name}: Tasten im Fuß`).toBeLessThanOrEqual(2);
+    },
+    oeffne: async (id: number) => {
+      await ladeInUmstaenden(page, seite(einsatz, `?auftrag=${id}`), umstaende);
+      await expect(akte).toContainText(TEXT);
+      await liesKurz(akte);
+    },
+    waehle: async (name: string) => {
+      await (isHandy ? page : fuss).getByRole('button', { name: 'Mehr' }).click();
+      const punkt = page.getByRole('menuitem', { name });
+      await liesKurz(punkt);
+      await punkt.click();
+    },
+  };
+}
+
 for (const [i, umstaende] of (
   [
     { hand: 'hand', licht: 'tag', breite: 390 },
@@ -68,10 +116,10 @@ for (const [i, umstaende] of (
   ] satisfies Umstaende[]
 ).entries()) {
   const { hand, licht, breite } = umstaende;
-  test(`Akte in jedem Schritt: ${breite}, ${hand}, ${licht}`, async ({ page }) => {
-    const einsatz = einsaetze[i];
-    const anlegen = (mehr: Parameters<typeof erteile>[4]) =>
-      erteile(page, einsatz, 12, TEXT, { frist_at: wireVor(-240), ...mehr });
+  const fall = `${breite}, ${hand}, ${licht}`;
+
+  test(`Zeile und Akte ohne Quittung: ${fall}`, async ({ page }) => {
+    const { anlegen, lade, oeffne, akte, fuss, pruefe } = beginne(page, einsaetze[i], umstaende);
     const viele = await anlegen({
       an: ['Florian Nord 41-1', 'Florian Nord 41-2', 'Polizei Hafenwache'],
       prioritaet: 'dringend',
@@ -80,33 +128,10 @@ for (const [i, umstaende] of (
       ort_lat: 53.5436,
       ort_lon: 9.9663,
     });
-    const einer = await anlegen({ an: ['Bauhof'], quittiert: 1 });
-    const weg = await anlegen({ an: ['San-Zug 6'] });
+    await anlegen({ an: ['Bauhof'], quittiert: 1 });
+    await anlegen({ an: ['San-Zug 6'] });
 
-    const akte = page.getByRole('complementary', { name: /^Auftrag \d+$/ });
-    const fuss = akte.locator('.ll-akte-fuss');
-    const handy = breite === 390 || breite === 844;
-    const pruefe = async (name: string) => {
-      await bild(page, `${name}-${breite}-${hand}-${licht}`);
-      await expect
-        .poll(async () => (await sammle(page, umstaende)).befunde, { message: name })
-        .toEqual([]);
-      const tasten = await fuss.getByRole('button').count();
-      if (handy) expect(tasten, `${name}: Tasten im Fuß`).toBeLessThanOrEqual(2);
-    };
-    const oeffne = async (id: number) => {
-      await ladeInUmstaenden(page, seite(einsatz, `?auftrag=${id}`), umstaende);
-      await expect(akte).toContainText(TEXT);
-      await liesKurz(akte);
-    };
-    const waehle = async (name: string) => {
-      await (handy ? page : fuss).getByRole('button', { name: 'Mehr' }).click();
-      const punkt = page.getByRole('menuitem', { name });
-      await liesKurz(punkt);
-      await punkt.click();
-    };
-
-    await ladeInUmstaenden(page, seite(einsatz), umstaende);
+    await lade();
     await expect(page.locator('.ll-zeilen-zeile')).toHaveCount(3);
     await pruefe('zeile');
 
@@ -133,12 +158,21 @@ for (const [i, umstaende] of (
     await expect(akte.getByRole('alert')).toContainText('2 von 3 Quittungen eingetragen');
     await pruefe('ablehnung');
     await page.unroute('**/recipients/*/acknowledge');
+  });
+
+  test(`Vollzug melden und abnehmen: ${fall}`, async ({ page }) => {
+    const { anlegen, oeffne, akte, fuss, pruefe, bildVon } = beginne(
+      page,
+      einsaetze[13 + i],
+      umstaende,
+    );
+    const einer = await anlegen({ an: ['Bauhof'], quittiert: 1 });
 
     await oeffne(einer);
     await fuss.getByRole('button', { name: 'Vollzug melden' }).click();
     const text = akte.getByRole('textbox', { name: 'Vollzugsmeldung' });
     await expect(text).toBeFocused();
-    await bild(page, `vollzug-offen-${breite}-${hand}-${licht}`);
+    await bildVon('vollzug-offen');
     await expect(text).toBeInViewport({ ratio: 1 });
     await text.fill('Zufahrt ist frei, Einweiser steht.');
     await pruefe('vollzug');
@@ -161,7 +195,11 @@ for (const [i, umstaende] of (
     await expect(abnehmen).toHaveCount(0);
     await expect(akte).toContainText('Abgenommen');
     await pruefe('abgenommen');
+  });
 
+  test(`Aufheben und berichtigen: ${fall}`, async ({ page }) => {
+    const { anlegen, oeffne, waehle, akte, pruefe } = beginne(page, einsaetze[20 + i], umstaende);
+    const weg = await anlegen({ an: ['San-Zug 6'] });
     await oeffne(weg);
     await waehle('Auftrag aufheben');
     const grund = akte.getByRole('textbox', { name: 'Grund' });
