@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Auftrag } from '../../api/types';
-import { LESEN } from '../../test/rechte';
+import { LESEN, rechteFuer } from '../../test/rechte';
 import { setzeOnline } from '../../test/utils';
 import { meldung } from '../meldungen/meldungFixture';
 import {
@@ -103,6 +103,21 @@ describe('Fuß der Akte', () => {
     ]);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Drucken' }));
     await waitFor(() => expect(ort()).toBe('auftraege/1/druck'));
+  });
+
+  it('erinnern kann nur, wer Erinnerungen anlegen darf, auch wenn er Aufträge schreibt', async () => {
+    const meine_rechte = rechteFuer('einsatzleitung');
+    expect(meine_rechte).toContain('module:erinnerungen:write');
+    stand.einsatz = {
+      ...stand.einsatz,
+      meine_rechte: meine_rechte.filter((r) => r !== 'module:erinnerungen:write'),
+    };
+    await open(VOLLZOGEN);
+    await waitFor(() => expect(fuss()).toEqual(['Abnehmen', 'Mehr']));
+    await druecke('Mehr');
+    expect((await screen.findAllByRole('menuitem')).map((p) => p.textContent)).not.toContainEqual(
+      expect.stringMatching(/erinnern/),
+    );
   });
 
   it('ohne Schreibrecht steht der Grund da, und Drucken geht', async () => {

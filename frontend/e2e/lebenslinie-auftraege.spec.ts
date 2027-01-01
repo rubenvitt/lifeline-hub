@@ -6,6 +6,7 @@ import {
   expectGanzImBild,
   ladeInUmstaenden,
   messeSeite,
+  messeStand,
   sammle,
   type Umstaende,
 } from './lebenslinie-kern';
@@ -30,6 +31,8 @@ const LANG =
   'Zufahrt zur Verletztensammelstelle über die Nordseite freiräumen und offen halten, zwei liegengebliebene Fahrzeuge bergen, danach Einweiser an der Hafenstraße stellen.';
 
 let konto: { benutzername: string; passwort: string };
+/** Liest alles, schreibt nichts. */
+let beobachter: { benutzername: string; passwort: string };
 /** Alle Gruppen besetzt, keine Frist überschritten: kein Alarm über der Liste. */
 let einsatzId: string;
 /** Beide Fristen überschritten. */
@@ -130,6 +133,9 @@ test.beforeAll(async ({ browser }) => {
 
   einsatzId = await addUebung('Übung Aufträge');
   await fuelle(einsatzId);
+  const liest = await benutzerAnlegen(page, 'beobachter');
+  await sende(page, `/api/users/${liest.id}`, { neue_oberflaeche: true }, 'PATCH');
+  await mitgliedEintragen(page, einsatzId, liest.id, 'beobachter');
   const links = { lang, aufgehoben, befehl };
   ueberfaellig = await addUebung('Übung überfällig');
   await fuelle(ueberfaellig);
@@ -172,6 +178,8 @@ test.beforeAll(async ({ browser }) => {
   // (`lebenslinie-messung.spec.ts`).
   await benachrichtigungenQuittieren(neu);
   konto = neu;
+  await benachrichtigungenQuittieren(liest);
+  beobachter = liest;
   await page.close();
   if (BILDER) mkdirSync(BILDER, { recursive: true });
 });
@@ -215,6 +223,49 @@ for (const { hand, licht, breite } of [
     await expect(akte.getByRole('list', { name: 'Verlauf' })).toBeAttached();
     await bild(page, `akte-${breite}-${hand}-${licht}`);
     await messeSeite(page, umstaende, 'Akte');
+  });
+
+for (const { hand, licht, breite } of [
+  { hand: 'hand', licht: 'tag', breite: 390 },
+  { hand: 'handschuh', licht: 'daemmerung', breite: 844 },
+  { hand: 'maus', licht: 'tag', breite: 1440 },
+] satisfies Umstaende[])
+  test(`wer nur liest, sieht dasselbe ohne Schritte und mit Grund: ${breite}, ${hand}`, async ({
+    page,
+  }) => {
+    const umstaende = { hand, licht, breite } as const;
+    await anmeldenAls(page, beobachter.benutzername, beobachter.passwort, { startseite: false });
+    await ladeInUmstaenden(page, seite(), umstaende);
+    await expect(zeilen(page)).toHaveCount(7);
+    // Am Handy steht die gesperrte Haupttaste nicht beim Daumen, sondern unter „Mehr“.
+    if (breite === 1440) {
+      const erteilen = page.getByRole('button', { name: 'Auftrag erteilen', exact: true });
+      await expect(erteilen).toHaveAttribute('aria-disabled', 'true');
+      await expect(erteilen).toHaveAccessibleDescription(/ohne Schreibrecht/);
+    } else {
+      await expect(page.locator('.ll-rahmen-haupt')).toBeEmpty();
+      await page.getByRole('button', { name: 'Mehr' }).click();
+      const punkt = page.getByRole('menuitem', { name: /^Auftrag erteilen/ });
+      await expect(punkt).toHaveAttribute('aria-disabled', 'true');
+      await expect(punkt).toContainText(/ohne Schreibrecht/);
+      await page.keyboard.press('Escape');
+    }
+    // Was „Öffnen“ heißt, führt nur hin.
+    await expect(
+      page.locator('.ll-zeilen-neben').getByRole('button', { name: /eintragen|Abnehmen|erteilen/ }),
+    ).toHaveCount(0);
+    await bild(page, `beobachter-liste-${breite}-${hand}`);
+    await messeSeite(page, umstaende, 'Liste, nur lesen');
+    for (const [ziel, name] of [
+      [`?auftrag=${lang}`, 'Auftrag 1'],
+      [`?befehl=${befehl}`, 'Befehl, Fassung 1'],
+    ] as const) {
+      await ladeInUmstaenden(page, seite(ziel), umstaende);
+      const akte = page.getByRole('complementary', { name, exact: true });
+      await expect(akte.getByText(/^Nur lesen, /)).toBeVisible();
+      await bild(page, `beobachter-${name.slice(0, 6)}-${breite}-${hand}`);
+      await messeStand(page, umstaende, `${name}, nur lesen`);
+    }
   });
 
 test('die erste Zeile steht hoch im Bild, und nichts rollt seitwärts', async ({ page }) => {

@@ -189,6 +189,8 @@ describe('Erteilen', () => {
     await akte('Auftrag 2');
     expect(ort()).toBe('auftraege?auftrag=2');
     expect(quittung()).toContain('Auftrag 2 an Trupp 1, Trupp 4 und Nord erteilt');
+    // Zurück nimmt ihn nur, wer ihn mit Grund aufhebt.
+    expect(quittung()).not.toContain('Zurücknehmen');
     expect(stand.erteilt).toMatchObject({
       auftrag_text: 'Deich sichern',
       empfaenger: [{ einheit_id: 1 }, { einheit_id: 4 }, { abschnitt_id: 5 }],

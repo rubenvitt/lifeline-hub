@@ -63,6 +63,17 @@ describe('Liste', () => {
     expect(ort()).toBe('auftraege');
   });
 
+  it('wird ohne Frist von selbst dringend, auch wenn sonst nichts geschieht', async () => {
+    vi.useFakeTimers({ now: new Date('2026-01-01T10:14:00Z'), shouldAdvanceTime: true });
+    stand.auftraege = [auftrag(1)];
+    renderSeite();
+    await zeigt('Quittung fehlt 1: auftrag-1');
+    const dringend = () => document.querySelector('#auftrag-1 .ll-stand[data-art="beachten"]');
+    expect(dringend()).toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(dringend()).toHaveTextContent(/^Quittung fehlt/);
+  });
+
   it('führt von einer Sofortmeldung auf deren Seite', async () => {
     stand.meldungen = [meldung(9, SOFORT)];
     renderSeite();
