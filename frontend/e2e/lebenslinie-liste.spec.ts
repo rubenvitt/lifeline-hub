@@ -312,7 +312,7 @@ for (const hand of ['handschuh', 'hand'] as const)
           const text = await antwort.text();
           await route.fulfill({
             response: antwort,
-            body: text.replaceAll('Person im Wasser an der Nordmole.', LANG),
+            body: text.replace(/Person im Wasser an der Nordmole\./g, LANG),
           });
         });
         await ladeInUmstaenden(page, pfad(ziel), umstaende);
