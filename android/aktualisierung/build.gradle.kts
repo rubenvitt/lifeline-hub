@@ -1,6 +1,6 @@
 // Gemeinsamer Updater der Android-Apps (LLH-2373, ADR-0150): Prüfen, Laden und Installieren einer
 // APK aus einem Kanal-Release auf GitHub. Herausgelöst aus `:app` (Entwurf D9 der Hülle); die
-// Lifeline-App und die Helfer-App binden ihn mit je einem `Updateprofil` ein. Die Entscheidungen
+// Lageline-App und die Helfer-App binden ihn mit je einem `Updateprofil` ein. Die Entscheidungen
 // (was neuer ist, wann installiert wird) stehen im Kern `dev.rubeen.lifeline:kern`.
 plugins {
     alias(libs.plugins.android.library)

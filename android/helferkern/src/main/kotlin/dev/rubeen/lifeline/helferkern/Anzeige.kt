@@ -66,7 +66,7 @@ object Anzeige {
     // Helfer-App“, Seiten 1–6); wörtlich aus dem Seitenentwurf (LLH-2394).
 
     /** Überschrift der Seite „Willkommen“. */
-    const val WILLKOMMEN = "Lifeline Helfer auf deinem Handy"
+    const val WILLKOMMEN = "Lageline Helfer auf deinem Handy"
     const val LOS_GEHTS = "Los geht's"
     const val GETEILTES_GERAET = "Das ist ein geteiltes Gerät"
     const val ORG_QR_SCANNEN = "Org-QR scannen"
@@ -111,7 +111,7 @@ object Anzeige {
         "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes."
     /** Zusatz zur [EINWILLIGUNG] mit „Mich orten lassen“: was an wen geht und bis wann. */
     const val EINWILLIGUNG_ORTUNG =
-        "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
+        "Mit „Mich orten lassen“ sendet Lageline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
     /** Unter „… auch als Person“. */
     const val PERSON_ZUORDNUNG = "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu."
 
@@ -126,7 +126,7 @@ object Anzeige {
     const val WEITER_DABEI = "Weiter dabei"
     // Allgemein.
     /** Name der App im Kopf der Seiten. */
-    const val APP_NAME = "Lifeline Helfer"
+    const val APP_NAME = "Lageline Helfer"
     const val ZURUECK = "Zurück"
     const val ABBRECHEN = "Abbrechen"
     const val WEITER = "Weiter"
@@ -257,10 +257,10 @@ object Anzeige {
     /** Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530). */
     const val KEIN_QR_IM_BILD = "Im Bild ist kein QR-Code."
     /** Blatt der iOS-Share-Extension (LLH-2531); Android zeigt das Teilen-Menü des Systems. */
-    const val TEILEN_OEFFNEN = "In Lifeline Helfer öffnen"
+    const val TEILEN_OEFFNEN = "In Lageline Helfer öffnen"
     const val TEILEN_ORG = "Zugang der Organisation"
     const val TEILEN_EINSATZ = "Einladung zum Einsatz"
-    const val TEILEN_NICHT_GEOEFFNET = "Lifeline Helfer konnte nicht geöffnet werden."
+    const val TEILEN_NICHT_GEOEFFNET = "Lageline Helfer konnte nicht geöffnet werden."
     /** Aus „Adresse eingeben“. */
     const val ADRESSE_UNGUELTIG = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     const val PROFIL_NICHT_GESPEICHERT = "Das Profil ließ sich auf diesem Handy nicht speichern."
@@ -313,7 +313,7 @@ object Anzeige {
         "Alle Patienten und Sichtungen werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen."
     const val LOESCHEN = "Löschen"
     const val FRIST_HINWEIS = "Die App löscht die Sichtung 72 Stunden nach der letzten Änderung."
-    const val PDF_HINWEIS = "Erstellt mit Lifeline Helfer. Nur Nummern, keine Namen."
+    const val PDF_HINWEIS = "Erstellt mit Lageline Helfer. Nur Nummern, keine Namen."
     /** Anfang; die App hängt Datum und Uhrzeit an. */
     const val STAND_PDF = "Stand "
     const val NUMMER_UNGUELTIG = "Diese Nummer passt nicht. Bitte erneut scannen oder eintippen."

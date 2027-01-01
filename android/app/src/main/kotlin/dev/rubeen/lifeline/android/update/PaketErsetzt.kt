@@ -19,7 +19,7 @@ import dev.rubeen.lifeline.android.dienste.Systemdienste
 /**
  * Meldung des Systems nach einem Update der App (`ACTION_MY_PACKAGE_REPLACED`, Entwurf D9). Die
  * App kann sich danach nicht selbst öffnen (Android sperrt Starts aus dem Hintergrund); sie meldet
- * sich deshalb mit „Lifeline aktualisiert – zum Öffnen tippen“, sofern Meldungen erlaubt sind.
+ * sich deshalb mit „Lageline aktualisiert – zum Öffnen tippen“, sofern Meldungen erlaubt sind.
  * Der Updater räumt dabei das installierte Update weg.
  */
 class PaketErsetzt : BroadcastReceiver() {
@@ -60,7 +60,7 @@ class PaketErsetzt : BroadcastReceiver() {
     }
 
     companion object {
-        const val TITEL = "Lifeline aktualisiert – zum Öffnen tippen"
+        const val TITEL = "Lageline aktualisiert – zum Öffnen tippen"
 
         /** Eigene Kennung, damit die Meldungen der Oberfläche (ab 0 gezählt) sie nicht ersetzen. */
         const val MELDUNG_ID = Int.MAX_VALUE

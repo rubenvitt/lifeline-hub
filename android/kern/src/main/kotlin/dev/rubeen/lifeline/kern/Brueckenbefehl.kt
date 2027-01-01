@@ -116,7 +116,7 @@ const val HINTERGRUND_FEHLT = "unavailable"
 /** Führt einen angenommenen Befehl aus. */
 object Brueckenausfuehrung {
     const val MELDUNGEN_AUS =
-        "Meldungen sind für Lifeline ausgeschaltet (Einstellungen → Apps → Lifeline → Benachrichtigungen)."
+        "Meldungen sind für Lageline ausgeschaltet (Einstellungen → Apps → Lageline → Benachrichtigungen)."
 
     /** `null` für `haptics` (ohne Antwort), sonst die Antwort an die Seite. */
     suspend fun run(befehl: Brueckenbefehl, dienste: Huellendienste): Brueckenantwort? = when (befehl) {

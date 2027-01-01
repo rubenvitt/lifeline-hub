@@ -6,7 +6,7 @@ import dev.rubeen.lifeline.kern.Kanal
 import dev.rubeen.lifeline.kern.Updateentscheidung
 
 /**
- * Profil der Lifeline-App für den gemeinsamen Updater (`android/aktualisierung`, LLH-2373): Kanal
+ * Profil der Lageline-App für den gemeinsamen Updater (`android/aktualisierung`, LLH-2373): Kanal
  * aus der eigenen Version (Entwurf D9), Manifest `android.json` im Kanal-Release `android-<kanal>`,
  * neuer nur mit höherer Version und größerem `versionCode`. Einstellungen wie vor LLH-2373 in
  * `SharedPreferences("lifeline")`, damit installierte Apps Kanal und bereites Update behalten.

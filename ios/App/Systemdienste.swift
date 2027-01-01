@@ -92,7 +92,7 @@ final class Systemdienste: Huellendienste {
         let drucker = UIPrintInteractionController.shared
         let info = UIPrintInfo.printInfo()
         info.outputType = .general
-        info.jobName = webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Lifeline"
+        info.jobName = webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Lageline"
         drucker.printInfo = info
         drucker.printFormatter = webView.viewPrintFormatter()
         let ergebnis: Result<Bool, Druckfehler> = await withCheckedContinuation { fortsetzung in

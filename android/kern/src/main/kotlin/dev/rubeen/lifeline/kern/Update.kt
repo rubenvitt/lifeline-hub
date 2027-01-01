@@ -203,7 +203,7 @@ object Installzeitpunkt {
 }
 
 /**
- * Installation mit der Seite „Lifeline wird aktualisiert“ (Entwurf D9, Fall a): ein Tablet darf
+ * Installation mit der Seite „Lageline wird aktualisiert“ (Entwurf D9, Fall a): ein Tablet darf
  * im Einsatz nie auf dieser Seite hängen. Kommt kein Ergebnis des Systems, gibt die App die
  * Installation auf (das Update bleibt bereit) und lädt die Oberfläche: [GESAMT_FRIST_MS] nach dem
  * Beginn oder [RUECKKEHR_FRIST_MS] nach der Rückkehr, wenn etwas die App verdeckt hatte (die

@@ -48,10 +48,10 @@ const HELFER_KANAL_GRUPPEN = { alpha: [], beta: ['Extern'], main: ['Extern'] };
 
 /** Je App: Bundle, Name in „Was testen“, Gruppen je Kanal, öffentlicher Link für „Extern“. */
 export const APPS = {
-  lifeline: { bundleId: BUNDLE_ID, name: 'Lifeline', kanalGruppen: KANAL_GRUPPEN, oeffentlich: false },
+  lifeline: { bundleId: BUNDLE_ID, name: 'Lageline', kanalGruppen: KANAL_GRUPPEN, oeffentlich: false },
   helfer: {
     bundleId: 'dev.rubeen.lifeline.helfer',
-    name: 'Lifeline Helfer',
+    name: 'Lageline Helfer',
     kanalGruppen: HELFER_KANAL_GRUPPEN,
     oeffentlich: true,
   },
@@ -127,7 +127,7 @@ function klartext(markdown) {
 }
 
 /** „Was testen“: oben die volle Version (TestFlight zeigt nur „1.0.0 (Build)“), dann die Notizen. */
-export function wasTesten({ version, notizen = '', name = 'Lifeline' }) {
+export function wasTesten({ version, notizen = '', name = 'Lageline' }) {
   const text = [`${name} ${version}`, klartext(notizen)].filter(Boolean).join('\n\n');
   return text.length > WAS_TESTEN_MAX ? `${text.slice(0, WAS_TESTEN_MAX - 1)}…` : text;
 }
@@ -312,7 +312,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     // Die Notizen des Tags beschreiben den Hub; die Helfer-App nennt nur den Stand.
     const notizen = app === 'lifeline' && env.NOTIZEN_DATEI ? readFileSync(env.NOTIZEN_DATEI, 'utf8') : '';
-    const name = app === 'lifeline' ? eintrag.name : `${eintrag.name}, Stand von Lifeline Hub`;
+    const name = app === 'lifeline' ? eintrag.name : `${eintrag.name}, Stand von Lageline`;
     const request = client({
       keyId: env.APP_STORE_CONNECT_KEY_ID,
       issuerId: env.APP_STORE_CONNECT_ISSUER_ID,
