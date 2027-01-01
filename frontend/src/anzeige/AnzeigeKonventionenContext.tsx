@@ -32,6 +32,12 @@ interface AnzeigeKonventionenHook {
    * werden (Titel eines Lagevortrags, LLH-1437): Sie hängen so nicht am Gerät, auf dem sie entstehen.
    */
   konventionenOhneGeraet: AnzeigeKonventionen;
+  /**
+   * Stehen die Konventionen fest: Die Einstellungen sind da, oder ihr Abruf ist gescheitert
+   * (LLH-2766). Wer einen Text oder Tag einmal bildet und behält, wartet darauf, nie auf eine eigene
+   * Abfrage derselben Einstellungen: Deren Antwort sieht er einen Zug früher als diesen Kontext.
+   */
+  isBereit: boolean;
   /** Die drei Rollen aus `zeitDarstellung.ts`, an Zone und wirksame Darstellung gebunden. */
   zeitpunkt: (utcStr?: string | null) => string;
   zeitKurz: (utcStr?: string | null) => string;
@@ -49,10 +55,12 @@ interface AnzeigeKonventionenHook {
 function bindeFormatter(
   konventionen: AnzeigeKonventionen,
   konventionenOhneGeraet: AnzeigeKonventionen = konventionen,
+  isBereit = true,
 ): AnzeigeKonventionenHook {
   return {
     konventionen,
     konventionenOhneGeraet,
+    isBereit,
     zeitpunkt: (s) => zeitpunkt(s, konventionen),
     zeitKurz: (s) => zeitKurz(s, konventionen),
     uhrzeit: (s) => uhrzeit(s, konventionen),
@@ -111,7 +119,7 @@ export function EinsatzAnzeigeProvider({
   einsatzId: number;
   children: ReactNode;
 }) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     ...FRAME_QUERY,
     queryKey: einsatzKeys.einstellungen(einsatzId),
     queryFn: () => ladeEinstellungen(einsatzId),
@@ -130,6 +138,7 @@ export function EinsatzAnzeigeProvider({
   const umgebend = useContext(AnzeigeKonventionenContext);
   const aussen = umgebend.konventionen;
   const aussenOhneGeraet = umgebend.konventionenOhneGeraet;
+  const isBereit = data !== undefined || (isError && umgebend.isBereit);
 
   const wert = useMemo<AnzeigeKonventionenHook>(() => {
     // Effektivwert je Konvention: Einsatz-Override vor Org-Default vor Fallback (null) — wie der
@@ -153,14 +162,16 @@ export function EinsatzAnzeigeProvider({
         data?.org_defaults?.koordinatenformat,
       ),
     };
-    return bindeFormatter(konventionen, {
+    const ohneGeraet = {
       ...konventionen,
       zeitdarstellung: wirksameZeitdarstellung({
         einsatz: data?.zeitdarstellung,
         org: data?.org_defaults?.zeitdarstellung ?? aussenOhneGeraet.zeitdarstellung,
       }),
-    });
+    };
+    return bindeFormatter(konventionen, ohneGeraet, isBereit);
   }, [
+    isBereit,
     data?.zeitzone,
     data?.zeitdarstellung,
     data?.einheiten,
@@ -215,6 +226,7 @@ export function DruckKonventionen({
         zeitdarstellung: zeitdarstellung ?? ohneGeraet.zeitdarstellung,
       },
       ohneGeraet,
+      umgebend.isBereit,
     );
   }, [greift, umgebend, zeitdarstellung]);
   return (
@@ -231,7 +243,7 @@ export function DruckKonventionen({
  * Defaults, also die Browserzone.
  */
 export function OrgAnzeigeProvider({ children }: { children: ReactNode }) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: globalKeys.orgEinstellungen(),
     queryFn: ladeOrgEinstellungen,
     retry: false,
@@ -240,6 +252,7 @@ export function OrgAnzeigeProvider({ children }: { children: ReactNode }) {
   const zeitGeraet = useZeitdarstellungGeraet();
   const druckt = useDruckModus();
   const druckWahl = useDruckSchreibweiseEinmalig();
+  const isBereit = data !== undefined || isError;
 
   const wert = useMemo<AnzeigeKonventionenHook>(() => {
     const konventionen: AnzeigeKonventionen = {
@@ -254,11 +267,13 @@ export function OrgAnzeigeProvider({ children }: { children: ReactNode }) {
       einheiten: data?.einheiten ?? null,
       koordinatenformat: effektivesKoordinatenformat(override, null, data?.koordinatenformat),
     };
-    return bindeFormatter(konventionen, {
+    const ohneGeraet = {
       ...konventionen,
       zeitdarstellung: wirksameZeitdarstellung({ org: data?.zeitdarstellung }),
-    });
+    };
+    return bindeFormatter(konventionen, ohneGeraet, isBereit);
   }, [
+    isBereit,
     data?.zeitzone,
     data?.zeitdarstellung,
     data?.einheiten,
