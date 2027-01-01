@@ -529,7 +529,11 @@ test.describe('Kaltstart ohne Server (LFH-780)', () => {
     await expect(app.getByText('Kaltstart-Probe Auftrag').first()).toBeVisible();
     await navigateInApp(app, `/einsaetze/${einsatzId}/etb`);
     await expect(app.getByText('Kaltstart-Probe vorher')).toBeVisible();
-    await expect(app.getByText(/^Stand \d{4}( · vor [^·]+)? · offline$/).first()).toBeVisible();
+    // Die Uhr der App geht hier `PAUSE_MS` vor: Kurz vor Mitternacht ist der Stand von gestern und
+    // trägt den Tag („Stand 302356“, LLH-2753).
+    await expect(
+      app.getByText(/^Stand (\d{2})?\d{4}( · vor [^·]+)? · offline$/).first(),
+    ).toBeVisible();
     await expect(app.getByText('Einsatz konnte nicht geladen werden')).toHaveCount(0);
 
     // Was andere inzwischen geschrieben haben, kommt mit dem Server von selbst: der Live-Strom
