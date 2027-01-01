@@ -235,8 +235,10 @@ for (const u of [RECHNER, HANDY])
         );
       };
       await entlasse(await openEinheit(page, 'Trupp Logistik'));
-      await page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }).click();
-      await expect(quittung(page)).toContainText('Zurückgenommen');
+      await drueckeBis(
+        page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }),
+        () => expect(quittung(page)).toContainText('Zurückgenommen', { timeout: 1000 }),
+      );
       const wieder = await reloadEinheit(page, 'Trupp Logistik');
       await expect(wieder).toContainText(PERSON);
       await expect(wieder).toContainText('Musterstadt 83-1');

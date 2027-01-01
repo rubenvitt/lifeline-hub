@@ -30,6 +30,7 @@ export {
   useHoldQuittung,
   useIsBelegt,
   useQuittung,
+  useTapQuittung,
   useWithdrawQuittung,
 } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';

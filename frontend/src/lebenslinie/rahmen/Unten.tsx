@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useRahmenUntenQuelle } from '../../components/rahmenUnten';
 import { useTastaturVersatz } from '../../components/tastaturVersatz';
-import { AblehnungPlatz, QuittungPlatz, useDismissQuittung } from '../bausteine';
+import { AblehnungPlatz, QuittungPlatz, useTapQuittung } from '../bausteine';
 import { useEintragen } from './eintragenKontext';
 import type { Hand, Licht } from './useUmstaende';
 
@@ -21,7 +21,7 @@ interface UntenProps {
  * mit der Bildschirmtastatur schreibt, bleiben über ihr nur die Felder (`Rahmen.css`).
  */
 export function Unten({ licht, hand, platz, onOeffnen, children }: UntenProps) {
-  const dismissQuittung = useDismissQuittung();
+  const tapQuittung = useTapQuittung();
   const eintragen = useEintragen();
   const messe = useRahmenUntenQuelle();
   const flaeche = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function Unten({ licht, hand, platz, onOeffnen, children }: UntenProps) {
         className="ll-rahmen-quittung"
         data-platz={platz}
         onClick={(e) => {
-          if (!(e.target as Element).closest('button')) dismissQuittung?.();
+          if (!(e.target as Element).closest('button')) tapQuittung();
         }}
       >
         <QuittungPlatz ohneHandlung={eintragen === null} />

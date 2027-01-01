@@ -428,8 +428,11 @@ for (const fall of FAELLE)
       .soft(await measureFestes(page), 'Festes mit Quittung')
       .toBe(ruhig + (isEigen ? ZIEL[fall.dichte] : 0));
     await expectBereicheFrei(page);
-    await quittung(page).click();
-    await expect(quittung(page)).toHaveText('');
+    // Im ersten Augenblick nimmt sie keinen Druck an: Er wäre der Rest eines Doppeltipps.
+    await expect(async () => {
+      await quittung(page).click({ timeout: 1000 });
+      await expect(quittung(page)).toHaveText('', { timeout: 1000 });
+    }).toPass();
     expect.soft(await measureFestes(page), 'Festes danach').toBe(ruhig);
 
     await open(page, 'etb', fall);

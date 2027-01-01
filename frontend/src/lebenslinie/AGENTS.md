@@ -773,6 +773,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
   es kein „Zurücknehmen“, nur „Berichtigen“ (`handlung`), solange sie steht. Es fehlt ohne Nummer
   (vorgemerkt, beantragt) und auf Seiten, auf denen `useEintragen()` nichts öffnet.
+  - **In den ersten 400 ms schiebt sie kein Druck weg, und „Zurücknehmen“ gilt nicht:** Schließt eine
+    Taste ihr Blatt, liegt die Quittung an deren Stelle, und der zweite Tipp träfe sie.
   - Am Handy wächst sie mit ihrem Text nach oben. Steht dort eine Ablehnung, liegt sie über ihr auf der
     Seite, bei offener Akte in eigener Höhe darunter: Deren Tasten deckt sie nie zu.
   - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den
