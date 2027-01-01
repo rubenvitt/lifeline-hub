@@ -151,7 +151,18 @@ pruefe "migrationen-kanal.yml: Gruppe je Branch am Job" \
 # Ergebnis jedes Merges offen und färbte ihn bei Zeitüberschreitung „abgebrochen“.
 pruefe "coverage.yml: Zeitplan und Handstart, kein Push, kein Aufruf" nur_ausloeser "$COV" "schedule workflow_dispatch "
 pruefe "ci.yml ruft coverage.yml nicht auf" fehlt "$(cat "$CI")" "uses: ./.github/workflows/coverage.yml"
-pruefe "coverage.yml: ein Lauf je Branch läuft zu Ende" test "$(job_gruppe "$COV" coverage)" = "coverage-\${{ github.ref }}|false"
+pruefe "coverage.yml: ein Lauf je Branch läuft zu Ende" \
+  enthaelt "$(kopf_code "$COV" | tr -d '\n')" "concurrency:  group: coverage-\${{ github.ref }}  cancel-in-progress: false"
+# Drei Wochen ohne Zahl fielen nicht auf, weil jeder Lauf grün aussah (LLH-2771).
+pruefe "coverage.yml: ein gescheiterter Job färbt den Lauf rot" fehlt "$(code_ohne_kommentar "$COV")" "continue-on-error"
+pruefe "coverage.yml: ein gescheitertes Hochladen auch" enthaelt "$(job "$COV" hochladen)" "fail_ci_if_error: true"
+pruefe "coverage.yml: hochgeladen wird nur die ganze Messung" \
+  test "$(job "$COV" hochladen | grep -E '^    (needs|if):')" = "    needs: [rust, frontend]"
+# Ältere Versionen instrumentieren auch die Fremdpakete und reißen damit Fristen in den Tests; ohne
+# `--workspace` fehlen die Crates unter `crates/` im Bericht.
+pruefe "coverage.yml: cargo-llvm-cov ab 0.7.0" \
+  test -z "$(grep -oE 'cargo-llvm-cov( --locked --version |-)0\.[0-6]\.[0-9]+' <<< "$(code_ohne_kommentar "$COV")" || true)"
+pruefe "coverage.yml: Rust-Messung über den ganzen Workspace" enthaelt "$(job "$COV" rust)" "run: cargo llvm-cov --workspace --exclude lifeline-desktop "
 # Helfer-App: an PRs nur, wenn der PR die App berührt (LLH-2427).
 for datei in "$IOSHELFER" "$ANDROIDHELFER"; do
   pruefe "$(basename "$datei"): pull_request mit paths" \

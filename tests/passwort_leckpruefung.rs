@@ -7,7 +7,6 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use axum::body::{to_bytes, Body};
 use axum::http::{header, Request, StatusCode};
@@ -266,15 +265,26 @@ async fn wechsel_gelingt_wenn_dienst_500_liefert() {
     assert_eq!(zaehler.load(Ordering::SeqCst), 1);
 }
 
+/// Die Frist selbst misst `auth::passwort_pruefung` mit virtueller Uhr (LLH-2771): Hier liefen
+/// neben der Frist die Argon2-Hashes des Wechsels, und auf einem langsamen Runner war die echte
+/// Zeit dann länger, ohne dass am Zeitlimit etwas falsch war.
 #[tokio::test]
-async fn wechsel_gelingt_wenn_dienst_schweigt_nach_hoechstens_vier_sekunden() {
+async fn wechsel_gelingt_wenn_dienst_schweigt() {
     // Ein Port, der annimmt, aber nie antwortet.
-    let stumm = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let basis = format!("http://{}", stumm.local_addr().unwrap());
+    let lauscher = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let basis = format!("http://{}", lauscher.local_addr().unwrap());
+    let zaehler = Arc::new(AtomicUsize::new(0));
+    let z = zaehler.clone();
+    tokio::spawn(async move {
+        let mut offen = Vec::new();
+        while let Ok((verbindung, _)) = lauscher.accept().await {
+            z.fetch_add(1, Ordering::SeqCst);
+            offen.push(verbindung);
+        }
+    });
     let app = app_mit_pruefung(&basis).await;
     let cookie = nutzerin(&app).await;
 
-    let start = Instant::now();
     let (status, _) = anfrage(
         &app,
         "POST",
@@ -285,12 +295,8 @@ async fn wechsel_gelingt_wenn_dienst_schweigt_nach_hoechstens_vier_sekunden() {
     .await;
 
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(
-        start.elapsed() < Duration::from_secs(4),
-        "{:?}",
-        start.elapsed()
-    );
-    drop(stumm);
+    assert_eq!(zaehler.load(Ordering::SeqCst), 1, "ein Abruf, kein zweiter");
+    assert_eq!(login_status(&app, GELEAKT).await, StatusCode::OK);
 }
 
 #[tokio::test]
