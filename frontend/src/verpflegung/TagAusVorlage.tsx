@@ -62,10 +62,13 @@ export default function TagAusVorlage() {
   const { id } = useParams();
   const einsatzId = Number(id);
   const [params, setParams] = useSearchParams();
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, isBereit } = useAnzeigeKonventionen();
   const zone = konventionen.zeitzone;
-  // Vorgabe heute nach der Serveruhr, im Kalender der Anzeigezone (Spec `zeiteingabe`).
-  const [heute] = useState(() => heuteInZone(zone, serverJetzt()));
+  // Vorgabe heute nach der Serveruhr, im Kalender der Anzeigezone (Spec `zeiteingabe`). Fest, sobald
+  // die Zone feststeht (LLH-2766), damit die Vorschau um Mitternacht nicht neu beginnt.
+  const [festerTag, setFesterTag] = useState<string | null>(null);
+  const heute = festerTag ?? heuteInZone(zone, serverJetzt());
+  if (isBereit && festerTag === null) setFesterTag(heute);
   const tag = parseVerpflegungTag(params) ?? heute;
   const waehleTag = (neu: string) => setParams({ tag: neu }, { replace: true });
   // Ein anderer Tag oder Einsatz ist eine neue Vorschau: Wahl, Felder und Gründe beginnen neu.

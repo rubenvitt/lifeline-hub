@@ -70,9 +70,6 @@ const REGIE: readonly Seite[] = [
  * Umbau ihrer Seite.
  */
 const OFFEN: readonly string[] = [
-  // Tagebuch (Stufe 2): Weg hinter Von und An, Vermerke.
-  '[data-lfh="etb-vonan"]',
-  '.etb-vermerk',
   // Auftrag im Detail (Stufe 2): `Descriptions` im Paneel.
   '.ant-descriptions',
   // Zeichnung und Karte sind kein Kasten im Kasten.

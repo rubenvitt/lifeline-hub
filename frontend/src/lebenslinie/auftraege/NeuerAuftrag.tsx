@@ -98,7 +98,7 @@ export function NeuerAuftrag({
   openAuftrag,
   onErteilt,
 }: NeuerAuftragProps) {
-  const { konventionen } = useAnzeigeKonventionen();
+  const { konventionen, formatKoordinate } = useAnzeigeKonventionen();
   const { hand } = useUmstaende();
   const { begin } = useAkteEntwurf();
   const melde = useQuittung();
@@ -250,7 +250,12 @@ export function NeuerAuftrag({
     if (isZu.current || isEbenGeoeffnet() || !check()) return;
     isZu.current = true;
     try {
-      await merkeVor(buildVormerkung(werte, namen, { ...lage, jetzt: serverJetzt() }, zeit));
+      await merkeVor(
+        buildVormerkung(werte, namen, { ...lage, jetzt: serverJetzt() }, zeit, {
+          meldung,
+          formatKoordinate,
+        }),
+      );
       entwurf.reject(null, { werte: { vorgemerkt: getSignatur(werte) } });
       melde({ text: 'Vorgemerkt, noch nicht erteilt' });
     } catch (e) {

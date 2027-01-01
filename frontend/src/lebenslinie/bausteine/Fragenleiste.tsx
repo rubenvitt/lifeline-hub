@@ -7,7 +7,7 @@ import { useSuchOrt } from '../rahmen/PlatzContext';
 import { Umzug } from '../rahmen/Umzug';
 import { Aufklapper } from './Aufklapper';
 import { Feld } from './Feld';
-import { useInsBild } from './useInsBild';
+import { useShowFlaeche } from './useShowFlaeche';
 import './Waehlbar.css';
 import './Fragenleiste.css';
 
@@ -159,7 +159,7 @@ export function Fragenleiste({
   const gestellte = fragen.find((f) => f.key === aktiv);
   const isFrageImKopf = isImKopf && viewport.abBreite('md') && fragen.length > 3 && !alle;
 
-  useInsBild(id, alle && isImKopf);
+  useShowFlaeche(id, alle && isImKopf);
 
   return (
     <div className="ll-fragen" data-im-kopf={isImKopf ? '' : undefined}>

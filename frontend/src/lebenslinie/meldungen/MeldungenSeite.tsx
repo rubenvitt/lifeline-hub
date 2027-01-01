@@ -28,7 +28,14 @@ import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { LEERER_FILTER } from '../../lagemeldungen/zeitachse';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
-import { Aufklapper, Fragenleiste, Seite, Taste, useInsBild, Zustandszeile } from '../bausteine';
+import {
+  Aufklapper,
+  Fragenleiste,
+  Seite,
+  Taste,
+  useShowFlaeche,
+  Zustandszeile,
+} from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { Ausstehend, useAusstehende } from './Ausstehend';
 import { ZeileBestaetigen } from './EmpfangBestaetigen';
@@ -193,7 +200,7 @@ function Meldungen({ einsatzId, sicht }: { einsatzId: number; sicht: Sicht }) {
   const lageGruppen = buildLageGruppen(lageGezeigt);
   const [isEingrenzenOffen, setIsEingrenzenOffen] = useState(false);
   const eingrenzenId = useId();
-  useInsBild(eingrenzenId, isEingrenzenOffen);
+  useShowFlaeche(eingrenzenId, isEingrenzenOffen);
   const eingrenzenTaste = useRef<HTMLButtonElement>(null);
 
   const findVerbirgt = (neu: Meldung): Verbirgt[] | null => {

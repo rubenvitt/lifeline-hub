@@ -5,7 +5,7 @@ import { readRahmenOben } from '../../components/rahmenOben';
  * Holt eine Fläche ins Bild, wenn sie aufgeht: Quer am Handy klebt ihre Taste im Kopf der Seite, und wer
  * schon gerollt hat, sähe sonst nichts davon. Den Abstand zum Kopf sagt ihr `scroll-margin`.
  */
-export function useInsBild(id: string, isOffen: boolean): void {
+export function useShowFlaeche(id: string, isOffen: boolean): void {
   useLayoutEffect(() => {
     const flaeche = isOffen && document.getElementById(id);
     if (!flaeche) return;

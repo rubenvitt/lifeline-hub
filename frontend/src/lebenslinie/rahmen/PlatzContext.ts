@@ -55,10 +55,16 @@ class PlatzSpeicher {
   };
   readonly setHinweisOrt = (hinweisOrt: HTMLElement | null) => this.set({ hinweisOrt });
   readonly setSuchOrt = (suchOrt: HTMLElement | null) => this.set({ suchOrt });
-  /** Solange er steht, weicht die Ortszeile nicht. */
+  /** Mehrere zugleich: „3 neue zeigen“ und die Suche der Seite. */
+  private gehalten = 0;
+  /** Solange einer steht, weicht die Ortszeile nicht. */
   readonly holdHinweis = () => {
+    this.gehalten += 1;
     this.set({ hasHinweis: true });
-    return () => this.set({ hasHinweis: false });
+    return () => {
+      this.gehalten -= 1;
+      this.set({ hasHinweis: this.gehalten > 0 });
+    };
   };
   belege(raeumer: () => void) {
     this.raeumer = raeumer;

@@ -513,6 +513,21 @@ describe('Ohne Netz', () => {
     expect(await taste('Als Tagebucheintrag vormerken')).toBeInTheDocument();
   });
 
+  it('nennt im Eintrag die Meldung, aus der er kommt', async () => {
+    stand.meldungen = [meldung(66, { ...SOFORT, absender: 'RK 1', inhalt: 'Person im Keller' })];
+    renderSeite();
+    await druecke('Auftrag erteilen aus Nr. 166');
+    await formular();
+    await waehle('Trupp 1');
+    act(() => setzeOnline(false));
+    await druecke('Als Tagebucheintrag vormerken');
+    await waitFor(() => expect(quittung()).toContain('Vorgemerkt, noch nicht erteilt'));
+    const wartende = await queueLaden(benutzerFixture().id, 7);
+    expect(wartende.map((w) => w.eintrag.inhalt)).toEqual([
+      'RK 1: Person im Keller\nAus Meldung #166',
+    ]);
+  });
+
   it('bietet das Vormerken nur, wer ins Tagebuch schreiben darf', async () => {
     stand.einsatz = {
       ...stand.einsatz,

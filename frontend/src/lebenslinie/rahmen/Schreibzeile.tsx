@@ -136,7 +136,7 @@ export function Schreibzeile({
   const { istBeruehrung, istNiedrigerAls } = useViewport();
   /** Flaches Fenster: Die Sendetaste steht oben neben „Schließen“, der Text bekommt die Zeile. */
   const isFlach = istNiedrigerAls(500);
-  const funkrufnamen = useFunkrufnamen(einsatz.id);
+  const funkrufnamen = useFunkrufnamen(einsatz.id, FRAME_QUERY);
 
   /** Wohin der Fokus geht, sobald die Felder weg sind. */
   const rueckweg = useRef<HTMLElement | null>(null);
@@ -201,6 +201,7 @@ export function Schreibzeile({
     funktionen: useFunktionsVorschlaege(zeile.isBenutzt ? einsatz.id : undefined, FRAME_QUERY),
     uebernahme: false,
     aktiv: zeile.isBenutzt,
+    options: FRAME_QUERY,
   });
   const menue = useSchreibMenue({
     inhalt: zeile.inhalt,

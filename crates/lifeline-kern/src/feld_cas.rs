@@ -245,4 +245,66 @@ mod tests {
         // Jetzt steht „neu“: der leere Altwert trifft nicht mehr.
         assert_eq!(schreibe(None, Some(7)).await, 0);
     }
+
+    /// LLH-2746: Koordinaten, die der Server nicht aus JSON gelesen, sondern selbst gerechnet hat.
+    /// Der schnelle Zahlparser von serde_json (ohne `float_roundtrip`) las jeden dieser Werte aus
+    /// der eigenen Antwort eine Rundungsstelle daneben, der Altwert traf die Zeile dann nicht.
+    #[tokio::test]
+    async fn koordinate_aus_der_eigenen_antwort_trifft_die_zeile() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE t (id INTEGER PRIMARY KEY, einsatz_id INTEGER, lat REAL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        for (id, wert) in [
+            (1_i64, 52.312485167055044_f64),
+            (2, 9.832763899086155),
+            (3, 10.938711676632721),
+            (4, 105.77117162311467),
+            (5, -114.95311245538615),
+        ] {
+            sqlx::query("INSERT INTO t VALUES (?1, 1, ?2)")
+                .bind(id)
+                .bind(wert)
+                .execute(&pool)
+                .await
+                .unwrap();
+            let gespeichert: f64 = sqlx::query_scalar("SELECT lat FROM t WHERE id = ?1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            let antwort = serde_json::to_string(&gespeichert).unwrap();
+            let gelesen: f64 = serde_json::from_str(&antwort).unwrap();
+            let mut w = ExpectedValues::new();
+            w.push("lat", Some(ExpectedValue::Real(Some(gelesen))));
+            let mut conn = pool.acquire().await.unwrap();
+            let ergebnis = check_zeile_tx(&mut conn, "t", 1, id, &w).await;
+            assert!(ergebnis.is_ok(), "{antwort}: {ergebnis:?}");
+        }
+    }
+
+    mod eigenschaften {
+        use proptest::num::f64::{NEGATIVE, NORMAL, POSITIVE, SUBNORMAL, ZERO};
+        use proptest::prelude::*;
+
+        proptest! {
+            /// LLH-2746: Ein Altwert kommt aus der Antwort des Servers zurück und wird mit `IS`
+            /// gegen dieselbe Spalte verglichen; er muss deshalb auf jedes Bit gleich ankommen.
+            #[test]
+            fn zahl_aus_der_antwort_kommt_bitgleich_zurueck(
+                x in prop_oneof![
+                    -180.0..=180.0_f64,
+                    0.0..=50_000.0_f64,
+                    POSITIVE | NEGATIVE | NORMAL | SUBNORMAL | ZERO,
+                ]
+            ) {
+                let antwort = serde_json::to_vec(&x).unwrap();
+                let direkt: f64 = serde_json::from_slice(&antwort).unwrap();
+                prop_assert_eq!(direkt.to_bits(), x.to_bits());
+                let wert: serde_json::Value = serde_json::from_slice(&antwort).unwrap();
+                prop_assert_eq!(wert.as_f64().map(f64::to_bits), Some(x.to_bits()));
+            }
+        }
+    }
 }

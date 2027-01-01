@@ -62,6 +62,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'components/rahmenOben',
     namen: [
       'RAHMEN_RANG',
+      'useRahmenObenQuelle',
       'useRahmenObenStapel',
       'setRahmenObenAnteil',
       'readRahmenOben',
@@ -69,7 +70,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     ],
     grund:
       'Der Kopf meldet seine Höhe, damit klebende Köpfe alter Seiten unter ihm stehen, die ' +
-      'weichende Ortszeile ihren sichtbaren Teil. ' +
+      'weichende Ortszeile ihren sichtbaren Teil, die Suchzeile des Tagebuchs ihre Höhe. ' +
       'Entfällt mit der letzten alten Seite.',
   },
   {
@@ -133,6 +134,30 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
   },
   {
+    pfad: 'components/useFunkprotokollLauf',
+    namen: ['funkprotokollFolge', 'istAmEnde', 'useFunkprotokollLauf'],
+    grund:
+      'Älteste oben, am Ende beginnen und mitlaufen: ein Lauf für ETB, Infotelefon und den Strom, ' +
+      'ohne Oberfläche. Bleibt.',
+  },
+  {
+    pfad: 'components/Fundstellen',
+    namen: ['default'],
+    grund: 'Markiert, was die Volltextsuche des Servers fand; nur Text und `<mark>`. Bleibt.',
+  },
+  {
+    pfad: 'components/DownloadAnker',
+    namen: ['AnhangVerweis'],
+    grund:
+      'Der Verweis kennt am Spiegel „wird geholt“. Entfällt, wenn der Anhang einen Baustein hat.',
+  },
+  {
+    pfad: 'components/AnhangVorschau',
+    namen: ['default', 'AnhangVorschauGruppe'],
+    grund:
+      'Bild und Großansicht in der App, auch HEIC und am Spiegel. Entfällt mit demselben Baustein.',
+  },
+  {
     pfad: 'components/useZuflussSchleuse',
     namen: ['useZuflussSchleuse', 'useZuflussSteuerung'],
     grund: 'Hält eine Liste an, solange jemand auf ihr zielt; ohne Oberfläche. Bleibt.',
@@ -169,8 +194,9 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/ungewoehnlichRiegel',
-    namen: ['useBestaetigungsRiegel'],
-    grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
+    namen: ['useBestaetigungsRiegel', 'createBestaetigungsRiegel', 'getUngewoehnlichSperre'],
+    grund:
+      'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`, und wie lange er hält; ohne Oberfläche.',
   },
   {
     pfad: 'components/ungewoehnlich',
@@ -181,12 +207,6 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'components/tastaturVersatz',
     namen: ['useTastaturVersatz'],
     grund: 'Was die Bildschirmtastatur verdeckt, ohne Oberfläche. Bleibt.',
-  },
-  {
-    pfad: 'components/Markdown',
-    namen: ['default'],
-    grund:
-      'Liest gegliederten Text überall gleich und lässt nur sichere Ziele zu; ohne antd. Bleibt, bis die Schreibflächen umziehen.',
   },
   {
     pfad: 'components/enterVertrag',
@@ -242,8 +262,8 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'command-palette/CommandPaletteProvider',
-    namen: ['CommandPaletteProvider', 'useCommandPalette'],
-    grund: 'Die Sprungpalette bleibt, bis sie neu gebaut ist.',
+    namen: ['CommandPaletteProvider', 'useCommandPalette', 'useTastaturEbene'],
+    grund: 'Die Sprungpalette bleibt samt ihren Tastenwegen, bis sie neu gebaut ist.',
   },
   {
     pfad: 'components/listenFenster',
@@ -261,6 +281,18 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'meldungen/AuftragErteilenModal',
     namen: ['*'],
     grund: 'Aus einer Meldung einen Auftrag erteilen, bis die Aufträge neu gebaut sind.',
+  },
+  {
+    pfad: 'components/Markdown',
+    namen: ['default', 'MarkdownText'],
+    grund:
+      'Gegliederter Text, Lagebericht und Befehl: ein Umwandler für alle Seiten, ohne rohes HTML. ' +
+      'Bleibt, bis die Schreibflächen umziehen.',
+  },
+  {
+    pfad: 'etb/AuftragAusEtbModal',
+    namen: ['*'],
+    grund: 'Auftrag aus einem Eintrag im Fenster von heute, bis die Aufträge neu gebaut sind.',
   },
   {
     pfad: 'meldungen/AuftragVerknuepfenModal',
@@ -434,6 +466,11 @@ describe('Importgrenze der Lebenslinie', () => {
 
   it('hält den Ordner ein', () => {
     expect(quellen.flatMap(([pfad, text]) => pruefe(pfad, text))).toEqual([]);
+  });
+
+  it('führt jedes Modul in UEBERGANG einmal', () => {
+    const pfade = UEBERGANG.map((u) => u.pfad);
+    expect(pfade.filter((pfad, i) => pfade.indexOf(pfad) !== i)).toEqual([]);
   });
 
   it('führt in UEBERGANG nur vorhandene Module, jedes mit Begründung', () => {

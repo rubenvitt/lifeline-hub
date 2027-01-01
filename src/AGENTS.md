@@ -136,6 +136,11 @@ Handler (`JsonBody`, LFH-1074).
   (`sammelstelle_lat/lon`), immer nur als Paar (`routes::ort_altwerte`). An Schaden, Tier, UHS und
   BR bleibt der Zeilenvergleich `basis_geaendert_at` der Formulare daneben bestehen; der Ort
   vergleicht nur sich selbst. Ohne `erwartet` wie vorher, kein Eintrag in `einsatz_feld_vermerk`.
+- **Zahlen aus JSON liest der Server bitgenau** (LLH-2746): `serde_json` trägt in
+  `crates/lifeline-kern/Cargo.toml` das Feature `float_roundtrip`, das Cargo für alle Crates
+  darüber vereinigt. Ohne es läse er eigene Koordinaten teils eine Rundungsstelle daneben, und der
+  Feld-CAS (`ExpectedValue::Real`) meldete `veraltet`, obwohl niemand etwas geändert hat. Wächter:
+  `mod eigenschaften` in `crates/lifeline-kern/src/feld_cas.rs`.
 - **Personendaten nutzen Feld-CAS** (LLH-1103, design.md D1 der Change
   `f8218h1i-personendaten-feldweise`): der PATCH `…/persons/{pid}` trägt in `erwartet` je
   geändertem Feld den Wert beim Öffnen (`null` = leer, Koordinate nur als Paar), und

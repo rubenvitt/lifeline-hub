@@ -349,16 +349,19 @@ test('was ein Link eingrenzt, steht über der Liste und hebt sich mit einem Grif
       });
 });
 
-test('rot steht nur an dem, was über der Frist und noch offen ist', async ({ page }) => {
-  for (const [breite, hand, licht] of [
-    [390, 'hand', 'tag'],
-    [390, 'hand', 'nacht'],
-    [360, 'hand', 'tag'],
-    [844, 'handschuh', 'tag'],
-    [820, 'hand', 'tag'],
-    [1440, 'maus', 'tag'],
-    [1440, 'maus', 'nacht'],
-  ] as const) {
+// Je Umstand ein Test: zusammen luden sie die Seite vierzehnmal und rissen unter Last die Zeitgrenze.
+for (const [breite, hand, licht] of [
+  [390, 'hand', 'tag'],
+  [390, 'hand', 'nacht'],
+  [360, 'hand', 'tag'],
+  [844, 'handschuh', 'tag'],
+  [820, 'hand', 'tag'],
+  [1440, 'maus', 'tag'],
+  [1440, 'maus', 'nacht'],
+] as const)
+  test(`rot steht nur an dem, was über der Frist und noch offen ist: ${breite}, ${hand}, ${licht}`, async ({
+    page,
+  }) => {
     await ladeInUmstaenden(page, seite('', ueberfaellig), {
       hand,
       licht,
@@ -381,8 +384,7 @@ test('rot steht nur an dem, was über der Frist und noch offen ist', async ({ pa
       'Pumpen am Umspannwerk',
     );
     await bild(page, `ueberfaellig-akte-${name}`);
-  }
-});
+  });
 
 test('eine Akte geht auf und zu, die Liste bleibt, wo sie war', async ({ page }) => {
   await ladeInUmstaenden(page, seite(), { hand: 'hand', licht: 'tag', breite: 390 });

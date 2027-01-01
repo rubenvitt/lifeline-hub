@@ -7,7 +7,7 @@
 .ll-eingang > .ll-meldung-von > span,
 .ll-eingang > .ll-meldung-text,
 .ll-eingang-angaben > dd,
-.ll-eingang-akte > .ll-meldung-wortlaut {
+.ll-eingang-akte > .ll-akte-wortlaut {
   unicode-bidi: isolate;
 }
 

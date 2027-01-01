@@ -6,6 +6,8 @@
  */
 
 const SCHLUESSEL = 'lfh:rolle';
+/** Daneben die gelesene Zeile, wo eine Seite sie kennt; eigener Schlüssel, gleiche Lebensdauer. */
+const SCHLUESSEL_STELLE = 'lfh:rolle-stelle';
 /** Mehr Einträge braucht kein Zurück; die ältesten fallen heraus. */
 export const ROLL_HOECHSTENS = 50;
 /** So lange wartet die Wiederherstellung auf eine Seite, die hoch genug ist. */
@@ -54,18 +56,34 @@ export const setRollZiel = (y: number | undefined): void => {
 /** Für den, der sich den Rollstand merkt: Solange es ein Ziel gibt, gilt dieses statt `scrollY`. */
 export const getRollZiel = (): number | undefined => rollZiel;
 
-let ersatz = new Map<string, number>();
+/**
+ * Schlüssel eines Verlaufseintrags im Gedächtnis. Ein frisch geladener Eintrag ohne eigenen
+ * Schlüssel heißt bei react-router immer `default`; er gilt deshalb nur für dieselbe Adresse,
+ * sonst rollte ein später geöffnetes Lesezeichen auf die Position einer anderen Seite.
+ */
+export const rollSchluessel = (location: {
+  key: string;
+  pathname: string;
+  search: string;
+}): string =>
+  location.key === 'default' ? `default:${location.pathname}${location.search}` : location.key;
 
-function lies(): Map<string, number> {
+let ersatz = new Map<string, number>();
+let ersatzStellen = new Map<string, RollStelle>();
+
+function liesListe<W>(
+  schluessel: string,
+  isWert: (wert: unknown) => wert is W,
+  ersatz: Map<string, W>,
+): Map<string, W> {
   try {
-    const roh = globalThis.sessionStorage?.getItem(SCHLUESSEL);
+    const roh = globalThis.sessionStorage?.getItem(schluessel);
     if (roh == null) return ersatz;
     const liste: unknown = JSON.parse(roh);
     if (!Array.isArray(liste)) return ersatz;
     return new Map(
       liste.filter(
-        (e): e is [string, number] =>
-          Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number',
+        (e): e is [string, W] => Array.isArray(e) && typeof e[0] === 'string' && isWert(e[1]),
       ),
     );
   } catch {
@@ -73,23 +91,54 @@ function lies(): Map<string, number> {
   }
 }
 
-/** Merkt die Position; der jüngste Eintrag steht hinten. */
-export function merkeRolle(key: string, y: number): void {
-  const eintraege = lies();
+const lies = () => liesListe(SCHLUESSEL, (w): w is number => typeof w === 'number', ersatz);
+
+/** Trägt ein und kürzt; der jüngste Eintrag steht hinten. */
+function trageNach<W>(schluessel: string, eintraege: Map<string, W>, key: string, wert: W) {
   eintraege.delete(key);
-  eintraege.set(key, y);
+  eintraege.set(key, wert);
   while (eintraege.size > ROLL_HOECHSTENS) {
     const aeltester = eintraege.keys().next().value;
     if (aeltester === undefined) break;
     eintraege.delete(aeltester);
   }
-  ersatz = eintraege;
   try {
-    globalThis.sessionStorage?.setItem(SCHLUESSEL, JSON.stringify([...eintraege]));
+    globalThis.sessionStorage?.setItem(schluessel, JSON.stringify([...eintraege]));
   } catch {
     /* sessionStorage gesperrt: die Map trägt die Sitzung */
   }
 }
+
+/** Merkt die Position. */
+export function merkeRolle(key: string, y: number): void {
+  ersatz = lies();
+  trageNach(SCHLUESSEL, ersatz, key, y);
+}
+
+/**
+ * Wo jemand in einer Liste steht, die am Ende beginnt (`lebenslinie/bausteine/Strom.tsx`): an ihrem
+ * Ende oder an einer Zeile, `oben` Pixel unter der Fensterkante. Eine Pixelzahl vom Seitenanfang
+ * reicht dort nicht: Lädt über der Zeile etwas nach, zeigt sie auf eine andere.
+ */
+export type RollStelle = 'ende' | { zeile: string; oben: number };
+
+const isStelle = (w: unknown): w is RollStelle =>
+  w === 'ende' ||
+  (typeof w === 'object' &&
+    w !== null &&
+    'zeile' in w &&
+    typeof w.zeile === 'string' &&
+    'oben' in w &&
+    typeof w.oben === 'number');
+
+const liesStellen = () => liesListe(SCHLUESSEL_STELLE, isStelle, ersatzStellen);
+
+export function merkeStelle(key: string, stelle: RollStelle): void {
+  ersatzStellen = liesStellen();
+  trageNach(SCHLUESSEL_STELLE, ersatzStellen, key, stelle);
+}
+
+export const liesStelle = (key: string): RollStelle | undefined => liesStellen().get(key);
 
 /** Entfernt einen Eintrag, etwa den toten Schlüssel nach einer Adressänderung per replace. */
 export function loescheRolle(key: string): void {
@@ -110,8 +159,10 @@ export function liesRolle(key: string): number | undefined {
 /** Räumer für `geraetRaeumen` (`offline/geraetRaeumung.ts`). */
 export function rollGedaechtnisRaeumen(): void {
   ersatz = new Map();
+  ersatzStellen = new Map();
   try {
     globalThis.sessionStorage?.removeItem(SCHLUESSEL);
+    globalThis.sessionStorage?.removeItem(SCHLUESSEL_STELLE);
   } catch {
     /* sessionStorage gesperrt — dann liegt dort auch nichts */
   }

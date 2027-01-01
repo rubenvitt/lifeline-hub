@@ -26,6 +26,7 @@ export function AuftragAufheben({
           ? null
           : `Der Auftrag ist inzwischen ${isAufgehoben(a) ? 'aufgehoben' : 'abgenommen'}. Der Grund ist nicht gesendet.`
       }
+      gespeichert={a.aufhebungsgrund}
       scheitert={`${auftragName(a)} nicht aufgehoben`}
       tu={(grund) => hebeAuf(a, grund)}
     />

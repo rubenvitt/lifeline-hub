@@ -31,6 +31,8 @@ interface QuittungAngaben {
   handlung?: { text: string; onClick: () => void };
   /** Der Text steht noch woanders ganz: Hier genügt eine Reihe, auch am Handy. */
   isKurz?: boolean;
+  /** Ergänzt die Quittung mit diesem Text. Steht sie nicht mehr da, geschieht nichts. */
+  statt?: string;
 }
 
 interface Stand extends QuittungAngaben {
@@ -86,7 +88,12 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
   const ort = useRef<HTMLDivElement>(null);
   const meldung = useMemo(
     () => ({
-      melde: (quittung: QuittungAngaben) => setStand({ ...quittung, phase: 'steht' }),
+      melde: ({ statt, ...quittung }: QuittungAngaben) =>
+        setStand((s) =>
+          statt === undefined || (s?.phase === 'steht' && s.text === statt)
+            ? { ...quittung, phase: 'steht' }
+            : s,
+        ),
       end: () => {
         const isVerdeckend = isAufSeite(ort.current);
         setStand((s) => {

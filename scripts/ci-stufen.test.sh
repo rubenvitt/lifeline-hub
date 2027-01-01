@@ -279,6 +279,30 @@ for datei in "$CI" "$PR"; do
   pruefe "$(basename "$datei"): Aufruf der Suiten darf checks lesen (e2e.yml)" enthaelt "$(job "$datei" suiten)" "checks: read"
 done
 
+echo "==> ci-stufen: Auslagerung"
+# GitHubs Runner laufen teils auf AWS. Dort friert der Kernel ein, sobald er in eine mit `fallocate`
+# angelegte Auslagerungsdatei schreibt: nach ~45 Minuten „lost communication“, das Log ist weg
+# (LLH-2754, actions/runner-images#15576). Es gilt die Auslagerung des Images. Funde je Datei:
+# `mkswap` oder `swapon` mit Ziel, also jede selbst angelegte Auslagerung.
+eigene_auslagerung() { # <ordner>
+  local f
+  for f in "$1"/*.yml; do
+    if grep -qE '(^|[[:space:];&|])(mkswap|swapon[[:space:]]+[^-[:space:]])' <<< "$(code_ohne_kommentar "$f")"; then
+      basename "$f"
+    fi
+  done
+}
+befund="$(eigene_auslagerung "$WF" | tr '\n' ' ')"
+pruefe "kein Workflow legt eine eigene Auslagerung an${befund:+ (Funde: $befund)}" test -z "$befund"
+probe_ausl="$(mktemp -d)"
+printf '      - run: |\n          sudo fallocate -l 12G "$ort"\n          sudo mkswap "$ort" > /dev/null\n' > "$probe_ausl/mkswap.yml"
+printf '      - run: sudo swapon /swapfile\n' > "$probe_ausl/swapon.yml"
+printf '      # sudo mkswap /swapfile\n      - run: swapon --show\n' > "$probe_ausl/gut.yml"
+pruefe "Negativprobe: eigene Auslagerung wird gefunden, Anzeige und Kommentar nicht" \
+  test "$(eigene_auslagerung "$probe_ausl" | tr '\n' ' ')" = "mkswap.yml swapon.yml "
+rm -rf "$probe_ausl"
+pruefe "rust: der Wächter-Status nennt die Wolke (AWS oder Azure)" enthaelt "$r_job" 'melden "$(date -u +%H:%M)Z ${wolke} P'
+
 echo "==> ci-stufen: Release"
 r="$(job "$CI" release)"
 for n in schnell suiten; do

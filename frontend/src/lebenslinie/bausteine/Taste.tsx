@@ -29,6 +29,8 @@ interface TasteProps {
    * die ein Gegendruck zurücknimmt.
    */
   wiederholbar?: boolean;
+  /** Klappt sie darunter etwas auf? Dann, ob es offen ist. */
+  isAufgeklappt?: boolean;
   onClick: () => void;
   children: ReactNode;
 }
@@ -64,6 +66,7 @@ export function Taste({
   kuerzel,
   isKuerzelImTipp,
   wiederholbar,
+  isAufgeklappt,
   onClick,
   children,
 }: TasteProps) {
@@ -85,6 +88,7 @@ export function Taste({
         type="button"
         className={isBlau ? 'll-taste ll-taste-haupt' : 'll-taste'}
         aria-disabled={zustand ? true : undefined}
+        aria-expanded={isAufgeklappt}
         aria-busy={zustand === 'laeuft' ? true : undefined}
         aria-describedby={gesperrt ? grundId : undefined}
         aria-description={zustand === 'laeuft' ? (laeuftText ?? 'läuft') : undefined}

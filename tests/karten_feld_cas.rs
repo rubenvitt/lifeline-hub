@@ -251,6 +251,45 @@ async fn ortsvergleich_laesst_den_formularstand_stehen() {
     assert_eq!(j["notiz"], "Zelt 2", "{j}");
 }
 
+/// LLH-2746: Eine Koordinate mit voller Auflösung, die nicht über JSON in die Datenbank kam, geht
+/// als Altwert aus der eigenen Antwort des Servers ohne 409 durch.
+#[tokio::test]
+async fn altwert_aus_der_eigenen_antwort_ist_nie_veraltet() {
+    let (app, pool) = setup_mit_pool().await;
+    let admin = admin(&app).await;
+    let e = einsatz_anlegen(&app, &admin).await;
+    let uhs = post(
+        &app,
+        &admin,
+        &format!("/api/incidents/{e}/uhs"),
+        json!({"typ": "behandlungsplatz", "bezeichnung": "BHP 50"}),
+    )
+    .await;
+    let uri = format!("/api/incidents/{e}/uhs/{}", uhs["id"]);
+    sqlx::query("UPDATE uhs SET lat = ?, lon = ? WHERE id = ?")
+        .bind(52.312485167055044_f64)
+        .bind(9.832763899086155_f64)
+        .bind(uhs["id"].as_i64())
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (s, gesehen) = anfrage_json(&app, "GET", &uri, &admin, None).await;
+    assert_eq!(s, StatusCode::OK, "{gesehen}");
+    let (s, j) = patch(
+        &app,
+        &admin,
+        &uri,
+        json!({
+            "lat": 50.0,
+            "lon": 8.0,
+            "erwartet": {"lat": gesehen["lat"], "lon": gesehen["lon"]},
+        }),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{j}");
+    assert_eq!(j["lat"].as_f64(), Some(50.0), "{j}");
+}
+
 /// Zeilenstand und Ortsvergleich zusammen (Schaden und Tier zählen die Platzhalter mit dem Stand
 /// weiter): beide stimmen → 200, einer ist überholt → 409.
 #[tokio::test]

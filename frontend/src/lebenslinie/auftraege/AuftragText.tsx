@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Feld, Taste } from '../bausteine';
 import { EntwurfZeile } from '../kraefte/EntwurfZeile';
 import type { AuftragLage, SchreibTeil } from './auftragLage';
@@ -13,7 +13,8 @@ export interface AuftragTextProps {
 
 /**
  * Ein Schritt, der einen Text braucht: Vollzug melden oder aufheben. Geht er nicht mehr, weil jemand
- * anders schneller war, bleibt das Getippte zu lesen, bis die Person es verwirft.
+ * anders schneller war, bleibt das Getippte zu lesen, bis die Person es verwirft. Steht es schon am Auftrag,
+ * kam es an, und nur die Antwort ging verloren: Dann schließt der Teil.
  */
 export function AuftragText({
   lage,
@@ -27,6 +28,7 @@ export function AuftragText({
   fehlt,
   folge,
   zuSpaet,
+  gespeichert,
   scheitert,
   tu,
   dazu,
@@ -43,6 +45,8 @@ export function AuftragText({
   folge?: string;
   /** Warum er nicht mehr geht. */
   zuSpaet: string | null;
+  /** Der Text dieses Schritts, wie er am Auftrag steht. */
+  gespeichert: string | null | undefined;
   scheitert: string;
   tu: (text: string) => Promise<void>;
   /** Steht unter dem Feld; `add` hängt einen Text an. */
@@ -61,6 +65,13 @@ export function AuftragText({
   useFokusImTeil(flaeche, teil, geoeffnet);
   const focusFeld = () => flaeche.current?.querySelector('textarea')?.focus();
   const zuLang = pruefeLaenge(text, max);
+  const isAngekommen = !!zuSpaet && !laeuft && !!text.trim() && text.trim() === gespeichert?.trim();
+  useEffect(() => {
+    // Nicht im Layout-Effekt: Die `Seite` kennt ihr neues Bild dort noch nicht und finge die Akte neu an.
+    if (isAngekommen) close();
+    // `close` ist je Bild eine andere; es zählt der Wechsel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAngekommen]);
 
   const submit = () => {
     if (gesperrt || laeuft || zuSpaet) return;
@@ -76,6 +87,7 @@ export function AuftragText({
     change({ text: neu });
   };
 
+  if (isAngekommen) return null;
   return (
     // Kann er nicht mehr hinaus, gehört der Fuß wieder den Schritten, die gehen.
     <div ref={flaeche} role="group" aria-label={taste} data-dran={zuSpaet ? undefined : true}>

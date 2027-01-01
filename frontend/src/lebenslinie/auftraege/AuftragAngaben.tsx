@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
-import { deuteZeit, GRUND } from '../../anzeige/zeitParser';
 import { AUFTRAG_BEFEHLSFELD_MAX } from '../../api/eingabegrenzen';
 import type { Auftrag, AuftragPatch, AuftragPrioritaet } from '../../api/types';
 import { READ_LABEL, READ_ORDER, type SchemaFeld } from '../../auftraege/auftragsschemaKern';
@@ -15,6 +14,7 @@ import { useHasEntwurf } from '../kraefte/useEntwurf';
 import { auftragWeg } from '../kraefte/useRueckwege';
 import { teilZiel, type AuftragLage } from './auftragLage';
 import { AuftragOrt } from './AuftragOrt';
+import { readFrist } from './neuerAuftragKern';
 import { pruefeLaenge } from './pruefeLaenge';
 import type { AuftragSchritte } from './useAuftragSchritte';
 import { auftragName } from './zeilenText';
@@ -104,15 +104,14 @@ function AuftragAngabe({
 export function AuftragFristen({ lage, berichtige }: TeilProps) {
   const { auftrag: a, zeit } = lage;
   const { konventionen } = useAnzeigeKonventionen();
-  const read = (text: string | null) =>
-    deuteZeit(text ?? '', {
-      zone: konventionen.zeitzone,
-      jetzt: serverJetzt(),
-      art: 'frist',
-    });
+  /** Ohne Text gibt es keine Frist. */
+  const read = (uhr: string | null) =>
+    uhr?.trim()
+      ? readFrist({ wahl: 'uhr', uhr }, { zone: konventionen.zeitzone, jetzt: serverJetzt() })
+      : {};
   const toUtc = (text: string | null): string | null => {
-    const deutung = read(text);
-    return deutung.ok && deutung.zeitpunkt ? alsBackendZeit(deutung.zeitpunkt) : null;
+    const { at } = read(text);
+    return at ? alsBackendZeit(at) : null;
   };
   const renderFrist = (name: string, feld: 'frist_at' | 'erledigungsfrist_at') => (
     <AuftragAngabe
@@ -127,13 +126,7 @@ export function AuftragFristen({ lage, berichtige }: TeilProps) {
       }}
       buildPatch={(neu) => ({ [feld]: toUtc(neu) })}
       leer="ohne Frist"
-      pruefe={(neu) => {
-        const deutung = read(neu);
-        if (deutung.ok) return undefined;
-        return deutung.grund === GRUND.unlesbar
-          ? 'Zeit nicht lesbar. Beispiel: 1405'
-          : `Zeit gilt nicht: ${deutung.grund}`;
-      }}
+      pruefe={(neu) => read(neu).fehler}
       hinweis="Zum Beispiel 1405, 141405 oder +30."
     />
   );

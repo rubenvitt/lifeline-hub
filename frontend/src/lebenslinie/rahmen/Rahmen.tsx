@@ -41,6 +41,7 @@ import { istEingabefeld } from '../../alarm/useEingangshinweis';
 import { QuittungProvider, Taste, TastenRuheContext, Zustandszeile } from '../bausteine';
 import { loadLebenslinieSchrift } from '../schrift';
 import '../grund.css';
+import { EtbGerippe } from '../etb/EtbGerippe';
 import { KraefteGerippe } from '../kraefte/KraefteGerippe';
 import { AuftraegeGerippe } from '../auftraege/AuftraegeGerippe';
 import { BetroffeneGerippe } from '../betroffene/BetroffeneGerippe';
@@ -88,6 +89,7 @@ const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
   if (!isNeueSeite(ort)) return null;
   const modul = modulAusPfad(ort.pathname)?.key;
   if (modul === 'meldungen') return <MeldungenGerippe sicht="meldungen" />;
+  if (modul === 'etb') return <EtbGerippe />;
   if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
   if (modul === 'auftraege') return <AuftraegeGerippe />;
   if (modul === 'personen') return <BetroffeneGerippe />;
@@ -271,7 +273,6 @@ function RahmenMitSeite({ einsatzId }: { einsatzId: number }) {
     hasLinie: isZeitlinienSeite && !(istSchmal && einsatz?.abgeschlossen_at),
     hasEintragen:
       isZeitlinienSeite &&
-      modul?.key !== 'etb' &&
       istKeyFreigegeben('etb', freigaben) &&
       darfErfassungBeantragen(einsatz, 'etb'),
   });
