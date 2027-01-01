@@ -31,6 +31,8 @@ export interface Umstaende {
   hand: HandLL;
   licht: LichtLL;
   breite: number;
+  /** Ohne Angabe die übliche Höhe der Breite. */
+  hoehe?: number;
 }
 
 /** Text je Licht (Regel 24), der Rahmen von Taste, Feld und Wahl überall 3:1. */
@@ -78,6 +80,7 @@ const GRUPPEN_TEILE = [
   '.ll-wahl-taste',
   '.ll-fragen-frage',
   '.ll-zeilen-zeile',
+  '.ll-strom-zeile',
 ];
 
 /** Schweben über der Seite: Was daneben noch hervorschaut, ist Zufall und hat keinen Abstand. */
@@ -99,8 +102,7 @@ export const KOPF_BEI_360 =
 
 /** Lädt `pfad` einmal in Hand, Licht und Breite und wartet, bis der Rahmen sie trägt. */
 export async function ladeInUmstaenden(page: Page, pfad: string, umstaende: Umstaende) {
-  const { hand, licht, breite } = umstaende;
-  const height = HOEHE[breite];
+  const { hand, licht, breite, hoehe: height = HOEHE[breite] } = umstaende;
   if (!height) throw new Error(`Keine Höhe für ${breite} px`);
   await page.setViewportSize({ width: breite, height });
   // Auf `about:blank` gibt es noch keinen Speicher des Ursprungs.
@@ -364,7 +366,8 @@ function readBild(page: Page): Promise<Bild> {
         'a, button, input, select, textarea, summary, [role="radio"], [role="link"], [tabindex="0"]';
       // Beim Rollen weicht die Ortszeile am Handy unter den Kopf. Bis sie ganz dasteht, ist ihr Abstand
       // zu ihm so zufällig wie bei Rollendem; am Anfang der Seite steht sie immer ganz da. Nur zu ihm:
-      // Klebt sonst etwas über ihr, ist das ein Befund.
+      // Klebt sonst etwas über ihr, ist das ein Befund. Ein ganzer Pixel zählt schon: Der Rollstand ist
+      // ganzzahlig, weniger ist Rundung.
       const kopfUnten = document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom;
       const isWeichend = (e: Element) => {
         const ort = e.closest(weichende);
@@ -372,7 +375,7 @@ function readBild(page: Page): Promise<Bild> {
           !isAmAnfang &&
           ort !== null &&
           kopfUnten !== undefined &&
-          ort.getBoundingClientRect().top < kopfUnten - 1
+          ort.getBoundingClientRect().top < kopfUnten - 0.5
         );
       };
       const ziele = [...document.querySelectorAll(bedienbar)]
@@ -670,7 +673,7 @@ export async function sammle(page: Page, umstaende: Umstaende) {
       ),
     );
 
-  const hoehe = HOEHE[breite];
+  const hoehe = umstaende.hoehe ?? HOEHE[breite];
   const festes = await measureFestes(page);
   const max = maxFestes(umstaende, hoehe, bild.hasAlarm);
   if (festes > max) befunde.push(`Festes: ${rund(festes)} px, höchstens ${rund(max)}`);
@@ -732,8 +735,9 @@ export async function messeSeite(
   page: Page,
   umstaende: Umstaende,
   name = 'Seite',
+  erlaubt?: RegExp,
 ): Promise<Messwerte> {
-  const werte = await messeStand(page, umstaende, name);
+  const werte = await messeStand(page, umstaende, name, erlaubt);
   // Nach dem Stand: Bis dahin zählt mit, was spät nachrückt. Vor dem ersten Tab: Eingaben zählen nicht.
   const shifts = await ruheShifts(page);
   expect.soft(shifts.summe, `${name}: ${bericht(shifts)}`).toBeLessThanOrEqual(VERSCHIEBUNG_MAX);

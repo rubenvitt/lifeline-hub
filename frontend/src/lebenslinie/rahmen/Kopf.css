@@ -149,6 +149,18 @@
   container: kopfsuche / inline-size;
 }
 
+/* Bei Abgelehntem ist das Zeichen der Verbindung eine Taste: Neben „Eingänge“ hält sie Abstand. */
+.ll-kopf-alt:has(> .lfh-kopf-sync) {
+  margin-inline-start: var(--ll-kopf-luecke-alt);
+}
+
+/* Quer mit Handschuh läge „ÜBUNG“ sonst auf der Suche: Das rote Zeichen bleibt, vorgelesen wird alles. */
+@media (max-width: 899.98px) {
+  .ll-kopf[data-hand='handschuh'] .lfh-kopf-sync > span[aria-hidden] {
+    display: none;
+  }
+}
+
 .ll-kopf-alt {
   display: flex;
   flex: none;

@@ -1,13 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { useNavigate } from 'react-router';
-import { ladeEtbLesemarke, listeEtb, setzeEtbLesemarke } from '../api/etb';
-import { einsatzKeys } from '../api/queryKeys';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { Sammelbanner, useRollen } from '../components/instrument';
 import { SpeicherFehler } from '../components/SpeicherHinweis';
 import { etbPfad } from '../routing/deeplinks';
 import { lesemarkeLinie, lesemarkeText } from './lesemarkeModell';
+import { findMarkeEintrag, useEtbLesemarke, useEtbLesemarkeSetzen } from './useEtbLesemarke';
 
 /**
  * „14 neue Einträge seit der letzten Sichtung um 13:04 · alle als gesichtet markieren"
@@ -73,14 +71,6 @@ export default function EtbLesemarkeBanner({
   );
 }
 
-/** Derselbe Abruf wie im Banner — die Seite fragt ihn ab, um Linie oder Banner zu wählen. */
-export function useEtbLesemarke(einsatzId: number, ohneSystem = false) {
-  return useQuery({
-    queryKey: einsatzKeys.etbLesemarke(einsatzId, ohneSystem),
-    queryFn: () => ladeEtbLesemarke(einsatzId, ohneSystem),
-  });
-}
-
 function LesemarkeBanner({
   einsatzId,
   form,
@@ -94,22 +84,10 @@ function LesemarkeBanner({
 }) {
   const { konventionen } = useAnzeigeKonventionen();
   const { token, rollen } = useRollen();
-  const qc = useQueryClient();
   const navigate = useNavigate();
 
   const query = useEtbLesemarke(einsatzId, ohneSystem);
-  const markieren = useMutation({
-    mutationFn: (bisLfdNr: number) => setzeEtbLesemarke(einsatzId, bisLfdNr, ohneSystem),
-    /*
-     * Ein Abruf, der VOR dem Markieren losging, läse die alte Marke und käme nach der Antwort an
-     * — `setQueryData` bricht ihn nicht ab, er überschriebe den neuen Stand. Deshalb erst
-     * abbrechen und nach dem Setzen frisch lesen: sonst fehlte der Eintrag, dessen Ereignis den
-     * abgebrochenen Abruf ausgelöst hatte, bis zum nächsten Ereignis.
-     */
-    onMutate: () => qc.cancelQueries({ queryKey: einsatzKeys.etbLesemarke(einsatzId) }),
-    onSuccess: (neu) => qc.setQueryData(einsatzKeys.etbLesemarke(einsatzId, ohneSystem), neu),
-    onSettled: () => qc.invalidateQueries({ queryKey: einsatzKeys.etbLesemarke(einsatzId) }),
-  });
+  const markieren = useEtbLesemarkeSetzen(einsatzId, ohneSystem);
 
   const marke = query.data;
   if (marke == null) return null;
@@ -119,18 +97,9 @@ function LesemarkeBanner({
   if (text == null || bis == null) return null;
   const markeNr = marke.gesichtet_lfd_nr;
 
-  /*
-   * Der Sprung braucht die Kennung, die Marke kennt nur die Nummer: ein Abruf der einen Seite
-   * direkt darunter, ohne Filter — unter dem Filter, der das Banner auslöste, stünde die Marke
-   * meist nicht. Scheitert er, bleibt die Seite, wie sie ist.
-   */
   async function zurMarke(nr: number) {
-    try {
-      const [ziel] = await listeEtb(einsatzId, { before_lfd_nr: nr + 1, limit: 1 });
-      if (ziel) navigate(etbPfad(einsatzId, { eintrag: ziel.id }));
-    } catch {
-      // kein Ziel, kein Sprung
-    }
+    const ziel = await findMarkeEintrag(einsatzId, nr);
+    if (ziel != null) navigate(etbPfad(einsatzId, { eintrag: ziel }));
   }
 
   const fehler = markieren.error != null && (

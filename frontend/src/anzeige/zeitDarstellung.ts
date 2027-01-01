@@ -31,6 +31,7 @@ import timezone from 'dayjs/plugin/timezone';
 import type { Zeitdarstellung } from '../api/types';
 import type { AnzeigeKonventionen } from './format';
 import { serverJetztMs } from '../offline/serveruhr';
+import './dayjsSprache';
 import { naechsterTag } from './uhrzeit';
 
 dayjs.extend(utc);
@@ -182,6 +183,20 @@ export function datum(wert: Zeitwert, konv: AnzeigeKonventionen): string {
 export function kalenderdatumLang(wert: Zeitwert, konv: AnzeigeKonventionen): string {
   const d = wanduhr(wert, konv);
   return d ? d.format('DD.MM.YYYY') : '';
+}
+
+/** Der Tag ausgeschrieben, in jeder Darstellung gleich: „Mittwoch, 23. Dezember 2026“, als Kopf. */
+export function tagAusgeschrieben(wert: Zeitwert, konv: AnzeigeKonventionen): string {
+  const d = wanduhr(wert, konv);
+  return d ? d.locale('de').format('dddd, D. MMMM YYYY') : '';
+}
+
+/** Zeit an einem anderen Tag als dem des Kopfs darüber: „232350dez26“ bzw. „Mi 23:50“. */
+export function zeitMitWochentag(wert: Zeitwert, konv: AnzeigeKonventionen): string {
+  const d = wanduhr(wert, konv);
+  if (!d) return '';
+  if (darstellung(konv) === 'taktisch') return dtgVoll(d);
+  return `${d.locale('de').format('dd').replace('.', '')} ${d.format('HH:mm')}`;
 }
 
 /**

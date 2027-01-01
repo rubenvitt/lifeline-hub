@@ -435,7 +435,8 @@ for (const fall of FAELLE)
     await open(page, 'etb', fall);
     await expect(page.getByText(inhalt)).toBeVisible();
     expect(await readEintraege(page, inhalt)).toBe(1);
-    await expect(oeffner(page)).toHaveCount(0);
+    // Auch am Tagebuch selbst steht „Eintragen“, wo es überall steht.
+    await expect(fall.form === 'zeile' ? text(page) : oeffner(page)).toBeVisible();
   });
 
 // Jede Größe, an der Zeile oder Linie gerade noch stehen, und die üblichen.
@@ -520,15 +521,12 @@ test('abgelehnt, während das ETB offen ist: Danach steht es an der Taste', asyn
   const { isGefragt, release } = await holdAblehnung(page, 'Der Einsatz ist abgeschlossen');
   await senden(page).click();
   await isGefragt;
-  const module = page.locator('.ll-ort');
-  await module.getByRole('link', { name: 'ETB', exact: true }).click();
+  await page.locator('.ll-ort').getByRole('link', { name: 'ETB', exact: true }).click();
+  await expect(page.locator('.ll-etb-seite')).toBeVisible();
   // Solange er unterwegs ist, steht er dort nicht: Von da ginge er ein zweites Mal hinaus.
-  const inhalt = page.locator('.etb-erfassung-sticky textarea').first();
-  await expect(inhalt).toHaveValue('');
+  await expect(oeffner(page)).toHaveAccessibleName('Eintragen, neuer Eintrag');
   release();
   await expect(quittung(page)).toHaveText('Nicht eingetragen: Der Einsatz ist abgeschlossen');
-  await expect(page.getByRole('tab', { name: 'Zu spät' })).toBeVisible();
-  await module.getByRole('link', { name: 'Einsatzdaten', exact: true }).click();
   await expect(oeffner(page)).toHaveAccessibleName('Eintragen, Entwurf nicht eingetragen');
   await oeffner(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Nicht eingetragen' })).toBeVisible();
@@ -580,14 +578,17 @@ test('mit Datei unterwegs, währenddessen ins ETB: Er steht einmal im Tagebuch, 
   await senden(page).click();
   await upload;
   await page.locator('.ll-ort').getByRole('link', { name: 'ETB', exact: true }).click();
-  const feld = page.locator('.etb-erfassung-sticky textarea').first();
+  await expect(page.locator('.ll-etb-seite')).toBeVisible();
+  const feld = text(page);
   await expect(feld).toHaveValue('');
-  await expect(page.getByRole('tab', { name: inhalt })).toHaveCount(0);
   release();
   await expect.poll(() => readEintraege(page, inhalt)).toBe(1);
   await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
   expect(await readDateinamen(page, inhalt)).toEqual(['Pegel.jpg']);
+  const zeile = page.locator('[data-zeile]').filter({ hasText: inhalt });
+  await expect(zeile).toHaveCount(1);
   await page.reload();
+  await expect(zeile).toHaveCount(1);
   await expect(feld).toHaveValue('');
   expect(await readEintraege(page, inhalt)).toBe(1);
 });
@@ -685,9 +686,8 @@ test('der Entwurf bleibt bei seinem Einsatz, auch über Einsatzmenü, Zurück un
   await expect(text(page)).toHaveValue('Nur für diesen Einsatz');
   // Im Tagebuch ist es derselbe Entwurf, kein zweiter.
   await open(page, 'etb', RECHNER);
-  await expect(page.locator('.etb-erfassung-sticky textarea').first()).toHaveValue(
-    'Nur für diesen Einsatz',
-  );
+  await expect(page.locator('.ll-strom, .ll-etb-stand').first()).toBeVisible();
+  await expect(text(page)).toHaveValue('Nur für diesen Einsatz');
 });
 
 test('neben einer offenen Akte ist höchstens eine Taste blau', async ({ page }) => {

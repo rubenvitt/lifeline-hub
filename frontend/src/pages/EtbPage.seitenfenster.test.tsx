@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { meHandler, server } from '../test/server';
 import { CommandPaletteProvider } from '../command-palette/CommandPaletteProvider';
-import { renderMitProviders } from '../test/utils';
+import { renderMitProviders, setzeOnline } from '../test/utils';
 import { einsatzKeys } from '../api/queryKeys';
 import { adminFixture } from '../test/fixtures';
 import { entwuerfeLeerenFuerTests } from '../etb/entwuerfe/entwurfStore';
@@ -100,6 +100,9 @@ function Springer() {
       <div data-testid="ort-suche">{ort.search}</div>
       <button type="button" onClick={() => navigate('/einsaetze/7/etb?eintrag=1190')}>
         springe-neu
+      </button>
+      <button type="button" onClick={() => navigate('/einsaetze/7/etb?system=an&eintrag=1300')}>
+        springe-hinter-den-kopf
       </button>
     </>
   );
@@ -233,6 +236,40 @@ describe('EtbPage — Seitenfenster (LFH-947)', () => {
       expect(document.querySelector('[data-lfh="seitenkopf"]')).toHaveTextContent('1200 Einträge'),
     );
   }, 120000);
+
+  it('ohne geladene Liste bleibt ?eintrag= stehen und gilt, sobald sie da ist', async () => {
+    const liste = einsatzKeys.etbListe(7, {});
+    const ort = () => screen.getByTestId('ort-suche');
+    setzeOnline(false);
+    try {
+      const { container, client } = setup('/einsaetze/7/etb?eintrag=1190&system=an');
+      await waitFor(() => expect(client.getQueryState(liste)?.fetchStatus).toBe('paused'));
+      server.use(
+        http.get('/api/incidents/7/etb', () => HttpResponse.json({ error: 'x' }, { status: 500 }), {
+          once: true,
+        }),
+      );
+      act(() => setzeOnline(true));
+      await waitFor(() => expect(client.getQueryState(liste)?.status).toBe('error'));
+      expect(ort()).toHaveTextContent('?eintrag=1190&system=an');
+      await act(() => client.invalidateQueries({ queryKey: liste }));
+      await warteAufHervorhebung(container, 1190);
+      await waitFor(() => expect(ort()).not.toHaveTextContent('eintrag='));
+      expect(ort()).toHaveTextContent('?system=an');
+    } finally {
+      setzeOnline(true);
+    }
+  });
+
+  it('an der geladenen Liste entscheidet der Sprung sofort, ohne noch einmal abzurufen', async () => {
+    setup('/einsaetze/7/etb?system=an');
+    await screen.findByText('Eintrag 1200');
+    abrufe = [];
+    await userEvent.click(screen.getByRole('button', { name: 'springe-hinter-den-kopf' }));
+    await waitFor(() => expect(screen.getByTestId('ort-suche')).toHaveTextContent('?system=an'));
+    expect(screen.getByTestId('ort-suche')).not.toHaveTextContent('eintrag=');
+    expect(abrufe.filter((a) => a.includes('limit='))).toEqual([]);
+  });
 
   it('am Kopf steht kein „Neuere laden“', async () => {
     setup('/einsaetze/7/etb');

@@ -155,6 +155,8 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['useerfassen', 'meldungen'],
   // Neue Seite der Aufträge und Befehle, ebenso.
   ['useerteilen', 'auftraege'],
+  // Neue Seite des Tagebuchs: `?neu=1` öffnet „Eintragen“ im Rahmen.
+  ['useneuauftrag', 'etb'],
 ]);
 
 /**

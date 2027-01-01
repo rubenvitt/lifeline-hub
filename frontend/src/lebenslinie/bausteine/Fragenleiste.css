@@ -22,7 +22,7 @@
   order: 1;
   gap: var(--ll-a);
   min-width: 0;
-  scroll-margin-block-start: var(--ll-a); /* `useInsBild.ts` */
+  scroll-margin-block-start: var(--ll-a); /* `useShowFlaeche.ts` */
 }
 
 .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))),

@@ -45,7 +45,7 @@ const KARTE = '[data-lfh="datensicht-karte"]';
 const LISTEN: readonly Liste[] = [
   // „Einsatz starten“ steht nur in einem neuen Einsatz und trägt im Kopf eine Taste.
   { seite: 'Überblick', eintrag: 'main li:has([data-lfh="startliste-punkt"])', hoechstens: 315 },
-  { seite: 'Einsatztagebuch', eintrag: '[data-lfh-eintrag="zeitachse"]', beginntUnten: true },
+  { seite: 'Einsatztagebuch', eintrag: '[data-zeile]', beginntUnten: true },
   { seite: 'Einsatzabschnitte', eintrag: '[role="treeitem"]' },
   { seite: 'Aufträge', eintrag: '.ll-zeilen-zeile' },
   { seite: 'Aufträge', eintrag: '.ll-zeilen-zeile', ansicht: '?reiter=befehle' },
@@ -110,14 +110,19 @@ for (const { width, height } of [
           await expect.soft(eintraege.first(), `${name}: ein Eintrag`).toBeVisible();
           const messen = () =>
             page.evaluate((sel) => {
-              const unterKopf =
-                document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom ?? 0;
+              // Eine klebende Leiste der Seite zählt mit; unter ihr sieht niemand einen Eintrag.
+              const unterKopf = Math.max(
+                document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom ?? 0,
+                parseFloat(
+                  getComputedStyle(document.documentElement).getPropertyValue('--lfh-rahmen-oben'),
+                ) || 0,
+              );
               // Der oberste, der im Bild steht: Was über den Kopf hinausgerollt ist, sieht niemand.
               const oben = [...document.querySelectorAll(sel)]
                 .filter((e) => e.checkVisibility())
                 .map((e) => e.getBoundingClientRect())
                 .filter((r) => r.bottom > unterKopf)
-                .map((r) => Math.round(r.top));
+                .map((r) => Math.round(Math.max(r.top, unterKopf)));
               return {
                 oben: Math.min(...oben),
                 gerollt: window.scrollY > 0,

@@ -69,6 +69,8 @@ const KOPF_HOEHE_ERLAUBT = [
   // Die Ortszeile klebt am Handy am Kopf und ist selbst Quelle der Rahmenhöhe.
   'lebenslinie/rahmen/useWeichen.ts',
   'lebenslinie/rahmen/Rahmen.css',
+  // Suche und Filter des Tagebuchs sind dessen Seitenkopf und selbst Quelle der Rahmenhöhe.
+  'lebenslinie/etb/EtbLeiste.css',
   // Der Seitenplatz steht neben dem Inhalt oder an seiner Stelle, nie unter dessen Seitenkopf.
   'lebenslinie/bausteine/Seite.css',
 ];
