@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
   KOPF_BEI_360,
@@ -428,6 +428,20 @@ const openZeile = async (page: Page, nr: number) => {
   await expect(page.getByRole('group', { name: /^Schritte an Nr\. / })).toBeVisible();
 };
 const taste = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** Alles Genannte liegt ganz zwischen dem, was oben, und dem, was unten klebt. */
+const expectFrei = (...ziele: Locator[]) =>
+  expect(async () => {
+    for (const ziel of ziele)
+      expect(
+        await ziel.evaluate((el) => {
+          const { left, top, bottom } = el.getBoundingClientRect();
+          return [top + 1, bottom - 1].map(
+            (y) => el.contains(document.elementFromPoint(left + 4, y)) || Math.round(y),
+          );
+        }),
+        String(ziel),
+      ).toEqual([true, true]);
+  }).toPass({ timeout: 5_000 });
 
 for (const umstaende of [
   HANDY,
@@ -443,7 +457,9 @@ for (const umstaende of [
   test(`${name}: Tasten und Erinnerung am offenen Eintrag`, async ({ page }) => {
     await open(page, umstaende, 'etb', arbeit);
     await openZeile(page, 30);
-    await expect(taste(page, 'Berichtigen')).toBeInViewport({ ratio: 1 });
+    await expectFrei(
+      ...(['Berichtigen', 'Auftrag erteilen', 'Erinnerung'] as const).map((t) => taste(page, t)),
+    );
     await bild(page, umstaende, 'tasten');
     await messe(page, umstaende, 'offener Eintrag mit Tasten');
     await taste(page, 'Erinnerung').click();
@@ -469,6 +485,8 @@ for (const umstaende of [
     await expect(li).toContainText('vorgemerkt');
     await ruhe(page);
     await bild(page, umstaende, 'vorgemerkt');
+    // Die Quittung steht 10 Sekunden über der Leiste und deckte so lange die Tasten.
+    await expect(quittung(page)).toHaveText('', { timeout: 15_000 });
 
     const weg = `**/api/incidents/${arbeit}/etb`;
     await page.route(weg, (route) =>
@@ -480,6 +498,8 @@ for (const umstaende of [
     const erneut = li.getByRole('button', { name: 'Erneut senden' });
     await expect(erneut).toBeVisible({ timeout: 20_000 });
     await expect(li).toContainText('abgelehnt: Die Zeit liegt in der Zukunft.');
+    // Wer am Ende steht, sieht sie ohne zu rollen.
+    await expectFrei(erneut, li.getByRole('button', { name: 'Verwerfen' }));
     // Eben erschienene Tasten nehmen einen Augenblick lang nichts an.
     await expect(async () => {
       await erneut.click();
@@ -488,7 +508,7 @@ for (const umstaende of [
         { timeout: 500 },
       );
     }).toPass();
-    await erneut.scrollIntoViewIfNeeded();
+    await expectFrei(erneut, li.getByRole('button', { name: 'Verwerfen' }), li.getByRole('alert'));
     await ruhe(page);
     await bild(page, umstaende, 'abgelehnt');
     await messe(page, umstaende, 'Abgelehntes');
@@ -513,6 +533,38 @@ for (const umstaende of [
     await expect(erneut).toHaveCount(0);
   });
 }
+
+test('kommt die Ablehnung, während jemand weiter oben liest, rückt nichts', async ({ page }) => {
+  const inhalt = 'Deichfuß weich, Antwort dauert';
+  const li = page.locator('[data-zeile]', { hasText: inhalt });
+  await open(page, HANDY, 'etb', arbeit);
+  await page.context().setOffline(true);
+  await trageEin(page, HANDY, inhalt);
+  await expect(li).toContainText('vorgemerkt');
+  let antworte: () => void = () => {};
+  let halt = Promise.resolve();
+  await page.route(`**/api/incidents/${arbeit}/etb`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await halt;
+    return route.fulfill({ status: 422, json: { error: 'Die Zeit liegt in der Zukunft.' } });
+  });
+  await page.context().setOffline(false);
+  const erneut = li.getByRole('button', { name: 'Erneut senden' });
+  await expect(erneut).toBeVisible({ timeout: 20_000 });
+  halt = new Promise((r) => (antworte = r));
+  await expect(async () => {
+    await erneut.click();
+    await expect(erneut).toHaveAttribute('aria-busy', 'true', { timeout: 500 });
+  }).toPass();
+  await page.mouse.move(195, 420);
+  await page.mouse.wheel(0, -60);
+  await ruhe(page);
+  const vorher = await page.evaluate(() => window.scrollY);
+  antworte();
+  await expect(li.getByRole('alert')).toHaveText(/^Wieder abgelehnt: /);
+  await ruhe(page);
+  expect(await page.evaluate(() => window.scrollY)).toBe(vorher);
+});
 
 for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
   test(`berichtigen lässt einen halb getippten Eintrag stehen: ${umstaende.breite}`, async ({

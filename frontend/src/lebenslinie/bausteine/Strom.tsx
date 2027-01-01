@@ -19,6 +19,7 @@ import { useHinweisOrt } from '../rahmen/PlatzContext';
 import { gruppiereStrom, isGleicheFolge, lastOf, teileStrom, type StromGruppe } from './stromStand';
 import { Taste } from './Taste';
 import { findZeile, useStromLauf } from './useStromLauf';
+import { zeigeEintrag } from './zeigeEintrag';
 import './NurVorlesen.css';
 import './Strom.css';
 
@@ -254,7 +255,7 @@ export function Strom<T>({
     const isLetzte = el !== undefined && el === lastOf(zeilen())?.closest('li');
     if (sprung.wohin === 'ende' || (sprung.wohin === 'eigen' && isLetzte)) zumEnde();
     if (sprung.wohin === 'neu') el?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
-    if (sprung.wohin === 'eigen') el?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+    if (sprung.wohin === 'eigen') zeigeEintrag(el);
     if (sprung.wohin === 'ziel') el?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
     if (sprung.mitFokus)
       el?.querySelector<HTMLElement>('.ll-strom-zeile')?.focus({ preventScroll: true });
@@ -268,10 +269,25 @@ export function Strom<T>({
     offenZuletzt.current = offene;
     if (vorher === offene || isRueckweg()) return;
     for (const key of [...offene, ...vorher]) {
-      if (offene.has(key) === vorher.has(key)) continue;
-      findZeile(spalte.current, key)?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      if (offene.has(key) !== vorher.has(key)) zeigeEintrag(findZeile(spalte.current, key));
     }
   }, [offene, isRueckweg]);
+
+  // Lehnt der Server etwas Vorgemerktes ab, kommen Tasten dazu. Wer am Ende steht und nichts liest, sieht
+  // sie; sonst wüchsen sie hinter der Leiste.
+  const mitTasten = useMemo(
+    () =>
+      vorKeys.filter((_, i) => darunter?.(vorgemerkt[i], { isOffen: false, isVorgemerkt: true })),
+    [vorKeys, vorgemerkt, darunter],
+  );
+  const mitTastenZuletzt = useRef(mitTasten);
+  const isFrei = amEndeZuletzt && !hasFokus && offene.size === 0;
+  useLayoutEffect(() => {
+    const vorher = mitTastenZuletzt.current;
+    mitTastenZuletzt.current = mitTasten;
+    const neu = lastOf(mitTasten, (key) => !vorher.includes(key));
+    if (neu !== undefined && isFrei && !isRueckweg()) zeigeEintrag(findZeile(spalte.current, neu));
+  }, [mitTasten, isFrei, isRueckweg]);
 
   // Baut React eine Zeile neu oder klappt der Teil unter dem Fokus zu, ginge er verloren, ohne dass der
   // Browser es meldet.

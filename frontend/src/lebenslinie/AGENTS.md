@@ -305,6 +305,11 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     sonst zeichnet jede Änderung alle Zeilen neu.
   - **`useStromLauf` hält die gelesene Zeile selbst**, auch wenn die Seite dabei kürzer wird und der
     Browser den Rollstand an ihr neues Ende zieht. Keine zweite Ankerung daneben.
+  - **Was aufgeht, kommt mit `zeigeEintrag` ins Bild** (`bausteine/zeigeEintrag.ts`): bis zur letzten
+    Taste, höchstens bis der Kopf oben anliegt, nie weich. Nicht mit `scrollIntoView`: Der Browser
+    rechnet quer die Ortszeile mit, die dabei weicht, und mit dem Fokus im Rahmen die Leiste nicht. Eine
+    Meldung nach einem Druck nimmt `useInsBild`: Wer inzwischen rollt oder woanders weitermacht, dem
+    rückt nichts weg.
   - **Was der Rahmen unten zusätzlich deckt** (Blatt, wachsender Text, Bildschirmtastatur), misst
     `rahmen/useUntenVerdeckt.ts`. Bekommt der Rahmen unten eine neue Fläche, die sich über die Seite
     legt, kommt sie dort dazu.

@@ -43,6 +43,11 @@
   list-style: none;
 }
 
+/* Wie die Zeilen des Stroms (`bausteine/Strom.css`): Was oben und unten klebt, deckt sie nicht. */
+.ll-etb-folge > li {
+  scroll-margin-block: var(--ll-strom-kopf) var(--ll-strom-verdeckt, 0px);
+}
+
 .ll-etb-folge > li + li {
   border-block-start: 1px solid var(--ll-fuge);
 }

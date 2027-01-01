@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,7 @@ import { rollGedaechtnisRaeumen } from '../../routing/rollGedaechtnis';
 import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
-import { offene, renderSeite, resetStand, stand, texte } from './etbUmgebung';
+import { legeHinterDenRand, offene, renderSeite, resetStand, stand, texte } from './etbUmgebung';
 
 const GRUND = 'Zeit liegt in der Zukunft';
 const user = userEvent.setup();
@@ -106,6 +106,25 @@ describe('Abgelehntes', () => {
     stand.ablehnung = {};
     await press('Zu früh', 'Erneut senden');
     await screen.findByText(/^Nr\. 5 eingetragen, /);
+  });
+
+  it('der neue Grund kommt ins Bild, aber nicht, wenn jemand inzwischen weiter liest', async () => {
+    await lehneAb('Zu früh');
+    stand.ablehnung.etb = 'Die Zeit fehlt';
+    renderSeite();
+    const li = await eintragMit('Zu früh');
+    const gerolltBei = async (dazwischen: () => void) => {
+      let los!: () => void;
+      stand.haltSenden = new Promise((r) => (los = r));
+      await press('Zu früh', 'Erneut senden');
+      const gerollt = legeHinterDenRand(li);
+      dazwischen();
+      los();
+      await screen.findByText('Wieder abgelehnt: Die Zeit fehlt');
+      return gerollt();
+    };
+    expect(await gerolltBei(() => {})).toBe(100);
+    expect(await gerolltBei(() => fireEvent.wheel(window))).toBe(0);
   });
 
   it('sendet einmal, auch wenn jemand dazwischen die Seite verlässt', async () => {

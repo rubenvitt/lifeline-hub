@@ -1,5 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -38,7 +46,7 @@ import { useOhneVerbindung } from '../../offline/verbindung';
 import { etbDruckPfad, etbFilterPfad } from '../../routing/deeplinks';
 import { rollSchluessel } from '../../routing/rollGedaechtnis';
 import { etbTyp } from '../../theme/statusFarben';
-import { Seite, Strom, Taste, useQuittung, type StromLage } from '../bausteine';
+import { Seite, Strom, Taste, useQuittung, zeigeEintrag, type StromLage } from '../bausteine';
 import { useEintragen } from '../rahmen/eintragenKontext';
 import { EtbAbgelehnt } from './EtbAbgelehnt';
 import { EtbAuftrag } from './EtbAuftrag';
@@ -570,8 +578,13 @@ function Systemfolge({
   offen: (posten: EtbPosten) => ReactNode;
 }) {
   const [offener, setOffener] = useState<string | null>(null);
+  const liste = useRef<HTMLOListElement>(null);
+  // Der Strom zeigt nur seine eigenen Zeilen, und die ist hier die ganze Folge.
+  useLayoutEffect(() => {
+    zeigeEintrag(liste.current?.querySelector(':scope > li:has(> [aria-expanded="true"])'));
+  }, [offener]);
   return (
-    <ol className="ll-etb-folge">
+    <ol ref={liste} className="ll-etb-folge">
       {buendel.zeilen.map((posten) => {
         const isOffen = posten.schluessel === offener;
         return (

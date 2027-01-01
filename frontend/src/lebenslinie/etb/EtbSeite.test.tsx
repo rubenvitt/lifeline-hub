@@ -18,7 +18,15 @@ import { server } from '../../test/server';
 import { setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { eintrag, system } from './etbFixture';
-import { offene, ort, renderSeite, resetStand, stand, texte } from './etbUmgebung';
+import {
+  legeHinterDenRand,
+  offene,
+  ort,
+  renderSeite,
+  resetStand,
+  stand,
+  texte,
+} from './etbUmgebung';
 
 const ziel = (pfad: string) => pfad.replace('/einsaetze/7/', '');
 const zeile = (text: string) =>
@@ -73,8 +81,11 @@ describe('Tagebuch lesen', () => {
     stand.buch = [system(1), system(2), system(3), eintrag(4)];
     renderSeite('etb?system=an');
     await user.click(await screen.findByRole('button', { name: /3 Systemeinträge/ }));
-    await user.click(screen.getByRole('button', { name: /Text 2/ }));
+    const text2 = screen.getByRole('button', { name: /Text 2/ });
+    const gerollt = legeHinterDenRand(text2.closest('li')!);
+    await user.click(text2);
     expect(screen.getAllByText(/^Eingetragen von Vitt/)).toHaveLength(1);
+    expect(gerollt()).toBe(100);
   });
 
   it('zeigt Vorgemerktes unten, ohne Nummer, auch unter einem Filter', async () => {

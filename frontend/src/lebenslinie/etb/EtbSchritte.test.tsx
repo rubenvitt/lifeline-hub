@@ -9,7 +9,7 @@ import { rechteFuer } from '../../test/rechte';
 import { setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
 import { eintrag } from './etbFixture';
-import { offene, renderSeite, resetStand, stand } from './etbUmgebung';
+import { legeHinterDenRand, offene, renderSeite, resetStand, stand } from './etbUmgebung';
 
 const zeile = (text: string) =>
   screen.findByText(text, { selector: '.ll-etb-text' }).then((el) => el.closest('button')!);
@@ -205,9 +205,11 @@ describe('Erinnerung', () => {
     await openNr4();
     await waitFor(() => expect(namen()).toHaveLength(3));
     await user.click(taste('Erinnerung'));
+    const gerollt = legeHinterDenRand(schritte()!.closest('li')!);
     await user.click(taste('in 15 Minuten'));
     const grund = 'Erinnerung an Nr. 4 nicht angelegt: Zu viele Erinnerungen';
     expect(await screen.findByText(grund)).toHaveAttribute('role', 'alert');
+    expect(gerollt()).toBe(100);
     act(() => setzeOnline(false));
     await waitFor(() => expect(taste('Erinnerung')).toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByText(grund)).toBeVisible();

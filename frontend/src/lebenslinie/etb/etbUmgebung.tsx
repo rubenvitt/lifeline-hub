@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { vi } from 'vitest';
 import type { EinsatzAnzeige, EtbEintragAnzeige, EtbLesemarke, EtbTyp } from '../../api/types';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
@@ -267,3 +268,14 @@ export const offene = () =>
   [...document.querySelectorAll('.ll-strom-zeile[aria-expanded="true"] .ll-etb-text')].map(
     (el) => el.textContent,
   );
+
+/**
+ * Legt eine Zeile 100 px über den unteren Rand hinaus; jsdom legt nicht aus. Liefert, wie weit die Seite
+ * seitdem von selbst gerollt ist, also 100, wenn sie diese Zeile ins Bild holt, sonst 0.
+ */
+export function legeHinterDenRand(li: HTMLElement): () => number {
+  li.getBoundingClientRect = () => new DOMRect(0, window.innerHeight - 100, 390, 200);
+  const rollen = vi.fn();
+  window.scrollBy = rollen as unknown as typeof window.scrollBy;
+  return () => rollen.mock.calls.reduce((summe, [o]) => summe + (o as ScrollToOptions).top!, 0);
+}

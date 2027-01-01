@@ -12,7 +12,7 @@ import {
 } from '../../etb/entwuerfe/unterwegs';
 import { neueClientId } from '../../offline/clientId';
 import type { AbgelehnterEintrag } from '../../offline/queue';
-import { Rueckfrage, Taste, useQuittung } from '../bausteine';
+import { Rueckfrage, Taste, useInsBild, useQuittung } from '../bausteine';
 import { useEintragQuittung } from '../rahmen/etbSicht';
 import { eingetragenText, ohneNummerText } from '../rahmen/eintragText';
 import './EtbSchritte.css';
@@ -53,6 +53,7 @@ export function EtbAbgelehnt({
   const marke = `abgelehnt-${puffer.id}`;
   const laeuft = useUnterwegs().has(marke);
   const [grund, setGrund] = useState<string | null>(null);
+  const { ref, merkeDruck } = useInsBild(grund);
   const isMontiert = useRef(true);
   useEffect(() => {
     isMontiert.current = true;
@@ -66,6 +67,7 @@ export function EtbAbgelehnt({
   const send = async (dazu: Partial<NeuerEintrag> = {}) => {
     if (isUnterwegs(marke)) return;
     beginUnterwegs(marke);
+    merkeDruck();
     setGrund(null);
     // Mit neuer Kennung: Abgelehntes steht nie im Buch, und mit der alten käme ein Konflikt der Kennung
     // immer wieder.
@@ -87,6 +89,7 @@ export function EtbAbgelehnt({
 
   return (
     <div
+      ref={ref}
       onClickCapture={(e) => {
         if (nachrueckRiegel.gesperrt()) e.stopPropagation();
       }}

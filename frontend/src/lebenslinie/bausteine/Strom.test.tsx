@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setRahmenObenAnteil } from '../../components/rahmenOben';
 import { rollGedaechtnisRaeumen } from '../../routing/rollGedaechtnis';
 import { applyLebenslinieCss, LebenslinieWurzel } from '../../test/lebenslinieCss';
 import { PlatzProvider } from '../rahmen/PlatzContext';
@@ -62,7 +63,8 @@ beforeEach(() => {
     if (this.classList.contains('ll-blatt-fuss') && blattOben !== null)
       return kasten(blattOben, FENSTER - blattOben);
     const nr = alleZeilen().indexOf(this as HTMLElement);
-    return nr < 0 ? kasten(0, 0) : kasten(nr * ZEILE - y, ZEILE);
+    const isLetzte = nr === alleZeilen().length - 1;
+    return nr < 0 ? kasten(0, 0) : kasten(nr * ZEILE - y, ZEILE + (isLetzte ? offenMehr : 0));
   });
 });
 afterEach(() => {
@@ -195,6 +197,21 @@ describe('Strom: was dasteht', () => {
     const feld = screen.getByRole('textbox', { name: 'Notiz zu 20' });
     expect(letzteZeile()).toContainElement(feld);
     expect(zeile(20)).not.toContainElement(feld);
+  });
+
+  it('geht ein Eintrag auf, der nur ohne die Ortszeile passt, weicht sie, und er steht ganz da', () => {
+    const ortszeile = Symbol('ort');
+    document.documentElement.style.setProperty('--ll-ort-sicht', '60px');
+    setRahmenObenAnteil(ortszeile, 60);
+    try {
+      const { update } = show();
+      offenMehr = 220;
+      update({ isOffen: (e) => e.key === '20' });
+      expect(letzteZeile().getBoundingClientRect().bottom).toBe(FENSTER);
+    } finally {
+      setRahmenObenAnteil(ortszeile, null);
+      document.documentElement.style.removeProperty('--ll-ort-sicht');
+    }
   });
 
   it('„Neu seit“ steht als Zeile vor dem ersten ungelesenen, gelesen wird nur von Hand', async () => {
@@ -374,6 +391,34 @@ describe('Strom: Neues wartet', () => {
     update({ isOffen: nichtsOffen });
     expect(neue()).toBeNull();
     expect(zeile(22)).toBeVisible();
+  });
+
+  it('bekommt Vorgemerktes Tasten, kommen sie ins Bild, solange jemand am Ende steht und nichts liest', async () => {
+    const darunter = (e: Eintrag) => <p>abgelehnt {e.key}</p>;
+    const unterkante = async (vorher: () => Promise<unknown> | void, mehr: Angaben = {}) => {
+      offenMehr = 0;
+      const { update } = show({ vorgemerkt: [eintrag(99)], ...mehr });
+      await vorher();
+      offenMehr = 50;
+      update({ darunter });
+      const { bottom } = letzteZeile().getBoundingClientRect();
+      cleanup();
+      return bottom;
+    };
+    expect(await unterkante(() => {})).toBe(FENSTER);
+    expect(await unterkante(() => rolleVonHand(0))).toBeGreaterThan(FENSTER);
+    expect(await unterkante(() => act(() => zeile(19).focus()))).toBe(FENSTER + 50);
+    expect(await unterkante(() => {}, { isOffen: (e) => e.key === '19' })).toBe(FENSTER + 50);
+  });
+
+  it('ein eigener Eintrag mitten im Verlauf kommt vor die Leiste, auch wenn der Fokus im Rahmen steht', async () => {
+    const { update } = show();
+    await rolleVonHand(0);
+    const mitten = [...reihe(1, 9), eintrag(99, { isEigen: true }), ...reihe(10, 20)];
+    document.documentElement.style.setProperty('--lfh-rahmen-unten', '60px');
+    update({ eintraege: mitten });
+    const { bottom } = zeile(99).closest('li')!.getBoundingClientRect();
+    expect(bottom).toBe(FENSTER - 60);
   });
 
   it('was immer unter einer Zeile steht, hält Neues nicht auf', () => {

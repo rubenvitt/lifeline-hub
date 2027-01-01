@@ -43,6 +43,7 @@ export { focusStelle, showSpalte } from './useTafelSeiten';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';
 export { Zahl } from './Zahl';
+export { useInsBild, zeigeEintrag } from './zeigeEintrag';
 export { Zeilen } from './Zeilen';
 export { Zuerst } from './Zuerst';
 export { Zustandszeile } from './Zustandszeile';

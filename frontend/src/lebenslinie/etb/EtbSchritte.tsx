@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AnzeigeKonventionen } from '../../anzeige/format';
 import type { EtbEintragAnzeige } from '../../api/types';
 import { useOhneVerbindung } from '../../offline/verbindung';
-import { Taste } from '../bausteine';
+import { Taste, useInsBild } from '../bausteine';
 import { EtbFristen, useErinnerung } from './EtbErinnerung';
 import type { SchritteRecht } from './schritteRecht';
 import './EtbSchritte.css';
@@ -30,12 +30,14 @@ export function EtbSchritte({
 }: EtbSchritteProps) {
   const gesperrt = useOhneVerbindung() ? OHNE_NETZ : undefined;
   const erinnerung = useErinnerung(einsatzId, eintrag, konventionen);
+  const { ref, merkeDruck } = useInsBild(erinnerung.grund);
   const [isErinnernOffen, setIsErinnernOffen] = useState(false);
   const hasTasten = recht.berichtigen || recht.auftrag || recht.erinnerung;
   return (
     <>
       {hasTasten && (
         <div
+          ref={ref}
           className="ll-etb-tasten"
           role="group"
           aria-label={`Schritte an Nr. ${eintrag.lfd_nr}`}
@@ -65,7 +67,15 @@ export function EtbSchritte({
             </Taste>
           )}
           {recht.erinnerung && isErinnernOffen && !gesperrt && (
-            <EtbFristen erinnerung={erinnerung} />
+            <EtbFristen
+              erinnerung={{
+                ...erinnerung,
+                lege: (minuten) => {
+                  merkeDruck();
+                  erinnerung.lege(minuten);
+                },
+              }}
+            />
           )}
         </div>
       )}
