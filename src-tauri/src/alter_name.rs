@@ -10,17 +10,37 @@ use std::path::{Path, PathBuf};
 const ALTES_BUENDEL: &str = "Lifeline Hub.app";
 
 /// Wo die alte App läge: neben dem Bündel, aus dem `programm` läuft. `None` außerhalb eines
-/// Bündels (Entwicklungslauf) und wenn das eigene Bündel selbst noch den alten Dateinamen trägt.
+/// Bündels (Entwicklungslauf) und wenn dort das eigene Bündel liegt: nach einem Update trägt es
+/// noch den alten Dateinamen, womöglich in anderer Schreibweise oder hinter einem Symlink.
 fn daneben(programm: &Path) -> Option<PathBuf> {
     let buendel = programm
         .ancestors()
         .find(|pfad| pfad.extension().is_some_and(|endung| endung == "app"))?;
     let alt = buendel.with_file_name(ALTES_BUENDEL);
-    (alt != buendel).then_some(alt)
+    (alt != buendel && !dasselbe(&alt, buendel)).then_some(alt)
+}
+
+/// Ob beide Pfade zum selben Verzeichnis führen. Ein Vergleich der Namen genügt nicht: das
+/// Dateisystem von macOS unterscheidet üblicherweise keine Groß- und Kleinschreibung.
+#[cfg(unix)]
+fn dasselbe(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()),
+        _ => false,
+    }
+}
+
+/// Nur für die Tests unter Windows; aufgeräumt wird hier allein auf macOS.
+#[cfg(not(unix))]
+fn dasselbe(a: &Path, b: &Path) -> bool {
+    a == b
 }
 
 /// Legt eine alte App neben der eigenen in den Papierkorb, wenn sie dieselbe Bundle-ID trägt.
-/// Sie läuft dann nicht: `tauri-plugin-single-instance` lässt je Bundle-ID nur eine Instanz zu.
+/// Im eigenen Konto läuft sie dann nicht: `tauri-plugin-single-instance` lässt je Bundle-ID nur
+/// eine Instanz zu. In einem zweiten, gerade angemeldeten Konto kann sie offen sein; dort läuft sie
+/// bis zum Beenden weiter.
 /// Scheitert es (etwa ohne Schreibrecht in „Programme“), bleibt sie liegen und die Hülle startet.
 #[cfg(target_os = "macos")]
 pub fn aufraeumen(kennung: &str) {
@@ -74,6 +94,21 @@ mod tests {
             )),
             None
         );
+    }
+
+    /// Nur anders geschrieben oder über einen Symlink gestartet: beide Pfade führen zum selben Bündel.
+    #[cfg(unix)]
+    #[test]
+    fn dasselbe_buendel_unter_anderem_namen_ist_nie_die_alte_app() {
+        let ordner =
+            std::env::temp_dir().join(format!("lageline-alter-name-{}", std::process::id()));
+        let alt = ordner.join("Lifeline Hub.app");
+        std::fs::create_dir_all(&alt).unwrap();
+        let neu = ordner.join("Lageline.app");
+        std::os::unix::fs::symlink(&alt, &neu).unwrap();
+        let gefunden = daneben(&neu.join("Contents/MacOS/lifeline-desktop"));
+        std::fs::remove_dir_all(&ordner).unwrap();
+        assert_eq!(gefunden, None);
     }
 
     #[test]
