@@ -5,7 +5,7 @@ Der Prozess hält sich selbst im Speicher fest (mlockall) und fasst im Betrieb k
 So meldet er auch dann noch, wenn die Platte steht oder der Speicher knapp ist. Kommt nichts mehr,
 steht die ganze Maschine.
 """
-import ctypes, http.client, json, os, socket, ssl, sys, threading, time
+import ctypes, http.client, json, os, re, socket, ssl, sys, threading, time
 
 Z = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 REPO, SHA, KONTEXT = os.environ.get("REPO"), os.environ.get("SHA"), os.environ.get("KONTEXT")
@@ -66,11 +66,13 @@ def linker():
     return n, r
 
 
+gesehen = set()
 proben, kern, spitze = [], [], {"avail_min": 1e9, "anon_max": 0, "dirty_max": 0, "swap_max": 0, "lld_max": 0, "schreib_max": 0, "io_max": 0, "mem_max": 0}
 schloss = threading.Lock()
 
 
 def tasten():
+    steht, sysrq = 0, 0
     io0, me0, pl0, t0 = psi("io"), psi("memory"), platte(), time.monotonic()
     with open(ROHDATEN, "w") as roh:
         roh.write("zeit\tzyklus\tavail\tfree\tanon\tdirty\tswap\tio%\tmem%\tlld\trustc\tMB/s\n")
@@ -89,6 +91,15 @@ def tasten():
             s = "".join([c(m["MemAvailable"], 256), c(m["MemFree"], 256), c(m["AnonPages"], 256), c(dirty, 128), c(swap, 64), c(iop, 2), c(mep, 2), c(n, 1), c(r, 1), c(mbs, 20)])
             if dt > 2.5:
                 s += f"+{dt:.0f}s"
+            # Steht alles 4 s lang: einmal die Stapel der blockierten Prozesse ins Kernlog.
+            steht = steht + 1 if iop > 75 and mep > 75 else 0
+            if steht >= 4 and sysrq < 2:
+                sysrq, steht = sysrq + 1, 0
+                try:
+                    with open("/proc/sysrq-trigger", "w") as q:
+                        q.write("w")
+                except OSError:
+                    pass
             knapp = m["MemAvailable"] < 4000 or iop > 50 or mep > 15 or dt > 2.5
             roh.write(f"{time.strftime('%H:%M:%S')}\t{zyk}\t{m['MemAvailable']:.0f}\t{m['MemFree']:.0f}\t{m['AnonPages']:.0f}\t{dirty:.0f}\t{swap:.0f}\t{iop:.0f}\t{mep:.0f}\t{n}\t{r}\t{mbs:.0f}\n")
             roh.flush()
@@ -113,10 +124,13 @@ def kernlog():
         except OSError:
             continue
         kopf, _, text = z.partition(";")
-        if int(kopf.split(",")[0]) & 7 <= 4:
+        zeile = text.split("\n")[0].strip()
+        treffer = re.search(r"task .*blocked|task:|dm_|kcopyd|snapshot|pending_|shrink_|swap_|reclaim|balance_dirty|oom", zeile)
+        if (treffer or int(kopf.split(",")[0]) & 7 <= 3) and zeile not in gesehen:
+            gesehen.add(zeile)
             with schloss:
-                kern.append(text.split("\n")[0])
-                del kern[:-40]
+                kern.append(zeile)
+                del kern[:-60]
 
 
 class Draht:
@@ -157,14 +171,25 @@ def main():
         with schloss:
             p, k = list(proben), list(kern)
             kern.clear()
-        if k and kern_n < 60:
-            kern_n += 1
-            d.status(KONTEXT + " Kern", " / ".join(x[:100] for x in k[:3]))
+        if k and kern_n < 25:
+            # Mehrere Zeilen je Meldung, 140 Zeichen sind die Grenze eines Status.
+            text = ""
+            for x in k:
+                x = re.sub(r"\+0x\S+|^\? ", "", x)[:60]
+                if len(text) + len(x) > 136:
+                    d.status(KONTEXT + " Kern", text)
+                    text, kern_n = "", kern_n + 1
+                    if kern_n >= 25:
+                        break
+                text += x + "|"
+            if text:
+                d.status(KONTEXT + " Kern", text)
+                kern_n += 1
         if not p:
             continue
         alt = time.monotonic() - zuletzt
-        # Knapp: alle 6 s, sonst alle 30 s. So bleibt der Lauf unter der Grenze des Jobtokens.
-        if (alt >= 30 and n < GRENZE) or (alt >= 6 and any(x[3] for x in p[-6:]) and n < GRENZE + 120):
+        # Knapp: alle 7 s, sonst alle 2 min. So bleibt der Lauf unter der Grenze des Jobtokens.
+        if (alt >= 120 and n < 12) or (alt >= 7 and any(x[3] for x in p[-7:]) and n < 45):
             d.status(KONTEXT, f"{p[-1][0]} z{p[-1][1]} " + " ".join(x[2] for x in p[-11:]))
             zuletzt, n = time.monotonic(), n + 1
 

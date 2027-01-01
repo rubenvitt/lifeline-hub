@@ -18,31 +18,52 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
+      # Rücksicht auf die übrigen Läufe.
+      max-parallel: 10
       matrix:
-        arm: [ist]
-        nr: [1, 2, 3, 4, 5]
+        nr: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76]
+        arm: [ist, dd, bild]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Nur AWS-Runner messen (runner-images#15576); auf Azure endet der Job hier.
+      - id: wolke
+        run: |
+          uname -r
+          case "$(uname -r)" in *-aws) echo "aws=ja" >> "$GITHUB_OUTPUT" ;; esac
+      - if: steps.wolke.outputs.aws == 'ja'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: ./scripts/apt-pakete.sh nasm
-      - run: rustup toolchain install --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: steps.wolke.outputs.aws == 'ja'
+        run: ./scripts/apt-pakete.sh nasm
+      - if: steps.wolke.outputs.aws == 'ja'
+        run: rustup toolchain install --no-self-update
+      - if: steps.wolke.outputs.aws == 'ja'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: rust-openssl-vendored
           save-if: false
-      - name: Auslagerung wie in suiten.yml
+      - name: Auslagerung
+        if: steps.wolke.outputs.aws == 'ja'
+        env:
+          ARM: ${{ matrix.arm }}
         run: |
-          sudo swapoff -a
-          sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 12G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile > /dev/null
-          sudo swapon /swapfile
+          cat /proc/swaps; sudo dmsetup table || true
+          if [ "$ARM" != bild ]; then
+            sudo swapoff -a
+            sudo rm -f /mnt/swapfile /swapfile
+            case "$ARM" in
+              ist) sudo fallocate -l 12G /swapfile ;;
+              dd) time sudo dd if=/dev/zero of=/swapfile bs=1M count=12288 oflag=direct ;;
+            esac
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile > /dev/null
+            sudo swapon /swapfile
+          fi
           uname -r; df -hT / /mnt; free -m; lsblk; cat /proc/swaps
           sysctl vm.dirty_ratio vm.dirty_background_ratio vm.dirty_bytes vm.swappiness vm.watermark_scale_factor vm.min_free_kbytes vm.overcommit_memory kernel.hung_task_timeout_secs kernel.panic kernel.panic_on_oom vm.panic_on_oom kernel.hung_task_panic kernel.softlockup_panic || true
-          sudo sysctl -w kernel.hung_task_timeout_secs=20 || true
+          sudo sysctl -w kernel.hung_task_timeout_secs=20 kernel.sysrq=1 || true
       - name: Messer starten
+        if: steps.wolke.outputs.aws == 'ja'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -55,11 +76,12 @@ jobs:
             echo -1000 | sudo tee "/proc/$pid/oom_score_adj" > /dev/null || true
           done
       - name: Zyklen
+        if: steps.wolke.outputs.aws == 'ja'
         env:
-          ZEIT_SEK: 2100
+          ZEIT_SEK: 0
         run: ./.github/llh-2754/zyklen.sh
       - name: Auswertung
-        if: always()
+        if: always() && steps.wolke.outputs.aws == 'ja'
         run: |
           sudo dmesg --level=emerg,alert,crit,err,warn | tail -40 || true
           cat /dev/shm/messung.tsv
