@@ -755,7 +755,7 @@ for (const fall of [
     await page.route(`**/api/incidents/${einsatzId}/alarms`, (route) =>
       route.fulfill({ json: langerAlarm(satz) }),
     );
-    await open(page, 'einsatzdaten', fall);
+    await open(page, 'auftraege', fall);
     const text = zeile(page).locator('.ll-alarmzeile-text');
     await expect(text).toContainText(satz);
     const gekuerzt = await text.evaluate((e) => ({
@@ -813,67 +813,71 @@ for (const fall of [FAELLE[2], FAELLE[3]])
     expect(blatt.y).toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
   });
 
-for (const fall of [...FAELLE, TABLETS_NIEDRIG[0]])
-  test(`Alarme und Eingänge stehen neben der Seite und rollen in sich: ${fall.name} ${fall.height}`, async ({
+const ALT_UND_NEU = ['einsatzabschnitte', 'auftraege'] as const;
+// Auf einer alten Seite stellt der Rahmen den Platz selbst, auf einer neuen stehen sie in dem der Seite.
+for (const modul of ALT_UND_NEU)
+  for (const fall of [...FAELLE, TABLETS_NIEDRIG[0]])
+    test(`Alarme und Eingänge stehen neben der Seite und rollen in sich: ${modul}, ${fall.name} ${fall.height}`, async ({
+      page,
+    }) => {
+      await stelleAlarme(page, einsatzId, () => [1, 2, 3, 4]);
+      await open(page, modul, fall);
+      await zeichen(page).click();
+      const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
+      await expect(platz).toBeFocused();
+      const p = await box(platz);
+      expect
+        .soft(p.y, 'unter der Alarmzeile')
+        .toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
+      expect.soft(p.rechts, 'im Fenster').toBeLessThanOrEqual(fall.width + 0.5);
+      const letzte = platz.getByRole('link', { name: 'Einstellen, was sich meldet' });
+      await letzte.scrollIntoViewIfNeeded();
+      expect.soft(await isFrei(letzte), 'das Ende ist erreichbar').toBe(true);
+      await expect(zeile(page)).toBeInViewport({ ratio: 1 });
+    });
+
+for (const modul of ALT_UND_NEU)
+  test(`niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten ganz im Bild: ${modul}`, async ({
     page,
   }) => {
-    await stelleAlarme(page, einsatzId, () => [1, 2, 3, 4]);
-    await open(page, 'einsatzabschnitte', fall);
-    await zeichen(page).click();
+    await stelleAlarme(page, einsatzId, () => [1, 2]);
+    await open(page, modul, TABLETS_NIEDRIG[0]);
     const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
-    await expect(platz).toBeFocused();
-    const p = await box(platz);
-    expect
-      .soft(p.y, 'unter der Alarmzeile')
-      .toBeGreaterThanOrEqual((await box(zeile(page))).unten - 0.5);
-    expect.soft(p.rechts, 'im Fenster').toBeLessThanOrEqual(fall.width + 0.5);
-    const letzte = platz.getByRole('link', { name: 'Einstellen, was sich meldet' });
-    await letzte.scrollIntoViewIfNeeded();
-    expect.soft(await isFrei(letzte), 'das Ende ist erreichbar').toBe(true);
-    await expect(zeile(page)).toBeInViewport({ ratio: 1 });
+    const erster = platz.getByRole('listitem').first();
+    const checkErster = async (tasten: string[]) => {
+      await zeichen(page).click();
+      for (const name of tasten) await expect(erster.getByRole('button', { name })).toBeVisible();
+      // Ungerollt, zwischen Kopf und Fuß der Akte.
+      const inhalt = await box(platz.locator('.ll-akte-inhalt'));
+      const alarm = await box(erster);
+      expect.soft(alarm.y, tasten[1]).toBeGreaterThanOrEqual(inhalt.y);
+      expect.soft(alarm.unten, tasten[1]).toBeLessThanOrEqual(inhalt.unten);
+    };
+    await checkErster(['Öffnen', 'Ich übernehme das', 'Gesehen']);
+
+    // Selbst übernommen und gesehen: Dann ist die Zeile weg, dafür stehen hier mehr Tasten.
+    const inMinuten = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+    await page.route(`**/api/incidents/${einsatzId}/takeovers`, (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 1,
+            reference_type: 'meldung',
+            reference_id: 9001,
+            role: 'S3',
+            user_name: 'Kim',
+            since: inMinuten(-2),
+            until: inMinuten(13),
+            mine: true,
+          },
+        ],
+      }),
+    );
+    await stelleAlarme(page, einsatzId, () => [1], { isGesehen: true });
+    await page.reload();
+    await expect(zeichen(page)).toHaveAttribute('data-stand', 'uebernommen');
+    await checkErster(['Öffnen', 'Abgeben', '15 min', '30 min', '60 min']);
   });
-
-test('niedriges Tablet mit Handschuh: Der erste Alarm im Blatt steht samt Tasten ganz im Bild', async ({
-  page,
-}) => {
-  await stelleAlarme(page, einsatzId, () => [1, 2]);
-  await open(page, 'einsatzabschnitte', TABLETS_NIEDRIG[0]);
-  const platz = page.getByRole('complementary', { name: 'Alarme und Eingänge' });
-  const erster = platz.getByRole('listitem').first();
-  const checkErster = async (tasten: string[]) => {
-    await zeichen(page).click();
-    for (const name of tasten) await expect(erster.getByRole('button', { name })).toBeVisible();
-    // Ungerollt, zwischen Kopf und Fuß der Akte.
-    const inhalt = await box(platz.locator('.ll-akte-inhalt'));
-    const alarm = await box(erster);
-    expect.soft(alarm.y, tasten[1]).toBeGreaterThanOrEqual(inhalt.y);
-    expect.soft(alarm.unten, tasten[1]).toBeLessThanOrEqual(inhalt.unten);
-  };
-  await checkErster(['Öffnen', 'Ich übernehme das', 'Gesehen']);
-
-  // Selbst übernommen und gesehen: Dann ist die Zeile weg, dafür stehen hier mehr Tasten.
-  const inMinuten = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
-  await page.route(`**/api/incidents/${einsatzId}/takeovers`, (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: 1,
-          reference_type: 'meldung',
-          reference_id: 9001,
-          role: 'S3',
-          user_name: 'Kim',
-          since: inMinuten(-2),
-          until: inMinuten(13),
-          mine: true,
-        },
-      ],
-    }),
-  );
-  await stelleAlarme(page, einsatzId, () => [1], { isGesehen: true });
-  await page.reload();
-  await expect(zeichen(page)).toHaveAttribute('data-stand', 'uebernommen');
-  await checkErster(['Öffnen', 'Abgeben', '15 min', '30 min', '60 min']);
-});
 
 test('im Druck fehlen Kopf, Ortszeile und Bereiche', async ({ page }) => {
   await open(page, 'einsatzdaten', FAELLE[1]);
