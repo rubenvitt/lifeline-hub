@@ -7,7 +7,16 @@ import { keyVon, type EtbPosten, type PufferPosten } from './etbPosten';
 interface Offen {
   key: string;
   art: EtbPosten['art'];
+  /** Ein Systemeintrag, der für sich steht. */
+  system?: number;
 }
+
+const alsOffen = (posten: EtbPosten): Offen => ({
+  key: keyVon(posten),
+  art: posten.art,
+  system:
+    posten.art === 'eintrag' && posten.eintrag.typ === 'system' ? posten.eintrag.id : undefined,
+});
 
 /** Was je Verlaufseintrag offen war: Wer aus einem Auftrag zurückkommt, findet es wieder so. */
 const offenJeOrt = new Map<string, Offen | null>();
@@ -20,9 +29,17 @@ export function useOffen() {
     offenJeOrt.set(ort, offen);
   }, [ort, offen]);
 
+  // Ein Bündel schluckte sonst, was jemand liest, sobald der dritte Systemeintrag dazukommt. Zugeklappt
+  // steht der Fokus noch darauf, darum gilt es, solange die Seite steht.
+  const [einzeln, setEinzeln] = useState<ReadonlySet<number>>(() => new Set());
+  const system = offen?.system;
+  if (system !== undefined && !einzeln.has(system)) setEinzeln(new Set([...einzeln, system]));
+
   return {
     offen: offen?.key ?? null,
-    open: (posten: EtbPosten) => setOffen({ key: keyVon(posten), art: posten.art }),
+    /** Systemeinträge, die in keinem Bündel aufgehen. */
+    einzeln,
+    open: (posten: EtbPosten) => setOffen(alsOffen(posten)),
     close: () => setOffen(null),
     /** Lehnt der Server Vorgemerktes ab, ist es eine andere Zeile. Was offen war, bleibt es. */
     followAblehnung: (vorgemerkt: readonly PufferPosten[]) => {
@@ -30,7 +47,7 @@ export function useOffen() {
       const jetzt = vorgemerkt.find(
         (p) => p.art === 'abgelehnt' && p.puffer.eintrag.client_id === offen.key,
       );
-      if (jetzt) setOffen({ key: keyVon(jetzt), art: jetzt.art });
+      if (jetzt) setOffen(alsOffen(jetzt));
     },
   };
 }

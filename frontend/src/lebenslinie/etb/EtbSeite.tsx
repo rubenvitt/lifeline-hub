@@ -123,8 +123,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const merken = useEtbLesemarkeSetzen(einsatzId, !!filter.ohne_system);
   const isLinieMoeglich = ordnung === 'nr' && !isGefiltert;
 
-  // Ein Verweis hierher steht für sich, auch in einer Folge von Systemeinträgen.
-  const [einzeln, setEinzeln] = useState<ReadonlySet<number>>(() => new Set());
+  const { offen, einzeln, open, close, followAblehnung } = useOffen();
   const { posten, vorgemerkt, grundeintrag, eigene, benutzerId, erfassen, abgelehntVerwerfen } =
     useEtbStrom({
       einsatzId,
@@ -137,14 +136,12 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       einzeln,
     });
 
-  const { offen, open, close, followAblehnung } = useOffen();
   followAblehnung(vorgemerkt);
   const [ziel, setZiel] = useState<number | null>(null);
   /** Die Adresse vor dem Sprung, solange er unterwegs ist: Danach steht darin ein anderer Filter. */
   const vorSprung = useRef<EtbFilterWerte | null>(null);
   const show = (id: number) => {
     setZiel(id);
-    setEinzeln((alt) => (alt.has(id) ? alt : new Set([...alt, id])));
     const eintrag = eintraege.find((e) => e.id === id);
     if (!eintrag) return;
     const gesucht = alsPosten(eintrag);

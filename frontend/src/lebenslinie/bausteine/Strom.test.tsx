@@ -575,6 +575,13 @@ describe('Strom: Tastatur', () => {
     expect(feld).toHaveFocus();
   });
 
+  it('geht die Zeile unter dem Fokus in einer anderen auf, steht er auf der davor', () => {
+    const { update } = show();
+    act(() => zeile(20).focus());
+    update({ eintraege: reihe(1, 19) });
+    expect(zeile(19)).toHaveFocus();
+  });
+
   it('schließt der Eintrag unter dem Fokus, steht er auf seiner Zeile', () => {
     const { update } = show({ isOffen: (e) => e.key === '19' });
     act(() => screen.getByRole('textbox', { name: 'Notiz zu 19' }).focus());

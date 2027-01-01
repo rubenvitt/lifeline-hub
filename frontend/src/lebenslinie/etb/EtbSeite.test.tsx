@@ -89,6 +89,39 @@ describe('Tagebuch lesen', () => {
     expect(gerollt()).toBe(100);
   });
 
+  it('ein offener Systemeintrag bleibt für sich, wenn ein dritter dazukommt', async () => {
+    stand.buch = [eintrag(1), system(2), system(3)];
+    stand.marke = { neue_anzahl: 0 };
+    const { client } = renderSeite('etb?system=an');
+    await geladen();
+    await userEvent.click(zeile('Text 3'));
+    const add = async (...nummern: number[]) => {
+      stand.buch.push(...nummern.map((nr) => system(nr)));
+      await act(() => client.invalidateQueries({ queryKey: einsatzKeys.etb(7) }));
+    };
+    await add(4);
+    expect(await screen.findByRole('button', { name: '1 neuen zeigen' })).toBeInTheDocument();
+    expect(offene()).toEqual(['Text 3']);
+    expect(zeile('Text 3')).toHaveFocus();
+    // Zugeklappt bleibt er die Zeile unter dem Fokus; was nach ihm kommt, darf bündeln.
+    await userEvent.click(zeile('Text 3'));
+    await add(5, 6);
+    act(() => zeile('Text 3').blur());
+    expect(await screen.findByRole('button', { name: /3 Systemeinträge/ })).toBeVisible();
+    expect(texte()).toContain('Text 3');
+  });
+
+  it('ein offenes Bündel bleibt eins und offen, wenn es wächst', async () => {
+    stand.buch = [eintrag(1), system(2), system(3), system(4)];
+    stand.marke = { neue_anzahl: 0 };
+    const { client } = renderSeite('etb?system=an');
+    await userEvent.click(await screen.findByRole('button', { name: /3 Systemeinträge/ }));
+    stand.buch.push(system(5));
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.etb(7) }));
+    const buendel = await screen.findByRole('button', { name: /4 Systemeinträge/ });
+    expect(buendel).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('zeigt Vorgemerktes unten, ohne Nummer, auch unter einem Filter', async () => {
     await queueEinreihen(1, 7, {
       typ: 'meldung',

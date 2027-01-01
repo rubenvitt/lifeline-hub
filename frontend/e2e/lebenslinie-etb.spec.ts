@@ -56,6 +56,8 @@ type Eintrag = { id: number; lfd_nr: number };
 /** Nr. 21, eine Anordnung mit Folgeauftrag, weit über dem Ende. */
 let mitAuftrag: Eintrag;
 let marke: Eintrag;
+/** Zuletzt zwei Systemeinträge. */
+let mitSystem: string;
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
@@ -130,6 +132,10 @@ test.beforeAll(async ({ browser }) => {
   konto = neu;
   kurzeNamen = await addUebung('Übung mit kurzen Namen');
   for (let i = 0; i < 30; i++) await addEintrag(kurzeNamen, i, 2);
+  mitSystem = await addUebung('Übung mit Systemeinträgen');
+  await addEintrag(mitSystem, 0);
+  for (const name of ['Florian 1', 'Florian 2'])
+    await post(`/api/incidents/${mitSystem}/units`, { name });
   mitarbeit = helfer;
   await benachrichtigungenQuittieren(konto);
   await benachrichtigungenQuittieren(mitarbeit);
@@ -383,6 +389,36 @@ test('wer oben liest, dem springt nichts weg; der Neue wartet hinter der Taste',
   expect(neu.ok(), await neu.text()).toBe(true);
   await expect(page.getByRole('button', { name: '1 neuen zeigen' })).toBeVisible();
   expect(Math.abs((await top()) - vorher)).toBeLessThanOrEqual(1);
+});
+
+test('ein offener Systemeintrag bleibt offen, wenn ein dritter dazukommt', async ({
+  page,
+  browser,
+}) => {
+  const live = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/incidents/${mitSystem}/live`) && r.status() === 200,
+  );
+  await open(page, RECHNER, 'etb?system=an', mitSystem);
+  await live;
+  const zweiter = page
+    .locator('[data-zeile]', { hasText: 'Florian 2' })
+    .getByRole('button')
+    .first();
+  await zweiter.click();
+  await expect(page.getByText(/^Eingetragen von/)).toBeVisible();
+  const vorher = (await zweiter.boundingBox())!.y;
+  // Von jemand anderem: Was man selbst auslöst, steht sofort da.
+  const anderswo = await browser.newPage();
+  await anmeldenAlsAdmin(anderswo, { startseite: false });
+  const neu = await anderswo.request.post(`/api/incidents/${mitSystem}/units`, {
+    data: { name: 'Florian 3' },
+  });
+  expect(neu.ok(), await neu.text()).toBe(true);
+  await anderswo.close();
+  await expect(page.getByRole('button', { name: '1 neuen zeigen' })).toBeVisible();
+  await expect(zweiter).toHaveAttribute('aria-expanded', 'true');
+  await expect(zweiter).toBeFocused();
+  expect(Math.abs((await zweiter.boundingBox())!.y - vorher)).toBeLessThanOrEqual(1);
 });
 
 test('zwei Fenster: Was eins einträgt, steht im anderen einmal da, und wer dort liest, bleibt stehen', async ({

@@ -294,11 +294,17 @@ export function Strom<T>({
   }, [mitTasten, isFrei, isRueckweg]);
 
   // Baut React eine Zeile neu oder klappt der Teil unter dem Fokus zu, ginge er verloren, ohne dass der
-  // Browser es meldet.
+  // Browser es meldet. Ging sie in einer anderen auf, etwa in einem Bündel, ist es die davor.
+  const keysZuletzt = useRef(gezeigtNeu);
   const checkFokus = useEffectEvent(() => {
+    const vorher = keysZuletzt.current;
+    keysZuletzt.current = gezeigtNeu;
     if (fokus !== null && document.activeElement === document.body) {
-      const el = findZeile(spalte.current, fokus)?.querySelector<HTMLElement>('.ll-strom-zeile');
-      if (el) el.focus({ preventScroll: true });
+      const bisDahin = vorher.slice(0, Math.max(0, vorher.indexOf(fokus)));
+      const el =
+        findZeile(spalte.current, fokus) ??
+        findZeile(spalte.current, lastOf(bisDahin, (key) => gezeigtNeu.includes(key)) ?? '');
+      if (el) el.querySelector<HTMLElement>('.ll-strom-zeile')?.focus({ preventScroll: true });
       else setFokus(null);
     }
     setHasFokus(spalte.current?.contains(document.activeElement) ?? false);
