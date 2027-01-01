@@ -282,6 +282,30 @@ mod tests {
         assert!(Leckpruefung::default().pruefe("password").await.is_ok());
     }
 
+    /// Wer auf die Antwort wartet, wartet höchstens 3 s. Virtuelle Uhr: gemessen wird nur die
+    /// Frist, nicht die Geschwindigkeit des Rechners (LLH-2771).
+    #[tokio::test(start_paused = true)]
+    async fn schweigender_dienst_nimmt_nach_drei_sekunden_an() {
+        // Ein Port, der annimmt, aber nie antwortet.
+        let stumm = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let leck = Leckpruefung::mit_basis(&format!("http://{}", stumm.local_addr().unwrap()));
+
+        let beginn = tokio::time::Instant::now();
+        let ergebnis = tokio::time::timeout(Duration::from_secs(60), leck.pruefe("password"))
+            .await
+            .expect("der Abruf hat eine Frist");
+        let dauer = beginn.elapsed();
+
+        assert!(
+            ergebnis.is_ok(),
+            "ohne Antwort gilt das Passwort als angenommen"
+        );
+        assert!(
+            dauer >= Duration::from_secs(3) && dauer < Duration::from_secs(4),
+            "{dauer:?}"
+        );
+    }
+
     #[test]
     fn liste_ist_sortiert_klein_und_8_bis_128_zeichen() {
         let zeilen: Vec<&str> = LISTE.lines().collect();
