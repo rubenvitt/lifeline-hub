@@ -1,8 +1,14 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { useEffect } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { einsatzKeys } from '../../api/queryKeys';
 import type { Auftrag } from '../../api/types';
-import { setzeOnline } from '../../test/utils';
+import { server } from '../../test/server';
+import { neuerQueryClient, renderMitProviders, setzeOnline } from '../../test/utils';
+import { QuittungProvider } from '../bausteine';
+import { SchritteProvider } from '../kraefte/SchritteContext';
 import {
   aendere,
   akte,
@@ -14,6 +20,7 @@ import {
   stand,
 } from './auftraegeUmgebung';
 import { ABGENOMMEN, auftrag, empfaenger, LAEUFT, QUITTIERT, VOLLZOGEN } from './auftragFixture';
+import { useAuftragSchritte } from './useAuftragSchritte';
 
 // Was ein Schritt schreibt, was danach dasteht und wie es zurückgeht, an der offenen Akte.
 
@@ -232,4 +239,44 @@ describe('Erinnerung', () => {
     );
     await waitFor(() => expect(quittung()).toMatch(/Erinnerung an Auftrag 1 um /));
   });
+});
+
+it('schreibt in den Einsatz, in dem gedrückt wurde, auch wenn die Seite inzwischen einen anderen zeigt', async () => {
+  stand.auftraege = [auftrag(1, VOLLZOGEN)];
+  let weiter = () => {};
+  const haelt = new Promise<void>((r) => (weiter = r));
+  server.use(
+    http.post('/api/incidents/7/tasks/1/accept', async () => {
+      await haelt;
+      return HttpResponse.json(auftrag(1, ABGENOMMEN));
+    }),
+  );
+  const client = neuerQueryClient();
+  client.setDefaultOptions({ queries: { gcTime: 60_000 } });
+  // Auch im anderen Einsatz trägt ein Auftrag die 1.
+  const keys = [7, 8].map((id) => einsatzKeys.auftragEinzeln(id, 1));
+  for (const key of keys) client.setQueryData(key, auftrag(1, VOLLZOGEN));
+  const schritte: { current?: ReturnType<typeof useAuftragSchritte> } = {};
+  function Seite({ einsatzId }: { einsatzId: number }) {
+    const jetzt = useAuftragSchritte(einsatzId);
+    useEffect(() => void (schritte.current = jetzt));
+    return null;
+  }
+  const rahmen = (einsatzId: number) => (
+    <QuittungProvider>
+      <SchritteProvider einsatzId={7}>
+        <Seite einsatzId={einsatzId} />
+      </SchritteProvider>
+    </QuittungProvider>
+  );
+  const { rerender } = renderMitProviders(rahmen(7), { client });
+  let fertig: Promise<unknown> = Promise.resolve();
+  act(() => void (fertig = schritte.current!.nimmAb(auftrag(1, VOLLZOGEN))));
+  rerender(rahmen(8));
+  weiter();
+  await act(() => fertig);
+  expect(keys.map((key) => client.getQueryData<Auftrag>(key)?.bearbeitungsstatus)).toEqual([
+    'abgenommen',
+    'vollzogen',
+  ]);
 });
