@@ -239,6 +239,33 @@ describe('Befehl quittieren', () => {
     expect(stand.schritte).toEqual(['quittiereBefehl 6/1', 'quittiereBefehl 6/2']);
   });
 
+  it('im Verteiler trifft der zweite Tipp nicht den Nachbarn', async () => {
+    setzeUngewoehnlichSperre(600);
+    const a = await open({ verteiler: verteiler(false, false) });
+    const nachbar = await within(a).findByRole('button', { name: 'Quittung eintragen für Nord' });
+    act(() => within(a).getByRole('button', { name: 'Quittung eintragen für Süd' }).click());
+    await waitFor(() => expect(a).toHaveTextContent('1 von 2 quittiert'));
+    expect(nachbar).toHaveAttribute('aria-disabled', 'true');
+    act(() => nachbar.click());
+    await warteAufAufrufe();
+    expect(stand.schritte).toEqual(['quittiereBefehl 6/2']);
+    await waitFor(() => expect(nachbar).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('im Verteiler ruhen die Tasten auch, wenn jemand anders quittiert', async () => {
+    setzeUngewoehnlichSperre(600);
+    // Zu dritt bleibt unten dieselbe Taste stehen.
+    const a = await open({ verteiler: verteiler(false, false, false) });
+    const sued = await within(a).findByRole('button', { name: 'Quittung eintragen für Süd' });
+    stand.befehle = stand.befehle.map((b) => ({
+      ...b,
+      verteiler: verteiler(true, false, false),
+    }));
+    await act(() => stand.client.invalidateQueries());
+    await waitFor(() => expect(a).toHaveTextContent('1 von 3 quittiert'));
+    expect(sued).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('ohne Schreibrecht steht der Grund da, keine Taste', async () => {
     stand.einsatz = { ...stand.einsatz, meine_rechte: LESEN };
     const a = await open({ verteiler: verteiler(true, false) });

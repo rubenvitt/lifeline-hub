@@ -1,14 +1,17 @@
-import { use, useLayoutEffect, type ReactNode, type RefObject } from 'react';
-import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { use, type ReactNode, type RefObject } from 'react';
 import { Menue, Taste } from '../bausteine';
 import type { MenuePunkt } from '../bausteine/Menue';
 import { PlatzLageContext } from '../bausteine/platzLage';
 import { useKeepFocus } from '../kraefte/useKeepFocus';
+import { useRuhe } from './useRuhe';
 
 interface AkteFussAngaben {
   /** Liegt in der Akte. */
   flaeche: RefObject<HTMLElement | null>;
-  /** Was gerade an Schritten dasteht. Ändert es sich, nimmt der Fuß kurz keinen Druck an. */
+  /**
+   * Was gerade an Schritten dasteht, im Fuß und im Inhalt, und was dort Tasten verschiebt. Ändert es sich,
+   * nimmt keine davon kurz etwas an.
+   */
   stelle: string;
   /** Der nächste Schritt zuerst. */
   tasten: readonly MenuePunkt[];
@@ -23,7 +26,10 @@ interface AkteFussAngaben {
   laeuft: boolean;
 }
 
-/** Der Fuß einer Akte mit Schritten; `press` gilt auch für einen, der im Inhalt steht. */
+/**
+ * Der Fuß einer Akte mit Schritten. Steht einer im Inhalt, geht auch er über `press`, oder seine Taste
+ * zeigt mit `isRuhe`, dass sie gerade nichts annimmt.
+ */
 export function useAkteFuss({
   flaeche,
   stelle,
@@ -35,14 +41,7 @@ export function useAkteFuss({
   laeuft,
 }: AkteFussAngaben) {
   const { isHandy = false } = use(PlatzLageContext);
-  // An der Stelle einer Taste steht nach ihrem Druck die nächste: Der zweite Tipp eines Doppeltipps mit
-  // Handschuh löste sie mit aus.
-  const riegel = useBestaetigungsRiegel();
-  useLayoutEffect(() => {
-    riegel.angefragt();
-    // Der Riegel ist je Bild ein neuer; er zählt in einem Ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stelle]);
+  const { riegel, isRuhe } = useRuhe(`${stelle} ${laeuft}`);
   const press = (punkt: MenuePunkt) => {
     if (!riegel.gesperrt() && !laeuft) punkt.onWahl();
   };
@@ -74,7 +73,12 @@ export function useAkteFuss({
           </>
         ) : (
           tasten.map((punkt, i) => (
-            <Taste key={punkt.text} haupt={i === 0} laeuft={laeuft} onClick={() => press(punkt)}>
+            <Taste
+              key={punkt.text}
+              haupt={i === 0}
+              laeuft={laeuft || isRuhe}
+              onClick={() => press(punkt)}
+            >
               {punkt.text}
             </Taste>
           ))
@@ -83,5 +87,5 @@ export function useAkteFuss({
       </>
     );
   };
-  return { fuss: renderFuss(), press, focusFuss };
+  return { fuss: renderFuss(), press, focusFuss, isRuhe };
 }

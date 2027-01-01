@@ -203,9 +203,13 @@ function Geladen({
     { text: 'Drucken', onWahl: () => void navigate(auftragDruckPfad(einsatzId, a.id)) },
   ];
 
-  const { fuss, press, focusFuss } = useAkteFuss({
+  const { fuss, press, focusFuss, isRuhe } = useAkteFuss({
     flaeche,
-    stelle: `${a.id} ${[...imFuss, beimStand].map((p) => p?.text).join()}`,
+    stelle: [
+      a.id,
+      ...[...imFuss, beimStand].map((p) => p?.text),
+      ...a.empfaenger.map((e) => `${e.id} ${!!e.quittiert_at}`),
+    ].join(),
     tasten: imFuss,
     punkte,
     gruende: [...(grundVonZeile ? [grundVonZeile] : []), ...gruende],
@@ -215,6 +219,7 @@ function Geladen({
   });
 
   const teil = { lage, geoeffnet, onZu: closeTeil };
+  const ruhend: AuftragLage = { ...lage, laeuft: laeuft || isRuhe };
   return (
     <Akte titel={name} kopf={<span>{kopf.join(', ')}</span>} mehr={punkte} fuss={fuss}>
       <div ref={flaeche} className="ll-auftrag-akte">
@@ -238,7 +243,7 @@ function Geladen({
               </Stand>
             ))}
             {beimStand && (
-              <Taste laeuft={laeuft} onClick={() => press(beimStand)}>
+              <Taste laeuft={ruhend.laeuft} onClick={() => press(beimStand)}>
                 {beimStand.text}
               </Taste>
             )}
@@ -268,7 +273,7 @@ function Geladen({
             <p className="ll-akte-wort">{a.vollzugsmeldung}</p>
           </AkteTeil>
         )}
-        <AuftragEmpfaenger lage={lage} schritte={schritte} send={send} zuletzt={zuletzt} />
+        <AuftragEmpfaenger lage={ruhend} schritte={schritte} send={send} zuletzt={zuletzt} />
         <AuftragFristen lage={lage} berichtige={schritte.berichtige} />
         <AuftragAngaben
           lage={lage}
@@ -295,7 +300,7 @@ function Geladen({
           ]}
         />
         <AuftragVerlauf
-          lage={lage}
+          lage={ruhend}
           schritte={schritte}
           send={send}
           bearbeiter={bearbeiter}

@@ -1,5 +1,6 @@
 import type { Auftrag } from '../../api/types';
 import { Stand, Taste } from '../bausteine';
+import { useRuhe } from '../liste/useRuhe';
 import { buildAuftragSpalten, type Spalte } from './spalten';
 import {
   buildAuftragAngaben,
@@ -106,10 +107,14 @@ export function AuftragZeile({
   );
 }
 
-/** Der nächste Schritt neben der Zeile. Zu sehen ist nur das Verb; vorgelesen wird, woran. */
+/**
+ * Der nächste Schritt neben der Zeile. Zu sehen ist nur das Verb; vorgelesen wird, woran. Macht jemand
+ * anders den Schritt, heißt sie unter dem Finger plötzlich anders: Dann ruht sie kurz und zeigt es.
+ */
 export function ZeilenTaste({
   an,
   text,
+  laeuft,
   ...taste
 }: {
   /** „Auftrag 4“. */
@@ -119,8 +124,9 @@ export function ZeilenTaste({
   laeuft: boolean;
   onClick: () => void;
 }) {
+  const { isRuhe } = useRuhe(text);
   return (
-    <Taste {...taste}>
+    <Taste {...taste} laeuft={laeuft || isRuhe}>
       {text} <span className="ll-nur-vorlesen">an {an}</span>
     </Taste>
   );

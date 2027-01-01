@@ -131,9 +131,13 @@ function Geladen({
       gesperrt: isOhneNetz ? 'ohne Netz' : undefined,
     },
   ];
-  const { fuss, focusFuss } = useAkteFuss({
+  const { fuss, focusFuss, isRuhe } = useAkteFuss({
     flaeche,
-    stelle: `${b.id} ${imFuss.map((p) => p.text).join()}`,
+    stelle: [
+      b.id,
+      ...imFuss.map((p) => p.text),
+      ...b.verteiler.map((e) => `${e.id} ${!!e.quittiert_at}`),
+    ].join(),
     tasten: imFuss,
     punkte,
     gruende: [...(grundVonZeile ? [grundVonZeile] : []), ...gruende],
@@ -189,7 +193,7 @@ function Geladen({
           titel="Verteiler"
           quittiert={isEntwurf ? undefined : b.verteiler.length - offene.length}
           gesperrt={gesperrt}
-          laeuft={laeuft}
+          laeuft={laeuft || isRuhe}
           zeilen={b.verteiler.map((e) => ({
             id: e.id,
             name: e.snap_anzeige,
