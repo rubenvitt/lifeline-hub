@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Auftrag } from '../../api/types';
 import { aendere, akte, renderSeite, resetStand, stand } from './auftraegeUmgebung';
 import { auftrag, empfaenger, LAEUFT, QUITTIERT, VOLLZOGEN } from './auftragFixture';
@@ -14,6 +14,7 @@ beforeEach(() => {
   localStorage.clear();
   resetStand();
 });
+afterEach(() => vi.useRealTimers());
 
 const BERICHTIGBAR = { berichtigbar: true, fristen_aenderbar: true };
 const open = async (teil: Partial<Auftrag>) => {
@@ -61,6 +62,24 @@ describe('Fristen', () => {
     expect(feld).toHaveAccessibleDescription(/Zeit nicht lesbar. Beispiel: 1405/);
     expect(stand.schritte).toEqual([]);
   });
+
+  it.each(['Quittieren bis', 'Erledigen bis'])(
+    '„%s“: Eine Uhrzeit, die eben verstrich, wird nicht still zur Frist von morgen',
+    async (name) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T13:20:00Z') });
+      await open(BERICHTIGBAR);
+      // In Berlin ist es 14:20.
+      const feld = await aendereWert(name, new RegExp(`^${name}`), '1400');
+      await uebernimm();
+      expect(feld).toHaveAccessibleDescription(/Diese Zeit ist schon vorbei\./);
+      expect(stand.schritte).toEqual([]);
+      await userEvent.clear(feld);
+      await userEvent.type(feld, '1430');
+      await uebernimm();
+      await waitFor(() => expect(stand.schritte).toHaveLength(1));
+      expect(Object.values(patch())).toEqual(['2026-01-01 13:30:00']);
+    },
+  );
 
   it('stehen nach dem Vollzug nur noch da', async () => {
     const a = await open(VOLLZOGEN);
