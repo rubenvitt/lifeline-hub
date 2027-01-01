@@ -225,7 +225,51 @@ describe('Abgelehntes', () => {
   });
 });
 
+describe('Abgelehntes, dessen Kennung schon im Buch steht', () => {
+  // Zwei Fenster am selben Entwurf: Eins trug ihn ein, das andere änderte den Text und sendete später.
+  beforeEach(() => lehneAb('Deich gesichert, Nordseite offen', { client_id: 'c-4' }));
+  const TEXT = 'Deich gesichert, Nordseite offen';
+
+  it('steht mit Grund und Tasten da und geht für sich auf', async () => {
+    renderSeite();
+    const li = await eintragMit(TEXT);
+    const imBuch = await eintragMit('Deich gesichert');
+    expect(li).toHaveTextContent(`abgelehnt: ${GRUND}`);
+    expect(tasten(li)).toEqual(['Erneut senden', 'Verwerfen']);
+    expect(li.dataset.zeile).not.toBe(imBuch.dataset.zeile);
+    await user.click(within(imBuch).getAllByRole('button')[0]);
+    expect(offene()).toEqual(['Deich gesichert']);
+    await user.click(within(li).getAllByRole('button')[0]);
+    expect(offene()).toEqual([TEXT]);
+  });
+
+  it('geht mit neuer Kennung hinaus, und die Zeile ist danach weg', async () => {
+    renderSeite();
+    await press(TEXT, 'Erneut senden');
+    expect(await screen.findByText(/^Nr\. 5 eingetragen, /)).toBeInTheDocument();
+    expect(eingetragen()).toEqual([expect.objectContaining({ inhalt: TEXT })]);
+    expect(eingetragen()[0].client_id).not.toBe('c-4');
+    await waitFor(() => expect(texte().filter((t) => t === TEXT)).toHaveLength(1));
+    expect(screen.queryByRole('group', { name: 'Abgelehnter Eintrag' })).toBeNull();
+    expect(await abgelehntLaden(1, 7)).toEqual([]);
+    expect(texte()).toContain('Deich gesichert');
+  });
+});
+
 describe('Vorgemerktes', () => {
+  it('bleibt offen, wenn der Server es ablehnt', async () => {
+    await queueEinreihen(1, 7, { typ: 'meldung', inhalt: 'Wartet', client_id: 'w-2' });
+    setzeOnline(false);
+    renderSeite();
+    await user.click(within(await eintragMit('Wartet')).getByRole('button'));
+    const [eingereiht] = await queueLaden(1, 7);
+    await act(() => queueAblehnen(1, eingereiht, GRUND));
+    await waitFor(async () =>
+      expect(await eintragMit('Wartet')).toHaveTextContent(`abgelehnt: ${GRUND}`),
+    );
+    expect(offene()).toEqual(['Wartet']);
+  });
+
   it('sagt offen, dass es von selbst hinausgeht, und hat nichts zu drücken', async () => {
     await queueEinreihen(1, 7, { typ: 'meldung', inhalt: 'Wartet', client_id: 'w-1' });
     setzeOnline(false);

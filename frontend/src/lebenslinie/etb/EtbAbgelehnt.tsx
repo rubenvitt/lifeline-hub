@@ -69,8 +69,8 @@ export function EtbAbgelehnt({
     beginUnterwegs(marke);
     merkeDruck();
     setGrund(null);
-    // Mit neuer Kennung: Abgelehntes steht nie im Buch, und mit der alten käme ein Konflikt der Kennung
-    // immer wieder.
+    // Mit neuer Kennung: In diesem Wortlaut steht Abgelehntes nie im Buch, und mit der alten käme ein
+    // Konflikt der Kennung immer wieder.
     const client_id = neueClientId();
     let eintrag: EtbEintragAnzeige | null;
     try {

@@ -17,9 +17,12 @@ export type EtbPosten = EintragPosten | PufferPosten | SystemBuendel;
 /**
  * Vorgemerkt und gesendet derselbe Schlüssel (`client_id`), sonst gälte der eigene Eintrag beim Senden
  * als neu. Ein Bündel heißt wie sein ältester Eintrag: Wächst eine Folge auf drei, ist nichts Neues da.
+ * Abgelehntes heißt nie so: Seine Kennung kann einem Eintrag mit anderem Wortlaut gehören, der im Buch
+ * steht (derselbe Entwurf in zwei Fenstern).
  */
 export function keyVon(posten: EtbPosten): string {
   if (posten.art === 'buendel') return keyVon(posten.zeilen[0]);
+  if (posten.art === 'abgelehnt') return posten.schluessel;
   const daten = posten.art === 'eintrag' ? posten.eintrag : posten.puffer.eintrag;
   return daten.client_id ?? posten.schluessel;
 }
@@ -100,8 +103,9 @@ export function buildPosten(
 }
 
 /**
- * Was noch nicht im Buch steht, Abgelehntes zuletzt: Daran ist etwas zu tun. Was der Server schon hat,
- * fällt weg, auch wenn die Warteschlange es erst im nächsten Augenblick räumt.
+ * Was noch nicht im Buch steht, Abgelehntes zuletzt: Daran ist etwas zu tun. Ausstehendes, das der Server
+ * schon hat, fällt weg, auch wenn die Warteschlange es erst im nächsten Augenblick räumt. Abgelehntes nie:
+ * Steht seine Kennung im Buch, dann mit anderem Wortlaut.
  */
 export function buildVorgemerkt(
   eintraege: readonly EtbEintragAnzeige[],
@@ -112,7 +116,9 @@ export function buildVorgemerkt(
 ): PufferPosten[] {
   const da = new Set(eintraege.map((e) => e.client_id).filter((id) => id != null));
   return funkprotokollFolge(baueZeilen({ eintraege: [], ...puffer })).filter(
-    (z): z is PufferPosten => z.art !== 'eintrag' && !da.has(z.puffer.eintrag.client_id ?? ''),
+    (z): z is PufferPosten =>
+      z.art === 'abgelehnt' ||
+      (z.art === 'ausstehend' && !da.has(z.puffer.eintrag.client_id ?? '')),
   );
 }
 

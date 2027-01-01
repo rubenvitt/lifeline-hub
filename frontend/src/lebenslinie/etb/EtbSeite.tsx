@@ -1,14 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
 import { zahlText } from '../../anzeige/zahl';
@@ -44,7 +36,6 @@ import { useLetzteLagebesprechung } from '../../lagebesprechung/useLetzteLagebes
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { etbDruckPfad, etbFilterPfad } from '../../routing/deeplinks';
-import { rollSchluessel } from '../../routing/rollGedaechtnis';
 import { etbTyp } from '../../theme/statusFarben';
 import { Seite, Strom, Taste, useQuittung, zeigeEintrag, type StromLage } from '../bausteine';
 import { useEintragen } from '../rahmen/eintragenKontext';
@@ -62,6 +53,7 @@ import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
 import { useEtbSicht } from './useEtbSicht';
 import { useNeuAuftrag } from './useNeuAuftrag';
+import { useOffen } from './useOffen';
 import './EtbSeite.css';
 
 /** Das Einsatztagebuch: der Strom der Einträge, Suche und Filter, die Lesemarke, die Schritte am Eintrag. */
@@ -70,9 +62,6 @@ export default function EtbSeite() {
   // Was offen ist, gesucht und angesteuert wird, gehört zu einem Einsatz.
   return <Tagebuch key={einsatzId} einsatzId={einsatzId} />;
 }
-
-/** Was je Verlaufseintrag offen war: Wer aus einem Auftrag zurückkommt, findet es wieder so. */
-const offenJeOrt = new Map<string, string | null>();
 
 function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const { konventionen } = useAnzeigeKonventionen();
@@ -148,20 +137,19 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       einzeln,
     });
 
-  const ort = rollSchluessel(useLocation());
-  const [offen, setOffen] = useState<string | null>(() => offenJeOrt.get(ort) ?? null);
-  useEffect(() => {
-    offenJeOrt.set(ort, offen);
-  }, [ort, offen]);
+  const { offen, open, close, followAblehnung } = useOffen();
+  followAblehnung(vorgemerkt);
   const [ziel, setZiel] = useState<number | null>(null);
   /** Die Adresse vor dem Sprung, solange er unterwegs ist: Danach steht darin ein anderer Filter. */
   const vorSprung = useRef<EtbFilterWerte | null>(null);
   const show = (id: number) => {
     setZiel(id);
     setEinzeln((alt) => (alt.has(id) ? alt : new Set([...alt, id])));
-    const key = keyVonEintrag(eintraege.find((e) => e.id === id));
-    if (!key) return;
-    setOffen(key);
+    const eintrag = eintraege.find((e) => e.id === id);
+    if (!eintrag) return;
+    const gesucht = alsPosten(eintrag);
+    const key = keyVon(gesucht);
+    open(gesucht);
     // Ein zweiter Sprung zum selben Eintrag ändert am Strom nichts, was ihn rollen ließe.
     if (ziel === id)
       document
@@ -520,7 +508,8 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                 darunter={darunter}
                 onOeffnen={(p) => {
                   setZiel(null);
-                  setOffen(offen === keyVon(p) ? null : keyVon(p));
+                  if (offen === keyVon(p)) close();
+                  else open(p);
                 }}
                 vorgemerkt={vorgemerkt}
                 isEigen={isEigen}
@@ -544,7 +533,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                       : null
                 }
                 ansicht={JSON.stringify(liste.listenFilter)}
-                ziel={keyVonEintrag(zielEintrag) ?? null}
+                ziel={zielEintrag ? keyVon(alsPosten(zielEintrag)) : null}
               />
             )}
           </div>
@@ -564,8 +553,11 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
 
 const NICHTS: readonly EtbPosten[] = [];
 
-const keyVonEintrag = (eintrag: EtbEintragAnzeige | undefined): string | undefined =>
-  eintrag && (eintrag.client_id ?? `eintrag-${eintrag.id}`);
+const alsPosten = (eintrag: EtbEintragAnzeige): EtbPosten => ({
+  art: 'eintrag',
+  schluessel: `eintrag-${eintrag.id}`,
+  eintrag,
+});
 
 /** Eine aufgeklappte Folge von Systemeinträgen: Jeder steht für sich da und geht für sich auf. */
 function Systemfolge({

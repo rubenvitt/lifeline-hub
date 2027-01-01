@@ -102,7 +102,7 @@ describe('buildVorgemerkt', () => {
       ausstehend: [vorgemerkt(1, 'a'), vorgemerkt(2, 'b')],
       abgelehnt: [abgelehnt(3, 'c')],
     });
-    expect(liste.map(keyVon)).toEqual(['a', 'b', 'c']);
+    expect(liste.map(keyVon)).toEqual(['a', 'b', 'abgelehnt-3']);
     expect(liste.map((z) => z.art)).toEqual(['ausstehend', 'ausstehend', 'abgelehnt']);
   });
 
@@ -113,6 +113,13 @@ describe('buildVorgemerkt', () => {
         abgelehnt: [],
       }),
     ).toEqual([]);
+  });
+
+  it('zeigt Abgelehntes auch, wenn seine Kennung schon im Buch steht, als eigene Zeile', () => {
+    const buch = eintrag(9, { client_id: 'a' });
+    const [zeile] = buildVorgemerkt([buch], { ausstehend: [], abgelehnt: [abgelehnt(1, 'a')] });
+    expect(zeile).toMatchObject({ art: 'abgelehnt', puffer: { id: 1 } });
+    expect(keyVon(zeile)).not.toBe(keyVon(posten([buch])[0]));
   });
 });
 

@@ -191,9 +191,18 @@ export function Strom<T>({
   }, [gemerkt, haelt, teile, eintraege]);
   const wartend = haelt ? teile.wartend : NICHTS;
 
+  const mitTasten = useMemo(
+    () =>
+      vorKeys.filter((_, i) => darunter?.(vorgemerkt[i], { isOffen: false, isVorgemerkt: true })),
+    [vorKeys, vorgemerkt, darunter],
+  );
+  // Abgelehntes hat niemand eben eingetragen: Es kommt ins Bild wie Tasten, die dazukommen (unten).
   const eigenes =
     lastOf(teile.eigen, (key) => !stand.vorgemerkt.has(key)) ??
-    lastOf(vorKeys, (key) => !stand.vorgemerkt.has(key) && !stand.gezeigt.has(key));
+    lastOf(
+      vorKeys,
+      (key) => !stand.vorgemerkt.has(key) && !stand.gezeigt.has(key) && !mitTasten.includes(key),
+    );
   const gezeigtNeu = useMemo(() => sichtbar.map(keyVon), [sichtbar, keyVon]);
   const isVeraltet =
     isNeueAnsicht ||
@@ -275,11 +284,6 @@ export function Strom<T>({
 
   // Lehnt der Server etwas Vorgemerktes ab, kommen Tasten dazu. Wer am Ende steht und nichts liest, sieht
   // sie; sonst wüchsen sie hinter der Leiste.
-  const mitTasten = useMemo(
-    () =>
-      vorKeys.filter((_, i) => darunter?.(vorgemerkt[i], { isOffen: false, isVorgemerkt: true })),
-    [vorKeys, vorgemerkt, darunter],
-  );
   const mitTastenZuletzt = useRef(mitTasten);
   const isFrei = amEndeZuletzt && !hasFokus && offene.size === 0;
   useLayoutEffect(() => {

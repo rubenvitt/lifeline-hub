@@ -341,6 +341,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     offen, der Strom läuft weiter). Erneut gesendet wird mit neuer Kennung, und dass es läuft, steht auf
     Modulebene (`etb/entwuerfe/unterwegs.ts`). Tasten, die eben erschienen oder nachrückten, nehmen einen
     Augenblick lang nichts an.
+    Es heißt nie nach seiner `client_id`: Die kann im Buch einem anderen Wortlaut gehören.
   - **`?neu=1` verlässt die Adresse sofort** (`useNeuAuftrag.ts`) und wartet auf das Recht; eine
     Filteränderung baut die Adresse neu und nähme ihn sonst mit.
   - **Gegliedert stehen nur freigegebene Lageberichte und Befehle** (`isGegliedert`), geschlossen derselbe

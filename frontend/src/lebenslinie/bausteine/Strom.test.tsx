@@ -480,6 +480,16 @@ describe('Strom: Eigenes', () => {
   });
 });
 
+describe('Strom: abgelehnt', () => {
+  it('holt niemanden von seiner Stelle, auch wenn es als neue Zeile dazukommt', async () => {
+    const { update } = show({ vorgemerkt: [eintrag(77)] });
+    await rolleVonHand(200);
+    update({ vorgemerkt: [eintrag(78)], darunter: () => <button type="button">Erneut</button> });
+    expect(zeile(78)).toBeVisible();
+    expect(y).toBe(200);
+  });
+});
+
 describe('Strom: nachladen', () => {
   it('Älteres steht sofort da, zählt nicht als neu und verschiebt die gelesene Zeile nicht', async () => {
     const onAeltere = vi.fn();
