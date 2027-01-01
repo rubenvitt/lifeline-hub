@@ -209,12 +209,6 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     grund: 'Was die Bildschirmtastatur verdeckt, ohne Oberfläche. Bleibt.',
   },
   {
-    pfad: 'components/Markdown',
-    namen: ['default'],
-    grund:
-      'Liest gegliederten Text überall gleich und lässt nur sichere Ziele zu; ohne antd. Bleibt, bis die Schreibflächen umziehen.',
-  },
-  {
     pfad: 'components/enterVertrag',
     namen: ['enterKeyHintFuer', 'isSendeTaste'],
     grund: 'Ein Enter-Vertrag für alle Erfassungen, Kern des `Feld`; ohne Oberfläche.',
@@ -291,7 +285,9 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   {
     pfad: 'components/Markdown',
     namen: ['default', 'MarkdownText'],
-    grund: 'Lagebericht und Befehl im Tagebuch: ein Umwandler für alle Seiten, ohne rohes HTML.',
+    grund:
+      'Gegliederter Text, Lagebericht und Befehl: ein Umwandler für alle Seiten, ohne rohes HTML. ' +
+      'Bleibt, bis die Schreibflächen umziehen.',
   },
   {
     pfad: 'etb/AuftragAusEtbModal',
@@ -469,6 +465,11 @@ describe('Importgrenze der Lebenslinie', () => {
 
   it('hält den Ordner ein', () => {
     expect(quellen.flatMap(([pfad, text]) => pruefe(pfad, text))).toEqual([]);
+  });
+
+  it('führt jedes Modul in UEBERGANG einmal', () => {
+    const pfade = UEBERGANG.map((u) => u.pfad);
+    expect(pfade.filter((pfad, i) => pfade.indexOf(pfad) !== i)).toEqual([]);
   });
 
   it('führt in UEBERGANG nur vorhandene Module, jedes mit Begründung', () => {

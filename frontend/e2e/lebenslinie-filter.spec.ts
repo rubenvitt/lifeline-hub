@@ -168,9 +168,7 @@ test('ein gesetzter Filter steht nach Weg und Zurück zugeklappt als Text da und
  * Fragenleiste; ihre Einschränkungen messen `lebenslinie-auftraege.spec.ts` und
  * `lebenslinie-meldungen.spec.ts`.
  */
-const EIGENE = [
-  { name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true },
-];
+const EIGENE = [{ name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true }];
 const textsuche = (page: Page) =>
   page.locator('main .lfh-filterbereich').locator('input[type="text"], input[type="search"]');
 
