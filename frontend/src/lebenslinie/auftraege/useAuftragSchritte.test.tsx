@@ -18,6 +18,7 @@ import {
   renderSeite,
   resetStand,
   stand,
+  vonMir,
 } from './auftraegeUmgebung';
 import { ABGENOMMEN, auftrag, empfaenger, LAEUFT, QUITTIERT, VOLLZOGEN } from './auftragFixture';
 import { useAuftragSchritte } from './useAuftragSchritte';
@@ -178,17 +179,54 @@ describe('Mehrere Quittungen', () => {
     await waitFor(() => expect(stand.schritte).toEqual(['undoQuittung 1/1', 'undoQuittung 1/3']));
   });
 
-  it('nimmt halb zurückgenommen nur noch die übrigen zurück', async () => {
-    await open({ empfaenger: [empfaenger(1), empfaenger(2)] });
+  it('geht beim Zurücknehmen nach einem Nein weiter und nennt, bei wem es nicht ging und warum', async () => {
+    await open(VIELE);
     await druecke('Alle quittieren');
-    await waitFor(() => expect(quittung()).toContain('2 Quittungen eingetragen'));
-    stand.ablehnung = { 'undoQuittung 1/2': 'Störung am Server' };
+    await waitFor(() => expect(quittung()).toContain('3 Quittungen eingetragen'));
+    stand.ablehnung = { 'undoQuittung 1/2': 'Störung am Funk' };
+    stand.schritte = [];
     await nimmZurueck();
-    await waitFor(() => expect(quittung()).toContain('Störung am Server'));
+    await waitFor(() =>
+      expect(quittung()).toContain(
+        'Nicht zurückgenommen: Trupp 2 (Störung am Funk). Zurückgenommen: Trupp 1, Trupp 3',
+      ),
+    );
+    expect(stand.schritte).toEqual(['undoQuittung 1/1', 'undoQuittung 1/2', 'undoQuittung 1/3']);
+    // Der zweite Druck schickt nur noch, was fehlt.
     stand.ablehnung = {};
     stand.schritte = [];
     await nimmZurueck();
     await waitFor(() => expect(stand.schritte).toEqual(['undoQuittung 1/2']));
+    await waitFor(() => expect(quittung()).toContain('Zurückgenommen: Auftrag 1'));
+  });
+
+  it('hört beim Zurücknehmen auf, wenn der Server nicht antwortet, und nennt die übrigen', async () => {
+    await open(VIELE);
+    await druecke('Alle quittieren');
+    await waitFor(() => expect(quittung()).toContain('3 Quittungen eingetragen'));
+    stand.ohneAntwort = 'undoQuittung';
+    stand.schritte = [];
+    await nimmZurueck();
+    await waitFor(() =>
+      expect(quittung()).toMatch(
+        /Ungewiss, ob zurückgenommen: Trupp 1 \(Keine Antwort\)\. Nicht mehr versucht: Trupp 2, Trupp 3/,
+      ),
+    );
+    expect(stand.schritte).toEqual(['undoQuittung 1/1']);
+  });
+
+  it('ging dabei nur die Antwort verloren, bleibt der Rückweg für die übrigen', async () => {
+    await open(VIELE);
+    await druecke('Alle quittieren');
+    await waitFor(() => expect(quittung()).toContain('3 Quittungen eingetragen'));
+    stand.antwortVerloren = 'undoQuittung';
+    await nimmZurueck();
+    await waitFor(() => expect(quittung()).toContain('Nicht mehr versucht: Trupp 2, Trupp 3'));
+    await waitFor(() => expect(fuss()).toContain('Quittung eintragen'));
+    stand.antwortVerloren = undefined;
+    stand.schritte = [];
+    await nimmZurueck();
+    await waitFor(() => expect(stand.schritte).toEqual(['undoQuittung 1/2', 'undoQuittung 1/3']));
   });
 
   it('hört auf, wenn der Server nicht antwortet, und sagt, dass es ungewiss ist', async () => {
@@ -224,6 +262,186 @@ describe('Jemand anders war schneller', () => {
       'Trupp 1 nicht quittiert: steht nicht mehr am Auftrag',
     );
     await waitFor(() => expect(within(an).queryByText('Trupp 1')).toBeNull());
+  });
+});
+
+describe('Zurücknehmen nur das Eigene', () => {
+  const vonAnderen = { quittiert_at: '2026-01-01 10:59:00', quittiert_von_id: 3 };
+  const quittiereFremd = (...ids: number[]) =>
+    aendere(1, (x) => ({
+      empfaenger: x.empfaenger.map((e) => (ids.includes(e.id) ? { ...e, ...vonAnderen } : e)),
+    }));
+  const expectOhneRueckweg = (a: HTMLElement) => {
+    expect(quittung()).not.toContain('Zurücknehmen');
+    expect(a.querySelector('.ll-rueckweg')).toBeNull();
+  };
+  const reload = () => act(() => stand.client.invalidateQueries());
+
+  it('War jemand mit der Quittung schneller, steht da, wann, und kein Rückweg', async () => {
+    const a = await open();
+    quittiereFremd(1);
+    await druecke('Quittung eintragen', unten());
+    await waitFor(() =>
+      expect(quittung()).toMatch(/Auftrag 1, Trupp 1 inzwischen quittiert, \d{4,6}$/),
+    );
+    await waitFor(() => expect(fuss()[0]).toBe('Vollzug melden'));
+    expectOhneRueckweg(a);
+  });
+
+  it('auch wenn es dieselbe Sekunde war', async () => {
+    await open();
+    const { at } = vonMir();
+    aendere(1, () => ({ empfaenger: [empfaenger(1, { quittiert_at: at, quittiert_von_id: 3 })] }));
+    await druecke('Quittung eintragen', unten());
+    await waitFor(() => expect(quittung()).toContain('Trupp 1 inzwischen quittiert'));
+    expect(quittung()).not.toContain('Zurücknehmen');
+  });
+
+  it('gilt auch für die eigene Quittung von einem anderen Gerät davor', async () => {
+    await open();
+    aendere(1, () => ({
+      empfaenger: [empfaenger(1, { ...vonAnderen, quittiert_von_id: vonMir().von })],
+    }));
+    await druecke('Quittung eintragen', unten());
+    await waitFor(() => expect(quittung()).toContain('Trupp 1 inzwischen quittiert'));
+    expect(quittung()).not.toContain('Zurücknehmen');
+  });
+
+  it('War jemand mit der Abnahme schneller, steht da, wann, und kein Rückweg', async () => {
+    const a = await open(VOLLZOGEN);
+    aendere(1, () => ({ ...ABGENOMMEN, abgenommen_von_id: 3 }));
+    await druecke('Abnehmen');
+    await waitFor(() => expect(quittung()).toMatch(/Auftrag 1 inzwischen abgenommen, \d{4,6}$/));
+    expectOhneRueckweg(a);
+  });
+
+  it('Hat jemand die Bearbeitung schon begonnen, steht da, seit wann, und kein Rückweg', async () => {
+    const a = await open(LAEUFT);
+    aendere(1, () => ({ bearbeitungsstatus: 'in_arbeit', in_arbeit_at: '2026-01-01 10:59:00' }));
+    await druecke('Bearbeitung beginnen');
+    await waitFor(() =>
+      expect(quittung()).toMatch(/Auftrag 1 inzwischen in Arbeit, seit \d{4,6}$/),
+    );
+    expectOhneRueckweg(a);
+  });
+
+  it('„Alle quittieren“ nimmt nur die eigenen in den Rückweg und nennt die anderen', async () => {
+    const a = await open(VIELE);
+    quittiereFremd(2);
+    await druecke('Alle quittieren');
+    await waitFor(() =>
+      expect(quittung()).toMatch(
+        /Auftrag 1, 2 Quittungen eingetragen\. Inzwischen quittiert: Trupp 2 \d{4,6}/,
+      ),
+    );
+    expect(a.querySelector('.ll-rueckweg > span')).toHaveTextContent(
+      /^Auftrag 1, 2 Quittungen eingetragen$/,
+    );
+    stand.schritte = [];
+    await nimmZurueck();
+    await waitFor(() => expect(stand.schritte).toEqual(['undoQuittung 1/1', 'undoQuittung 1/3']));
+  });
+
+  it('Waren bei allen andere schneller, gibt es keinen Rückweg', async () => {
+    const a = await open(VIELE);
+    quittiereFremd(1, 2, 3);
+    await druecke('Alle quittieren');
+    await waitFor(() =>
+      expect(quittung()).toMatch(
+        /Auftrag 1, inzwischen quittiert: Trupp 1 \d{4,6}, Trupp 2 \d{4,6}, Trupp 3 \d{4,6}$/,
+      ),
+    );
+    expectOhneRueckweg(a);
+  });
+
+  it('Was ein anderer schon eintrug, zählt nicht als eingetragen und nicht als gescheitert', async () => {
+    const a = await open(VIELE);
+    quittiereFremd(2);
+    stand.ablehnung = { 'quittiere 1/3': 'Störung am Funk' };
+    await druecke('Alle quittieren');
+    expect(await within(a).findByRole('alert')).toHaveTextContent(
+      'Auftrag 1, 1 von 2 Quittungen eingetragen. Trupp 3: Störung am Funk',
+    );
+    expect(quittung()).toMatch(/Inzwischen quittiert: Trupp 2 \d{4,6}/);
+  });
+
+  it.each<[string, Partial<Auftrag>, string, () => Partial<Auftrag>]>([
+    ['Quittung', {}, 'Quittung eintragen', () => ({ empfaenger: [empfaenger(1, vonAnderen)] })],
+    [
+      'Quittung, in derselben Sekunde',
+      {},
+      'Quittung eintragen',
+      () => ({
+        empfaenger: [{ ...stand.auftraege[0].empfaenger[0], quittiert_von_id: 3 }],
+      }),
+    ],
+    [
+      'Bearbeitung',
+      LAEUFT,
+      'Bearbeitung beginnen',
+      () => ({ in_arbeit_at: '2026-01-01 12:30:00' }),
+    ],
+    ['Abnahme', VOLLZOGEN, 'Abnehmen', () => ({ ...ABGENOMMEN, abgenommen_von_id: 3 })],
+  ])(
+    'endet, wenn jemand anders sie zurücknahm und neu setzte: %s',
+    async (_, davor, taste, neu) => {
+      const a = await open(davor);
+      await druecke(taste, unten());
+      await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+      aendere(1, neu);
+      await reload();
+      await waitFor(() => expectOhneRueckweg(a));
+    },
+  );
+
+  it('endet beim Vollzug, wenn jemand anders ihn zurücknahm und neu meldete', async () => {
+    const a = await open(LAEUFT);
+    await druecke('Vollzug melden');
+    await userEvent.type(within(a).getByRole('textbox', { name: 'Vollzugsmeldung' }), 'fertig');
+    await druecke('Vollzug melden', formular());
+    await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+    aendere(1, () => ({ vollzogen_at: '2026-01-01 12:30:00', vollzogen_von_id: 3 }));
+    await reload();
+    await waitFor(() => expectOhneRueckweg(a));
+  });
+
+  describe('nach der Abnahme, wo keine laufende Liste mehr sagt, was ist', () => {
+    it('sieht vor dem Zurücknehmen nach und lässt die Abnahme eines anderen stehen', async () => {
+      const a = await open(VOLLZOGEN);
+      await druecke('Abnehmen');
+      await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+      aendere(1, () => ({ ...ABGENOMMEN, abgenommen_von_id: 3 }));
+      await nimmZurueck();
+      await waitFor(() =>
+        expect(quittung()).toMatch(/Nicht zurückgenommen: inzwischen neu abgenommen, \d{4,6}/),
+      );
+      expect(stand.schritte).toEqual(['nimmAb 1']);
+      await waitFor(() => expectOhneRueckweg(a));
+    });
+
+    it('bietet ihn danach auch ohne offene Akte nicht mehr an', async () => {
+      stand.auftraege = [auftrag(1, VOLLZOGEN)];
+      renderSeite();
+      await druecke(/^Abnehmen/);
+      await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+      aendere(1, () => ({ ...ABGENOMMEN, abgenommen_von_id: 3 }));
+      await nimmZurueck();
+      await waitFor(() => expect(quittung()).toContain('inzwischen neu abgenommen'));
+      await waitFor(() => expect(quittung()).not.toMatch(/Zurücknehmen/));
+    });
+
+    it('sagt, dass nichts hinausging, wenn der Stand nicht lädt', async () => {
+      await open(VOLLZOGEN);
+      await druecke('Abnehmen');
+      await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+      server.use(http.get('/api/incidents/7/tasks/1', () => HttpResponse.error()));
+      await nimmZurueck();
+      await waitFor(() =>
+        expect(quittung()).toContain('Nicht zurückgenommen: Der Auftrag lädt nicht'),
+      );
+      expect(stand.schritte).toEqual(['nimmAb 1']);
+      expect(quittung()).toContain('Zurücknehmen');
+    });
   });
 });
 

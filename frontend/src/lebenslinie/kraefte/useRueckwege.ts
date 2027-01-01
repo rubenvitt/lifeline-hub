@@ -120,6 +120,8 @@ interface Staende {
 
 interface NeuerRueckwegIn<B extends keyof Staende> {
   text: string;
+  /** Was daneben geschah und nicht zum Rückweg gehört: Es steht nur in der Quittung. */
+  dazu?: string;
   /**
    * Steht noch alles, was der Schritt gesetzt hat und das Zurücknehmen mitbewegte? Sonst gibt es nichts
    * mehr zurückzunehmen.
@@ -284,6 +286,7 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       {
         bereich = 'kraefte',
         text,
+        dazu,
         gilt,
         davor,
         ohneAntwort,
@@ -349,7 +352,11 @@ export function useRueckwege(reload?: (isUngewiss: true) => unknown): Rueckwege 
       };
       setWege((alle) => new Map(alle).set(key, eintrag));
       countSchritt(key);
-      melde({ text, zuruecknehmen: eintrag.zuruecknehmen, sache: gehalten });
+      melde({
+        text: dazu ? `${text}. ${dazu}` : text,
+        zuruecknehmen: eintrag.zuruecknehmen,
+        sache: gehalten,
+      });
       const uhr = setTimeout(() => {
         uhren.current.delete(uhr);
         if (eintrag.ungewissSeit === null) return remove();
