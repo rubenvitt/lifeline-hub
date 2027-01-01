@@ -53,9 +53,9 @@ jobs:
     name: Coverage Rust
     runs-on: ubuntu-latest
     # `cargo llvm-cov` baut den ganzen Workspace ein ZWEITES Mal, instrumentiert und in einem
-    # eigenen Target-Verzeichnis: 21 bis 28 Minuten auf dem Runner, dazu die Tests. Alles zusammen
-    # dauerte lokal auf 4 Kernen 71 Minuten (01.01.2027); ein langsamer Runner braucht merklich mehr.
-    timeout-minutes: 120
+    # eigenen Target-Verzeichnis: 21 bis 28 Minuten auf dem Runner, dazu rund 80 Minuten Tests. Alles
+    # zusammen dauerte 109 Minuten (01.01.2027, ohne Cache); die Runner schwanken um gut ein Drittel.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
