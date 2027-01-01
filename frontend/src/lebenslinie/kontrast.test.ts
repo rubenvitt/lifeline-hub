@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { kontrast as verhaeltnis } from '../test/farbmass';
 import { ohneKommentare } from '../test/ohneKommentare';
 import { quellwurzel } from '../test/ratsche';
+import { sichtungsPalette, type SichtungsFarbe } from '../theme/tokens';
 
 /**
  * Kontrasttabelle und Maße der Lebenslinie (Spec
@@ -104,6 +105,32 @@ describe('Kontrasttabelle der drei Lichter', () => {
     for (const h of ['raum', 'blatt', 'hoch', 'tief', 'wahl', 'rahmen', 'rotgrund']) {
       expect(kontrast(licht, 'rand', h), `rand auf ${h}`).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe('Sichtungsfarben', () => {
+  const FARBE: Record<string, SichtungsFarbe> = {
+    sk1: 'rot',
+    sk2: 'gelb',
+    sk3: 'gruen',
+    sk4: 'blau',
+    tot: 'schwarz',
+  };
+
+  test.each(Object.entries(FARBE))('%s ist die Fläche der Wahl, in jedem Licht', (k, farbe) => {
+    const fest = variablen('.ll');
+    const { flaeche, schrift } = sichtungsPalette[farbe];
+    // Die Werte dahinter hält `theme/rollen.guard.test.ts` gleich mit der Palette.
+    expect(fest[k]).toBe(`var(--lfh-sk-${farbe})`);
+    expect(fest[`auf${k}`]).toBe(`var(--lfh-sk-${farbe}-schrift)`);
+    for (const licht of LICHTER) expect(farben(licht)).not.toHaveProperty(k);
+    expect(verhaeltnis(schrift, flaeche)).toBeGreaterThanOrEqual(7);
+  });
+
+  // Ihre Farbe allein hebt sie nicht ab: Schwarz stünde nachts auf Schwarz.
+  test.each(LICHTER)('%s: ihr Rand hebt sich von jeder Fläche ab', (licht) => {
+    for (const h of ['raum', 'hoch', 'wahl'])
+      expect(kontrast(licht, 'text', h), `text auf ${h}`).toBeGreaterThanOrEqual(3);
   });
 });
 

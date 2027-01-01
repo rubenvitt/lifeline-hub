@@ -77,6 +77,27 @@ describe('Fragenleiste', () => {
     );
   });
 
+  test('`isImmer` steht auch schmal da, die übrigen hinter „Filter“', async () => {
+    const weg = () =>
+      [...document.querySelectorAll('[data-weitere]')].map((e) => e.textContent?.trim());
+    render(
+      <Fragenleiste
+        fragen={[
+          { key: 'a', text: 'Alpha', marke: <b>A lang</b>, zahl: 1, isImmer: true },
+          ...['b', 'c', 'd'].map((key) => ({ key, text: key, zahl: 0 })),
+        ]}
+        aktiv="c"
+        onFrage={() => undefined}
+        suche={{ wert: '', onWert: () => undefined }}
+      />,
+    );
+    expect(frage('A lang 1')).toBeInTheDocument();
+    // Die gestellte steht wie immer da.
+    expect(weg()).toEqual(['b 0', 'd 0']);
+    await userEvent.click(frage('Filter'));
+    expect(weg()).toEqual([]);
+  });
+
   test('lädt nur eine Frage noch, steht es an ihr; lädt alles, nur „—“', () => {
     const leiste = (isAllesLadend: boolean) => (
       <Fragenleiste

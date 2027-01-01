@@ -224,6 +224,20 @@
   --lfh-typo-datenwert-gross-groesse: 40px;
   --lfh-typo-datenwert-gross-gewicht: 500;
   --lfh-typo-datenwert-gross-sperrung: -0.02em;
+
+  /* ── Sichtung (BBK), Fläche und Schrift darauf ──────────────────────────
+     In beiden Modi gleich, deshalb ohne Eintrag unter `[data-theme='dark']`.
+     Quelle: `sichtungsPalette` (`flaeche`, `schrift`) in `tokens.ts`. */
+  --lfh-sk-rot: #a8071a;
+  --lfh-sk-rot-schrift: #ffffff;
+  --lfh-sk-gelb: #fadb14;
+  --lfh-sk-gelb-schrift: #000000;
+  --lfh-sk-gruen: #135200;
+  --lfh-sk-gruen-schrift: #ffffff;
+  --lfh-sk-blau: #003eb3;
+  --lfh-sk-blau-schrift: #ffffff;
+  --lfh-sk-schwarz: #000000;
+  --lfh-sk-schwarz-schrift: #ffffff;
 }
 
 [data-theme='dark'] {

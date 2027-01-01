@@ -34,6 +34,7 @@ export {
 } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Seite } from './Seite';
+export { Sichtung } from './Sichtung';
 export { Stand } from './Stand';
 export { Tafel, TafelZielName } from './Tafel';
 export { Taste } from './Taste';

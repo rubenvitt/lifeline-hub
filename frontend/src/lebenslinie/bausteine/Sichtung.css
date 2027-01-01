@@ -1,0 +1,50 @@
+/* Marke einer Sichtung: ein Feld in der festen Farbe mit Ziffer und Wort. Der Rand in der Textfarbe
+   hebt es auf jedem Grund ab, auch Schwarz bei Nacht. */
+.ll-sichtung {
+  position: relative; /* für `.ll-nur-vorlesen` */
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--ll-text);
+  color: var(--ll-text);
+  font-size: var(--ll-t1);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ll-sichtung-wort {
+  font-weight: 400;
+}
+
+.ll-sichtung[data-sk='sk1'] {
+  background: var(--ll-sk1);
+  color: var(--ll-aufsk1);
+}
+
+.ll-sichtung[data-sk='sk2'] {
+  background: var(--ll-sk2);
+  color: var(--ll-aufsk2);
+}
+
+.ll-sichtung[data-sk='sk3'] {
+  background: var(--ll-sk3);
+  color: var(--ll-aufsk3);
+}
+
+.ll-sichtung[data-sk='sk4'] {
+  background: var(--ll-sk4);
+  color: var(--ll-aufsk4);
+}
+
+.ll-sichtung[data-sk='tot'] {
+  background: var(--ll-tot);
+  color: var(--ll-auftot);
+}
+
+/* Es fehlt noch etwas, wie überall gestrichelt (`Stand.css`). */
+.ll-sichtung[data-sk='ohne'] {
+  border: 1px dashed var(--ll-rand);
+}
