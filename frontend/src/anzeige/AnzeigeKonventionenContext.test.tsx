@@ -10,6 +10,7 @@ import { setzeOverride } from './koordinatenSystemStore';
 import { setzeZeitdarstellung, zeitdarstellungVergessenFuerTests } from './zeitDarstellungStore';
 import type { EinsatzEinstellungen, OrgEinstellungen } from '../api/types';
 import { ApiError } from '../api/client';
+import { einsatzKeys } from '../api/queryKeys';
 
 vi.mock('../api/einsaetze', () => ({ ladeEinstellungen: vi.fn() }));
 vi.mock('../api/orgEinstellungen', () => ({ ladeOrgEinstellungen: vi.fn() }));
@@ -20,6 +21,11 @@ import { ladeOrgEinstellungen } from '../api/orgEinstellungen';
 function ZonenSonde() {
   const { konventionen } = useAnzeigeKonventionen();
   return <span data-testid="zone">{konventionen.zeitzone ?? 'browser'}</span>;
+}
+
+/** Zeigt, ob die Konventionen feststehen (LLH-2766). */
+function BereitSonde() {
+  return <span data-testid="bereit">{useAnzeigeKonventionen().isBereit ? 'ja' : 'nein'}</span>;
 }
 
 /** Testkomponente, die den Hook ausliest und Formatter-Ergebnisse rendert. */
@@ -155,6 +161,24 @@ describe('useAnzeigeKonventionen', () => {
     // 09:00 UTC → Berlin 11:00, Darstellung „Datum und Uhrzeit“ des Einsatzes.
     expect(screen.getByTestId('zeit').textContent).toBe('11.06.26 11:00');
     expect(screen.getByTestId('format').textContent).toBe('mgrs');
+  });
+
+  it('ist erst bereit, wenn die Einstellungen da sind (LLH-2766)', async () => {
+    let liefere: (wert: EinsatzEinstellungen) => void = () => {};
+    vi.mocked(ladeEinstellungen).mockReturnValue(new Promise((r) => (liefere = r)));
+    renderMitProviders(
+      <EinsatzAnzeigeProvider einsatzId={1}>
+        <BereitSonde />
+      </EinsatzAnzeigeProvider>,
+    );
+    expect(screen.getByTestId('bereit').textContent).toBe('nein');
+    await act(async () => liefere(einstellungenMock()));
+    await waitFor(() => expect(screen.getByTestId('bereit').textContent).toBe('ja'));
+  });
+
+  it('ist ohne Einsatz-Provider sofort bereit', () => {
+    renderMitProviders(<BereitSonde />);
+    expect(screen.getByTestId('bereit').textContent).toBe('ja');
   });
 
   it('fällt bei fehlenden Werten auf Defaults zurück (Alt-Verhalten)', async () => {
@@ -348,6 +372,26 @@ describe('OrgAnzeigeProvider — Zone außerhalb eines Einsatzes (LFH-692)', () 
       </OrgAnzeigeProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('zone').textContent).toBe('Europe/Berlin'));
+  });
+
+  it('Einsatz-Provider darin: ohne Einsatz-Einstellungen wartet er auf die der Organisation', async () => {
+    let liefere: (wert: OrgEinstellungen) => void = () => {};
+    vi.mocked(ladeOrgEinstellungen).mockReturnValue(new Promise((r) => (liefere = r)));
+    vi.mocked(ladeEinstellungen).mockRejectedValue(new ApiError(403, 'verboten'));
+    const { client } = renderMitProviders(
+      <OrgAnzeigeProvider>
+        <EinsatzAnzeigeProvider einsatzId={7}>
+          <BereitSonde />
+        </EinsatzAnzeigeProvider>
+      </OrgAnzeigeProvider>,
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(einsatzKeys.einstellungen(7))?.status).toBe('error'),
+    );
+    expect(screen.getByTestId('bereit').textContent).toBe('nein');
+
+    await act(async () => liefere(orgDefaultsMock({ zeitzone: 'Europe/Berlin' })));
+    await waitFor(() => expect(screen.getByTestId('bereit').textContent).toBe('ja'));
   });
 
   it('Einsatz-Provider darin: die Zone des Einsatzes sticht die der Organisation', async () => {

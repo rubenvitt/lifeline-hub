@@ -1,3 +1,46 @@
+## [1.0.0-alpha.285](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.284...v1.0.0-alpha.285) (2027-01-01)
+
+### Einsatztagebuch
+
+Das Einsatztagebuch gibt es jetzt in der neuen Oberfläche, zuerst für das Handy. Es ersetzt dort die bisherige Seite. Die Druckseite bleibt die bisherige und hat kein „Eintragen“.
+
+**Lesen**
+- Die Einträge stehen von alt nach neu, die Ansicht beginnt beim jüngsten Eintrag. Suche und Filter bleiben darüber stehen.
+- Die Ansicht läuft nur mit, solange Sie am Ende lesen. Wer weiter oben liest oder eine Zeile geöffnet hat, dem rutscht nichts weg. Neue Einträge warten hinter „3 neue zeigen“, der eigene Eintrag steht sofort da.
+- Jeder Eintrag zeigt Zeit, Nummer, Art, Von und An in einer Zeile, ohne abgeschnittene Angaben („…“). Am Rechner hat „Von und An“ mehr Platz: Bei 1440 × 900 sind es 11 statt 10 Einträge mit langen Namen.
+- Die Lesemarke setzen Sie nur von Hand. Sie überspringt keine Einträge, die noch hinter „neue zeigen“ warten. Ist nichts Neues da, fehlt die Taste.
+- Freigegebene Lageberichte und Befehle erscheinen gegliedert, geschlossen als reiner Text. Alle anderen Einträge bleiben unverändert. Zeiten in Texten des Servers folgen der Zeitschreibweise des Einsatzes.
+- Der Sprung zu einem Eintrag funktioniert auch, wenn dieser außerhalb des gesetzten Filters liegt. Er bleibt in der Adresse erhalten, wenn die Liste noch nicht geladen ist, etwa ohne Netz.
+- Strg + Rücktaste hebt in Suche und Filter den Filter auf, wie auf der bisherigen Seite.
+- Zurück öffnet wieder, was vorher offen war. Die Ansicht findet auch die zuletzt gelesene Zeile wieder, selbst wenn die Liste am Ende beginnt und oben nachlädt.
+
+**Eintragen und bearbeiten**
+- Am geöffneten Eintrag stehen die Schritte, die Ihre Rechte erlauben:
+  - Berichtigen öffnet „Eintragen“ mit eigenem Entwurf.
+  - Ein Auftrag öffnet das Fenster von heute.
+  - Die Erinnerung klappt vor Ort mit festen Fristen auf.
+- Ohne Netz und in abgeschlossenen Einsätzen steht der Grund vor dem Drücken da.
+- Über `?neu=1` öffnen Startliste und Sprungpalette direkt „Eintragen“ im Tagebuch.
+- Die Quittung nennt einen eigenen Eintrag, der nicht zum Filter passt oder zeitlich vor dem geladenen Bereich liegt. „Ansehen“ führt dorthin. Antwortet der Server nicht, behauptet die Quittung nichts. Ein Eintrag außerhalb des Filters reißt die Seite nicht mehr ans Ende.
+
+**Abgelehnte Einträge**
+- Was der Server ablehnt, zeigt an der Zeile die Tasten „Erneut senden“, „Nur protokollieren“ und „Verwerfen“ (mit Rückfrage). Der Grund steht im Wortlaut da.
+- Doppelter Druck sendet nur einmal, auch über einen Seitenwechsel hinweg.
+- Abgelehntes bleibt sichtbar, auch wenn derselbe Entwurf in einem zweiten Fenster bereits eingetragen wurde.
+- Ein abgelehnter Auftrag aus einem Eintrag geht nicht verloren. Ist das Fenster schon geschlossen, steht der Grund im Rahmen, und „Öffnen“ führt zum Eintrag.
+- Ein leeres Tagebuch meldet nicht mehr „Noch kein Eintrag“, wenn ein eigener Eintrag vorgemerkt oder abgelehnt ist.
+
+**Handschuhbedienung und Tablet**
+- Mit Handschuh zeigt das Tagebuch am Handy fünf statt zwei Einträge, weil nur ein Hinweis über der Liste steht. Art, Systemeinträge und Reihenfolge liegen auf jedem Schirm hinter „Filter“.
+- Ab dem Tablet rücken die Hinweise neben die Suche, solange alle ohne Umbruch passen. Der gesetzte Filter bleibt immer genannt.
+- Nach dem Öffnen eines Eintrags liegen Tasten und Ablehnungsgrund im Bild. Im Querformat mit Handschuh verschwanden sie zuvor teilweise hinter der Leiste.
+- Schließt sich die Tastatur nach „Eintragen“, bleibt der letzte Eintrag am Ende sichtbar und rutscht nicht mehr hinter die Leiste.
+
+### Oberfläche
+
+- Eine einzelne fehlgeschlagene Abfrage der Schreibzeile löst nicht mehr auf jeder Seite den Hinweis „Stand womöglich veraltet“ aus.
+- Die Anwenderdokumentation beschreibt das Einsatztagebuch in der neuen Oberfläche: lesen, eintragen, berichtigen, Auftrag und Erinnerung, filtern, gelesen merken, drucken und der Umgang mit Abgelehntem.
+
 ## [1.0.0-alpha.284](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.283...v1.0.0-alpha.284) (2027-01-01)
 
 ### Website

@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { AnzeigeKonventionenProvider } from '../anzeige/AnzeigeKonventionenContext';
+import {
+  AnzeigeKonventionenProvider,
+  EinsatzAnzeigeProvider,
+} from '../anzeige/AnzeigeKonventionenContext';
 import { ApiError } from '../api/client';
 import { einsatzKeys } from '../api/queryKeys';
 import type { ModulFreigaben, VerpflegungVorlage, VerpflegungZeitfenster } from '../api/types';
@@ -36,7 +40,9 @@ const einsatz = vi.hoisted(() => ({
   },
   freigaben: {} as ModulFreigaben,
 }));
+const ladeEinstellungen = vi.hoisted(() => vi.fn());
 vi.mock('../api/einsaetze', () => ({
+  ladeEinstellungen,
   ladeEinsatz: vi.fn(() => Promise.resolve(einsatz.wert)),
   ladeModulFreigaben: vi.fn(() => Promise.resolve(einsatz.freigaben)),
 }));
@@ -81,31 +87,42 @@ function Ort() {
   return <div data-testid="ort">{l.pathname + l.search}</div>;
 }
 
+const mitBerlin = (kind: ReactNode) => (
+  <AnzeigeKonventionenProvider
+    konventionen={{
+      zeitzone: 'Europe/Berlin',
+      zeitdarstellung: null,
+      einheiten: null,
+      koordinatenformat: null,
+    }}
+  >
+    {kind}
+  </AnzeigeKonventionenProvider>
+);
+
 function renderSeite({
   adresse = '/einsaetze/1/verpflegung/aus-vorlage?tag=2026-10-11',
   benutzer = benutzerFixture({ id: 1 }),
-}: { adresse?: string; benutzer?: ReturnType<typeof benutzerFixture> } = {}) {
+  rahmen = mitBerlin,
+}: {
+  adresse?: string;
+  benutzer?: ReturnType<typeof benutzerFixture>;
+  rahmen?: (kind: ReactNode) => ReactNode;
+} = {}) {
   server.use(meHandler(benutzer));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <AntApp>
         <AuthProvider>
-          <AnzeigeKonventionenProvider
-            konventionen={{
-              zeitzone: 'Europe/Berlin',
-              zeitdarstellung: null,
-              einheiten: null,
-              koordinatenformat: null,
-            }}
-          >
+          {rahmen(
             <MemoryRouter initialEntries={[adresse]}>
               <Routes>
                 <Route path="/einsaetze/:id/verpflegung/aus-vorlage" element={<TagAusVorlage />} />
                 <Route path="/einsaetze/:id/verpflegung" element={<Ort />} />
               </Routes>
-            </MemoryRouter>
-          </AnzeigeKonventionenProvider>
+            </MemoryRouter>,
+          )}
         </AuthProvider>
       </AntApp>
     </QueryClientProvider>,
@@ -365,6 +382,40 @@ describe('Tag aus Vorlage anlegen (LLH-1058) — Browser UTC, Anzeigezone Berlin
     renderSeite();
     expect(await screen.findByText('Kein Verpflegungsplan')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verpflegungsplan öffnen' })).toBeNull();
+  });
+
+  it('ohne `?tag=` gilt heute in der Zone des Einsatzes, auch wenn sie erst nachlädt (LLH-2766)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 22:30 UTC am 10. ist in Berlin schon der 11. um 00:30.
+    vi.setSystemTime(new Date('2026-10-10T22:30:00Z'));
+    let liefereEinstellungen: (wert: unknown) => void = () => {};
+    ladeEinstellungen.mockReturnValue(new Promise((r) => (liefereEinstellungen = r)));
+    try {
+      const { client } = renderSeite({
+        adresse: '/einsaetze/1/verpflegung/aus-vorlage',
+        rahmen: (kind) => <EinsatzAnzeigeProvider einsatzId={1}>{kind}</EinsatzAnzeigeProvider>,
+      });
+      expect(within(await fenster('Frühstück')).getByText('100630–0800')).toBeInTheDocument();
+
+      liefereEinstellungen({ zeitzone: 'Europe/Berlin' });
+      await waitFor(async () =>
+        expect(within(await fenster('Frühstück')).getByText('110630–0800')).toBeInTheDocument(),
+      );
+
+      // Mit den Einstellungen steht der Tag fest und springt um Mitternacht nicht weiter.
+      vi.setSystemTime(new Date('2026-10-11T22:30:00Z'));
+      act(() => {
+        client.setQueryData(einsatzKeys.einstellungen(1), {
+          zeitzone: 'Europe/Berlin',
+          zeitdarstellung: 'datum_uhrzeit',
+        });
+      });
+      await waitFor(async () =>
+        expect(await fenster('Frühstück')).toHaveTextContent('11.10. 06:30–08:00'),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ohne `?tag=` gilt heute in der Anzeigezone', async () => {

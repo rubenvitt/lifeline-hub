@@ -396,6 +396,13 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Namen sortierten Liste aller seiner Testprogramme, über `cargo test … -- --exact <Namen>`.
   Lokal und ohne `RUST_TEIL` bleibt Schritt 4 ein Aufruf. Ein neuer Test braucht dafür nichts;
   ein Test, der nur zusammen mit einem anderen im selben Prozess grün ist, fällt hier auf.
+- **Kein Workflow legt eine eigene Auslagerung an** (LLH-2754, Wächter: `ci-stufen.test.sh`,
+  Abschnitt „Auslagerung“): GitHubs Runner laufen teils auf AWS, und dort friert der Kernel ein,
+  sobald er in eine mit `fallocate` angelegte Auslagerungsdatei schreibt. Der Job endet nach rund
+  45 Minuten mit „lost communication“, ohne Log, obwohl der Wächter zuletzt viel freies RAM
+  meldete (actions/runner-images#15576). Es gilt die Auslagerung des Images. Reicht sie nicht,
+  den Bau teilen oder die Datei mit `dd … oflag=direct` voll schreiben (AWS: 54 s für 12 GB) und
+  den Wächter mit Begründung öffnen. Die Wolke steht im Status „Rust-Suite Wächter …“.
 - **Keine Namen, die sich nur in der Groß-/Kleinschreibung unterscheiden** (LFH-1053, Schritt 14,
   `scripts/check-schreibweisen.sh`): je Verzeichnis weder ganze Namen noch Modulnamen (ohne
   TS/JS-Endung, Verzeichnisse zählen mit). Die CI läuft nur unter Linux; den Konflikt sah erst
