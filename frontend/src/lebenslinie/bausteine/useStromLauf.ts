@@ -52,6 +52,12 @@ const zeilenIn = (spalte: HTMLElement | null) =>
 export const findZeile = (spalte: HTMLElement | null, key: string): HTMLElement | undefined =>
   spalte?.querySelector<HTMLElement>(`[data-zeile="${CSS.escape(key)}"]`) ?? undefined;
 
+/** Tiefer lässt sich die Seite nicht rollen, auch weil sie eben kürzer wurde. */
+const isAmSeitenende = () => {
+  const { scrollHeight, clientHeight } = document.documentElement;
+  return window.scrollY >= scrollHeight - clientHeight - 1;
+};
+
 /**
  * Die Zeilen im Bild, sonst die nächste darunter: Quer am Handy steht am Anfang keine darin. Gesucht
  * wird halbierend: Bei 3000 Zeilen kostete jede einzelne zu messen das Rollen.
@@ -100,7 +106,24 @@ export function useStromLauf({
   const anker = useRef<readonly Anker[]>([]);
   const gerollt = useRef(0);
   const stelle = useRef<RollStelle | undefined>(zurueck);
+  /** Rollstand und Höhe, bei denen die Seite zuletzt am Ende stand. */
+  const endeBei = useRef({ gerollt: 0, unterkante: 0 });
   const [oberste, setOberste] = useState<string>();
+
+  /**
+   * Das Ende verlässt nur, wer hochrollt oder unten etwas aufklappt, nie der Rahmen: Füllt das Blatt den
+   * Schirm, fehlt seine Leiste kurz in der Seite, der Browser zieht sie an ihr neues Ende, und danach
+   * läge der letzte Eintrag hinter der Leiste, ohne dass noch etwas ihn hervorholte.
+   */
+  const checkEnde = useCallback(() => {
+    const unterkante = (spalte.current?.getBoundingClientRect().bottom ?? 0) + window.scrollY;
+    const { gerollt: zuletzt, unterkante: vorher } = endeBei.current;
+    if (istAmEnde(ende) || (stelle.current === 'ende' && isAmSeitenende())) {
+      endeBei.current = { gerollt: window.scrollY, unterkante };
+      return true;
+    }
+    return stelle.current === 'ende' && unterkante <= vorher + 1 && window.scrollY >= zuletzt - 1;
+  }, [spalte, ende]);
 
   const merke = useCallback(() => {
     const bild = readBild(spalte.current).map((el) => ({
@@ -110,8 +133,8 @@ export function useStromLauf({
     gerollt.current = window.scrollY;
     anker.current = bild.map(({ key, top }) => ({ key, oben: top + window.scrollY }));
     if (bild.length > 0 && !rueckweg.current)
-      stelle.current = istAmEnde(ende) ? 'ende' : { zeile: bild[0].key, oben: bild[0].top };
-  }, [spalte, ende]);
+      stelle.current = checkEnde() ? 'ende' : { zeile: bild[0].key, oben: bild[0].top };
+  }, [spalte, checkEnde]);
 
   /** Hält die gelesene Zeile. Die erste, die es noch gibt: Eine andere kann inzwischen fort sein. */
   const halte = useCallback(() => {
@@ -127,9 +150,7 @@ export function useStromLauf({
         if (!el) continue;
         um = el.getBoundingClientRect().top + window.scrollY - oben;
         // Wurde die Seite kürzer, hat der Browser sie schon an ihr neues Ende gezogen.
-        const { scrollHeight, clientHeight } = document.documentElement;
-        const isGeklemmt = window.scrollY >= scrollHeight - clientHeight - 1;
-        if (um !== 0 && isGeklemmt) um += Math.max(0, gerollt.current - window.scrollY);
+        if (um !== 0 && isAmSeitenende()) um += Math.max(0, gerollt.current - window.scrollY);
         break;
       }
     }
@@ -168,6 +189,8 @@ export function useStromLauf({
     const settle = () => setOberste(anker.current[0]?.key);
     const onRollen = () => {
       gerollt.current = window.scrollY;
+      // Gleich, nicht erst im nächsten Bild: Bis dahin kann die Seite wieder länger sein.
+      if (stelle.current === 'ende' && isAmSeitenende()) endeBei.current.gerollt = window.scrollY;
       cancelAnimationFrame(bild);
       bild = requestAnimationFrame(() => {
         if (rueckweg.current === 'ende') zumEnde();

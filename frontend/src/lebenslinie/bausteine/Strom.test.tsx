@@ -18,19 +18,29 @@ const FENSTER = 300;
 let y = 0;
 /** Oberkante dessen, was der Rahmen über seine Leiste hinaus deckt. */
 let blattOben: number | null = null;
+/** So hoch steht die Leiste des Rahmens unter der Spalte; geht sie, wird die Seite kürzer. */
+let leiste = 0;
+/** So viel höher ist der letzte Eintrag, etwa weil er offen ist. */
+let offenMehr = 0;
 
 const alleZeilen = () => [...document.querySelectorAll<HTMLElement>('[data-zeile]')];
 const letzteZeile = () => alleZeilen()[alleZeilen().length - 1];
-const hoehe = () => alleZeilen().length * ZEILE;
+const hoehe = () => alleZeilen().length * ZEILE + offenMehr;
 const deckt = () =>
   parseFloat(document.documentElement.style.getPropertyValue('--ll-strom-verdeckt')) || 0;
-const klemme = (ziel: number) =>
-  Math.max(0, Math.min(ziel, Math.max(0, hoehe() + deckt() - FENSTER)));
+const seitenhoehe = () => hoehe() + deckt() + leiste;
+const klemme = (ziel: number) => Math.max(0, Math.min(ziel, Math.max(0, seitenhoehe() - FENSTER)));
 
 beforeAll(() => applyLebenslinieCss('Strom', 'Taste'));
 beforeEach(() => {
   y = 0;
   blattOben = null;
+  leiste = 0;
+  offenMehr = 0;
+  Object.defineProperties(document.documentElement, {
+    scrollHeight: { configurable: true, get: seitenhoehe },
+    clientHeight: { configurable: true, get: () => FENSTER },
+  });
   rollGedaechtnisRaeumen();
   vi.stubGlobal('innerHeight', FENSTER);
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y });
@@ -59,6 +69,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+  Reflect.deleteProperty(document.documentElement, 'clientHeight');
+  document.documentElement.style.removeProperty('--lfh-rahmen-unten');
 });
 
 interface Eintrag {
@@ -241,6 +254,71 @@ describe('Strom: mitlaufen', () => {
     } finally {
       rahmen.remove();
     }
+  });
+
+  describe('rückt der Rahmen unten, ohne dass jemand rollt', () => {
+    const LEISTE = 60;
+    let rahmen: HTMLElement;
+    const setLeiste = (px: number) => {
+      leiste = px;
+      document.documentElement.style.setProperty('--lfh-rahmen-unten', `${px}px`);
+    };
+    beforeEach(() => {
+      rahmen = document.createElement('div');
+      rahmen.className = 'll-rahmen-unten';
+      document.body.append(rahmen);
+      setLeiste(LEISTE);
+    });
+    afterEach(() => rahmen.remove());
+    const openBlatt = async (oben: number) => {
+      blattOben = oben;
+      rahmen.innerHTML = '<div class="ll-blatt-fuss"></div>';
+      await bild();
+      await bild();
+    };
+
+    it('bleibt das Ende das Ende: die Leiste geht kurz aus der Seite, der Browser klemmt', async () => {
+      const { update } = show();
+      await rolleVonHand(ENDE(20) + LEISTE);
+      // Das Blatt füllt den Schirm: Die Leiste fehlt, ihre gemessene Höhe steht noch da.
+      leiste = 0;
+      y = klemme(y);
+      expect(y).toBe(ENDE(20));
+      fireEvent.scroll(window);
+      await bild();
+      // Sie kommt zurück, ohne dass etwas rollt; zwischendurch zeichnet die Seite neu.
+      setLeiste(LEISTE);
+      update({});
+      await openBlatt(200);
+      expect(letzteZeile().getBoundingClientRect().bottom).toBe(200);
+    });
+
+    it('bleibt stehen, wer vorher hochgerollt hat', async () => {
+      show();
+      await rolleVonHand(ENDE(20) + LEISTE);
+      await rolleVonHand(ENDE(20) - 100);
+      await openBlatt(200);
+      expect(y).toBe(ENDE(20) - 100);
+    });
+
+    it('bleibt stehen, wer langsam hochgerollt hat', async () => {
+      show();
+      const ende = ENDE(20) + LEISTE;
+      await rolleVonHand(ende);
+      for (let um = 45; um <= 55; um++) await rolleVonHand(ende - um);
+      await openBlatt(200);
+      expect(y).toBe(ende - 55);
+    });
+
+    it('bleibt stehen, wer den letzten Eintrag geöffnet hat und ihn liest', async () => {
+      show();
+      await rolleVonHand(ENDE(20) + LEISTE);
+      offenMehr = 200;
+      fireEvent(window, new Event('resize'));
+      await bild();
+      await openBlatt(200);
+      expect(y).toBe(ENDE(20) + LEISTE);
+    });
   });
 });
 

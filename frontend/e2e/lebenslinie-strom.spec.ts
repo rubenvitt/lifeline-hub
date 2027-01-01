@@ -115,11 +115,16 @@ const freiUnterLetzter = (page: Page) =>
     return Math.min(...feste, vv.offsetTop + vv.height) - bottom;
   });
 
-/** Am Ende: die letzte Zeile ist frei, und höchstens eine Zeile Luft steht unter ihr. */
-const expectAmEnde = async (page: Page) => {
-  await expect.poll(() => freiUnterLetzter(page)).toBeGreaterThanOrEqual(-1);
-  expect(await freiUnterLetzter(page)).toBeLessThan(80);
-};
+/**
+ * Am Ende: die letzte Zeile ist frei, und höchstens eine Zeile Luft steht unter ihr. Gewartet wird auf
+ * beides zugleich: Geht die Tastatur zu, ist die Zeile sofort frei und rückt erst danach herunter.
+ */
+const expectAmEnde = (page: Page) =>
+  expect(async () => {
+    const frei = await freiUnterLetzter(page);
+    expect(frei).toBeGreaterThanOrEqual(-1);
+    expect(frei).toBeLessThan(80);
+  }).toPass();
 
 /** Rollt mit dem Rad, bis die Seite so weit über dem Ende steht. */
 async function rolleHoch(page: Page, um: number) {
