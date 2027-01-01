@@ -92,6 +92,20 @@ function keysVon(spy: { mock: { calls: unknown[][] } }): unknown[][] {
   return spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey);
 }
 
+/**
+ * Zieht den Timer mit dieser Wartezeit vor: erst löschen, dann ausführen. Bliebe er stehen, feuerte er
+ * nach dem Abbau ein zweites Mal, denn die Leitung kennt nur ihren jüngsten Timer. Nach dem letzten
+ * Fall gibt es dann kein `EventSource` mehr, und Vitest bricht trotz grüner Fälle ab (LLH-2771).
+ */
+function timerVorziehen(
+  spy: { mock: { calls: unknown[][]; results: { value?: unknown }[] } },
+  wartezeit: number,
+) {
+  const i = spy.mock.calls.findIndex(([, d]) => d === wartezeit);
+  clearTimeout(spy.mock.results[i].value as ReturnType<typeof setTimeout>);
+  (spy.mock.calls[i][0] as () => void)();
+}
+
 function Probe({ id }: { id: number }) {
   useEinsatzLiveStream(id);
   return <div>aktiv</div>;
@@ -879,8 +893,7 @@ describe('useEinsatzLiveStream', () => {
     erste.emit('open');
     erste.emitError(FakeEventSource.CLOSED);
     await waitFor(() => expect(setTimeoutSpy.mock.calls.some(([, d]) => d === 1000)).toBe(true));
-    const [neuaufbau] = setTimeoutSpy.mock.calls.find(([, d]) => d === 1000)!;
-    (neuaufbau as () => void)();
+    timerVorziehen(setTimeoutSpy, 1000);
     const zweite = FakeEventSource.letzte!;
     expect(zweite).not.toBe(erste);
     spy.mockClear();
@@ -1416,8 +1429,7 @@ describe('useEinsatzLiveStream', () => {
       await waitFor(() =>
         expect(setTimeoutSpy.mock.calls.some(([, d]) => d === erwartet)).toBe(true),
       );
-      const [cb] = setTimeoutSpy.mock.calls.find(([, d]) => d === erwartet)!;
-      (cb as () => void)();
+      timerVorziehen(setTimeoutSpy, erwartet);
       expect(FakeEventSource.instanzen.length).toBe(vorher + 1);
       return FakeEventSource.letzte!;
     };

@@ -8,8 +8,8 @@ import { rollGedaechtnisRaeumen } from '../../routing/rollGedaechtnis';
 import { rechteFuer } from '../../test/rechte';
 import { setzeOnline } from '../../test/utils';
 import { setzeViewportBreite } from '../../test/viewport';
-import { eintrag } from './etbFixture';
-import { legeHinterDenRand, offene, renderSeite, resetStand, stand } from './etbUmgebung';
+import { eintrag, system } from './etbFixture';
+import { legeHinterDenRand, offene, ort, renderSeite, resetStand, stand } from './etbUmgebung';
 
 const zeile = (text: string) =>
   screen.findByText(text, { selector: '.ll-etb-text' }).then((el) => el.closest('button')!);
@@ -122,43 +122,33 @@ describe('Schritte am offenen Eintrag', () => {
 });
 
 describe('Auftrag', () => {
-  it('erteilt ihn im Fenster von heute, mit dem Wortlaut, und sagt es', async () => {
-    await openNr4();
+  it('führt ins Formular der Aufträge, und zurück steht derselbe Eintrag offen da', async () => {
+    await openNr4('etb?typ=meldung');
     await waitFor(() => expect(namen()).toHaveLength(3));
     await user.click(taste('Auftrag erteilen'));
-    const fenster = await screen.findByRole('dialog', { name: /Auftrag erteilen/ });
-    expect(within(fenster).getByLabelText('Auftrag / Was')).toHaveValue('Deich gesichert');
-    await user.type(within(fenster).getByRole('combobox', { name: 'Empfänger' }), 'EA Nord{Enter}');
-    await user.click(within(fenster).getByRole('button', { name: 'Auftrag erteilen' }));
-    expect(await screen.findByText('Auftrag aus Nr. 4 erteilt')).toBeInTheDocument();
-    expect(gesendet('task')).toEqual([
-      expect.objectContaining({ auftrag_text: 'Deich gesichert' }),
-    ]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(offene()).toEqual(['Deich gesichert']);
-  });
-});
-
-describe('Auftrag, wenn die Seite schon weg ist', () => {
-  it('steht die Ablehnung im Rahmen und führt zum Eintrag zurück', async () => {
-    let los!: () => void;
-    stand.haltSenden = new Promise((r) => (los = r));
-    stand.ablehnung.task = 'Empfänger unbekannt';
-    await openNr4();
-    await waitFor(() => expect(namen()).toHaveLength(3));
-    await user.click(taste('Auftrag erteilen'));
-    const fenster = await screen.findByRole('dialog', { name: /Auftrag erteilen/ });
-    await user.type(within(fenster).getByRole('combobox', { name: 'Empfänger' }), 'EA Nord{Enter}');
-    await user.click(within(fenster).getByRole('button', { name: 'Auftrag erteilen' }));
-    await waitFor(() => expect(gesendet('task')).toHaveLength(1));
-    act(() => stand.geh('/weg'));
     await screen.findByText('woanders');
-    los();
-    expect(
-      await screen.findByText(/^Auftrag aus Nr\. 4 nicht erteilt: Empfänger unbekannt/),
-    ).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Öffnen' }));
+    expect(ort()).toBe('auftraege?erteilen=etb-4');
+    act(() => stand.geh(-1));
     await waitFor(() => expect(offene()).toEqual(['Deich gesichert']));
+    expect(ort()).toBe('etb?typ=meldung');
+    expect(stand.gesendet).toEqual([]);
+  });
+
+  it('auch ein Eintrag in einer Folge von Systemeinträgen steht danach wieder offen', async () => {
+    stand.buch.push(system(5), system(6), system(7));
+    renderSeite('etb?system=an');
+    await user.click(await screen.findByRole('button', { name: /3 Systemeinträge/ }));
+    await user.click(await screen.findByRole('button', { name: /Text 6/ }));
+    const nr6 = () => screen.findByRole('group', { name: 'Schritte an Nr. 6' });
+    await user.click(within(await nr6()).getByRole('button', { name: 'Auftrag erteilen' }));
+    await screen.findByText('woanders');
+    expect(ort()).toBe('auftraege?erteilen=etb-6');
+    act(() => stand.geh(-1));
+    expect(await nr6()).toBeVisible();
+    // Neu aufgeklappt beginnt sie zu.
+    await user.click(await screen.findByRole('button', { name: /3 Systemeinträge/ }));
+    await user.click(await screen.findByRole('button', { name: /3 Systemeinträge/ }));
+    expect(screen.queryByRole('group', { name: 'Schritte an Nr. 6' })).toBeNull();
   });
 });
 

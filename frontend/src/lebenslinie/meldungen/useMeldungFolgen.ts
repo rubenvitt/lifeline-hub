@@ -3,16 +3,14 @@ import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import { ApiError } from '../../api/client';
 import { legeErinnerungAn } from '../../api/erinnerungen';
 import {
-  erteileAuftragAusMeldung,
   korrigiereMeldung,
   ladeMeldung,
   listeLageMeldungen,
   loeseAuftrag,
   markiereLagerelevant,
-  setzeMeldungStatus,
   verknuepfeAuftrag,
 } from '../../api/meldungen';
-import type { Meldung, MeldungKorrekturPatch, NeuerAuftrag } from '../../api/types';
+import type { Meldung, MeldungKorrekturPatch } from '../../api/types';
 import { lageAenderung } from '../../meldungen/meldungKorrekturKern';
 import { bezugKennung } from '../../erinnerung/bezugWort';
 import { serverJetzt } from '../../offline/serveruhr';
@@ -20,7 +18,6 @@ import { AngabeKonflikt, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { meldungWeg } from '../kraefte/useRueckwege';
 import { describeLageKonflikt, type LageAngaben } from './lageSicht';
-import { ohneInArbeitText } from './useMeldungSchritte';
 import { useMeldungSpeicher } from './useMeldungSpeicher';
 
 /** Was jemand für die Lage eingegeben hat. */
@@ -135,23 +132,6 @@ export function useMeldungFolgen(einsatzId: number) {
           await change(m, buildPatch(frisch));
         },
       ),
-      /**
-       * Wer aus einer Meldung einen Auftrag erteilt, hat sie bearbeitet. Der Status geht nur vorwärts:
-       * Ist sie schon in Bearbeitung oder erledigt, bleibt er. Zurücknehmen ließe sich nur er, der
-       * Auftrag bliebe; darum gibt es keinen Rückweg.
-       */
-      erteileAuftrag: thenReload(async (m: Meldung, daten: NeuerAuftrag) => {
-        const danach = show(await erteileAuftragAusMeldung(einsatzId, m.id, daten));
-        const text = `Auftrag aus Nr. ${m.lfd_nr} erteilt`;
-        end(meldungWeg(m.id), text);
-        if (danach.status === 'in_bearbeitung' || danach.status === 'erledigt') return;
-        try {
-          show(await setzeMeldungStatus(einsatzId, m.id, 'in_bearbeitung'));
-        } catch (e) {
-          // Der Auftrag steht: Lehnte es hier ab, erteilte jemand einen zweiten.
-          melde({ text: ohneInArbeitText(text, e) });
-        }
-      }),
       verknuepfe: thenReload(async (m: Meldung, auftragId: number) => {
         show(await verknuepfeAuftrag(einsatzId, m.id, auftragId));
         const text = `Nr. ${m.lfd_nr} mit Auftrag verknüpft`;

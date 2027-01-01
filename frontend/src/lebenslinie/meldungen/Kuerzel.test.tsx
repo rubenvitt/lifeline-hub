@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { meldung, PFLICHT_OFFEN } from './meldungFixture';
@@ -51,12 +51,13 @@ describe('auf einer Zeile', () => {
     expect(geschrieben()).toEqual([]);
   });
 
-  it('A: öffnet die Akte mit „Auftrag erteilen“', async () => {
+  it('A: führt ins Formular „Neuer Auftrag“, und zurück steht ihre Akte da', async () => {
     renderSeite();
     await aufZeile(2, 'a');
-    expect(await screen.findByRole('dialog', undefined, { timeout: 5000 })).toHaveTextContent(
-      /Auftrag/,
-    );
+    await waitFor(() => expect(ort()).toBe('auftraege?erteilen=2'));
+    act(() => stand.geh(-1));
+    await akte('Trupp 2');
+    expect(ort()).toBe('meldungen?meldung=2');
     expect(geschrieben()).toEqual([]);
   });
 

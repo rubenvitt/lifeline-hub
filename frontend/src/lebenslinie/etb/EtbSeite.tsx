@@ -37,10 +37,10 @@ import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { etbDruckPfad, etbFilterPfad } from '../../routing/deeplinks';
 import { etbTyp } from '../../theme/statusFarben';
+import { useErteilenSprung } from '../auftraege/useErteilenSprung';
 import { Seite, Strom, Taste, useQuittung, zeigeEintrag, type StromLage } from '../bausteine';
 import { useEintragen } from '../rahmen/eintragenKontext';
 import { EtbAbgelehnt } from './EtbAbgelehnt';
-import { EtbAuftrag } from './EtbAuftrag';
 import { EtbEintragOffen } from './EtbEintragOffen';
 import { etbAngaben } from './EtbGerippe';
 import { EtbLeiste } from './EtbLeiste';
@@ -53,7 +53,7 @@ import { useEtbAdresse } from './useEtbAdresse';
 import { useEtbStrom } from './useEtbStrom';
 import { useEtbSicht } from './useEtbSicht';
 import { useNeuAuftrag } from './useNeuAuftrag';
-import { useOffen } from './useOffen';
+import { useOffen, useOffenInFolge } from './useOffen';
 import './EtbSeite.css';
 
 /** Das Einsatztagebuch: der Strom der Einträge, Suche und Filter, die Lesemarke, die Schritte am Eintrag. */
@@ -250,7 +250,8 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
     ),
     [einsatzId, ordnung, konventionen, grundeintrag, dokumente, filter.q, isLinieMoeglich, istNeu],
   );
-  const [auftragAus, setAuftragAus] = useState<EtbEintragAnzeige | null>(null);
+  const jump = useErteilenSprung(einsatzId);
+  const erteile = useCallback((aus: EtbEintragAnzeige) => jump({ art: 'eintrag', aus }), [jump]);
   const berichtige = useCallback(
     (e: EtbEintragAnzeige) => eintragen?.open({ berichtigt: e }),
     [eintragen],
@@ -286,7 +287,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
               darfFremdeModule,
             })}
             onBerichtigen={berichtige}
-            onAuftrag={setAuftragAus}
+            onAuftrag={erteile}
           />
         </EtbEintragOffen>
       );
@@ -305,6 +306,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       hasEintragen,
       darfFremdeModule,
       berichtige,
+      erteile,
     ],
   );
 
@@ -550,14 +552,6 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
               />
             )}
           </div>
-          {auftragAus && (
-            <EtbAuftrag
-              einsatzId={einsatzId}
-              eintrag={auftragAus}
-              einheiten={einheiten}
-              onZu={() => setAuftragAus(null)}
-            />
-          )}
         </div>
       }
     />
@@ -582,7 +576,7 @@ function Systemfolge({
   zeile: (posten: EtbPosten, lage: Pick<StromLage, 'isOffen'>) => ReactNode;
   offen: (posten: EtbPosten) => ReactNode;
 }) {
-  const [offener, setOffener] = useState<string | null>(null);
+  const [offener, setOffener] = useOffenInFolge();
   const liste = useRef<HTMLOListElement>(null);
   // Der Strom zeigt nur seine eigenen Zeilen, und die ist hier die ganze Folge.
   useLayoutEffect(() => {

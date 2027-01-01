@@ -278,11 +278,6 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
       '„Meldung erfassen“ neu gebaut ist.',
   },
   {
-    pfad: 'meldungen/AuftragErteilenModal',
-    namen: ['*'],
-    grund: 'Aus einer Meldung einen Auftrag erteilen, bis die Aufträge neu gebaut sind.',
-  },
-  {
     pfad: 'components/Markdown',
     namen: ['default', 'MarkdownText'],
     grund:
@@ -290,14 +285,9 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
       'Bleibt, bis die Schreibflächen umziehen.',
   },
   {
-    pfad: 'etb/AuftragAusEtbModal',
-    namen: ['*'],
-    grund: 'Auftrag aus einem Eintrag im Fenster von heute, bis die Aufträge neu gebaut sind.',
-  },
-  {
     pfad: 'meldungen/AuftragVerknuepfenModal',
     namen: ['*'],
-    grund: 'Eine Meldung mit einem Auftrag verknüpfen, bis die Aufträge neu gebaut sind.',
+    grund: 'Eine Meldung mit einem Auftrag verknüpfen, bis auch das neu gebaut ist.',
   },
   {
     pfad: 'personen/PersonErfassungModal',

@@ -56,7 +56,6 @@ interface Stand {
       | 'return'
       | 'aendere'
       | 'lage'
-      | 'erteile'
       | 'verknuepfe'
       | 'loese'
       | 'erinnere'
@@ -396,11 +395,6 @@ export const resetStand = () => {
         return neu;
       });
     }),
-    http.post(`${API}/reports/:id/task`, ({ params }) =>
-      schreibe('erteile', `${params.id}`, () =>
-        aendere(Number(params.id), () => ({ auftrag_id: 40, is_auftrag_aufgehoben: false })),
-      ),
-    ),
     http.put(`${API}/reports/:id/task`, async ({ request, params }) => {
       const { task_id } = (await request.json()) as { task_id: number };
       return schreibe('verknuepfe', `${params.id} ${task_id}`, () =>
@@ -515,7 +509,7 @@ export const renderSeite = (ziel = 'meldungen', client?: QueryClient) =>
                 path="/einsaetze/:id/lagemeldungen"
                 element={<MeldungenSeite sicht="lage" />}
               />
-              <Route path="/weg" element={<p>woanders</p>} />
+              <Route path="*" element={<p>woanders</p>} />
             </Routes>
           </SchritteProvider>
         </QuittungProvider>

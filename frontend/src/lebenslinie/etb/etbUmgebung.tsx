@@ -42,9 +42,9 @@ interface Stand {
   /** Ende und Eintrag der letzten Lagebesprechung. */
   lb: { abgehalten_at: string; etb_eintrag_id: number } | null;
   /** Was die Seite anlegte, je Weg der Rumpf. */
-  gesendet: { weg: 'etb' | 'reminders' | 'task'; rumpf: Record<string, unknown> }[];
+  gesendet: { weg: 'etb' | 'reminders'; rumpf: Record<string, unknown> }[];
   /** Antwortet dort statt des Stands, mit diesem Grund. */
-  ablehnung: Partial<Record<'etb' | 'reminders' | 'task', string>>;
+  ablehnung: Partial<Record<'etb' | 'reminders', string>>;
   /** Hält jedes Schreiben auf, bis sie erfüllt ist. */
   haltSenden?: Promise<void>;
   /** Ob der Rahmen „Eintragen“ hat, und womit die Seite es öffnete. */
@@ -170,7 +170,6 @@ export const resetStand = () => {
       return neu;
     }),
     schreibweg('reminders', '/reminders', (rumpf) => ({ id: 91, ...rumpf })),
-    schreibweg('task', '/etb/:eintragId/task', () => ({ id: 61, lfd_nr: 8 })),
     http.get(`${API}/sectors`, () => HttpResponse.json([])),
     http.get('/api/auth/me', () => HttpResponse.json(benutzerFixture())),
     http.get(API, () => HttpResponse.json(stand.einsatz)),

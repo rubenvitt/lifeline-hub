@@ -8,6 +8,14 @@
 # Required Check; Codecov vergleicht gegen den letzten gemessenen Vorfahren, und der liegt jetzt
 # höchstens einen Tag zurück.
 #
+# ROT HEISST ROT (LLH-2771): Kein Job trägt `continue-on-error`. Solange er es tat, sah jeder Lauf
+# grün aus, und dass es vom 08.12.2026 bis zum 01.01.2027 keine Zahl gab, fiel niemandem auf. Der
+# Push-Lauf und der Stau-Wächter sehen diesen Workflow nicht.
+#
+# RUST UND FRONTEND GETRENNT (LLH-2771): nacheinander in einem Job sprengten sie 150 Minuten, auch
+# wenn beide grün waren. `hochladen` läuft nur, wenn alle Teile da sind: eine halbe Messung sähe
+# bei Codecov wie ein Einbruch der Abdeckung aus.
+#
 # Zeitplan läuft auf dem Default-Branch (`alpha`); `beta` und `main` misst ein Handstart.
 #
 # Alle Actions sind per Commit-SHA gepinnt (Tag im Kommentar), wie in ci.yml.
@@ -33,25 +41,25 @@ env:
   # Der Runner läuft in UTC; dieser Workflow fährt check-all.sh nicht, das die Zone sonst setzt.
   TZ: Europe/Berlin
 
+# Je Branch läuft eine Messung zu Ende, ein neuer Start ersetzt nur die wartende (wie die Suiten,
+# ADR-0091). Bis LLH-2427 brach ein neuer Push die laufende ab; so endeten 18 von 20 Messungen ohne
+# Zahl.
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  coverage:
-    name: Coverage
-    # Je Branch läuft eine Messung zu Ende, ein neuer Start ersetzt nur die wartende (wie die
-    # Suiten, ADR-0091). Bis LLH-2427 brach ein neuer Push die laufende ab; so endeten 18 von 20
-    # Messungen ohne Zahl.
-    concurrency:
-      group: coverage-${{ github.ref }}
-      cancel-in-progress: false
+  rust:
+    name: Coverage Rust
     runs-on: ubuntu-latest
     # `cargo llvm-cov` baut den ganzen Workspace ein ZWEITES Mal, instrumentiert und in einem
-    # eigenen Target-Verzeichnis. Am 04.12.2026 reichten 90 Minuten nicht mehr; nachts wartet
-    # niemand darauf.
-    timeout-minutes: 150
-    # Bewusst KEIN Required Check: ein Coverage-Werkzeug darf das Gate nie rot färben — es
-    # misst, es urteilt nicht.
-    continue-on-error: true
+    # eigenen Target-Verzeichnis: 21 bis 28 Minuten auf dem Runner, dazu rund 80 Minuten Tests. Alles
+    # zusammen dauerte 109 Minuten (01.01.2027, ohne Cache); die Runner schwanken um gut ein Drittel.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # PLATTENPLATZ: der Debug-Build des ganzen Workspace samt OpenSSL aus Quelle, aws-lc-sys,
       # gebündeltem SQLite, node_modules und Chromium passte nicht auf einen Standard-Runner.
@@ -101,24 +109,25 @@ jobs:
         id: llvmcov-cache
         with:
           path: ~/.cargo/bin/cargo-llvm-cov
-          key: cargo-llvm-cov-0.6.22-${{ runner.os }}
+          key: cargo-llvm-cov-0.9.4-${{ runner.os }}
+      # NIE UNTER 0.7.0 (LLH-2771): Ältere Versionen instrumentieren auch alle Fremdpakete. Argon2
+      # und PBKDF2 bremsten damit die Anmelde- und Matrix-Tests so, dass sie ihre Fristen rissen;
+      # das Bündel `buendel_zugang` brauchte 409 statt 43 Sekunden.
       - name: cargo-llvm-cov
         if: steps.llvmcov-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-llvm-cov --locked --version 0.6.22
+        run: cargo install cargo-llvm-cov --locked --version 0.9.4
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
           cache: true
 
-      - name: Frontend-Abhängigkeiten
-        run: mise exec -- pnpm -C frontend install --frozen-lockfile
-
       # Dieselbe Env-Hygiene wie im Sammel-Gate: der Runner setzt zwar keine
       # LIFELINE_*-Variablen, aber der Aufruf soll dem lokalen gleichen.
       - name: Rust-Coverage
         # Ohne die Desktop-Hülle: sie vereinigte ihre Features mit denen des Servers (Begründung in
-        # scripts/check-all.sh, Schritt 4), und gemessen wird die Server-Abdeckung.
+        # scripts/check-all.sh, Schritt 4), und gemessen wird die Server-Abdeckung. `--workspace`
+        # ist Pflicht: ohne misst cargo-llvm-cov ab 0.8.0 nur das Wurzelpaket, nicht `crates/`.
         run: cargo llvm-cov --workspace --exclude lifeline-desktop --lcov --output-path lcov.info
 
       - name: Speicher danach
@@ -129,23 +138,72 @@ jobs:
           free -h
           df -h /
 
-      # Die Instrumentierung macht die Suite auf zwei vCPU so langsam, dass der
-      # Vorgabe-Timeout von 10 s nicht reicht — mehr Zeit und weniger Parallelität statt
-      # abgeschalteter Tests. `exec vitest` direkt, weil `pnpm run test:coverage -- <flags>`
-      # die Flags nicht durchreichte.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-rust
+          path: lcov.info
+          if-no-files-found: error
+          retention-days: 7
+
+  frontend:
+    name: Coverage Frontend ${{ matrix.shard }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          cache: true
+
+      - name: Frontend-Abhängigkeiten
+        run: mise exec -- pnpm -C frontend install --frozen-lockfile
+
+      # Mit Messung dauern die Tests rund ein Drittel länger, deshalb 30 s statt 10 s je Test. Zwei
+      # Worker wie in den Suiten (`VITEST_WORKERS`): vier sind auf vier Kernen langsamer. `exec
+      # vitest` direkt, weil `pnpm run test:coverage -- <flags>` die Flags nicht durchreichte.
       #
-      # `--retry=1` ist großzügiger als im Gate und darf es sein: dieser Job misst nur
-      # (continue-on-error). Bleibt er trotzdem rot, gehört die Frontend-Coverage ganz heraus,
-      # statt weiter Schrauben zu lockern.
+      # `--retry=1` ist großzügiger als im Gate und darf es sein: über Tests urteilt das Gate, hier
+      # wird gemessen.
       - name: Frontend-Coverage
         run: >-
           mise exec -- pnpm -C frontend exec vitest run --coverage
-          --coverage.reporter=lcov --testTimeout=30000 --no-file-parallelism --retry=1
+          --coverage.reporter=lcov --testTimeout=30000 --maxWorkers=2 --retry=1
+          --shard=${{ matrix.shard }}/2
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-frontend-${{ matrix.shard }}
+          path: frontend/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
+
+  hochladen:
+    name: Coverage hochladen
+    needs: [rust, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Codecov ordnet die Pfade der Berichte den Dateien des Checkouts zu.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: berichte
+          pattern: coverage-*
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: lcov.info,frontend/coverage/lcov.info
-          # Fehlt das Token (Fork-PR, Secret noch nicht gesetzt), soll der Job nicht rot
-          # werden — der Upload ist Zusatznutzen, keine Zusicherung.
-          fail_ci_if_error: false
+          files: berichte/coverage-rust/lcov.info,berichte/coverage-frontend-1/lcov.info,berichte/coverage-frontend-2/lcov.info
+          # Nur diese drei, nichts Gefundenes aus dem Checkout.
+          disable_search: true
+          # Ein stiller Fehlschlag hieße wieder: grün ohne Zahl.
+          fail_ci_if_error: true

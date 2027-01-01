@@ -1,8 +1,10 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { describe, expect, it } from 'vitest';
-import type { Meldung } from '../../api/types';
+
 import { TEST_VORSCHLAEGE } from '../../test/fuehrungsfunktionen';
+import { eintrag } from '../etb/etbFixture';
+import { meldung } from '../meldungen/meldungFixture';
 import { auftrag, empfaenger } from './auftragFixture';
 import {
   ANGABEN,
@@ -15,12 +17,14 @@ import {
   findErteilten,
   findGesetzte,
   getSignatur,
+  isUmformuliert,
   isVollstaendig,
   keepWerte,
   readFrist,
   sortHaeufige,
   tasteText,
   type Eingaben,
+  type Herkunft,
   type ZeitLage,
 } from './neuerAuftragKern';
 
@@ -275,10 +279,21 @@ describe('findGesetzte', () => {
   });
 });
 
-describe('buildStart aus einer Meldung', () => {
-  it('beginnt mit Absender und Wortlaut', () => {
-    const m = { absender: 'RK 1', inhalt: 'Person im Keller' } as Meldung;
-    expect(buildStart(m).text).toBe('RK 1: Person im Keller');
+describe('Woraus er wird', () => {
+  const aus: Herkunft = {
+    art: 'meldung',
+    aus: meldung(66, { absender: 'RK 1', inhalt: 'Person im Keller' }),
+  };
+  const ausEintrag: Herkunft = { art: 'eintrag', aus: eintrag(12, { inhalt: 'Deich weich' }) };
+  it('beginnt aus einer Meldung mit Absender und Wortlaut, aus einem Eintrag mit dem Inhalt', () => {
+    expect(buildStart(aus).text).toBe('RK 1: Person im Keller');
+    expect(buildStart(ausEintrag).text).toBe('Deich weich');
+  });
+  it('merkt, wenn der Auftrag nicht mehr so heißt', () => {
+    expect(isUmformuliert(aus, 'RK 1: Person im Keller ')).toBe(false);
+    expect(isUmformuliert(aus, 'Person im Keller')).toBe(true);
+    expect(isUmformuliert(ausEintrag, 'Deich weich')).toBe(false);
+    expect(isUmformuliert(ausEintrag, '')).toBe(true);
   });
 });
 
@@ -352,7 +367,7 @@ describe('sortHaeufige', () => {
 describe('buildVormerkung', () => {
   const zeit = (at: dayjs.Dayjs) => at.utc().add(1, 'hour').format('HHmm');
   const dazu = {
-    meldung: undefined,
+    herkunft: undefined,
     formatKoordinate: (lat: number, lon: number) => `${lat}, ${lon}`,
   };
   it('schreibt alle Angaben in den Eintrag', () => {
@@ -383,12 +398,15 @@ describe('buildVormerkung', () => {
     const v = buildVormerkung(eingaben({ text: 'Sandsäcke', ort }), ['RK 1'], lage, zeit, dazu);
     expect(v.inhalt).toBe(`Sandsäcke\n${zeilen}`);
   });
-  it('nennt die Meldung, aus der er kommt', () => {
+  it.each<[Herkunft, string]>([
+    [{ art: 'meldung', aus: meldung(66) }, 'Meldung #166'],
+    [{ art: 'eintrag', aus: eintrag(12) }, 'ETB-Eintrag #12'],
+  ])('nennt, woraus er wird: %#', (herkunft, kennung) => {
     const v = buildVormerkung(eingaben({ text: 'Retten' }), ['RK 1'], lage, zeit, {
       ...dazu,
-      meldung: { lfd_nr: 166 },
+      herkunft,
     });
-    expect(v.inhalt).toBe('Retten\nAus Meldung #166');
+    expect(v.inhalt).toBe(`Retten\nAus ${kennung}`);
   });
   it('nennt viele Stellen im Text, wenn sie neben „An“ nicht passen', () => {
     const namen = Array.from({ length: 50 }, (_, i) => `Bereitschaft Nummer ${i}`);
