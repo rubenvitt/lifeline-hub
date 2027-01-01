@@ -1,4 +1,4 @@
-# Betrieb: Helfer-App „Lifeline Helfer“ (iPhone, Android)
+# Betrieb: Helfer-App „Lageline Helfer“ (iPhone, Android)
 
 Die Helfer-App ist eine **eigene native App** (SwiftUI, Compose), kein Webview und keine Hülle
 ([ADR-0101](../architektur/entscheidungen/ADR-0101-die-helfer-app-ist-eine-eigene-native-app-und-ortet-im-hintergrund-nur-fuer-eine-aktive-helfer-kopplung.md)).
@@ -24,15 +24,20 @@ Vermittlung `docs/superpowers/specs/2026-12-02-qlpxej73-helfer-app-eigenes-handy
 | Erweiterung (Mitteilungsdienst, ADR-0105) | `dev.rubeen.lifeline.helfer.dienst` | – |
 | Erweiterung (Teilen, ADR-0187) | `dev.rubeen.lifeline.helfer.teilen` | – (Intent-Filter `ACTION_SEND` der App) |
 | Team | `H95J852PKP` | – |
-| App Store Connect | „Lifeline Helfer“, App-ID 6838950939 | – |
+| App Store Connect | „Lageline Helfer“, App-ID 6838950939 | – |
 | Verteilung | App Store „nicht gelistet“ (stabil, [App Store](#app-store-iphone)); TestFlight: „Intern“ (alle Stände), „Extern“ mit öffentlichem Link (Beta, stabil) | APK-Kanäle `android-helfer-*` mit Selbst-Updater |
-| Signierung | App-Store-Connect-API-Schlüssel (`APP_STORE_CONNECT_*`), automatisch | derselbe Keystore wie die Lifeline-App (`ANDROID_KEY*`) |
+| Signierung | App-Store-Connect-API-Schlüssel (`APP_STORE_CONNECT_*`), automatisch | derselbe Keystore wie die Lageline-App (`ANDROID_KEY*`) |
 | Version | `scripts/ios/helfer-version.sh` (`HELFER_VERSION`, einzige Stelle) | dieselbe Quelle (`versionName` in `android/helfer/build.gradle.kts`) |
 
-Der **Android-Signierschlüssel ist derselbe** wie der der Lifeline-App: Keystore und die vier
+Der **Android-Signierschlüssel ist derselbe** wie der der Lageline-App: Keystore und die vier
 Geheimnisse `ANDROID_KEY*` werden mitbenutzt, ein zweiter Keystore entsteht nicht. Er wechselt nie
 (`android/AGENTS.md`, „Signierschlüssel wechselt nie“); sonst lässt sich keine installierte App
 mehr aktualisieren.
+
+Bis zum Januar 2027 hieß die App „Lifeline Helfer“. Kennungen, Links (`lifeline-helfer://`) und der
+Dateiname `lifeline-helfer.apk` behalten den alten Namen: nur so bleibt sie für Apple und Android
+dieselbe App und aktualisiert sich über die vorhandene. Der Name bei Apple wechselt getrennt davon,
+siehe [iOS-App](ios-app.md#name-in-app-store-connect).
 
 ## Org-Schalter: Ortung einschalten
 
@@ -66,7 +71,7 @@ wird, legen die gemeinsamen Fälle `aus_bild` und `eingabe_org` in
   Den Code zeigt die Seite nur gleich nach dem Anlegen oder Ersetzen, zusammen mit der Adresse
   zum Eintippen (Host ohne `https://`); das Blatt „Drucken …“ danach aufhängen oder weitergeben.
 - **Weiche `/helfer-org`** (LLH-2456): Scannt jemand den Org-QR mit der Kamera des Systems, öffnet
-  der Browser diese Seite. Sie zeigt „Adresse“ und „Org-Code“ zum Kopieren, „In Lifeline Helfer
+  der Browser diese Seite. Sie zeigt „Adresse“ und „Org-Code“ zum Kopieren, „In Lageline Helfer
   öffnen“ und die Bezugswege der App wie `/helfer`. Sie fragt den Server nichts; der Code bleibt
   im Fragment und erreicht kein Zugriffsprotokoll. Der Knopf öffnet die App mit
   `lifeline-helfer://heimat?server=<server>#<CODE>`; die App liest ihn wie den Org-QR. Vor dem
@@ -221,14 +226,14 @@ Dieselbe Seite ist mit ihrem Abschnitt „Hilfe“ die Support-URL im App Store;
   `helferBezug.ts` steht (nach Apples erster Freigabe, [App Store](#app-store-iphone)); bis dahin
   TestFlight.
 - **iPhone, Alpha- und Beta-Server:** über TestFlight. Der Bau lädt jeden Stand in die App
-  „Lifeline Helfer“ in App Store Connect.
+  „Lageline Helfer“ in App Store Connect.
   - Gruppe **„Intern“** verteilt automatisch jeden Stand (nur Mitglieder des Teams, die dort
     eingetragen sind).
   - Gruppe **„Extern“** bekommt nur Beta- und stabile Stände, mit **öffentlichem Link**
     (`https://testflight.apple.com/join/UtP9hGpJ`): jede Apple-ID, bis 10.000 Personen, ohne
     Zugang zu App Store Connect. Externe sehen einen Stand erst nach Apples Beta-Prüfung; meist
     braucht nur der erste Build einer neuen `HELFER_VERSION` die volle Prüfung.
-  - Auf dem Gerät „TestFlight“ aus dem App Store laden, den Link öffnen und „Lifeline Helfer“
+  - Auf dem Gerät „TestFlight“ aus dem App Store laden, den Link öffnen und „Lageline Helfer“
     installieren. Ein Build läuft in TestFlight nach 90 Tagen ab; jedes Release bringt einen neuen.
 - **Android:** eine signierte APK an den GitHub-Releases, ohne Konto zu laden, nicht bei Google
   Play. Der Link führt immer zur aktuellen Fassung des Kanals und taugt als QR-Code:
@@ -273,7 +278,7 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   App-Store-Version vor, am Beta-Tag nur mit dem Schalter **`store`** beim Handstart
   ([App Store](#app-store-iphone)).
 - **Android, Tag** (`android-helfer.yml`, Job `tag`): `:helfer:assembleRelease` mit dem
-  Keystore der Lifeline-App und dem Tag als `HELFER_RELEASE`, prüft Signatur und Paket und legt
+  Keystore der Lageline-App und dem Tag als `HELFER_RELEASE`, prüft Signatur und Paket und legt
   die APK als Artefakt `android-helfer-apk` ab. `versionCode` ist die Laufnummer plus 1000. Fehlt
   ein Geheimnis, wird der Lauf rot; eine unsignierte APK entsteht nie. Danach (Jobs `ablegen` und
   `kanal`, ohne Environment, nur `contents: write`): die APK als
@@ -287,7 +292,7 @@ Schlüssel frei (ADR-0132, [Environments](environments.md)).
   `v1.0.0-alpha.212` hing deshalb keine Helfer-APK am Release). Fehlt eine der übrigen Ausgaben,
   endet `ablegen` mit diesem Grund.
 - **Android, PR** (Job `pr`): `:helfer:assemblePr` ohne jedes Geheimnis. Die APK ist ein
-  **Test-Paket**: Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lifeline Helfer PR“, signiert mit
+  **Test-Paket**: Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lageline Helfer PR“, signiert mit
   dem eingecheckten Debug-Schlüssel `android/helfer/pr-debug.keystore`. Sie installiert sich
   neben der echten App und nie als deren Update; Artefakt `android-helfer-pr-apk`.
 - **iOS, PR** (Job `pr`): baut den Kopf des PRs, aber erst nach Freigabe im Environment
@@ -314,7 +319,7 @@ vorbereiten“), Alpha-Tags nie. Er
   Version (eine offene mit anderer Nummer benennt er um), Freigabe „automatisch nach der Prüfung“;
 - wartet auf Apples Verarbeitung und hängt den Build des Laufs an;
 - setzt die Texte aus `ios/Helfer/Store/` (Beschreibung, Werbetext, Schlüsselwörter,
-  Support-URL; Untertitel und Datenschutz-URL an den App-Infos; ab der zweiten Version
+  Support-URL; Name, Untertitel und Datenschutz-URL an den App-Infos; ab der zweiten Version
   „Neuerungen“ aus `neuerungen.txt`);
 - füllt leere Review-Notizen mit der Vorlage `review-notizen.txt` und setzt dabei den Zugang aus
   dem Geheimnis `HELFER_REVIEW_ZUGANG` ein (fehlt es, bleibt der Platzhalter stehen), überschreibt
@@ -328,7 +333,7 @@ einen Stand nur, wenn sich die Version der App ändert.
 
 **Einreichen (je Version, von Hand):**
 
-1. App Store Connect → Lifeline Helfer → Version: Review-Notizen und Kontaktdaten der App-Review
+1. App Store Connect → Lageline Helfer → Version: Review-Notizen und Kontaktdaten der App-Review
    prüfen. Neu gefüllte Notizen tragen den Zugang schon (Zeile `Zugang: …`); steht dort noch der
    Platzhalter `Zugang: <…>`, fehlt das Geheimnis `HELFER_REVIEW_ZUGANG` (unten).
 2. „Zur Prüfung einreichen“. Während der Prüfung ist nichts zu tun: der Testserver bestätigt
@@ -386,7 +391,7 @@ Hash.
 
   Begründung (LLH-2404): Nach Apples Wortlaut erhebt nur, wer selbst oder über Drittpartner
   Zugriff hat; die Daten liegen aber auf dem Server der einladenden Organisation, der Anbieter
-  sieht sie nicht. Wie bei der Lifeline-App (LLH-2071) gilt trotzdem vorsichtig als erhoben, was
+  sieht sie nicht. Wie bei der Lageline-App (LLH-2071) gilt trotzdem vorsichtig als erhoben, was
   die App an den Server schickt, damit App Review kein Profilformular neben „Keine Daten“
   sieht. Telefon und Qualifikationen stehen schon drin, bevor die App sie sendet (LLH-2394),
   damit die Angabe nur einmal geändert wird. Nicht angegeben: Nutzer-ID (vergibt der Server)
@@ -412,7 +417,7 @@ Hash.
 
 ## Updates (Android)
 
-Die Helfer-App nutzt den Updater der Lifeline-App (gemeinsames Modul `android/aktualisierung`,
+Die Helfer-App nutzt den Updater der Lageline-App (gemeinsames Modul `android/aktualisierung`,
 [Android-App, Updates](android-app.md#updates)): Prüfen beim Start, bei der Rückkehr in den
 Vordergrund und im Hintergrund höchstens alle 4 Stunden, Laden nur von GitHub mit `sha256`,
 dieselben Rückfragen des Systems (das erste Update nach einer Installation aus dem Browser fragt
@@ -421,7 +426,7 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
 - **Kanäle:** eigene Releases `android-helfer-alpha`, `android-helfer-beta`,
   `android-helfer-stabil` mit `helfer.json` (`version`, `version_code`, `release`, `url`,
   `sha256`) und der festen `lifeline-helfer.apk`. Welche Kanäle ein Tag fortschreibt und wann die
-  feste APK ersetzt wird, ist wie bei der Lifeline-App (Alpha-Tag nur Alpha, Beta nur Beta,
+  feste APK ersetzt wird, ist wie bei der Lageline-App (Alpha-Tag nur Alpha, Beta nur Beta,
   stabil alle drei; die feste APK nur aus dem eigenen Kanal; Alpha nach einem stabilen Release
   wartet auf einen höheren Kern), nur nach dem Release-Tag, an dem gebaut wurde
   (`scripts/release/android-kanal.mjs --app helfer`).
@@ -438,12 +443,12 @@ immer, ab dem zweiten ab Android 12 nicht mehr). Anders als dort:
   den Hinweis ohne Folgesatz und installiert nach 15 Minuten im Hintergrund von selbst, wenn
   Android nicht nachfragt. Einen Installationsweg beim Start vor der Oberfläche hat die
   Helfer-App nicht. Die Startseite nennt unten Version und Build.
-- Nach einem Update meldet sie sich mit „Lifeline Helfer aktualisiert – zum Öffnen tippen“ (wenn
+- Nach einem Update meldet sie sich mit „Lageline Helfer aktualisiert – zum Öffnen tippen“ (wenn
   Mitteilungen erlaubt sind). Die Kopplung bleibt, die Ortung startet beim Öffnen wieder.
 
 ## Erste Einrichtung (einmalig)
 
-1. In App Store Connect die App „Lifeline Helfer“ mit der Bundle-ID `dev.rubeen.lifeline.helfer`
+1. In App Store Connect die App „Lageline Helfer“ mit der Bundle-ID `dev.rubeen.lifeline.helfer`
    anlegen (ist unter der ASC-App-ID 6838950939 geschehen). Jede Kennung aus [Kennungen](#kennungen)
    (App und Erweiterungen) vorher unter developer.apple.com → Certificates, Identifiers & Profiles
    → Identifiers im Team `H95J852PKP` registrieren, mit der Fähigkeit App Groups

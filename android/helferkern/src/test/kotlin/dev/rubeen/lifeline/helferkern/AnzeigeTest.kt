@@ -108,7 +108,7 @@ class AnzeigeTest {
 
     @Test
     fun `die Texte der Seiten aus dem Seitenentwurf`() {
-        assertEquals("Lifeline Helfer auf deinem Handy", Anzeige.WILLKOMMEN)
+        assertEquals("Lageline Helfer auf deinem Handy", Anzeige.WILLKOMMEN)
         assertEquals("Los geht's", Anzeige.LOS_GEHTS)
         assertEquals("Das ist ein geteiltes Gerät", Anzeige.GETEILTES_GERAET)
         assertEquals("Org-QR scannen", Anzeige.ORG_QR_SCANNEN)

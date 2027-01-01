@@ -120,7 +120,7 @@ test('erste Version: anlegen mit Freigabe nach Prüfung, Build anhängen, Texte 
   assert.equal('whatsNew' in lok.attributes, false);
   assert.deepEqual(lok.relationships, { appStoreVersion: { data: { type: 'appStoreVersions', id: 'neu' } } });
   const info = s[3].body.data.attributes;
-  assert.deepEqual(info, { locale: 'de-DE', name: 'Lifeline Helfer', subtitle: TEXTE.untertitel, privacyPolicyUrl: TEXTE.datenschutzUrl });
+  assert.deepEqual(info, { locale: 'de-DE', name: 'Lageline Helfer', subtitle: TEXTE.untertitel, privacyPolicyUrl: TEXTE.datenschutzUrl });
   assert.equal(s[4].body.data.attributes.notes, TEXTE.reviewNotizen);
   // Ohne Einreichen: kein reviewSubmissions-Aufruf.
   assert.equal(a.aufrufe.some((c) => c.path.includes('reviewSubmission')), false);
@@ -145,6 +145,8 @@ test('Folgeversion: offene andere Version wird umbenannt, „Neuerungen“ geset
   ]);
   assert.deepEqual(s[0].body.data.attributes, { versionString: '1.0.0', releaseType: 'AFTER_APPROVAL' });
   assert.equal(s[2].body.data.attributes.whatsNew, TEXTE.neuerungen);
+  // Der Name geht auch an vorhandene App-Infos: so kommt eine Umbenennung zu Apple.
+  assert.deepEqual(s[3].body.data.attributes, { name: 'Lageline Helfer', subtitle: TEXTE.untertitel, privacyPolicyUrl: TEXTE.datenschutzUrl });
   assert.equal(s[4].body.data.attributes.notes, TEXTE.reviewNotizen);
 });
 
@@ -172,7 +174,7 @@ test('Version liegt bei Apple oder war im Store: nichts schreiben, grün mit Hin
   assert.equal((await lauf(a)).ergebnis, 'anheben');
 });
 
-test('gesperrte App-Infos: Untertitel und Datenschutz-URL bleiben, der Rest läuft', async () => {
+test('gesperrte App-Infos: Name, Untertitel und Datenschutz-URL bleiben, der Rest läuft', async () => {
   const a = api({ infos: [{ id: 'i1', attributes: { state: 'READY_FOR_DISTRIBUTION' } }], detail: 404 });
   const e = await lauf(a);
   assert.equal(e.ergebnis, 'bereit');
@@ -187,7 +189,7 @@ test('ungültiger Build bricht ab, bevor die Version einen Build bekommt', async
 
 test('zusammenfassung: Schritte von Hand, bei der ersten Version Bilder, Datenschutz und Antrag', () => {
   const erst = zusammenfassung({ ergebnis: 'bereit', version: '1.0.0', buildNummer: '1042', erste: true });
-  assert.match(erst, /Lifeline Helfer 1\.0\.0 \(Build 1042\) vorbereitet/);
+  assert.match(erst, /Lageline Helfer 1\.0\.0 \(Build 1042\) vorbereitet/);
   assert.match(erst, /appstoreconnect\.apple\.com\/apps\/6838950939/);
   assert.match(erst, /Einladung erzeugen \(höchstens 72 Stunden/);
   assert.match(erst, /„nicht gelistet“ beantragen/);
@@ -268,7 +270,7 @@ const cli = (env) => execFileSync(process.execPath, [fileURLToPath(new URL('./ap
 });
 
 test('CLI: Alpha nie, Beta ohne Schalter nicht, beides grün ohne Netz und ohne Schlüssel', () => {
-  assert.match(cli({ TAG: 'v1.0.0-alpha.212', STORE: 'true' }), /Kanal alpha: Lifeline Helfer geht nicht in den App Store \(Alpha geht nie/);
+  assert.match(cli({ TAG: 'v1.0.0-alpha.212', STORE: 'true' }), /Kanal alpha: Lageline Helfer geht nicht in den App Store \(Alpha geht nie/);
   assert.match(cli({ TAG: 'v1.0.0-beta.3' }), /Kanal beta: .*Beta nur mit dem Schalter store/);
 });
 

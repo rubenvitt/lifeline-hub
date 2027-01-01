@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Teilen-Erweiterung „Lifeline Helfer“ (LLH-2531, ADR-0187): nimmt ein geteiltes Bild, liest
+/// Teilen-Erweiterung „Lageline Helfer“ (LLH-2531, ADR-0187): nimmt ein geteiltes Bild, liest
 /// seine QR-Codes auf dem Handy (`QrLeser`) und zeigt, was darin steckt. Ist es ein Org-QR oder
 /// eine Einladung zum Einsatz, legt sie den Text in der Schlüsselbundgruppe ab (`Geteiltablage`,
 /// `geteiltFrist` lang) und öffnet auf Wunsch die App mit `lifeline-helfer://geteilt`. Eine

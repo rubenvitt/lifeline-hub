@@ -8,7 +8,7 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
 `android/helfer/AGENTS.md`.
 
 - **Keine Anwendungslogik in der Hülle:** der WebView lädt die Oberfläche des Servers. Native
-  Seiten (Compose) nur für Onboarding, Serverliste, Einstellungen der Hülle, Status und „Lifeline
+  Seiten (Compose) nur für Onboarding, Serverliste, Einstellungen der Hülle, Status und „Lageline
   wird aktualisiert“. Abhilfen für Grenzen des WebViews gehören in die Hülle (Init-Skript,
   Brücke), nicht ins Frontend; das Frontend unterscheidet nur über die Kennung
   (`platform: 'android'`, `frontend/src/huelle/faehigkeiten.ts`).
@@ -95,7 +95,7 @@ ist die iOS-Hülle (`ios/AGENTS.md`). Betrieb: `docs/betrieb/android-app.md`. Di
   Android-Bibliotheksmodul `android/aktualisierung` (Manifest-Rechte, `Installationsstatus`,
   WorkManager-Prüfung). Jede App gibt ihm ein `Updateprofil` (Version, Kanal, Manifest-Adresse,
   Update-Regel, eigene Einstellungen) und trägt ihn über `UpdaterTraeger` an ihrer Application;
-  die Lifeline-App in `update/Lifelineupdate.kt`. Was eine App anders will, kommt ins Profil,
+  die Lageline-App in `update/Lifelineupdate.kt`. Was eine App anders will, kommt ins Profil,
   nicht als Zweig ins Modul.
 - **Signierschlüssel wechselt nie:** ein anderer Schlüssel kann die App nicht ersetzen. Kein
   Keystore im Repo; die vier Geheimnisse `ANDROID_KEY*` und ihre Sicherung beschreibt

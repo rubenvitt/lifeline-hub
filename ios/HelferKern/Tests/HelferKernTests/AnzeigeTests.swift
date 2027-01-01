@@ -102,7 +102,7 @@ final class AnzeigeTests: XCTestCase {
     }
 
     func testDieTexteDerSeitenAusDemSeitenentwurf() {
-        XCTAssertEqual(Anzeige.willkommen, "Lifeline Helfer auf deinem Handy")
+        XCTAssertEqual(Anzeige.willkommen, "Lageline Helfer auf deinem Handy")
         XCTAssertEqual(Anzeige.losGehts, "Los geht's")
         XCTAssertEqual(Anzeige.geteiltesGeraet, "Das ist ein geteiltes Gerät")
         XCTAssertEqual(Anzeige.orgQrScannen, "Org-QR scannen")

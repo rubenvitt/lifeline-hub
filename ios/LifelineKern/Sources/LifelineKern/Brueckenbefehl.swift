@@ -263,7 +263,7 @@ public protocol Huellendienste: AnyObject, Sendable {
 @MainActor
 public enum Brueckenausfuehrung {
     public static let meldungenAus =
-        "Meldungen sind für Lifeline ausgeschaltet (Einstellungen → Mitteilungen → Lifeline)."
+        "Meldungen sind für Lageline ausgeschaltet (Einstellungen → Mitteilungen → Lageline)."
 
     /// `nil` für `haptics` (ohne Antwort), sonst die Antwort an die Seite.
     public static func run(_ befehl: Brueckenbefehl, dienste: Huellendienste) async

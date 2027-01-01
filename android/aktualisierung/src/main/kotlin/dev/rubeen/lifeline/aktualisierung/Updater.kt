@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 /**
  * Was eine App dem gemeinsamen [Updater] mitgibt (LLH-2373, ADR-0150): eigene Version, wie sie
  * ihren Kanal beim ersten Start findet, wo dessen Manifest liegt und wann ein Stand neuer ist.
- * Die Lifeline-App (`android/app`) und die Helfer-App (`android/helfer`) haben je eines.
+ * Die Lageline-App (`android/app`) und die Helfer-App (`android/helfer`) haben je eines.
  *
  * @param kanalBeimErstenStart Kanal einer frischen Installation; danach gilt der gespeicherte.
  *   `null`: keine Updates (lokaler Bau, PR-Bau)
@@ -322,7 +322,7 @@ class Updater(
 }
 
 /**
- * Lädt Manifest und APK über `HttpURLConnection` (wie der Vertragsabruf der Lifeline-App).
+ * Lädt Manifest und APK über `HttpURLConnection` (wie der Vertragsabruf der Lageline-App).
  * Weiterleitungen folgt der Abruf selbst, höchstens [MAX_WEITERLEITUNGEN], und jede Stufe muss
  * `Updateentscheidung.isErlaubterDownload` bestehen: GitHub leitet Release-Dateien auf seine
  * Download-Hosts weiter, alles andere wird nicht angefragt.

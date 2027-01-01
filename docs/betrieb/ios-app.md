@@ -1,6 +1,6 @@
 # Betrieb: iOS-App (iPhone, iPad)
 
-Die iOS-App „Lifeline“ ist eine **Hülle** um die Webanwendung (LLH-1978,
+Die iOS-App „Lageline“ ist eine **Hülle** um die Webanwendung (LLH-1978,
 [ADR-0068](../architektur/entscheidungen/ADR-0068-die-ios-huelle-ist-eine-eigene-swift-app-ohne-anwendungslogik-die-die-serveroberflaeche-laedt.md)).
 Sie lädt die https-Adresse des Einsatzservers in einen Webview, wie die
 [Desktop-App](desktop-app.md). Anwendung, Daten und Anmeldung liegen auf dem Server. Die Hülle
@@ -27,7 +27,7 @@ iOS bzw. iPadOS 17.4.
    (Beta-App-Review).
 2. Auf dem Gerät die App **TestFlight** aus dem App Store laden und die Einladung (Mail oder
    öffentlicher Link) annehmen.
-3. In TestFlight „Lifeline“ installieren. Neue Builds bietet TestFlight selbst an; „Automatische
+3. In TestFlight „Lageline“ installieren. Neue Builds bietet TestFlight selbst an; „Automatische
    Updates“ lässt sich dort je App einschalten. Ein Build läuft in TestFlight nach 90 Tagen ab.
 
 **Welche Stände kommen an** (LLH-1988,
@@ -41,7 +41,7 @@ iOS bzw. iPadOS 17.4.
 
 TestFlight zeigt die Version ohne Vorab-Suffix und dahinter die Build-Nummer, etwa
 „1.0.0 (202611181200)“: Apple nimmt kein Suffix an. Welcher Kanal es ist, steht deshalb in der
-ersten Zeile von „Was testen“ (`Lifeline 1.0.0-alpha.196`), darunter die Release-Notizen des Tags
+ersten Zeile von „Was testen“ (`Lageline 1.0.0-alpha.196`), darunter die Release-Notizen des Tags
 als Klartext, ohne Emoji und Symbole wie „⚠“: die lehnt App Store Connect ab (409, LLH-2642).
 Die volle Version steht auch in der App unter Serverliste → Einstellungen → „Über“ und im
 Onboarding unten. Die Build-Nummer ist der Zeitstempel des Uploads in UTC (`JJJJMMTTHHMM`,
@@ -150,12 +150,12 @@ stattdessen **„Im Browser anmelden“** an, wie die Mac-App ([desktop-app.md](
 1. iOS öffnet ein Anmeldeblatt mit dem Server und fragt beim ersten Mal, ob die App ihn zum
    Anmelden verwenden darf.
 2. Dort meldet man sich an, wie im Browser: Passwort, TOTP, SSO oder Passkey.
-3. Die Seite „In der Lifeline-App anmelden als …“ nennt das Konto; „In der App anmelden“ übergibt
+3. Die Seite „In der Lageline-App anmelden als …“ nennt das Konto; „In der App anmelden“ übergibt
    die Anmeldung, das Blatt schließt sich.
 
 Der Einmalcode ist an ein Geheimnis gebunden, das nur die App kennt, und der Rücksprung zählt nur
 aus diesem Blatt; ein Link `lifeline://anmeldung` von außen bewirkt nichts. Im Zugangsprotokoll
-steht die Anmeldung mit dem Anbieter `systembrowser` („Lifeline-App“). Einen Passkey richtet man
+steht die Anmeldung mit dem Anbieter `systembrowser` („Lageline-App“). Einen Passkey richtet man
 im Browser ein, nicht in der App.
 
 ## Links, Dateien, Drucken, Meldungen
@@ -173,7 +173,7 @@ im Browser ein, nicht in der App.
   Mitteilung des Systems und setzt die Zahl der ungelesenen Eingänge am Symbol; bei geschlossener
   App kommen Meldungen nur über den Push („Meldungen im Hintergrund“), die Zahl am Symbol nicht.
   iOS fragt beim ersten Mal nach der Erlaubnis, auch wenn zuerst eine Zahl kommt (nur das
-  Entfernen der Zahl fragt nie); ändern unter Einstellungen → Mitteilungen → „Lifeline“.
+  Entfernen der Zahl fragt nie); ändern unter Einstellungen → Mitteilungen → „Lageline“.
 - **Haptik:** beim Speichern einer Erfassung, bei einem eingehenden Alarm und beim Wechsel eines
   Segments, nur auf dem iPhone und nur mit eingeschaltetem Schalter.
 - **Standort** (LLH-2071, [ADR-0093](../architektur/entscheidungen/ADR-0093-die-app-huellen-geben-den-standort-nur-dem-aktiven-server-im-vordergrund.md)): „Position“ auf
@@ -185,7 +185,7 @@ im Browser ein, nicht in der App.
   wie im Browser. Die App ortet nicht im Hintergrund und speichert oder sendet den Standort nicht selbst:
   die Eigenposition bleibt auf dem Gerät, Ortsfeld und „Mein Standort“ schicken ihn erst mit dem
   Formular bzw. der Meldung an den Server. Entziehen oder wieder erlauben: Einstellungen →
-  Datenschutz & Sicherheit → Ortungsdienste → „Lifeline“.
+  Datenschutz & Sicherheit → Ortungsdienste → „Lageline“.
 - **Freigaben je Server** (LLH-2207, [ADR-0129](../architektur/entscheidungen/ADR-0129-die-apps-geben-kamera-standort-und-mitteilungen-je-server-frei.md)): Mit mehreren
   Servern in der App fragt jeder weitere Server einmal, bevor eine seiner Seiten den Standort
   bekommt oder sich für Mitteilungen anmeldet: Titel ist der Name des Servers, darunter „Standort
@@ -212,7 +212,7 @@ Apples Push-Dienst (APNs) und das Push-Relais des Projekts (LLH-1981,
    Schalter „Auch bei geschlossener App“ ein und erlaubt die Mitteilungen, für jeden Server in der
    App einzeln (Anwenderdoku, Kapitel „Einsatz auswählen und Oberfläche“); mit mehreren Servern
    fragt die App dabei zuerst „Mitteilungen senden?“ für diesen Server.
-3. Die Mitteilungen für „Lifeline“ bleiben in den iOS-Einstellungen erlaubt; verweigert, zeigt der
+3. Die Mitteilungen für „Lageline“ bleiben in den iOS-Einstellungen erlaubt; verweigert, zeigt der
    Schalter „In den iOS-Einstellungen verweigert“.
 
 Was ankommt:
@@ -324,14 +324,14 @@ Markierung als Hinweis an das System, nicht als Garantie.
   Drucken, Start ohne Server, Push im Hintergrund (Gerätetest: [push-relais.md](push-relais.md), „Gerätetest“).
   Bisher belegt sind nur Simulator und Tests (`ios-pruefung.yml`).
 
-## Helfer-App (Lifeline Helfer)
+## Helfer-App (Lageline Helfer)
 
 Eigene native App neben der Hülle (ADR-0101, Regeln `ios/Helfer/AGENTS.md`): Helfer scannen den
 Einsatz-QR, melden sich mit Namen und Ziel an und senden danach ihre Position, auch bei gesperrtem
 Bildschirm. Bundle-ID `dev.rubeen.lifeline.helfer`, Erweiterungen
 `dev.rubeen.lifeline.helfer.aktivitaet` (Live-Aktivität), `dev.rubeen.lifeline.helfer.dienst`
 (Mitteilungsdienst, ADR-0105) und `dev.rubeen.lifeline.helfer.teilen` (Teilen, ADR-0187), App Group
-`group.dev.rubeen.lifeline.helfer`, eigene App „Lifeline Helfer“ in App Store Connect. Jede neue
+`group.dev.rubeen.lifeline.helfer`, eigene App „Lageline Helfer“ in App Store Connect. Jede neue
 Kennung (App oder Erweiterung) muss vor dem ersten Lauf im Team `H95J852PKP` registriert sein
 (developer.apple.com → Certificates, Identifiers & Profiles → Identifiers, Fähigkeit App Groups
 mit `group.dev.rubeen.lifeline.helfer`): Der API-Schlüssel der CI legt keine Kennungen an, der Lauf
@@ -348,7 +348,7 @@ scheitert sonst mit „No profiles for '…' were found“ (LLH-2643).
   helfer`, LLH-2373, ADR-0150) zusätzlich an die externe Gruppe „Extern“ und schaltet ihren
   öffentlichen Link ein; Alpha-Tags nie. Bezug, Link und Übergaben:
   [helfer-app.md](helfer-app.md#bezug-und-installation). Für „Extern“ prüft Apple
-  `UIBackgroundModes location` in der Beta-Prüfung. Beschreibung dafür: „Lifeline Helfer sendet die Position von
+  `UIBackgroundModes location` in der Beta-Prüfung. Beschreibung dafür: „Lageline Helfer sendet die Position von
   Einsatzkräften an die Einsatzleitung eines Sanitäts- oder Katastrophenschutzeinsatzes, solange
   die Kraft am Einsatz angemeldet ist und „Mich orten lassen“ gewählt hat. Die Ortung läuft auch
   bei gesperrtem Bildschirm, ist durch die Standortanzeige und eine Live-Aktivität sichtbar und
@@ -445,6 +445,25 @@ gh secret set APP_STORE_CONNECT_KEY_P8 --env helfer-pr < AuthKey_<Schlüssel-ID>
 Die `.p8` lässt sich in App Store Connect nur einmal laden. Ablage wie die übrigen Schlüssel in
 1Password, Tresor „Dev“.
 
+## Name in App Store Connect
+
+Bis zum Januar 2027 hießen die Apps „Lifeline“ und „Lifeline Helfer“. Den Namen auf dem Gerät setzt
+der Build (`CFBundleDisplayName` in `ios/project.yml`), den Namen in TestFlight und im App Store
+App Store Connect. Bundle-IDs, Links (`lifeline://`) und Schlüsselbund-Gruppen behalten den alten
+Namen: nur so bleibt es für Apple dieselbe App und ein Update über die vorhandene.
+
+Ändern (Rolle Admin oder App Manager), je App:
+
+1. App Store Connect → Apps → App wählen → Allgemein → **App-Informationen**.
+2. Unter „Lokalisierbare Informationen“, Deutsch: **Name** auf „Lageline“ bzw. „Lageline Helfer“
+   setzen und sichern. Das geht nur, solange eine Version bearbeitbar ist (etwa „Zur Übermittlung
+   vorbereiten“).
+3. TestFlight → **Testinformationen**: Beschreibung auf den neuen Namen prüfen.
+
+Meldet Apple, der Name sei vergeben, einen Zusatz wählen („Lageline Einsatz“); auf dem Gerät steht
+trotzdem „Lageline“. Bei der Helfer-App setzt `scripts/ios/appstore-vorbereiten.mjs` den Namen auch
+mit der nächsten App-Store-Version; der Handgriff zieht ihn nur vor.
+
 ## Übergaben (einmalig, Ruben)
 
 Bevor der erste Upload gelingt (Aufgabe 10.1 der Change):
@@ -457,7 +476,8 @@ Bevor der erste Upload gelingt (Aufgabe 10.1 der Change):
    ([push-relais.md](push-relais.md), „Apple-Schlüssel anlegen“).
 2. **App in App Store Connect anlegen** (Meine Apps → „+“ → Neue App, Plattform iOS, diese
    Bundle-ID). Der Name in App Store Connect muss im App Store eindeutig sein; auf dem
-   Home-Bildschirm steht unabhängig davon „Lifeline“ (`CFBundleDisplayName`).
+   Home-Bildschirm steht unabhängig davon „Lageline“ (`CFBundleDisplayName`). Umbenennen: siehe
+   [Name in App Store Connect](#name-in-app-store-connect).
 3. **API-Schlüssel** anlegen (Benutzer und Zugriffsrechte → Integrationen → Team-Schlüssel) und die
    drei Secrets setzen. Der Entwurf sieht die Rolle **App Manager** vor. Berichte im Apple
    Developer Forum ([Thread 698117](https://developer.apple.com/forums/thread/698117)) nennen für

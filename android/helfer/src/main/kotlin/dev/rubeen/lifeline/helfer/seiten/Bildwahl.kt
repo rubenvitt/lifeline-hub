@@ -42,7 +42,7 @@ fun rememberBildwahl(onTexte: (List<String>) -> Unit): () -> Unit {
 
 /**
  * Texte aller QR-Codes im Bild unter [uri]; leer, wenn keiner da ist oder das Bild nicht lesbar ist.
- * Auch für ein geteiltes Bild („Teilen → Lifeline Helfer“, LLH-2531, `MainActivity`).
+ * Auch für ein geteiltes Bild („Teilen → Lageline Helfer“, LLH-2531, `MainActivity`).
  */
 internal suspend fun liesQr(context: Context, uri: Uri): List<String> {
     val bild = withContext(Dispatchers.IO) { ladeBild(context, uri) } ?: return emptyList()

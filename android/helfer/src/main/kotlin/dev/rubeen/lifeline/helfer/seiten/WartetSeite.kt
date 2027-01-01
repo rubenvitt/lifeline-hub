@@ -105,7 +105,7 @@ fun OrtungsHinweise(modell: HelferModell, onOrtungStarten: () -> Unit, onEinstel
     if (modell.ortungVerweigert) {
         Column(verticalArrangement = Arrangement.spacedBy(Abstand.sm)) {
             Hinweis(
-                "Die Ortung ist nicht erlaubt. Erlaube sie unter Einstellungen → Apps → Lifeline Helfer → Berechtigungen → Standort → „Nur während der Nutzung der App zulassen“.",
+                "Die Ortung ist nicht erlaubt. Erlaube sie unter Einstellungen → Apps → Lageline Helfer → Berechtigungen → Standort → „Nur während der Nutzung der App zulassen“.",
                 farbe = farbe.alarmText,
                 flaeche = farbe.alarmFlaeche,
             )

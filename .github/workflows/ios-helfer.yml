@@ -2,7 +2,7 @@
 # `LifelineHelfer` archivieren, automatisch signieren und hochladen. Ablauf in
 # `scripts/ios/testflight.sh --app helfer` (dasselbe Skript wie die Hülle, auf einem Mac genauso),
 # XcodeGen gepinnt in `scripts/ios/xcodegen-installieren.sh`. Die App in App Store Connect
-# („Lifeline Helfer“, `dev.rubeen.lifeline.helfer`) verteilt jeden Build selbst an die interne
+# („Lageline Helfer“, `dev.rubeen.lifeline.helfer`) verteilt jeden Build selbst an die interne
 # Gruppe „Intern“ (automatische Verteilung). Beta- und stabile Tags gehen danach im Job
 # `verteilen` zusätzlich an die externe Gruppe „Extern“ mit öffentlichem Link (LLH-2373, ADR-0150,
 # `scripts/ios/testflight-verteilen.mjs --app helfer`); Alpha-Tags nie. Stabile Tags (Beta nur mit

@@ -156,7 +156,7 @@ fun ZuhauseSeite(modell: HelferModell, onScannen: () -> Unit, onBeitreten: () ->
     }
 }
 
-/** Kopf: Bildmarke, „Lifeline Helfer“, die Heimat in Mono (mit Haken, wenn freigeschaltet), Menü. */
+/** Kopf: Bildmarke, „Lageline Helfer“, die Heimat in Mono (mit Haken, wenn freigeschaltet), Menü. */
 @Composable
 private fun Kopf(modell: HelferModell, onMenue: (String) -> Unit) {
     var offen by rememberSaveable { mutableStateOf(false) }

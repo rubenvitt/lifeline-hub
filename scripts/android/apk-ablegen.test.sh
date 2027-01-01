@@ -162,10 +162,10 @@ laufe_helfer() { # <datei> → Exit-Code
   printf '%s\n' "$rc"
 }
 release_mit "$ERSTER"
-pruefe "legt die Helfer-APK neben die Lifeline-APK" 0 "$(laufe_helfer "$HELFER")"
+pruefe "legt die Helfer-APK neben die Lageline-APK" 0 "$(laufe_helfer "$HELFER")"
 pruefe "GITHUB_OUTPUT: abgelegt=ja" "abgelegt=ja" "$(cat "$ARBEIT/gh-output")"
 pruefe "Helfer-APK am Release" "helfer-bau-1" "$(cat "$ARBEIT/releases/$TAG/$HELFER")"
-pruefe "Lifeline-APK unberührt" "apk-bau-1" "$(cat "$ARBEIT/releases/$TAG/$APK")"
+pruefe "Lageline-APK unberührt" "apk-bau-1" "$(cat "$ARBEIT/releases/$TAG/$APK")"
 printf 'helfer-bau-2' > "$helfer/$HELFER"
 printf '%s  %s\n' "$(sha256_von "$helfer/$HELFER")" "$HELFER" > "$helfer/$HELFER.sha256"
 pruefe "zweiter Bau mit demselben Code: kein Fehler" 0 "$(laufe_helfer "$HELFER")"
@@ -175,7 +175,7 @@ pruefe "fremder Dateiname: rot" 1 "$(laufe_helfer "lifeline-hub-android-1.2.0-be
 pruefe "Pfad im Dateinamen: rot" 1 "$(laufe_helfer "../lifeline-helfer-android-0.1.0-1042.apk")"
 pruefe "ohne Code: rot" 1 "$(laufe_helfer "lifeline-helfer-android-0.1.0.apk")"
 # Leere `--datei` (LLH-2442): GitHub verwirft eine Job-Ausgabe, deren Wert ein Geheimnis enthält,
-# und der Workflow reichte den Namen so leer weiter. Der Rückfall auf die Lifeline-APK meldete
+# und der Workflow reichte den Namen so leer weiter. Der Rückfall auf die Lageline-APK meldete
 # dann die falsche Datei als fehlend; läge sie im Verzeichnis, gälte sie als abgelegte Helfer-APK.
 laufe_leer() { # <versand> → Exit-Code
   local rc=0
@@ -186,7 +186,7 @@ laufe_leer() { # <versand> → Exit-Code
     "$QUELLE/scripts/android/apk-ablegen.sh" --tag "$TAG" --versand "$1" --datei "" > "$ARBEIT/aus" 2>&1 || rc=$?
   printf '%s\n' "$rc"
 }
-pruefe "leere --datei: rot, auch wenn die Lifeline-APK im Verzeichnis liegt" 1 "$(laufe_leer "$ERSTER")"
+pruefe "leere --datei: rot, auch wenn die Lageline-APK im Verzeichnis liegt" 1 "$(laufe_leer "$ERSTER")"
 pruefe "… mit Klartext statt „lifeline-hub-android-… fehlt“" ja "$(ja_nein grep -q -- '--datei ist leer' "$ARBEIT/aus")"
 pruefe "… kein abgelegt" "" "$(cat "$ARBEIT/gh-output")"
 pruefe "… gh nicht gefragt" "" "$(cat "$ARBEIT/gh-log")"

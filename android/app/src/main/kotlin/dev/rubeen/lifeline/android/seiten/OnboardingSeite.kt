@@ -56,7 +56,7 @@ fun OnboardingSeite(
         modifier = Modifier.testTag("onboarding"),
         kopf = {
             Kopfzeile(
-                titel = if (alsBlatt) "Server hinzufügen" else "Lifeline",
+                titel = if (alsBlatt) "Server hinzufügen" else "Lageline",
                 onZurueck = onAbbrechen,
                 zurueckText = "Abbrechen",
             )
@@ -69,7 +69,7 @@ fun OnboardingSeite(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "Lifeline zeigt die Oberfläche deines Einsatzservers. Gib seine Adresse ein oder " +
+                "Lageline zeigt die Oberfläche deines Einsatzservers. Gib seine Adresse ein oder " +
                     "scanne einen QR-Code mit der Adresse.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

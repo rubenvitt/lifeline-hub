@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * „Lifeline wird aktualisiert“ (Entwurf D9, Fall a): steht vor der Installation beim Start, weil
+ * „Lageline wird aktualisiert“ (Entwurf D9, Fall a): steht vor der Installation beim Start, weil
  * die App sich danach nicht selbst wieder öffnen kann.
  */
 @Composable
@@ -43,14 +43,14 @@ fun UpdateSeite() {
         ) {
             Fortschritt()
             Text(
-                "Lifeline wird aktualisiert",
+                "Lageline wird aktualisiert",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
             Text(
                 "Die App installiert eine neue Version und schließt sich dabei. Danach meldet sie " +
-                    "sich mit „Lifeline aktualisiert – zum Öffnen tippen“; ohne Meldung Lifeline " +
+                    "sich mit „Lageline aktualisiert – zum Öffnen tippen“; ohne Meldung Lageline " +
                     "einfach wieder öffnen.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
