@@ -74,24 +74,16 @@ jobs:
         # Über das Skript: Frist und Wiederholung gegen einen hängenden Spiegel (LFH-1101).
         run: ./scripts/apt-pakete.sh nasm
 
-      # SPEICHER: 4 Kerne, 15 GB. Kalt gebaut (ohne Cache-Treffer) lief der Speicher am 26.11.
-      # nach drei Minuten voll, die vorhandene Auslagerung (rund 3 GB) auch, und der Runner starb
-      # mit „shutdown signal“ (Stand-Log im Rust-Job, f90df2a1; hier f200153f, d8ccab46). 12 GB Auslagerung, auf /mnt,
-      # wenn das eine eigene Platte ist, sonst auf / (kostet dann Platz, s. Plattenplatz).
-      - name: Auslagerung vergrößern
+      # SPEICHER: 4 Kerne, 15 GB, dazu die Auslagerung des Images. Keine eigene Auslagerungsdatei:
+      # eine mit `fallocate` angelegte friert GitHubs AWS-Runner ein (LLH-2754, ausführlich in
+      # suiten.yml). Wie viel der instrumentierte Bau braucht, ist nicht gemessen; ob
+      # er auslagerte oder der OOM-Killer griff, zeigt der Schritt „Speicher danach“.
+      - name: Speicher und Auslagerung zeigen
         run: |
-          ort=/swapfile
-          if mountpoint -q /mnt && [ "$(df --output=source /mnt | tail -1)" != "$(df --output=source / | tail -1)" ]; then
-            ort=/mnt/swapfile
-          fi
-          sudo swapoff -a
-          sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 12G "$ort"
-          sudo chmod 600 "$ort"
-          sudo mkswap "$ort" > /dev/null
-          sudo swapon "$ort"
-          df -h / /mnt 2> /dev/null || df -h /
+          uname -r
           free -h
+          swapon --show
+          df -h /
 
       - name: Rust-Toolchain (rust-toolchain.toml + llvm-tools)
         run: |
@@ -128,6 +120,14 @@ jobs:
         # Ohne die Desktop-Hülle: sie vereinigte ihre Features mit denen des Servers (Begründung in
         # scripts/check-all.sh, Schritt 4), und gemessen wird die Server-Abdeckung.
         run: cargo llvm-cov --workspace --exclude lifeline-desktop --lcov --output-path lcov.info
+
+      - name: Speicher danach
+        if: ${{ always() }}
+        run: |
+          # Zähler seit dem Start: ein-/ausgelagerte Seiten (je 4 KB), Eingriffe des OOM-Killers.
+          grep -E '^(pswpin|pswpout|oom_kill) ' /proc/vmstat
+          free -h
+          df -h /
 
       # Die Instrumentierung macht die Suite auf zwei vCPU so langsam, dass der
       # Vorgabe-Timeout von 10 s nicht reicht — mehr Zeit und weniger Parallelität statt

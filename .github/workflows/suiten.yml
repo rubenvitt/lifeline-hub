@@ -126,26 +126,19 @@ jobs:
         with:
           version: 2026.12.14
           cache: true
-      # SPEICHER: 4 Kerne, 15 GB. Kalt gebaut (ohne Cache-Treffer) lief der Speicher am 26.11.
-      # nach drei Minuten voll, die vorhandene Auslagerung (rund 3 GB) auch, und der Runner starb
-      # mit „shutdown signal“ (Stand-Log im Rust-Job, f90df2a1). 12 GB Auslagerung, auf /mnt,
-      # wenn das eine eigene Platte ist, sonst auf / (kostet dann 12 GB Platz). Seit dem
-      # Crate-Schnitt (LLH-2692, Stand 28.12.) bleiben in jedem Rust-Job mindestens 5,3 GB RAM
-      # frei, belegt sind höchstens 1 GB ruhender Seiten; die Auslagerung bleibt als Netz (0,2 s).
-      - name: Auslagerung vergrößern
+      # SPEICHER: 4 Kerne, 15 GB, dazu die Auslagerung des Images. Keine eigene Auslagerungsdatei:
+      # Bis LLH-2754 legten wir mit `fallocate` eine von 12 GB an. Auf GitHubs AWS-Runnern
+      # (Wurzelplatte als dm-snapshot) friert der Kernel ein, sobald er hineinschreibt, und mit ihm
+      # der Runner, bei 10 GB freiem RAM und ohne OOM-Killer (actions/runner-images#15576); im
+      # Messlauf 7 von 9 Jobs, mit der Auslagerung des Images 0 von 7. Gebraucht werden die 12 GB
+      # seit dem Crate-Schnitt nicht mehr (LLH-2692): In jedem Rust-Job bleiben mindestens 5,3 GB
+      # RAM frei, ausgelagert ist höchstens rund 1 GB. Wächter: `scripts/ci-stufen.test.sh`.
+      - name: Speicher und Auslagerung zeigen
         run: |
-          ort=/swapfile
-          if mountpoint -q /mnt && [ "$(df --output=source /mnt | tail -1)" != "$(df --output=source / | tail -1)" ]; then
-            ort=/mnt/swapfile
-          fi
-          sudo swapoff -a
-          sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 12G "$ort"
-          sudo chmod 600 "$ort"
-          sudo mkswap "$ort" > /dev/null
-          sudo swapon "$ort"
-          df -h / /mnt 2> /dev/null || df -h /
+          uname -r
           free -h
+          swapon --show
+          df -h /
       # Der Melder hält das Token, nicht der Bau (LLH-2210): er setzt den Status „Rust-Suite
       # Wächter“ aus der Datei, die der Wächter im Schritt „Rust-Suite“ schreibt. So steht im
       # Schritt, der den Code des Stands baut und testet, kein `GH_TOKEN` in der Umgebung.
@@ -173,9 +166,10 @@ jobs:
         # (alle 15 s) bricht den Bau ab, bevor Platte oder Speicher ausgehen. Der Runner selbst ist
         # vom OOM-Killer ausgenommen. Speicher zählt mit der freien Auslagerung (LLH-2692): Abbruch
         # erst, wenn freies RAM plus freie Auslagerung zweimal hintereinander unter 1500 MB liegen.
-        # Bis dahin lagert rustc aus und wird langsamer, der Runner verhungert nicht. Zuvor brach
-        # der Wächter schon unter 1000 MB freiem RAM ab, bei 10 GB freier Auslagerung, und hielt
-        # so den Release auf (seeds, 26.12.). Unter 400 MB Gesamtreserve griff er nicht mehr
+        # Bis dahin lagert rustc aus und wird langsamer, der Runner verhungert nicht. Die Schwelle
+        # stammt aus der Zeit mit 12 GB eigener Auslagerung (bis LLH-2754): Zuvor brach der Wächter
+        # schon unter 1000 MB freiem RAM ab, bei 10 GB freier Auslagerung, und hielt so den Release
+        # auf (seeds, 26.12.). Unter 400 MB Gesamtreserve griff er nicht mehr
         # rechtzeitig, der Runner starb im ersten Versuch von #1754 ohne Treffer (LLH-2164).
         # Damit das Wachstum des Baus auffällt, bevor es rot wird, warnt er einmal je Job, sobald
         # das freie RAM unter 2000 MB fällt (Maß aus LLH-2164: jeder Job behält 2 GB frei).
@@ -184,6 +178,8 @@ jobs:
         # Stirbt der Runner trotzdem („lost communication“, dreimal am 27.11.), ist das ganze Log
         # weg. Deshalb geht jeder Stand samt letzter Ausgabezeile zusätzlich als Commit-Status
         # „Rust-Suite Wächter“ an den Commit; die Statusliste des Commits überlebt den Runner.
+        # Er nennt auch die Wolke, auf der der Runner läuft (AWS oder Azure): an ihr hing, ob er
+        # einfror (LLH-2754), und im Log eines toten Runners steht sie nicht mehr.
         # Gesetzt wird er vom Melder (Schritt davor); hier steht bewusst kein Token (LLH-2210).
         # RUST_TEIL und RUST_ANTEIL stehen am Schritt, nicht am Job: rust-cache nimmt jede
         # `RUST…`-Variable der Umgebung in den Schlüssel auf, dann fände kein Anteil den Cache,
@@ -205,6 +201,11 @@ jobs:
             printf '%s' "$1" > "$RUNNER_TEMP/waechter-stand.neu" \
               && mv "$RUNNER_TEMP/waechter-stand.neu" "$RUNNER_TEMP/waechter-stand" || true
           }
+          case "$(uname -r)" in
+            *-aws) wolke=AWS ;;
+            *-azure) wolke=Azure ;;
+            *) wolke="$(uname -r)" ;;
+          esac
           ( takt=0 knapp=0 gewarnt=0
             while sleep 15; do
               platte="$(df -BG --output=avail / | tail -1 | tr -dc '0-9')"
@@ -215,7 +216,7 @@ jobs:
                 echo "Stand $(date +%H:%M) Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung $(free -m | awk '/^Swap:/ {print $3}') MB belegt;" \
                   "$(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %d MB; ", $2, $1/1024}')"
                 letzte="$(sed 's/\x1b\[[0-9;]*m//g' "$ausgabe" | grep -v '^\s*$' | tail -1 | tr -s ' ')"
-                melden "$(date -u +%H:%M)Z P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
+                melden "$(date -u +%H:%M)Z ${wolke} P${platte}G M${speicher} S$(free -m | awk '/^Swap:/ {print $3}') | ${letzte}"
               fi
               if [ "$speicher" -lt 2000 ] && [ "$gewarnt" -eq 0 ]; then
                 echo "::warning::Wächter: nur ${speicher} MB RAM frei (Auslagerung ${auslagerung_frei} MB frei). Jeder Rust-Job soll 2 GB frei behalten (LLH-2692)."
@@ -224,7 +225,7 @@ jobs:
               if [ "$reserve" -lt 1500 ]; then knapp=$((knapp + 1)); else knapp=0; fi
               if [ "$platte" -lt 5 ] || [ "$knapp" -ge 2 ]; then
                 echo "::error::Wächter: Platte ${platte}G frei, Speicher ${speicher} MB frei, Auslagerung ${auslagerung_frei} MB frei (seit $((knapp * 15)) s knapp). Bau abgebrochen, bevor der Runner stirbt."
-                melden "Wächter-Abbruch: Platte ${platte}G, Speicher ${speicher} MB, Auslagerung frei ${auslagerung_frei} MB"
+                melden "Wächter-Abbruch (${wolke}): Platte ${platte}G, Speicher ${speicher} MB, Auslagerung frei ${auslagerung_frei} MB"
                 free -m
                 ps -eo rss=,args= --sort=-rss | head -15 | cut -c1-200
                 du -sh "${CARGO_TARGET_DIR:-target}" 2> /dev/null || true
