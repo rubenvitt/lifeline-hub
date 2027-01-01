@@ -3,7 +3,7 @@ name: dev-zunder-ausfuehren
 description: Per-single-(sub)task execution layer for the Lifeline-Hub Zunder Entwicklungsboard (project "Dev: Lifeline-Hub") — owns the board-status spur, the claim, complexity routing, and worktree handoff for ONE task. Primarily invoked by dev-zunder-orchestrieren, which orchestrates whole tasks (incl. subtasks) and is the entry point for "umsetzen"/"implementiere"/"mit subagents"/"ultracode". Use this directly only for a single, standalone task with no subtasks. NOT for capturing new tasks (use zunder-task-anlegen).
 ---
 
-# Zunder-Aufgabe implementieren (Lifeline Hub)
+# Zunder-Aufgabe implementieren (Lageline)
 
 ## Überblick
 
