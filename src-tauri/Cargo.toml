@@ -55,7 +55,7 @@ rustls = { version = "0.23", default-features = false, features = ["std", "aws_l
 # ASWebAuthenticationSession für „Im Browser anmelden“ (LFH-818), nur macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSURL", "NSString", "NSError"] }
+objc2-foundation = { version = "0.3", features = ["NSURL", "NSString", "NSError", "NSBundle", "NSFileManager"] }
 objc2-authentication-services = { version = "0.3", features = ["ASWebAuthenticationSession", "ASFoundation", "block2"] }
 block2 = "0.6"
 

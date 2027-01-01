@@ -38,6 +38,7 @@ test('beide Plattformen: Version ohne v, Signatur und URL je Plattform', () => {
   });
   assert.equal(m.platforms['windows-x86_64'].url, `https://github.com/${REPO}/releases/download/${TAG}/${WIN}`);
   assert.match(m.notes, /releases\/tag\/v1\.2\.0/);
+  assert.match(m.notes, /^Lageline 1\.2\.0: /);
 });
 
 test('eine gescheiterte Plattform fehlt im Manifest, statt ins Leere zu zeigen', () => {

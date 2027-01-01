@@ -5,10 +5,18 @@
   <!-- Ohne diese Freigabe löst WKWebView einen .local-Namen nicht auf und bricht nach 60 s
        ohne Fehlerbild ab (LFH-720, Befund 1). Der Bundler führt die Datei ins App-Bundle. -->
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Lifeline Hub verbindet sich mit dem Einsatzserver im lokalen Netz, z. B. elw.local.</string>
+  <string>Lageline verbindet sich mit dem Einsatzserver im lokalen Netz, z. B. elw.local.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_https._tcp</string>
   </array>
+  <!-- Namenswechsel (LLH-2804): Der Updater behält den Dateinamen „Lifeline Hub.app“. macOS zeigt
+       den Namen aus `<sprache>.lproj/InfoPlist.strings` („Lageline“) nur, wenn dieser Wert hier
+       dem Dateinamen gleicht. Er bleibt deshalb der alte; eine neue Installation heißt schon als
+       Datei Lageline. -->
+  <key>CFBundleDisplayName</key>
+  <string>Lifeline Hub</string>
+  <key>LSHasLocalizedDisplayName</key>
+  <true/>
 </dict>
 </plist>

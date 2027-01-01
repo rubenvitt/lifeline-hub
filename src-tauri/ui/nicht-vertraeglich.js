@@ -53,7 +53,7 @@
     .then(({ adresse: ziel, richtung, server_version: server, app_version: app }) => {
       const text = TEXTE[richtung] ?? TEXTE.zu_alt;
       titel.textContent = text.titel;
-      document.title = `Lifeline Hub – ${text.titel}`;
+      document.title = `Lageline – ${text.titel}`;
       hinweis.textContent = text.hinweis;
       adresse.textContent = ziel;
       if (server) {

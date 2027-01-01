@@ -51,21 +51,21 @@ pub fn bauen(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         let anwendung = Submenu::with_items(
             app,
-            "Lifeline Hub",
+            "Lageline",
             true,
             &[
-                &PredefinedMenuItem::about(app, Some("Über Lifeline Hub"), None)?,
+                &PredefinedMenuItem::about(app, Some("Über Lageline"), None)?,
                 &updates,
                 &trenner()?,
                 &wechseln,
                 &trenner()?,
                 &PredefinedMenuItem::services(app, Some("Dienste"))?,
                 &trenner()?,
-                &PredefinedMenuItem::hide(app, Some("Lifeline Hub ausblenden"))?,
+                &PredefinedMenuItem::hide(app, Some("Lageline ausblenden"))?,
                 &PredefinedMenuItem::hide_others(app, Some("Andere ausblenden"))?,
                 &PredefinedMenuItem::show_all(app, Some("Alle einblenden"))?,
                 &trenner()?,
-                &PredefinedMenuItem::quit(app, Some("Lifeline Hub beenden"))?,
+                &PredefinedMenuItem::quit(app, Some("Lageline beenden"))?,
             ],
         )?;
         let bearbeiten = Submenu::with_items(
@@ -106,7 +106,7 @@ pub fn bauen(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         let anwendung = Submenu::with_items(
             app,
-            "Lifeline Hub",
+            "Lageline",
             true,
             &[
                 &neues_fenster,
