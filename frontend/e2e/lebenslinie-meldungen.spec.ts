@@ -430,7 +430,7 @@ for (const breite of [360, 390, 844])
     await messe();
 
     // Die Fenster von heute gehen aus der Akte auf und führen zu ihr zurück.
-    for (const name of ['Auftrag erteilen', 'Mit Auftrag verknüpfen', 'Patient anlegen']) {
+    for (const name of ['Mit Auftrag verknüpfen', 'Patient anlegen']) {
       await akte.getByRole('button', { name }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
@@ -536,13 +536,13 @@ for (const [i, umstaende] of ABLAUF.entries())
     }
     await expect(akte.getByText('bei mir', { exact: true })).toBeVisible();
 
-    await akte.getByRole('button', { name: 'Auftrag erteilen' }).click();
-    const dialog = page.getByRole('dialog');
-    const empfaenger = dialog.getByRole('combobox', { name: 'Empfänger', exact: true });
-    await empfaenger.fill('S3');
-    await empfaenger.press('Enter');
-    await dialog.getByRole('button', { name: 'Auftrag erteilen' }).click();
-    await expect(dialog).toHaveCount(0);
+    await druecke('Auftrag erteilen');
+    const formular = page.getByRole('complementary', { name: 'Neuer Auftrag' });
+    await formular.getByRole('textbox', { name: /^Andere Stelle/ }).fill('S3');
+    await druecke(/^S3\b/);
+    await druecke(/^An S3.* erteilen$/);
+    await expect(page.getByRole('complementary', { name: /^Auftrag \d+$/ })).toBeVisible();
+    await druecke(/^(Schließen|zurück)$/);
     await expect(akte.getByRole('region', { name: 'Daraus wurde' })).toContainText('ein Auftrag');
     await bild(page, `ablauf-auftrag-${umstaende.breite}-${umstaende.hand}`);
     await page.goBack();

@@ -14,6 +14,7 @@ import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { Akte, Menue, Rueckfrage, scheiterText, Taste, useAkteEntwurf } from '../bausteine';
 import type { MenuePunkt } from '../bausteine/Menue';
 import { PlatzLageContext } from '../bausteine/platzLage';
+import { useErteilenSprung } from '../auftraege/useErteilenSprung';
 import { RueckwegZeile } from '../kraefte/RueckwegZeile';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { useFormular } from '../kraefte/useFormular';
@@ -196,6 +197,9 @@ function Geladen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog]);
 
+  const jump = useErteilenSprung(einsatzId);
+  const erteile = () => jump({ art: 'meldung', aus: m });
+
   const name = `Nr. ${m.lfd_nr}`;
   const send = (vorgang: string, scheitert: string, tu: () => Promise<void>) =>
     run({
@@ -248,7 +252,7 @@ function Geladen({
     if (taste === 'g' && hat('lesen')) void press('lesen');
     if (taste === 'e' && hat('erledigen')) void press('erledigen');
     const isErteilbar = recht.darf && !recht.erteilen && !isOhneNetz && !hasGeltendenAuftrag(m);
-    if (taste === 'a' && isErteilbar) openDialog('erteilen');
+    if (taste === 'a' && isErteilbar) erteile();
     if (taste === 'l' && recht.darf && !m.lagerelevant) setLageStelle({ offen: true });
   };
   useKuerzel(
@@ -301,7 +305,7 @@ function Geladen({
           isKuerzelImTipp
           gesperrt={recht.erteilen}
           laeuft={laeuft || isUnbekannt}
-          onClick={() => openDialog('erteilen')}
+          onClick={() => !riegel.gesperrt() && erteile()}
         >
           Auftrag erteilen
         </Taste>
@@ -412,6 +416,7 @@ function Geladen({
           folgen={folgen}
           zeit={zeit}
           isAuftragImFuss={isAuftragImFuss}
+          onErteilen={erteile}
           onDialog={openDialog}
           lageStelle={lageStelle}
         />
@@ -422,8 +427,6 @@ function Geladen({
         dialog={dialog}
         onZu={() => setDialog(null)}
         folgen={folgen}
-        einheiten={umfeld.einheiten}
-        abschnitte={umfeld.abschnitte}
       />
     </Akte>
   );

@@ -21,7 +21,23 @@ const alsOffen = (posten: EtbPosten): Offen => ({
 /** Was je Verlaufseintrag offen war: Wer aus einem Auftrag zurückkommt, findet es wieder so. */
 const offenJeOrt = new Map<string, Offen | null>();
 /** Im Test heißt der erste Verlaufseintrag immer gleich, im Betrieb gibt es ihn einmal je Laden. */
-export const offenLeerenFuerTests = () => offenJeOrt.clear();
+export const offenLeerenFuerTests = () => {
+  offenJeOrt.clear();
+  inFolgeJeOrt.clear();
+};
+
+/** Dasselbe für die Zeile in einer aufgeklappten Folge von Systemeinträgen. */
+const inFolgeJeOrt = new Map<string, string | null>();
+
+/** Welcher Eintrag in der offenen Folge offen ist. Auch ihn findet wieder, wer zurückkommt. */
+export function useOffenInFolge() {
+  const ort = rollSchluessel(useLocation());
+  const [offen, setOffen] = useState(() => inFolgeJeOrt.get(ort) ?? null);
+  useEffect(() => {
+    inFolgeJeOrt.set(ort, offen);
+  }, [ort, offen]);
+  return [offen, setOffen] as const;
+}
 
 /** Welche Zeile des Tagebuchs offen ist, höchstens eine. */
 export function useOffen() {
@@ -51,7 +67,11 @@ export function useOffen() {
     besuch: besuch.nr,
     /** Systemeinträge, die in keinem Bündel aufgehen. */
     einzeln,
-    open: (posten: EtbPosten) => setOffen(alsOffen(posten)),
+    open: (posten: EtbPosten) => {
+      // Eine Folge, die jemand neu aufklappt, beginnt zu.
+      inFolgeJeOrt.delete(ort);
+      setOffen(alsOffen(posten));
+    },
     close: () => setOffen(null),
     /** Lehnt der Server Vorgemerktes ab, ist es eine andere Zeile. Was offen war, bleibt es. */
     followAblehnung: (vorgemerkt: readonly PufferPosten[]) => {
