@@ -439,6 +439,28 @@ test('ein Verweis hierher zeigt seinen Eintrag offen, auch wenn der Filter ihn a
   await expect(page.getByText(/^Der Eintrag passt nicht zum Filter\./)).toBeVisible();
 });
 
+test('ein Verweis ohne Netz behauptet nichts und gilt, sobald es wieder da ist', async ({
+  page,
+}) => {
+  await open(page, HANDY);
+  await page.context().setOffline(true);
+  const verweis = `etb?typ=anordnung&eintrag=${mitAuftrag.id}`;
+  // Eine Ansicht, die dieses Gerät nie geladen hat. `goto` käme ohne Netz nicht an.
+  await page.evaluate((ziel) => {
+    window.history.pushState(null, '', ziel);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+  }, verweis);
+  await expect(page.getByText('Einträge auf diesem Gerät nicht geladen, ohne Netz.')).toBeVisible();
+  await ruhe(page);
+  await expect(page).toHaveURL(new RegExp(`typ=anordnung&eintrag=${mitAuftrag.id}$`));
+  await expect(quittung(page)).toHaveText('');
+  await page.context().setOffline(false);
+  await expect(zeile(page, 21)).toHaveAttribute('aria-expanded', 'true');
+  await expect(zeile(page, 21)).toBeInViewport({ ratio: 1 });
+  await expect(page).toHaveURL(/\/etb\?typ=anordnung$/);
+  await expect(quittung(page)).toHaveText('');
+});
+
 const text = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 const isRechner = ({ breite }: Umstaende) => breite >= 1200;
 /** Klappt am Handy das Blatt auf; am Rechner steht die Schreibzeile immer da. */
@@ -736,6 +758,39 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER]) {
     await expect(page.getByRole('group', { name: /^Schritte an/ })).toHaveCount(0);
   });
 }
+
+test('„Ansehen“ nach dem Filtern wartet auf die Liste, statt etwas zu behaupten', async ({
+  page,
+}) => {
+  const inhalt = 'Pumpe vier läuft';
+  const eigene = page.locator('[data-zeile]', { hasText: inhalt }).getByRole('button').first();
+  await open(page, RECHNER, 'etb', arbeit);
+  await page.getByRole('radio', { name: /^Lage/ }).click();
+  await expect(page).toHaveURL(/typ=lage/);
+  await trageEin(page, RECHNER, inhalt);
+  await expect(quittung(page)).toHaveText(/außerhalb des Filters$/);
+  let weiter: () => void = () => {};
+  const halt = new Promise<void>((r) => (weiter = r));
+  const ungefiltert = (url: URL) =>
+    url.pathname === `/api/incidents/${arbeit}/etb` && !url.searchParams.has('typ');
+  await page.route(ungefiltert, async (route) => {
+    await halt;
+    await route.continue();
+  });
+  const abruf = page.waitForRequest((r) => ungefiltert(new URL(r.url())));
+  await taste(page, 'Ansehen').click();
+  await abruf;
+  // So lange steht die Liste von vorher da, ohne den Neuen.
+  await expect(zeile(page, 30)).toBeVisible();
+  await ruhe(page);
+  await expect(eigene).toHaveCount(0);
+  await expect(quittung(page)).not.toContainText('Systemeinträge');
+  weiter();
+  await expect(eigene).toHaveAttribute('aria-expanded', 'true');
+  await expect(eigene).toBeInViewport();
+  await expect(page).toHaveURL(/\/etb$/);
+  await expect(quittung(page)).not.toContainText('Systemeinträge');
+});
 
 // Lange Namen brauchen höchstens zwei Zeilen, dann bestimmt der Text die Höhe. Hier ist jeder zweite
 // zweizeilig; mit lauter einzeiligen wären es 16.

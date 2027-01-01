@@ -328,7 +328,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Ein Druck daneben schließt sie und trifft keine Zeile.
   - **Ein Sprung (`?eintrag=`) auf einen Eintrag außerhalb des Filters hebt den Filter auf**, sagt es und
     bietet „Filter wieder setzen“ an. Behauptet wird es nur, wenn der Server gesucht hat
-    (`onAusserhalb` in `etb/useEtbSprung.ts`), nie nach einer Störung.
+    (`onAusserhalb` in `etb/useEtbSprung.ts`), nie nach einer Störung. Ohne Netz, ohne geladene Liste und
+    solange sie überholt sein kann, bleibt der Auftrag in der Adresse und gilt nach der nächsten Antwort.
   - **Die Lesemarke rückt nur mit „Als gelesen merken“.** Fehlt die Linie im Strom (Filter, nach Zeit,
     Marke vor dem Geladenen), steht dasselbe darüber, mit „Zur Stelle“. Beim Öffnen wartet der Strom auf
     die Marke, einen Versuch lang: Käme sie danach, rückte alles.

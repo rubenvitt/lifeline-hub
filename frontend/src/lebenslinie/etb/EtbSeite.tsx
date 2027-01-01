@@ -161,6 +161,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
     filter,
     ordnung,
     liste,
+    ohneNetz,
     onZiel: (id) => {
       vorSprung.current = null;
       show(id);

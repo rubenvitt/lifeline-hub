@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { erzeugeQueryClient } from '../../api/queryClient';
 import { einsatzKeys } from '../../api/queryKeys';
 import { setzeEtbOrdnung } from '../../etb/ordnungStore';
 import {
@@ -259,6 +260,140 @@ describe('Adressen', () => {
     act(() => stand.geh('/einsaetze/7/etb?typ=meldung&eintrag=3'));
     await waitFor(() => expect(ort()).toBe('etb?typ=meldung'), { timeout: 5000 });
     expect(screen.getByRole('status', { name: 'Quittung' })).toHaveTextContent('');
+  });
+});
+
+describe('?eintrag= ohne geladene Liste', () => {
+  const quittung = () => screen.getByRole('status', { name: 'Quittung' });
+  const OHNE_NETZ = 'Einträge auf diesem Gerät nicht geladen, ohne Netz.';
+
+  it('bleibt ohne Netz stehen und wird erfüllt, sobald geladen ist', async () => {
+    setzeOnline(false);
+    renderSeite('etb?typ=anordnung&eintrag=3');
+    await screen.findByText(OHNE_NETZ);
+    expect(ort()).toBe('etb?typ=anordnung&eintrag=3');
+    expect(quittung()).toHaveTextContent('');
+    act(() => setzeOnline(true));
+    await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
+    await waitFor(() => expect(ort()).toBe('etb?typ=anordnung'));
+    expect(quittung()).toHaveTextContent('');
+  });
+
+  it.each(['nr', 'zeit'] as const)(
+    'behauptet nach einer Störung nichts, „Erneut laden“ öffnet ihn: Ordnung %s',
+    async (ordnung) => {
+      setzeEtbOrdnung(ordnung);
+      stand.stoerung.liste = 500;
+      renderSeite('etb?typ=meldung&eintrag=2');
+      await screen.findByText(/^Einträge nicht geladen: /);
+      expect(ort()).toBe('etb?typ=meldung&eintrag=2');
+      expect(quittung()).toHaveTextContent('');
+      stand.stoerung = {};
+      await userEvent.click(screen.getByRole('button', { name: 'Erneut laden' }));
+      await waitFor(() => expect(offene()).toEqual(['Pegel steigt']));
+      await waitFor(() => expect(ort()).toBe('etb?typ=meldung'));
+      expect(quittung()).toHaveTextContent('');
+    },
+  );
+});
+
+describe('?eintrag= auf Neueres als die gehaltene Liste', () => {
+  const quittung = () => screen.getByRole('status', { name: 'Quittung' });
+  /** Hält wie im Betrieb: Was die Seite schon zeigte, steht beim nächsten Mal gleich da. */
+  const haltender = (staleTime = 10_000) =>
+    erzeugeQueryClient({ queries: { retry: false, gcTime: 300_000, staleTime } });
+  const NEU = eintrag(5, { inhalt: 'Pumpe läuft' });
+  /** Ungefiltert geladen, dann gefiltert; der Neue steht in der gehaltenen Liste noch nicht. */
+  const openGefiltert = async (suffix: string, client = haltender()) => {
+    renderSeite(`etb${suffix}`, { client });
+    await geladen();
+    act(() => stand.geh(`/einsaetze/7/etb?typ=anordnung${suffix.replace('?', '&')}`));
+    await waitFor(() => expect(texte()).toEqual(['Deich sichern']));
+    stand.buch.push(NEU);
+    await act(() => client.invalidateQueries({ queryKey: einsatzKeys.etb(7) }));
+    return client;
+  };
+
+  it.each(['', '?system=an'])(
+    'wartet den laufenden Abruf ab und behauptet nichts: etb%s',
+    async (suffix) => {
+      await openGefiltert(suffix);
+      let weiter = () => {};
+      stand.halt = new Promise((r) => (weiter = r));
+      act(() => stand.geh(`/einsaetze/7/etb${suffix || '?'}${suffix && '&'}eintrag=5`));
+      await waitFor(() => expect(texte()).toContain('Deich gesichert'));
+      expect(quittung()).toHaveTextContent('');
+      weiter();
+      await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
+      await waitFor(() => expect(ort()).toBe(`etb${suffix}`));
+      expect(quittung()).toHaveTextContent('');
+    },
+  );
+
+  it('fragt bei überholtem Stand einmal nach, dann gilt die Antwort', async () => {
+    const client = haltender(0);
+    renderSeite('etb?system=an', { client });
+    await geladen();
+    stand.abrufe = [];
+    act(() => stand.geh('/einsaetze/7/etb?system=an&eintrag=99'));
+    await waitFor(() =>
+      expect(quittung()).toHaveTextContent('Diesen Eintrag gibt es in diesem Tagebuch nicht.'),
+    );
+    await waitFor(() => expect(ort()).toBe('etb?system=an'));
+    expect(stand.abrufe).toHaveLength(1);
+  });
+
+  it('auch das erste Blatt eines noch leeren Buchs', async () => {
+    stand.buch = [];
+    const client = haltender(0);
+    renderSeite('etb?system=an', { client });
+    await screen.findByText(/^Noch kein Eintrag\./);
+    stand.buch = [eintrag(1, { inhalt: 'Der erste' })];
+    act(() => stand.geh('/einsaetze/7/etb?system=an&eintrag=1'));
+    await waitFor(() => expect(offene()).toEqual(['Der erste']));
+    expect(quittung()).toHaveTextContent('');
+  });
+
+  it('scheitert der Abruf, bleibt der Auftrag, bis wieder geladen ist', async () => {
+    await openGefiltert('');
+    stand.stoerung.liste = 500;
+    stand.abrufe = [];
+    act(() => stand.geh('/einsaetze/7/etb?eintrag=5'));
+    const satz = await screen.findByText(/^Stand \d{4}$/);
+    expect(ort()).toBe('etb?eintrag=5');
+    expect(quittung()).toHaveTextContent('');
+    stand.stoerung = {};
+    await userEvent.click(
+      within(satz.parentElement!).getByRole('button', { name: 'Erneut laden' }),
+    );
+    await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
+    expect(stand.abrufe).toHaveLength(2);
+    expect(quittung()).toHaveTextContent('');
+  });
+
+  it('ohne Netz auch dann, wenn der Stand eben erst kam', async () => {
+    renderSeite('etb', { client: haltender() });
+    await geladen();
+    stand.buch.push(NEU);
+    act(() => setzeOnline(false));
+    act(() => stand.geh('/einsaetze/7/etb?eintrag=5'));
+    await waitFor(() => expect(ort()).toBe('etb?eintrag=5'));
+    act(() => setzeOnline(true));
+    await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
+    expect(quittung()).toHaveTextContent('');
+  });
+
+  it('ohne Netz ebenso, bis es wieder da ist', async () => {
+    await openGefiltert('');
+    act(() => setzeOnline(false));
+    act(() => stand.geh('/einsaetze/7/etb?eintrag=5'));
+    await screen.findByText(/^Stand \d{4}, ohne Netz$/);
+    await waitFor(() => expect(texte()).toContain('Deich gesichert'));
+    expect(ort()).toBe('etb?eintrag=5');
+    expect(quittung()).toHaveTextContent('');
+    act(() => setzeOnline(true));
+    await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
+    expect(quittung()).toHaveTextContent('');
   });
 });
 

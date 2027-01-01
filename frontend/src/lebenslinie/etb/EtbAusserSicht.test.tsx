@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NeuerEintrag } from '../../api/etb';
+import { erzeugeQueryClient } from '../../api/queryClient';
 import { setzeEtbOrdnung } from '../../etb/ordnungStore';
 import {
   queueAblehnen,
@@ -63,6 +64,21 @@ describe('Der eigene Eintrag, wo man ihn nicht sieht', () => {
     // Der Sprung räumt sich nach dem Öffnen aus der Adresse.
     await waitFor(() => expect(ort()).toBe('etb'));
     expect(screen.getByRole('button', { name: 'Filter wieder setzen' })).toBeInTheDocument();
+  });
+
+  it('„Ansehen“ behauptet nichts, wenn die ungefilterte Liste von vorher noch gehalten ist', async () => {
+    const client = erzeugeQueryClient({
+      queries: { retry: false, gcTime: 300_000, staleTime: 10_000 },
+    });
+    renderSeite('etb', { client });
+    await screen.findByText('Deich gesichert');
+    act(() => stand.geh('/einsaetze/7/etb?typ=anordnung'));
+    await waitFor(() => expect(texte()).toEqual(['Deich sichern']));
+    await sende('Pumpe läuft');
+    await user.click(await screen.findByRole('button', { name: 'Ansehen' }));
+    await waitFor(() => expect(offene()).toEqual(['Pumpe läuft']));
+    await waitFor(() => expect(ort()).toBe('etb'));
+    expect(quittung()).not.toHaveTextContent('Systemeinträge');
   });
 
   it('passt er zum Filter, steht nur die Nummer da', async () => {
