@@ -1,6 +1,6 @@
 # Kartenläufe überstehen Neustarts – Umsetzungsplan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Ein Neustart des karten-service oder ein einmaliger Abruffehler lässt keine Region eines Kartenlaufs ausfallen.
 
@@ -39,9 +39,9 @@
 - `Registry::enqueue_due_retries(now)`, `RETRY_DELAYS: [TimeDelta; 2]`
 - `Registry::next_run()`, `set_next_run(Option<DateTime<Utc>>)`
 
-- [ ] Tests: Stand überlebt erneutes Öffnen (Reihenfolge, Nummern laufen weiter); unterbrochener Auftrag vor fälligem Nachholen; `.defekt`; Nachholen nach 1 h und 24 h, danach Schluss; nicht für Aufträge von Hand; entfällt nach Erfolg
-- [ ] Rot sehen, umsetzen, grün: `cargo test -p karten-service --lib jobs queue_file`
-- [ ] Commit
+- [x] Tests: Stand überlebt erneutes Öffnen (Reihenfolge, Nummern laufen weiter); unterbrochener Auftrag vor fälligem Nachholen; `.defekt`; Nachholen nach 1 h und 24 h, danach Schluss; nicht für Aufträge von Hand; entfällt nach Erfolg
+- [x] Rot sehen, umsetzen, grün: `cargo test -p karten-service --lib jobs queue_file`
+- [x] Commit
 
 ### Task 2: Makefile – Abruf mit Wiederholung, abgekoppelter Start
 
@@ -49,35 +49,35 @@
 
 **Interfaces – Produces:** Ziel `tiles-start` (`AREA`, `LABEL`, `DOCKER ?= docker`, `PULL_PAUSE ?= 20`); `tiles` unverändert im Vordergrund.
 
-- [ ] Tests: Abruf scheitert einmal → Start gelingt; scheitert dreimal → Fehler, kein `run`; `tiles-start` ohne `--rm`, mit `-d` und `--label`
-- [ ] Rot, umsetzen, grün; Commit
+- [x] Tests: Abruf scheitert einmal → Start gelingt; scheitert dreimal → Fehler, kein `run`; `tiles-start` ohne `--rm`, mit `-d` und `--label`
+- [x] Rot, umsetzen, grün; Commit
 
 ### Task 3: Runner übernimmt Container
 
 **Files:** Modify `karten-service/src/build/make_runner.rs`, `build/mod.rs`
 
 **Interfaces – Produces:**
-- `BuildRunner::resume(&self, area, max: Duration) -> anyhow::Result<Option<BuildArtefakt>>` (Vorgabe `Ok(None)` = neu bauen)
+- `BuildRunner::resumable(&self, area) -> anyhow::Result<Option<Resumable>>` (Vorgabe `Ok(None)` = neu bauen; `Running(seit)` oder `Finished`) und `resume(&self, area)`
 - `BuildRunner::cleanup_orphans(&self, keep: Option<&str>)` (Vorgabe: nichts)
-- `build_region(…, resume: bool)`, `fahre_build(…, resume: bool)`
-- `MakeRunner::new(karten_build_dir)`
+- `build_region(…, resumable: Option<Resumable>)`; `fahre_build` unverändert, es fragt die `Registry`
+- `MakeRunner::for_service(dir)` (abgekoppelt) und `MakeRunner::new(dir)` (Kommandozeile, Vordergrund)
 
-- [ ] Tests mit Docker-Attrappe: läuft → wartet → Ergebnis; beendet mit 0; beendet mit Fehler → neu; fehlt → neu; fremdes Label → neu; Frist ab Containerstart; Aufräumen verschont den zu übernehmenden
-- [ ] Rot, umsetzen, grün; Commit
+- [x] Tests mit Docker-Attrappe: läuft → wartet → Ergebnis; beendet mit 0; beendet mit Fehler → neu; fehlt → neu; fremdes Label → neu; Frist ab Containerstart; Aufräumen verschont den zu übernehmenden
+- [x] Rot, umsetzen, grün; Commit
 
 ### Task 4: Worker, Zeitplan, Start
 
 **Files:** Modify `worker.rs`, `scheduler.rs`, `main.rs`; Test `karten-service/tests/neustart.rs`
 
-**Interfaces – Produces:** `scheduler::catch_up(&Registry, now) -> bool`, `scheduler::track_next_run(sched, id, registry)`
+**Interfaces – Produces:** `scheduler::start_cron_lauf(cron, &Registry)` (Cron, verpasster Termin, nächster Termin), `worker::tick_at(&st, now)`
 
-- [ ] Tests: Lauf aus drei Regionen, Neustart mitten in der zweiten → alle drei veröffentlicht, die zweite übernommen; Region scheitert einmal → nach 1 h veröffentlicht; verpasster Termin startet den Lauf genau einmal
-- [ ] Rot, umsetzen, grün; Commit
+- [x] Tests: Lauf aus drei Regionen, Neustart mitten in der zweiten → alle drei veröffentlicht, die zweite übernommen; Region scheitert einmal → nach 1 h veröffentlicht; verpasster Termin startet den Lauf genau einmal
+- [x] Rot, umsetzen, grün; Commit
 
 ### Task 5: Doku und Probe
 
 **Files:** Modify `docs/ops/lfh-204-karten-service-ops-runbook.md`, `karten-build/README.md`, ADR-0010
 
-- [ ] Texte nachziehen
-- [ ] Echte Probe mit Docker: kleine Region, Dienst mitten im Bau beenden und neu starten, Veröffentlichung prüfen
-- [ ] `./scripts/check-all.sh --geaendert --ohne-e2e`; Commit, Review, PR
+- [x] Texte nachziehen
+- [x] Echte Probe mit Docker (Luxemburg aus einem anderen Spiegel, weil Geofabrik aus der Bauumgebung nicht antwortete): kleine Region, Dienst mitten im Bau beenden und neu starten, Veröffentlichung prüfen
+- [x] `./scripts/check-all.sh --geaendert --ohne-e2e`; Commit, Review, PR
