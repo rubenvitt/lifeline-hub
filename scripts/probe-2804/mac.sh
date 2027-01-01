@@ -53,29 +53,30 @@ mkdir -p /tmp/q; tar xzf /tmp/dl/*.tar.gz -C /tmp/q; QUELLE="$(ls -d /tmp/q/*.ap
 aufbau() {
   pkill -f lifeline-desktop; sleep 1; rm -rf "$ALT" "$NEU"
   cp -R "$QUELLE" "$ALT"; "$LSREG" -f "$ALT"
-  defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file:///Applications/Lifeline%20Hub.app/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict><key>tile-type</key><string>file-tile</string></dict>"
+  defaults write com.apple.dock persistent-apps -array
+  defaults write com.apple.dock recent-apps -array
   neustart_dock
-  open "$ALT"; sleep 8
+  open "$ALT"; sleep 7
+  # Echter Pin: das Dock legt ihn selbst an („Im Dock behalten“), samt Lesezeichen-Daten.
+  osascript <<'A'
+tell application "System Events" to tell process "Dock"
+  set e to first UI element of list 1 whose name is "Lifeline Hub"
+  perform action "AXShowMenu" of e
+  delay 1
+  set m to menu 1 of e
+  click menu item "Options" of m
+  delay 1
+  click menu item "Keep in Dock" of menu 1 of menu item "Options" of m
+end tell
+A
+  sleep 2; echo "Pin-Felder:"; defaults read com.apple.dock persistent-apps | grep -o '^ *"\?[a-zA-Z_-]* *"\? = .\{0,70\}'
 }
-echo "######## 1 Beta 3 installiert und angeheftet"
-aufbau; namen "Beta 3 läuft"; bild 1-beta3
-ls -la ~/Library/Application\ Support/$ID ~/Library/WebKit/$ID 2>&1 | head -20
-
-echo "######## 2 Update (Tausch am alten Pfad), Neustart wie der Updater"
-baue_neu /tmp/neu.app M1; pkill -f lifeline-desktop; sleep 1
-tausche "$ALT" /tmp/neu.app; open -n -g "$ALT"; sleep 6
-namen "nach Update ohne Vorkehrung"; bild 2-nach-update
-
-echo "######## 3 M1: laufende App benennt ihr Bündel um und startet neu"
-mv "$ALT" "$NEU"; echo "mv $?"; pkill -f lifeline-desktop; sleep 1; open -n "$NEU"; sleep 6
-namen "nach Umbenennen"; bild 3-umbenannt
-neustart_dock; namen "nach Dock-Neustart"; bild 3b-dock-neu
-echo "Schema lifeline://"; open 'lifeline://verbinden?server=https%3A%2F%2Fprobe.invalid'; sleep 4; echo "open $?"; bild 3c-link
-ps -axo pid,args | grep '[l]ifeline-desktop'
-codesign --verify --deep --strict "$NEU" && echo "Signatur ok"
-
-echo "######## 4 M2: nur Anzeigename, Datei bleibt"
-aufbau; baue_neu /tmp/neu2.app M2; pkill -f lifeline-desktop; sleep 1
-tausche "$ALT" /tmp/neu2.app; "$LSREG" -f "$ALT"; open -n -g "$ALT"; sleep 6
-namen "M2 nach Update"; neustart_dock; namen "M2 nach Dock-Neustart"; bild 4-m2
-open /Applications; sleep 3; bild 4b-finder
+for V in M1 M2; do
+  echo "######## $V mit echtem Pin"
+  aufbau; namen "$V Beta 3 angeheftet"; bild "$V-1"
+  baue_neu "/tmp/neu-$V.app" $V; pkill -f lifeline-desktop; sleep 1
+  tausche "$ALT" "/tmp/neu-$V.app"; open -n -g "$ALT"; sleep 5
+  if [ $V = M1 ]; then mv "$ALT" "$NEU"; pkill -f lifeline-desktop; sleep 1; open -n "$NEU"; sleep 5; fi
+  namen "$V nach Update"; bild "$V-2"
+  neustart_dock; namen "$V nach Dock-Neustart"; bild "$V-3"
+done
