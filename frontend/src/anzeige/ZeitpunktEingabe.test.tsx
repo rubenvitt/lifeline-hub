@@ -685,6 +685,8 @@ describe('ZeitpunktEingabe — Schnellwahl nach Feldart', () => {
 
 describe('ZeitpunktEingabe — gleiche und ungültige Zone', () => {
   mitProzessZone('Europe/Berlin');
+  // „25.10.“ ohne Jahr meint das laufende.
+  uhrSteht('2026-10-17T13:00:00Z');
 
   it('zeigt keinen Zonenhinweis bei gleicher Zone und ohne Anzeigezone', () => {
     const { unmount } = render(mitZone(BERLIN, <ZeitpunktEingabe aria-label="Beginn" />));
