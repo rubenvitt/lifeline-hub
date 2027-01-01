@@ -310,6 +310,18 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
     an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
   - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`liste/useRuhigeAnsage.ts`).
+  - **Der Anker hört am Baum** (`ListenAnker.tsx`, `observeRahmen`): Eine Zeile des Rahmens, die über der
+    Seite kommt oder geht („Offline“, Alarm), gleicht er noch vor dem nächsten Bild aus; ein Bild später
+    läge die Maus schon neben der Liste. Nur was umbricht, meldet erst die Höhe der Seite. Was die
+    Person selbst über der Liste aufklappt, gleicht er nicht aus.
+- **Jede Liste mit Fragen und Suche** (`Fragenleiste`, `Zeilen`):
+  - **Quer am Handy stehen Suche und „Filter“ im Kopf der Seite**, ab 768 px samt der gestellten Frage; nur
+    was „Filter“ aufklappt, steht über der Liste. Was so aufgeht, holt `useInsBild` ins Bild: Die Taste
+    klebt oben, und wer gerollt hat, sähe sonst nichts davon.
+  - **Was den Ort wechselt, zieht als derselbe Knoten um** (`rahmen/Umzug.tsx`), nie als Portal mit neuem
+    Behälter: Das baut neu, und Fokus, Rollstand, halber Druck und Bildschirmtastatur sind weg.
+  - **Die Taste einer Zeile steht ab 32em Fläche daneben, darunter unter ihr** (`Zeilen.css`, Container
+    Query): Gezählt wird der Platz, nie das Fenster oder die Hand.
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
@@ -336,6 +348,15 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     zu den Meldungen gehört, auch keine Eingänge. Die übrigen Fragen sind gesperrt und sagen warum.
   - **Nachträge fehlen nicht still:** Unter „Seit letzter Lagebesprechung“ steht, was davor geschah und erst
     danach in die Lage kam.
+- **Aufträge und Befehle stehen in einer Liste** (`auftraege/`), geordnet nach dem Schritt, der fehlt
+  (`schritt.ts`, `gruppen.ts`), nie nach Art oder Frist; was eine Art nicht kennt, bleibt an ihr leer.
+  Gemischt wird erst dort, nie im Cache.
+  - **Ab 76em stehen die Schritte in Spalten** (`spalten.ts`, `data-spalten`), und die Taste sitzt in der
+    Spalte des Schritts, den sie tut. Darunter und neben der offenen Akte sagt ein Satz, was fehlt: nie
+    beides zugleich.
+  - **Die Zeile schreibt nur, was eindeutig ist:** eine einzige fehlende Quittung oder die Abnahme. Fehlen
+    mehrere Quittungen oder braucht der Schritt Text, führt sie in die Akte.
+  - **Rot und Gelb rechnet die Serveruhr**, ohne Frist Gelb nach 15 Minuten, bei „sofort“ nach 5.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
