@@ -17,6 +17,7 @@ import { useHinweisPlatz } from '../rahmen/PlatzContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import { eintrag, system } from './etbFixture';
 import EtbSeite from './EtbSeite';
+import { offenLeerenFuerTests } from './useOffen';
 
 /**
  * Die Seite des Tagebuchs mit einem kleinen Stand hinter msw. Wer sie nutzt, leert den Browserspeicher
@@ -138,6 +139,7 @@ const EINSATZ = {
 
 export const resetStand = () => {
   setzeOnline(true);
+  offenLeerenFuerTests();
   Object.assign(stand, {
     buch: [
       system(1),

@@ -339,6 +339,51 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
     });
 
 for (const umstaende of [HANDY, RECHNER])
+  test(`zurück nach „Zur Stelle“ und nach „Ansehen“ auf die Zeile davor: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    const gesetzt = await page.request.post(`/api/incidents/${halbGelesen}/etb/read-marker`, {
+      data: { bis_lfd_nr: marke.lfd_nr },
+    });
+    expect(gesetzt.ok(), await gesetzt.text()).toBe(true);
+    const geheUndZurueck = async (gelesen: Locator, weiter: Locator) => {
+      await expect(gelesen).toHaveAttribute('aria-expanded', 'true');
+      await ruhe(page);
+      const adresse = page.url();
+      // Erst beim Tippen gemessen: Um eine Taste in einer klebenden Leiste zu treffen, rollt Playwright.
+      const beimTippen = await gelesen.evaluateHandle((el) => {
+        const lage = { y: NaN };
+        const merke = () => (lage.y = el.getBoundingClientRect().top);
+        window.addEventListener('pointerdown', merke, { capture: true, once: true });
+        return lage;
+      });
+      await weiter.click();
+      const vorher = await beimTippen.evaluate(({ y }) => y);
+      await expect(page).not.toHaveURL(/typ=|q=|eintrag=/);
+      await expect(gelesen).toHaveAttribute('aria-expanded', 'false');
+      await ruhe(page);
+      expect(Math.abs((await gelesen.boundingBox())!.y - vorher)).toBeGreaterThan(10);
+      await page.goBack();
+      await expect(page).toHaveURL(adresse);
+      await expect(gelesen).toHaveAttribute('aria-expanded', 'true');
+      await expect
+        .poll(async () => Math.abs((await gelesen.boundingBox())!.y - vorher))
+        .toBeLessThanOrEqual(1);
+    };
+
+    await open(page, umstaende, 'etb?typ=meldung', halbGelesen);
+    await zeile(page, 8).click();
+    await geheUndZurueck(zeile(page, 8), page.getByRole('button', { name: 'Zur Stelle' }));
+
+    await open(page, umstaende, 'etb?q=Nord', arbeit);
+    await trageEin(page, umstaende, `Pumpe fünf läuft, ${umstaende.breite}`);
+    await expect(quittung(page)).toHaveText(/außerhalb des Filters$/);
+    await zeile(page, 16).click();
+    await geheUndZurueck(zeile(page, 16), taste(page, 'Ansehen'));
+    await bild(page, umstaende, 'zurueck');
+  });
+
+for (const umstaende of [HANDY, RECHNER])
   test(`ein begonnener Text übersteht den Weg fort und zurück: ${umstaende.breite}`, async ({
     page,
   }) => {

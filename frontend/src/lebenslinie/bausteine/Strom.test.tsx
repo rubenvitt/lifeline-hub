@@ -602,6 +602,18 @@ describe('Strom: Zurück', () => {
     expect(zeile(114).closest('li')!.getBoundingClientRect().top).toBe(vorher);
   });
 
+  it('hält die Zeile auch, wenn es auf derselben Seite weiterging', async () => {
+    const { router } = show({ eintraege: reihe(101, 140) });
+    await rolleVonHand(620);
+    const vorher = zeile(114).closest('li')!.getBoundingClientRect().top;
+    await act(() => router.navigate('/strom?eintrag=1'));
+    await rolleVonHand(1200);
+    await act(() => router.navigate('/auftrag'));
+    y = 0;
+    await act(() => router.navigate(-2));
+    expect(zeile(114).closest('li')!.getBoundingClientRect().top).toBe(vorher);
+  });
+
   it('wer am Ende stand, steht wieder am Ende', async () => {
     const { router, update } = show();
     await act(() => router.navigate('/auftrag'));

@@ -156,6 +156,33 @@ describe('Tagebuch lesen', () => {
     await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
   });
 
+  it('auch nach Zurück auf der Seite selbst, und Vorwärts führt wieder hin', async () => {
+    stand.marke = { neue_anzahl: 1, hoechste_lfd_nr: 4, gesichtet_lfd_nr: 3 };
+    renderSeite('etb?typ=meldung');
+    await geladen();
+    await userEvent.click(zeile('Pegel steigt'));
+    await userEvent.click(screen.getByRole('button', { name: 'Zur Stelle' }));
+    await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
+    await waitFor(() => expect(ort()).toBe('etb'));
+    act(() => stand.geh(-1));
+    await waitFor(() => expect(offene()).toEqual(['Pegel steigt']));
+    expect(ort()).toBe('etb?typ=meldung');
+    act(() => stand.geh(1));
+    await waitFor(() => expect(offene()).toEqual(['Deich sichern']));
+    act(() => stand.geh(-1));
+    await waitFor(() => expect(offene()).toEqual(['Pegel steigt']));
+  });
+
+  it('ein Filterwechsel lässt offen, was offen ist', async () => {
+    renderSeite();
+    await geladen();
+    await userEvent.click(zeile('Pegel steigt'));
+    await openFilter();
+    await userEvent.click(screen.getByRole('radio', { name: /^Meldung/ }));
+    await waitFor(() => expect(texte()).toEqual(['Pegel steigt', 'Deich gesichert']));
+    expect(offene()).toEqual(['Pegel steigt']);
+  });
+
   it('führt unter „Mehr“ zum Druck, mit dem Filter der Seite', async () => {
     const user = userEvent.setup();
     renderSeite('etb?typ=meldung');

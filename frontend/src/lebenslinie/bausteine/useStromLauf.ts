@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 import { readRahmenOben } from '../../components/rahmenOben';
 import { rahmenUntenPx } from '../../components/rahmenUnten';
@@ -231,17 +223,17 @@ export function useStromLauf({
     };
   }, []);
 
-  const schreibeStelle = useEffectEvent(() => {
-    if (stelle.current) merkeStelle(schluessel, stelle.current);
-  });
+  // Auch wenn es auf derselben Seite weitergeht, gehört die Stelle zum Eintrag davor.
   useLayoutEffect(() => {
-    const listener = () => schreibeStelle();
-    window.addEventListener('pagehide', listener);
+    const schreibeStelle = () => {
+      if (stelle.current) merkeStelle(schluessel, stelle.current);
+    };
+    window.addEventListener('pagehide', schreibeStelle);
     return () => {
-      window.removeEventListener('pagehide', listener);
+      window.removeEventListener('pagehide', schreibeStelle);
       schreibeStelle();
     };
-  }, []);
+  }, [schluessel]);
 
   return {
     amEnde,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 import { rollSchluessel } from '../../routing/rollGedaechtnis';
 import { keyVon, type EtbPosten, type PufferPosten } from './etbPosten';
 
@@ -20,11 +20,21 @@ const alsOffen = (posten: EtbPosten): Offen => ({
 
 /** Was je Verlaufseintrag offen war: Wer aus einem Auftrag zurückkommt, findet es wieder so. */
 const offenJeOrt = new Map<string, Offen | null>();
+/** Im Test heißt der erste Verlaufseintrag immer gleich, im Betrieb gibt es ihn einmal je Laden. */
+export const offenLeerenFuerTests = () => offenJeOrt.clear();
 
 /** Welche Zeile des Tagebuchs offen ist, höchstens eine. */
 export function useOffen() {
   const ort = rollSchluessel(useLocation());
+  const isPop = useNavigationType() === 'POP';
   const [offen, setOffen] = useState<Offen | null>(() => offenJeOrt.get(ort) ?? null);
+  // „Zur Stelle“ und „Ansehen“ gehen auf derselben Seite weiter. Im Zeichnen statt im Effekt: Sonst stünde
+  // der jetzige Stand schon unter dem vorigen Eintrag, bevor ihn jemand liest.
+  const [besuch, setBesuch] = useState({ ort, nr: 0 });
+  if (besuch.ort !== ort) {
+    setBesuch({ ort, nr: isPop ? besuch.nr + 1 : besuch.nr });
+    if (isPop) setOffen(offenJeOrt.get(ort) ?? null);
+  }
   useEffect(() => {
     offenJeOrt.set(ort, offen);
   }, [ort, offen]);
@@ -37,6 +47,8 @@ export function useOffen() {
 
   return {
     offen: offen?.key ?? null,
+    /** Zählt mit jedem Zurück oder Vorwärts auf der Seite: Dort beginnt der Strom wie beim Zurückkommen. */
+    besuch: besuch.nr,
     /** Systemeinträge, die in keinem Bündel aufgehen. */
     einzeln,
     open: (posten: EtbPosten) => setOffen(alsOffen(posten)),

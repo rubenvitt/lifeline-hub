@@ -123,7 +123,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
   const merken = useEtbLesemarkeSetzen(einsatzId, !!filter.ohne_system);
   const isLinieMoeglich = ordnung === 'nr' && !isGefiltert;
 
-  const { offen, einzeln, open, close, followAblehnung } = useOffen();
+  const { offen, besuch, einzeln, open, close, followAblehnung } = useOffen();
   const { posten, vorgemerkt, grundeintrag, eigene, benutzerId, erfassen, abgelehntVerwerfen } =
     useEtbStrom({
       einsatzId,
@@ -137,11 +137,13 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
     });
 
   followAblehnung(vorgemerkt);
-  const [ziel, setZiel] = useState<number | null>(null);
+  const [sprung, setSprung] = useState<{ id: number; besuch: number } | null>(null);
+  /** Zurück führt dorthin, wo jemand zuletzt las, nicht noch einmal zum Ziel. */
+  const ziel = sprung?.besuch === besuch ? sprung.id : null;
   /** Die Adresse vor dem Sprung, solange er unterwegs ist: Danach steht darin ein anderer Filter. */
   const vorSprung = useRef<EtbFilterWerte | null>(null);
   const show = (id: number) => {
-    setZiel(id);
+    setSprung({ id, besuch });
     const eintrag = eintraege.find((e) => e.id === id);
     if (!eintrag) return;
     const gesucht = alsPosten(eintrag);
@@ -505,7 +507,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
             hinweise={hinweise}
           />
           {/* Vorgemerktes steht schon da, solange die Liste lädt; danach beginnt er am Ende. */}
-          <div key={zustand} inert={isFlaecheOffen}>
+          <div key={`${zustand}|${besuch}`} inert={isFlaecheOffen}>
             {satz && <div className="ll-etb-stand">{satz}</div>}
             {(sichtbar.length > 0 || vorgemerkt.length > 0) && (
               <Strom<EtbPosten>
@@ -517,7 +519,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
                 isOffen={isOffen}
                 darunter={darunter}
                 onOeffnen={(p) => {
-                  setZiel(null);
+                  setSprung(null);
                   if (offen === keyVon(p)) close();
                   else open(p);
                 }}

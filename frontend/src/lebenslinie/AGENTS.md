@@ -335,7 +335,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     die Marke, einen Versuch lang: Käme sie danach, rückte alles. Sie rückt höchstens bis vor das Erste,
     das noch hinter „3 neue zeigen“ wartet; ist sonst nichts neu, fehlt die Taste (`findMerkbarBis`).
   - **Was offen ist, merkt sich die Seite je Verlaufseintrag:** Zurück aus einem Auftrag steht dieselbe
-    Zeile an derselben Stelle offen, auch gefiltert und nach Zeit.
+    Zeile an derselben Stelle offen, auch gefiltert und nach Zeit, ebenso nach „Zur Stelle“ und „Ansehen“
+    auf der Seite selbst. Dort beginnt der Strom dafür neu (`besuch` in `useOffen.ts`).
     Ein geöffneter Systemeintrag geht danach in keinem Bündel auf (`useOffen.ts`); was nach ihm kommt,
     bündelt weiter.
   - **Die Tasten am offenen Eintrag stehen in `schritteRecht.ts`:** Was der Server ablehnte, fehlt; im
