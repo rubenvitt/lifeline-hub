@@ -33,6 +33,7 @@ export type BereichKey = Exclude<KategorieKey, 'einstellungen'>;
 export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
   'kraefteuebersicht',
   'einheiten',
+  'etb',
   'meldungen',
   'lagemeldungen',
 ]);
@@ -40,7 +41,10 @@ export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
 /** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */
 export function isNeueSeite(ort: Pick<Path, 'pathname' | 'search'>): boolean {
   const modul = modulAusPfad(ort.pathname);
-  return modul !== null && NEUE_MODULE.has(modul.key) && !isAlteKraefteAnsicht(ort);
+  if (modul === null || !NEUE_MODULE.has(modul.key)) return false;
+  // Gedruckt wird aus der bisherigen Druckseite.
+  if (modul.key === 'etb') return !ort.pathname.endsWith('/druck');
+  return !isAlteKraefteAnsicht(ort);
 }
 
 /** Zahlen, die etwas zu tun geben. Bestandszahlen wie „ETB 167“ stehen auf ihrer Seite. */

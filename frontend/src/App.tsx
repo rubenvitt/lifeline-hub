@@ -64,6 +64,7 @@ import ProfilPage from './pages/ProfilPage';
 // Precache-Limit (vite.config.ts, `maximumFileSizeToCacheInBytes`).
 import BenachrichtigungenPage from './pages/BenachrichtigungenPage';
 import EtbPage from './pages/EtbPage';
+import EtbWeiche from './pages/EtbWeiche';
 import EtbDruckPage from './pages/EtbDruckPage';
 import DruckVorschau from './components/druck/DruckVorschau';
 import PersonenDruckPage from './pages/PersonenDruckPage';
@@ -224,7 +225,7 @@ const ArchivAktePage = lazy(() => import('./aufbewahrung/ArchivAktePage'));
 const MODUL_ELEMENTE: Record<string, ReactElement> = {
   ueberblick: <UeberblickPage />,
   'lage-dashboard': <LageDashboardPage />,
-  etb: <EtbPage />,
+  etb: <EtbWeiche alt={<EtbPage />} />,
   chat: <ChatPage />,
   erinnerungen: <ErinnerungenPage />,
   auftraege: <AuftraegePage />,

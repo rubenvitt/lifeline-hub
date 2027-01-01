@@ -99,6 +99,19 @@ describe('Quittung', () => {
     expect(status()).toBeEmptyDOMElement();
   });
 
+  test('eine Ergänzung gilt nur der Quittung, die noch dasteht', async () => {
+    const ergaenzt = { text: 'Nr. 5 eingetragen, außerhalb', statt: 'Nr. 5 eingetragen' };
+    zeige({ text: 'Nr. 5 eingetragen' }, ergaenzt);
+    await druecke('zwei');
+    expect(status()).toBeEmptyDOMElement();
+    await druecke('eins');
+    await druecke('zwei');
+    expect(status()).toHaveTextContent('Nr. 5 eingetragen, außerhalb');
+    await druecke('weiterschreiben');
+    await druecke('zwei');
+    expect(status()).toBeEmptyDOMElement();
+  });
+
   test('ohne Rückweg gibt es kein Zurücknehmen', async () => {
     zeige({ text: 'Einheit gebildet' });
     await druecke('eins');

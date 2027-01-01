@@ -39,6 +39,7 @@ test.describe('Rückweg (LLH-1826)', () => {
 
   test('Meldungen „Extern“ und die Rollposition überleben Weg und Zurück', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
+    await page.clock.install();
     const einsatzId = await einsatzMitMeldungen(page);
     await page.goto(`/einsaetze/${einsatzId}/meldungen`);
     await expect(page.getByText('Lage 0: ruhig, keine Veränderung.')).toBeVisible();
@@ -74,11 +75,21 @@ test.describe('Rückweg (LLH-1826)', () => {
     // die Liste kommt erst mit den Daten; der Browser allein landete dann oben.
     await page.goto(`/einsaetze/${einsatzId}/etb`);
     await expect(page.getByRole('heading', { name: 'ETB', level: 1 })).toBeVisible();
+    // Auf die Liste wartet die Seite höchstens zwei Sekunden (`ROLL_FRIST_MS`), danach bleibt sie mit
+    // Absicht oben. Unter Last kam die Liste später. Deshalb zählt hier die Uhr der Seite, nicht die der
+    // Maschine: Sie steht und geht je Blick ein Bild weiter. Angehalten wird sie weiter vorn, als der
+    // Test bis hier dauern kann: Zurückstellen lässt sie sich nicht.
+    await page.clock.pauseAt(new Date(Date.now() + 120_000));
     await page.goBack();
 
     await expect(page).toHaveURL(/[?&]richtung=extern/);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(16);
+        return obenImBild();
+      })
+      .toEqual(vorher);
     await expect(richtung).toContainText('Extern');
-    await expect.poll(obenImBild, { timeout: 5_000 }).toEqual(vorher);
     // Gegenaussage: ohne Wiederherstellung stünde die Seite oben.
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
   });

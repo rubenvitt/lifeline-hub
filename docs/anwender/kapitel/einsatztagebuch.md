@@ -2,7 +2,7 @@
 titel: Einsatztagebuch
 gruppen: [alle, fuehrung]
 reihenfolge: 110
-quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/etb/ordnungStore.ts, frontend/src/etb/EtbOrdnungWahl.tsx, frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, crates/lifeline-einsatz/src/nachforderung/repo.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/entwuerfe/entwurfModell.ts, frontend/src/etb/kennungKonflikt.ts, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, crates/lifeline-einsatz/src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, crates/lifeline-einsatz/src/etb/repo.rs, crates/lifeline-einsatz/src/einsatz/effektiv.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, crates/lifeline-fachmodule/src/auftrag/zeile.rs, crates/lifeline-fachmodule/src/lagebericht/mod.rs, crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs, crates/lifeline-fachmodule/src/ausgang/lauf.rs, crates/lifeline-fuehrung/src/lagebesprechung/repo.rs, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, crates/lifeline-fuehrung/src/betreuung/repo.rs, crates/lifeline-fuehrung/src/abloesung/repo/vorgabe.rs, crates/lifeline-fachmodule/src/dokument/repo.rs, crates/lifeline-fachmodule/src/routen_support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs, frontend/src/components/SeitenAnfang.tsx, crates/lifeline-einsatz/src/uebung/spieler/mod.rs]
+quellen: [frontend/src/einsatz/arbeitsmodus.ts, frontend/src/einsatz/EinsatzLayout.tsx, frontend/src/etb/ordnungStore.ts, frontend/src/etb/EtbOrdnungWahl.tsx, frontend/src/offline/useEtbErfassung.ts, frontend/src/huelle/faehigkeiten.ts, frontend/src/etb/EtbBacklinkBadges.tsx, crates/lifeline-einsatz/src/nachforderung/repo.rs, crates/lifeline-einsatz/src/meldung/repo.rs, frontend/src/pages/EtbPage.tsx, frontend/src/etb/Schnellerfassung.tsx, frontend/src/etb/EtbFeldzeile.tsx, frontend/src/components/StammdatenFeld.tsx, frontend/src/stammdaten/vorschlagsquellen.ts, frontend/src/etb/schnellerfassungModell.ts, frontend/src/etb/zeitachseModell.ts, frontend/src/anzeige/zeitParser.ts, frontend/src/etb/RufnameAbfrage.tsx, frontend/src/etb/EtbZeitachse.tsx, frontend/src/etb/zeilenAktionen.ts, frontend/src/etb/BerichtigtMarke.tsx, frontend/src/etb/berichtigung.ts, frontend/src/components/useFunkprotokollLauf.ts, frontend/src/etb/nachOben.ts, frontend/src/components/instrument/Schnellerfassungszeile.tsx, frontend/src/etb/EtbFilterleiste.tsx, frontend/src/anzeige/ZeitraumWahl.tsx, frontend/src/components/instrument/Filterhinweis.tsx, frontend/src/etb/filterMerkmale.ts, frontend/src/anzeige/zeitfenster.ts, frontend/src/etb/EtbLesemarkeBanner.tsx, frontend/src/etb/EtbEintragVorschau.tsx, frontend/src/etb/WiedervorlageModal.tsx, frontend/src/etb/AuftragAusEtbModal.tsx, frontend/src/etb/entwuerfe/EtbEntwurfsTabs.tsx, frontend/src/etb/entwuerfe/entwurfModell.ts, frontend/src/etb/kennungKonflikt.ts, frontend/src/etb/BuchstabierHilfe.tsx, frontend/src/etb/buchstabieren.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/etb.rs, crates/lifeline-einsatz/src/etb/mod.rs, openspec/specs/etb-anhaenge/spec.md, openspec/specs/etb-berichtigung/spec.md, openspec/specs/etb-volltextsuche/spec.md, openspec/specs/meldungseingang/spec.md, openspec/specs/etb-schnellerfassung-tastatur/spec.md, frontend/src/etb/EtbSpaltenzeile.tsx, frontend/src/etb/EtbHandschirmzeile.tsx, frontend/src/etb/EtbVermerke.tsx, frontend/src/etb/vermerke.ts, frontend/src/etb/EtbInhalt.tsx, frontend/src/etb/etbSpalten.ts, frontend/src/etb/EtbSendestatus.tsx, frontend/src/etb/etbKopfKleben.ts, frontend/src/routing/deeplinks.ts, frontend/src/anzeige/ZeitpunktEingabe.tsx, frontend/src/components/AnhangVorschau.tsx, frontend/src/api/anhangFassung.ts, crates/lifeline-einsatz/src/etb/repo.rs, crates/lifeline-einsatz/src/einsatz/effektiv.rs, crates/lifeline-einsatz/src/meldung/korrektur.rs, crates/lifeline-fachmodule/src/auftrag/zeile.rs, crates/lifeline-fachmodule/src/lagebericht/mod.rs, crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs, crates/lifeline-fachmodule/src/ausgang/lauf.rs, crates/lifeline-fuehrung/src/lagebesprechung/repo.rs, crates/lifeline-fachmodule/src/einsatz/fuehrungsstelle.rs, src/routes/einsatzabschnitt.rs, crates/lifeline-fuehrung/src/betreuung/repo.rs, crates/lifeline-fuehrung/src/abloesung/repo/vorgabe.rs, crates/lifeline-fachmodule/src/dokument/repo.rs, crates/lifeline-fachmodule/src/routen_support.rs, src/routes/helfer.rs, src/routes/leitung_freigabe.rs, frontend/src/components/SeitenAnfang.tsx, crates/lifeline-einsatz/src/uebung/spieler/mod.rs, frontend/src/lebenslinie/etb/, frontend/src/lebenslinie/bausteine/Strom.tsx, frontend/src/lebenslinie/rahmen/etbSicht.ts]
 ---
 
 ## Überblick
@@ -357,6 +357,45 @@ erteilen (keine Berechtigung)“ da. Wie Aufträge weiterlaufen, beschreibt das 
 
 Der Arbeitsmodus gilt in diesem Tab und übersteht das Neuladen. Wer in ein anderes Modul wechselt,
 verlässt ihn.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)):
+
+1. Unter „Führung“ „ETB“ öffnen. Der älteste Eintrag steht oben, der neueste unten, und dort beginnt
+   die Seite. Nach oben rollen liest zurück; „Ältere laden“ holt frühere Einträge.
+2. Mit „Eintragen“ unten schreiben, wie auf jeder Seite des Einsatzes. Der eigene Eintrag steht gleich
+   da. Zeigt ihn der Filter nicht, nennt ihn die Quittung unten, und „Ansehen“ führt hin.
+3. Einen Eintrag wählen: Er geht an seiner Stelle auf und zeigt den ganzen Text, wer ihn wann
+   eingetragen hat, seine Dateien und die Verweise, etwa auf die Meldung oder den Auftrag daraus. Ein
+   zweiter Druck schließt ihn. Mit der Tastatur gehen die Pfeiltasten, Pos1 und Ende von Eintrag zu
+   Eintrag, Enter öffnet.
+4. Am offenen Eintrag „Berichtigen“ wählen: „Eintragen“ geht mit dem bisherigen Wortlaut auf. Ein
+   begonnener Eintrag wartet so lange und steht danach wieder da.
+5. „Auftrag erteilen“ öffnet das Fenster der bisherigen Oberfläche. Danach nennt der Eintrag den Auftrag;
+   der neue Eintrag dazu steht am Ende, und die Seite rollt dorthin.
+6. „Erinnerung“ und dann „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
+7. Oben in „Suche“ tippen oder die „Art“ wählen. „Systemeinträge zeigen“, „Reihenfolge“ mit „nach Nummer“
+   und „nach Zeit“, „Zeitraum“ und „Einheit“ stehen daneben oder unter „Zeitraum, Einheit“. An
+   Tablet und Handy, mit der Hand „Handschuh“ auf jedem Gerät, steht alles außer der Suche unter
+   „Filter“. Was gewählt ist, steht neben der Suche oder darunter; „Filter aufheben“ zeigt wieder alles.
+8. Kommen Einträge an, während jemand weiter oben liest oder einen Eintrag offen hat, bleibt alles
+   stehen, und unten steht etwa „3 neue zeigen“. Am Ende der Seite erscheinen sie von selbst.
+9. „Als gelesen merken“ wählen, wenn die neuen Einträge gelesen sind. Von selbst gilt nichts als
+   gelesen; was noch hinter „3 neue zeigen“ steht, bleibt neu. Steht der erste neue nicht im geladenen
+   Teil, führt „Zur Stelle“ hin.
+10. Zum Drucken oben „Mehr“ und „Druckansicht“ wählen; der Filter geht mit.
+
+Was ohne Netz eingetragen wurde, steht am Ende unter „Vorgemerkt“, noch ohne Nummer, und wird von selbst
+gesendet. Lehnt der Server es ab, steht der Grund in der Zeile, darunter „Erneut senden“ und „Verwerfen“, bei
+einem Eintrag für den Meldungseingang auch „Nur protokollieren“. „Verwerfen“ fragt vorher nach: Der Eintrag
+steht nur auf diesem Gerät.
+
+Wer über einen Verweis oder aus einem Auftrag zurückkommt, findet denselben Eintrag offen an derselben
+Stelle. Die Tasten am offenen Eintrag stehen nur da, wenn die Person es darf; ohne Netz sind „Auftrag
+erteilen“ und „Erinnerung“ gesperrt. Ein Verweis auf einen Eintrag, den der Filter ausschließt, hebt den
+Filter auf; „Filter wieder setzen“ nimmt das zurück.
 
 ## Hintergrund
 

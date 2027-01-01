@@ -31,6 +31,7 @@ import {
   useEntwurfsDateien,
 } from '../../etb/entwuerfe/useEntwurfsDateien';
 import { useEintragen } from './eintragenKontext';
+import { registerEtbSicht } from './etbSicht';
 import Rahmen from './Rahmen';
 
 vi.mock('../../einsatz/useModulZaehler', async (original) => ({
@@ -108,7 +109,15 @@ function SeitenTasten() {
   );
 }
 
-const NAV = ['einsatzdaten', 'material', 'personen', 'chat', 'infotelefon', 'etb', 'einstellungen'];
+const NAV = [
+  'einsatzdaten',
+  'material',
+  'personen',
+  'chat',
+  'infotelefon',
+  'etb/druck',
+  'einstellungen',
+];
 
 function AlteSeite() {
   return (
@@ -124,7 +133,7 @@ function AlteSeite() {
   );
 }
 
-/** Wählt Dateien am Entwurf `e-1`, wie die Seite des ETB. */
+/** Wählt Dateien am Entwurf `e-1`, wie die bisherige Seite des ETB. Sie steht hier, wo die Zeile fehlt. */
 function Tagebuch() {
   const { getStand, change } = useEntwurfsDateien();
   const namen = getStand({ id: 'e-1' }).dateien.map((d) => d.name);
@@ -175,7 +184,7 @@ async function renderRahmen(modul = 'einsatzdaten') {
         <Routes>
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
             <Route path="material" element={<NeueSeite />} />
-            <Route path="etb" element={<Tagebuch />} />
+            <Route path="etb/druck" element={<Tagebuch />} />
             <Route path="*" element={<AlteSeite />} />
           </Route>
         </Routes>
@@ -183,7 +192,7 @@ async function renderRahmen(modul = 'einsatzdaten') {
     </ThemeModeProvider>,
     { route: `/einsaetze/7/${modul}` },
   );
-  await screen.findByRole('link', { name: 'Nach etb' });
+  await screen.findByRole('link', { name: 'Nach etb/druck' });
   await waitFor(() =>
     expect(document.querySelector('.ll-rahmen-einsatz')).toHaveTextContent('Starkregen'),
   );
@@ -248,6 +257,22 @@ describe('Schreibzeile am Rechner', () => {
     expect(await text()).toHaveValue('');
     expect(await von()).toHaveValue('');
     expect(await text()).toHaveFocus();
+  });
+
+  it('sieht man den Eintrag im offenen Tagebuch nicht, sagt die Quittung wo und führt hin', async () => {
+    let sage!: (ausser: { wo: string; show: () => void }) => void;
+    const show = vi.fn();
+    onTestFinished(registerEtbSicht(7, () => new Promise((r) => (sage = r))));
+    await renderRahmen('material');
+    await userEvent.type(await von(), 'EA Nord');
+    await userEvent.type(await text(), 'Pumpe läuft{Enter}');
+    await waitFor(() => expect(steht()).toHaveTextContent(/^Nr\. 168 eingetragen, \d{4}$/));
+    // Noch keine Taste: Sie würde unter dem Finger zu einer anderen.
+    expect(screen.queryByRole('button', { name: 'Berichtigen' })).toBeNull();
+    act(() => sage({ wo: 'außerhalb des Filters', show }));
+    await waitFor(() => expect(steht()).toHaveTextContent(/, außerhalb des Filters$/));
+    await userEvent.click(screen.getByRole('button', { name: 'Ansehen' }));
+    expect(show).toHaveBeenCalledOnce();
   });
 
   it('mit Text ist „Eintragen“ blau und jede Taste der Seite ruhig, nie zwei zugleich', async () => {
@@ -434,7 +459,7 @@ describe('Schreibzeile am Rechner', () => {
     await go('material');
     await screen.findByRole('heading', { name: 'Material' });
     expect(await text()).toHaveValue('Halb getippt');
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     await go('material');
     expect(await text()).toHaveValue('Halb getippt');
@@ -450,7 +475,7 @@ describe('Schreibzeile am Rechner', () => {
     const zeit = () => screen.getByRole('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit());
     await userEvent.type(zeit(), 'abc');
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     await go('material');
     expect(await text()).toHaveValue('Pumpe läuft');
@@ -466,7 +491,7 @@ describe('Schreibzeile am Rechner', () => {
     const zeit = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Zeit' });
     await userEvent.clear(zeit());
     await userEvent.type(zeit(), 'abc');
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     const [entwurf] = await entwuerfeLaden(1, 7);
     await act(() =>
@@ -487,7 +512,7 @@ describe('Schreibzeile am Rechner', () => {
     await userEvent.clear(zeit());
     await userEvent.type(zeit(), '0203');
     // Mit „Zurück“ des Browsers wird das Feld nicht verlassen.
-    fireEvent.click(screen.getByRole('link', { name: 'Nach etb' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Nach etb/druck' }));
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     const [entwurf] = await entwuerfeLaden(1, 7);
     await act(() => entwurfSpeichern({ ...entwurf, ereigniszeit: '2026-05-29T12:00:00Z' }));
@@ -513,13 +538,13 @@ describe('Schreibzeile am Rechner', () => {
       erstellt_at: '2026-05-29T09:00:00Z',
       geaendert_at: '2026-05-29T09:00:00Z',
     });
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await userEvent.click(screen.getByRole('button', { name: 'Dateien wählen' }));
     await go('material');
     await waitFor(async () => expect(await text()).toHaveValue('Pegelfoto'));
     expect(dateien()).toEqual(['a.jpg 1 B Entfernen a.jpg', 'b.jpg 1 B Entfernen b.jpg']);
     // Im Tagebuch hängen sie weiter am Entwurf.
-    await go('etb');
+    await go('etb/druck');
     expect(await screen.findByLabelText('Dateien')).toHaveTextContent('a.jpg b.jpg');
     await go('material');
     await userEvent.type(await von(), 'EA Nord');
@@ -539,12 +564,12 @@ describe('Schreibzeile am Rechner', () => {
       erstellt_at: '2026-05-29T09:00:00Z',
       geaendert_at: '2026-05-29T09:00:00Z',
     });
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await userEvent.click(screen.getByRole('button', { name: 'Dateien wählen' }));
     await go('material');
     await waitFor(async () => expect(await text()).toHaveValue('Pegelfoto'));
     await userEvent.clear(await text());
-    await go('etb');
+    await go('etb/druck');
     expect(await screen.findByLabelText('Dateien')).toHaveTextContent('a.jpg b.jpg');
     expect((await entwuerfeLaden(1, 7)).map((e) => [e.id, e.inhalt])).toEqual([['e-1', '']]);
   });
@@ -590,7 +615,7 @@ describe('Schreibzeile am Rechner', () => {
     expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
   });
 
-  it.each(['etb', 'einstellungen'])(
+  it.each(['etb/druck', 'einstellungen'])(
     'fehlt auf „%s“, die Quittung hat dort ihren Platz',
     async (m) => {
       await renderRahmen(m);
@@ -598,6 +623,11 @@ describe('Schreibzeile am Rechner', () => {
       expect(steht()).toBeInTheDocument();
     },
   );
+
+  it('steht auf dem Tagebuch wie überall', async () => {
+    await renderRahmen('etb');
+    expect(await text()).toBeInTheDocument();
+  });
 
   it('nennt, was fehlt, und stellt den Fokus dorthin', async () => {
     await renderRahmen();
@@ -845,7 +875,7 @@ describe('Schreibzeile am Tablet und am Handy', () => {
       await waitFor(() => expect(gesendet).toHaveLength(1));
       await userEvent.keyboard('{Escape}');
     };
-    const away = async (modul = 'etb') => {
+    const away = async (modul = 'etb/druck') => {
       await go(modul);
       await waitFor(() =>
         expect(document.querySelector('[data-ll-oeffnet="eintragen"]')).toBeNull(),
@@ -853,10 +883,10 @@ describe('Schreibzeile am Tablet und am Handy', () => {
     };
 
     it.each([
-      ['etb', 422, 'Einsatz abgeschlossen'],
+      ['etb/druck', 422, 'Einsatz abgeschlossen'],
       ['einstellungen', 403, 'Keine Berechtigung'],
       // Dabei bekommt der Entwurf eine neue Kennung.
-      ['etb', 409, 'Kennung schon vergeben'],
+      ['etb/druck', 409, 'Kennung schon vergeben'],
     ])('trifft die Ablehnung erst dort ein (%s, %i), steht sie danach', async (modul, ...fall) => {
       const release = holdAntwort(reject(...fall));
       await send();
@@ -911,7 +941,7 @@ describe('Schreibzeile am Tablet und am Handy', () => {
       await userEvent.type(await von(), 'EA Nord');
       await userEvent.type(await text(), 'Zu spät{Enter}');
       await screen.findByRole('alert');
-      await go('etb');
+      await go('etb/druck');
       expect(screen.queryByRole('alert')).toBeNull();
       // Wie „Zurück“: Danach steht der Fokus nirgends.
       act(() => (document.activeElement as HTMLElement).blur());
@@ -1533,7 +1563,7 @@ describe('useEintragen', () => {
   });
 
   it.each([
-    ['auf der Seite ohne Schreibzeile', 'etb', {}],
+    ['auf der Seite ohne Schreibzeile', 'etb/druck', {}],
     ['ohne Recht', 'einsatzdaten', { meine_rechte: [] }],
     ['im abgeschlossenen Einsatz', 'einsatzdaten', { status: 'abgeschlossen' }],
   ] as const)('ist %s null: Dort fehlt die Taste', async (_, modul, over) => {
@@ -1646,7 +1676,7 @@ describe('Berichtigen an der Quittung', () => {
     await renderRahmen();
     await enter();
     expect(griff()).toBeInTheDocument();
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(griff()).toBeNull());
     expect(steht()).toHaveTextContent('Nr. 168');
     await go('einsatzdaten');
@@ -1750,7 +1780,7 @@ describe('Beiseite', () => {
     await renderRahmen();
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Pumpe{Enter}');
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     await go('einsatzdaten');
     expect(await text()).toHaveValue('');
@@ -1770,7 +1800,7 @@ describe('Beiseite', () => {
     await renderRahmen();
     await userEvent.type(await von(), 'EA Nord');
     await userEvent.type(await text(), 'Pumpe{Enter}');
-    await go('etb');
+    await go('etb/druck');
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull());
     await go('einsatzdaten');
     await text();

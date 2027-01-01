@@ -126,7 +126,7 @@ beforeEach(async () => {
 });
 afterEach(() => setzeOnline(true));
 
-const NAV = ['einsatzdaten', 'etb'];
+const NAV = ['einsatzdaten', 'etb/druck'];
 const Wege = () =>
   NAV.map((modul) => (
     <Link key={modul} to={`/einsaetze/7/${modul}`}>
@@ -134,7 +134,10 @@ const Wege = () =>
     </Link>
   ));
 
-/** Die Reiter der Seite des ETB, wie `EtbPage` sie stellt. */
+/**
+ * Die Reiter der bisherigen Seite des ETB, wie `EtbPage` sie stellt: Im bisherigen Rahmen, etwa in einem
+ * anderen Tab, schreibt sie an denselben Entwürfen. Hier stehen sie, wo der Rahmen keine Schreibzeile hat.
+ */
 function Etb() {
   const { erfassen } = useEtbErfassung(7, 1);
   const rufname = useStandardRufname();
@@ -163,7 +166,7 @@ async function renderRahmen(modul = 'einsatzdaten') {
       <CommandPaletteProvider>
         <Routes>
           <Route path="/einsaetze/:id" element={<Rahmen einsatzId={7} />}>
-            <Route path="etb" element={<Etb />} />
+            <Route path="etb/druck" element={<Etb />} />
             <Route path="*" element={<Wege />} />
           </Route>
         </Routes>
@@ -171,7 +174,7 @@ async function renderRahmen(modul = 'einsatzdaten') {
     </ThemeModeProvider>,
     { route: `/einsaetze/7/${modul}` },
   );
-  await screen.findByRole('link', { name: 'Nach etb' });
+  await screen.findByRole('link', { name: 'Nach etb/druck' });
   await waitFor(() =>
     expect(document.querySelector('.ll-rahmen-einsatz')).toHaveTextContent('Starkregen'),
   );
@@ -265,7 +268,7 @@ describe('Was hinausgeht, steht auf keiner Fläche noch einmal', () => {
     await waehle('a.jpg');
     await userEvent.click(taste());
     await waitFor(() => expect(uploads).toBe(1));
-    await go('etb');
+    await go('etb/druck');
     expect(await feld()).toHaveValue('');
     await settle();
     expect(screen.queryByText('Pegelfoto')).toBeNull();
@@ -300,7 +303,7 @@ describe('Was hinausgeht, steht auf keiner Fläche noch einmal', () => {
     await write('Pumpe');
     await userEvent.click(taste());
     await waitFor(async () => expect(await text()).toHaveValue(''));
-    await go('etb');
+    await go('etb/druck');
     expect(await feld()).toHaveValue('');
     await antwort.release();
     await userEvent.click(await screen.findByRole('tab', { name: /Pumpe/ }));
@@ -310,7 +313,7 @@ describe('Was hinausgeht, steht auf keiner Fläche noch einmal', () => {
   it('im ETB gesendet, noch beim Hochladen: Die Schreibzeile zeigt ihn nicht', async () => {
     const upload = hold();
     vorDatei = () => upload.warten;
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Pegelfoto');
     await waehleEtb('a.jpg');
     await userEvent.click(erfassen());
@@ -330,7 +333,7 @@ describe('Was hinausgeht, steht auf keiner Fläche noch einmal', () => {
     const antwort = hold();
     vorEintrag = () =>
       antwort.warten.then(() => HttpResponse.json({ error: 'Nein' }, { status: 422 }));
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Pumpe{Enter}');
     await go('einsatzdaten');
     expect(await text()).toHaveValue('');
@@ -363,12 +366,12 @@ describe('Neu geladen, bevor die Antwort da war', () => {
 
   it('dasselbe im ETB', async () => {
     vorEintrag = (nr) => (nr === 1 ? null : undefined);
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await writeEtb('Pegelfoto');
     await waehleEtb('a.jpg');
     await userEvent.click(erfassen());
     await waitFor(() => expect(eintraege()).toEqual(['Pegelfoto']));
-    await reload(ansicht, 'etb');
+    await reload(ansicht, 'etb/druck');
     await waitFor(async () => expect(await feld()).toHaveValue('Pegelfoto'));
     expect(listeEtb()).toHaveTextContent('a.jpg · 3 B');
     await userEvent.click(erfassen());
@@ -498,7 +501,7 @@ describe('Aus diesem Entwurf steht schon ein Eintrag im ETB (409)', () => {
     setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
     let uhr = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => uhr);
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await waitFor(async () => expect(await feld()).toHaveValue('Pumpe läuft'));
     await userEvent.type(await feld(), '{Enter}');
     expect(await screen.findByText(new RegExp(`^Nicht erfasst: ${SATZ}`))).toBeVisible();
@@ -508,7 +511,7 @@ describe('Aus diesem Entwurf steht schon ein Eintrag im ETB (409)', () => {
     await userEvent.click(erfassen());
     await settle();
     expect(eintraege()).toEqual(['Pumpe']);
-    await reload(ansicht, 'etb');
+    await reload(ansicht, 'etb/druck');
     expect(await screen.findByText(new RegExp(SATZ))).toBeVisible();
     uhr += UNGEWOEHNLICH_SPERRE_MS;
     await userEvent.click(erfassen());
@@ -522,7 +525,7 @@ describe('Aus diesem Entwurf steht schon ein Eintrag im ETB (409)', () => {
     tagebuch = [{ client_id: 'e-0', inhalt: 'Pumpe', id: 900, lfd_nr: 168 }];
     await entwurfSpeichern(entwurf({ inhalt: 'Pumpe läuft', schon_im_etb: true }));
     await patchZustand('e-1', { datei_namen: ['a.jpg'] });
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await userEvent.click(await feld());
     const weglassen = () => screen.queryByRole('button', { name: 'Weglassen' });
     expect(await screen.findByText(new RegExp(SATZ))).toBeVisible();
@@ -600,7 +603,7 @@ describe('Die Dateiwahl gehört ihrem Entwurf', () => {
     const wahl = await openWahl();
     await press('Neuer Eintrag');
     await userEvent.type(await text(), 'Zweiter');
-    await go('etb');
+    await go('etb/druck');
     await feld();
     await userEvent.upload(wahl, datei('a.jpg'));
     await go('einsatzdaten');
@@ -625,7 +628,7 @@ describe('Die Dateiwahl gehört ihrem Entwurf', () => {
   it('im ETB drängt sich ein abgelehnter ebenso wenig davor', async () => {
     const h = hold();
     vorEintrag = () => h.warten.then(nein);
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Eintrag 1{Enter}');
     await waitFor(async () => expect(await feld()).toHaveValue(''));
     const wahl = await openWahlEtb();
@@ -640,12 +643,12 @@ describe('Die Dateiwahl gehört ihrem Entwurf', () => {
 
 describe('Dateien beider Flächen', () => {
   it('im ETB gewählt und in der Schreibzeile gesehen, im ETB entfernt: fehlt danach nicht', async () => {
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Foto');
     await waehleEtb('a.jpg');
     await go('einsatzdaten');
     await waitFor(() => expect(dateien()).toEqual(['a.jpg']));
-    await go('etb');
+    await go('etb/druck');
     await press('Anhang a.jpg entfernen');
     await go('einsatzdaten');
     await waitFor(async () => expect(await text()).toHaveValue('Foto'));
@@ -655,7 +658,7 @@ describe('Dateien beider Flächen', () => {
   });
 
   it('auch ein Entwurf, den die Schreibzeile nie zeigte, merkt sich seine Dateien', async () => {
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await writeEtb('Foto');
     await waehleEtb('a.jpg');
     await press('+ weiterer Entwurf');
@@ -672,7 +675,7 @@ describe('Dateien beider Flächen', () => {
 describe('Das ETB und eine fehlende Datei', () => {
   it('sagt es und sendet nicht, bis sie gewählt ist', async () => {
     await entwurfSpeichern(entwurf({ datei_namen: ['a.jpg'] }));
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await screen.findByText('Nach dem Neuladen fehlt: a.jpg');
     await userEvent.click(erfassen());
     expect(await screen.findByText('Nicht erfasst: a.jpg fehlt')).toBeVisible();
@@ -694,11 +697,11 @@ describe('Das ETB und eine fehlende Datei', () => {
 
   it('„Weglassen“ gibt ihn frei, auch nach dem nächsten Neuladen', async () => {
     await entwurfSpeichern(entwurf({ datei_namen: ['a.jpg', 'b.jpg'] }));
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await screen.findByText('Nach dem Neuladen fehlen: a.jpg, b.jpg');
     await press('Weglassen');
     expect(screen.queryByText(/fehlen/)).toBeNull();
-    await reload(ansicht, 'etb');
+    await reload(ansicht, 'etb/druck');
     await waitFor(async () => expect(await feld()).toHaveValue('Pegelfoto'));
     expect(screen.queryByText(/fehlen/)).toBeNull();
     await userEvent.click(erfassen());
@@ -707,7 +710,7 @@ describe('Das ETB und eine fehlende Datei', () => {
 
   it('ein Entwurf ohne die Felder verhält sich wie bisher', async () => {
     await entwurfSpeichern(entwurf());
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await waitFor(async () => expect(await feld()).toHaveValue('Pegelfoto'));
     await userEvent.click(erfassen());
     await waitFor(() => expect(eintraege()).toEqual(['Pegelfoto']));
@@ -772,7 +775,7 @@ describe('Gelöscht wird nur die Fassung, die man sah', () => {
 
   it('dasselbe im ETB: Der Reiter mit der anderen Fassung kommt wieder', async () => {
     await entwurfSpeichern(entwurf({ inhalt: 'Damm' }));
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await waitFor(async () => expect(await feld()).toHaveValue('Damm'));
     await entwurfSpeichern(entwurf({ inhalt: 'Damm bei km 4 gebrochen', geaendert_at: SPAETER }));
     await userEvent.type(await feld(), '{Enter}');
@@ -785,7 +788,7 @@ describe('Gelöscht wird nur die Fassung, die man sah', () => {
   it('im ETB verworfen, dort weitergeschrieben: Die andere Fassung bleibt als Reiter', async () => {
     await entwurfSpeichern(entwurf({ id: 'e-0', inhalt: 'Pumpe', erstellt_at: SPAETER }));
     await entwurfSpeichern(entwurf({ inhalt: 'Damm' }));
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await userEvent.click(await screen.findByRole('tab', { name: 'Damm' }));
     await entwurfSpeichern(entwurf({ inhalt: 'Damm bei km 4 gebrochen', geaendert_at: SPAETER }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Entwurf verwerfen' })[0]);
@@ -800,7 +803,7 @@ describe('Eine Fläche, die es nicht mehr gibt, räumt nicht auf', () => {
   it('im ETB gesendet, in der Schreibzeile am nächsten geschrieben, dann abgelehnt: Dessen Text bleibt', async () => {
     const antwort = hold();
     vorEintrag = (nr) => (nr === 1 ? antwort.warten.then(nein) : undefined);
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await writeEtb('Pumpe{Enter}');
     await waitFor(async () => expect(await feld()).toHaveValue(''));
     await userEvent.type(await screen.findByRole('combobox', { name: 'Von' }), 'EA Nord{Enter}');
@@ -824,7 +827,7 @@ describe('Eine Fläche, die es nicht mehr gibt, räumt nicht auf', () => {
   it('auch wenn die Schreibzeile ihn erst zeigt: Was danach getippt wird, bleibt', async () => {
     const antwort = hold();
     vorEintrag = (nr) => (nr === 1 ? antwort.warten.then(nein) : undefined);
-    const ansicht = await renderRahmen('etb');
+    const ansicht = await renderRahmen('etb/druck');
     await writeEtb('Pumpe{Enter}');
     await waitFor(async () => expect(await feld()).toHaveValue(''));
     await userEvent.type(await screen.findByRole('combobox', { name: 'Von' }), 'EA Nord{Enter}');
@@ -880,7 +883,7 @@ describe('Ein Doppeldruck trägt nur einen Eintrag ein', () => {
 
   const surfaces = [
     ['Schreibzeile', 'einsatzdaten', text, taste],
-    ['ETB', 'etb', feld, erfassen],
+    ['ETB', 'etb/druck', feld, erfassen],
   ] as const;
   const open = async (modul: string, eingabe: typeof text) => {
     await renderRahmen(modul);
@@ -925,7 +928,7 @@ describe('Die Dateiwahl im ETB', () => {
   it('kommt ihre Datei an, wenn der Entwurf schon weg ist, sagt es die Seite', async () => {
     const antwort = hold();
     vorEintrag = () => antwort.warten.then(nein);
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Eintrag 1{Enter}');
     await waitFor(async () => expect(await feld()).toHaveValue(''));
     const wahl = await openWahlEtb();
@@ -938,7 +941,7 @@ describe('Die Dateiwahl im ETB', () => {
   });
 
   it('steht inzwischen ein anderer Entwurf da, hängt sie trotzdem an ihrem', async () => {
-    await renderRahmen('etb');
+    await renderRahmen('etb/druck');
     await writeEtb('Erster');
     const wahl = await openWahlEtb();
     await press('+ weiterer Entwurf');
