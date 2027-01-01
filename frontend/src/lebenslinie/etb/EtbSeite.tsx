@@ -364,7 +364,7 @@ function Tagebuch({ einsatzId }: { einsatzId: number }) {
       </p>
     ),
   ];
-  const hinweise = (nach: () => void): ReactNode[] => [
+  const hinweise = (nach: () => void) => [
     stand && !ohneNetz && (
       <div key="stand" className="ll-etb-hinweis">
         <p role="status">{stand}</p>

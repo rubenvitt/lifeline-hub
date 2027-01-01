@@ -6,6 +6,7 @@ import {
   useRef,
   type ComponentProps,
   type KeyboardEvent,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -35,18 +36,19 @@ interface EtbLeisteProps
   /** Sätze über den Strom, etwa von wann er ist. */
   saetze: ReactNode;
   /**
-   * Zeilen mit einer Taste, die wichtigste zuerst. `nach` ruft, wessen Taste mit dem Druck
-   * verschwindet.
+   * Zeilen mit einer Taste, die wichtigste zuerst; die mit dem Schlüssel `filter` nennt, was gesetzt
+   * ist. `nach` ruft, wessen Taste mit dem Druck verschwindet.
    */
-  hinweise: (nach: () => void) => ReactNode[];
+  hinweise: (nach: () => void) => (ReactElement | false | '' | null)[];
 }
 
 /**
  * Suche und Filter über dem Strom. Er beginnt an seinem Ende, darum klebt sie unter dem Kopf des
  * Rahmens. Quer am Handy steht sie in dessen Zeile neben dem Titel, sonst bliebe keine Zeile im Bild;
- * die Hinweise stehen dort in der Fläche. Wo Platz ist, stehen Art und Reihenfolge ohne Umweg da,
+ * die Hinweise stehen dort in der Fläche. Am Rechner stehen Art und Reihenfolge ohne Umweg da,
  * sonst höchstens zwei Hinweise und der Rest in der Fläche: Der Strom beginnt höchstens bei 300 px.
- * Mit Handschuh ist jede Taste höher, dort ist es einer.
+ * Mit Handschuh ist jede Taste höher: Dort steht die Auswahl auf jedem Schirm in der Fläche, und
+ * darüber ein Hinweis. Ab dem Tablet steht immer da, welcher Filter gesetzt ist.
  */
 export function EtbLeiste({
   adresse: { suche, change },
@@ -66,7 +68,8 @@ export function EtbLeiste({
   const taste = useRef<HTMLButtonElement>(null);
   const wurzel = useRef<HTMLDivElement | null>(null);
   const { hand } = useUmstaende();
-  const isBreit = useViewport().abBreite('xl');
+  const { abBreite, istSchmal } = useViewport();
+  const isBreit = abBreite('xl') && hand !== 'handschuh';
   const ort = useHinweisOrt(isOffen);
   const messe = useRahmenObenQuelle<HTMLDivElement>(ort === null, 'seitenkopf');
   const setWurzel = useCallback(
@@ -116,12 +119,10 @@ export function EtbLeiste({
     />
   );
   const isQuer = ort !== null;
-  const zeilen = hinweise(close).filter(Boolean);
-  const imBlick = isQuer
-    ? 0
-    : isBreit
-      ? zeilen.length
-      : (hand === 'handschuh' ? 1 : 2) - (Children.toArray(saetze).length > 0 ? 1 : 0);
+  const zeilen = hinweise(close).filter((z) => !!z);
+  const bisFilter = istSchmal ? 0 : zeilen.findIndex((z) => z.key === 'filter') + 1;
+  const hoechstens = (hand === 'handschuh' ? 1 : 2) - (Children.toArray(saetze).length > 0 ? 1 : 0);
+  const imBlick = isQuer ? 0 : isBreit ? zeilen.length : Math.max(hoechstens, bisFilter);
   const oben = (
     <div className="ll-etb-hinweise">
       {saetze}
@@ -149,9 +150,8 @@ export function EtbLeiste({
         >
           {isQuer && zahl ? `${text}: ${zahl}` : text}
         </Aufklapper>
-        {isBreit && !isQuer && oben}
+        {!isQuer && oben}
       </div>
-      {!isBreit && !isQuer && oben}
       <div id={id} className="ll-etb-flaeche" hidden={!isOffen}>
         {isOffen && (
           <div>

@@ -748,3 +748,48 @@ for (const [fall, getEinsatz, zahl] of [
     await bild(page, RECHNER, `spalten-${fall.replace(/ /g, '-')}`);
     expect((await messeStrom(page)).ganz).toBeGreaterThanOrEqual(zahl);
   });
+
+// Mit Handschuh steht die Auswahl auch hier hinter „Filter“. Mit der Auswahl darüber und dem Hinweis in
+// eigener Zeile waren es bei 1280×800 zwei.
+for (const [umstaende, zahl] of [
+  [{ breite: 1280, hoehe: 800, hand: 'handschuh', licht: 'tag' }, 5],
+  [{ breite: 1440, hand: 'handschuh', licht: 'tag' }, 5],
+] as const satisfies [Umstaende, number][])
+  test(`mit Handschuh stehen bei ${umstaende.breite} px mindestens ${zahl} Einträge ganz im Bild`, async ({
+    page,
+  }) => {
+    await open(page, umstaende);
+    await expect(page.getByRole('button', { name: 'Als gelesen merken' })).toBeVisible();
+    await bild(page, umstaende, 'ende');
+    expect((await messeStrom(page)).ganz).toBeGreaterThanOrEqual(zahl);
+  });
+
+const mitte = async (ziel: Locator) => {
+  const r = (await ziel.boundingBox())!;
+  return Math.round(r.y + r.height / 2);
+};
+
+for (const umstaende of [
+  { breite: 820, hand: 'hand', licht: 'tag' },
+  { breite: 820, hand: 'handschuh', licht: 'tag' },
+  { breite: 1280, hoehe: 800, hand: 'handschuh', licht: 'tag' },
+  { breite: 1440, hand: 'handschuh', licht: 'tag' },
+] as const satisfies Umstaende[])
+  test(`der Hinweis steht neben Suche und „Filter“: ${umstaende.breite} ${umstaende.hand}`, async ({
+    page,
+  }) => {
+    for (const [pfad, name] of [
+      ['etb', 'Als gelesen merken'],
+      ['etb?typ=anordnung', 'Filter aufheben'],
+    ] as const) {
+      await open(page, umstaende, pfad);
+      const taste = page.getByRole('button', { name });
+      await expect(taste).toBeVisible();
+      await bild(page, umstaende, name === 'Filter aufheben' ? 'filter' : 'ende');
+      // Zwei Hinweise nebeneinander brauchen am Tablet ihre eigene Zeile.
+      const ziel = umstaende.hand === 'hand' && pfad !== 'etb' ? 'Als gelesen merken' : undefined;
+      if (ziel)
+        expect(await mitte(taste)).toBe(await mitte(page.getByRole('button', { name: ziel })));
+      else expect(await mitte(taste)).toBe(await mitte(filterTaste(page)));
+    }
+  });

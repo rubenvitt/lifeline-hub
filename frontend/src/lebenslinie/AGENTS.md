@@ -321,6 +321,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     ohne Netz. Darum stehen dort höchstens zwei Hinweise mit Taste, neben einem Satz oder mit
     Handschuh einer weniger; der Rest steht in der Fläche. Mit Handschuh reicht das für 330 px. Quer am
     Handy steht die Leiste in der Ortszeile, alle Hinweise in der Fläche.
+  - **Mit Handschuh liegt die Auswahl auf jedem Schirm hinter „Filter“,** darüber steht ein Hinweis: Sonst
+    blieben bei 1280x800 zwei Einträge im Bild, so sind es fünf. Ab dem Tablet stehen die Hinweise neben
+    der Suche, solange alle ohne Umbruch dorthin passen, und der gesetzte Filter ist immer genannt.
   - **Die Fläche liegt über dem Strom und schiebt ihn nicht.** Solange sie offen ist, ist er `inert`:
     Ein Druck daneben schließt sie und trifft keine Zeile.
   - **Ein Sprung (`?eintrag=`) auf einen Eintrag außerhalb des Filters hebt den Filter auf**, sagt es und

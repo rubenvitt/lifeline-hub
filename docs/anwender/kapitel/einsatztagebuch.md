@@ -377,8 +377,9 @@ In Übungen und nur, wo sie eingeschaltet ist (Kapitel
    der neue Eintrag dazu steht am Ende, und die Seite rollt dorthin.
 6. „Erinnerung“ und dann „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
 7. Oben in „Suche“ tippen oder die „Art“ wählen. „Systemeinträge zeigen“, „Reihenfolge“ mit „nach Nummer“
-   und „nach Zeit“, „Zeitraum“ und „Einheit“ stehen daneben oder unter „Zeitraum, Einheit“, an Tablet
-   und Handy unter „Filter“. Was gewählt ist, steht darunter; „Filter aufheben“ zeigt wieder alles.
+   und „nach Zeit“, „Zeitraum“ und „Einheit“ stehen daneben oder unter „Zeitraum, Einheit“. An
+   Tablet und Handy, mit der Hand „Handschuh“ auf jedem Gerät, steht alles außer der Suche unter
+   „Filter“. Was gewählt ist, steht neben der Suche oder darunter; „Filter aufheben“ zeigt wieder alles.
 8. Kommen Einträge an, während jemand weiter oben liest oder einen Eintrag offen hat, bleibt alles
    stehen, und unten steht etwa „3 neue zeigen“. Am Ende der Seite erscheinen sie von selbst.
 9. „Als gelesen merken“ wählen, wenn die neuen Einträge gelesen sind. Von selbst gilt nichts als

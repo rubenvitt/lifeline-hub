@@ -66,18 +66,25 @@
   display: none;
 }
 
-/* Neben der Wahl stehen sie in einer Zeile, solange sie passen. */
-.ll-etb-reihe > .ll-etb-hinweise:not(:empty) {
-  flex: 1 1 20em;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  column-gap: calc(var(--ll-b) * 1.2);
+/* Am Handy steht jeder in seiner Zeile, die Taste am rechten Rand. */
+.ll-etb-reihe > .ll-etb-hinweise {
+  flex: 1 1 100%;
 }
 
-.ll-etb-reihe > .ll-etb-hinweise > p {
-  margin-block: 0;
+/* Sonst neben Suche und Tasten, solange alle ohne Umbruch dorthin passen, und erst dann darunter. */
+@media (min-width: 768px) {
+  .ll-etb-reihe > .ll-etb-hinweise:not(:empty) {
+    flex-basis: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    column-gap: calc(var(--ll-b) * 1.2);
+  }
+
+  .ll-etb-reihe > .ll-etb-hinweise > p {
+    margin-block: 0;
+  }
 }
 
 /* Ein Satz und was sich tun lässt. Der Satz bricht um, damit die Taste daneben bleibt. */

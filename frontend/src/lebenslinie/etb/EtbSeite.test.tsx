@@ -417,6 +417,42 @@ describe('Suche und Filter', () => {
     expect(screen.getByRole('radio', { name: 'nach Zeit' })).toBeInTheDocument();
   });
 
+  it.each([820, 1280, 1440])(
+    'legt mit Handschuh bei %i px alles hinter „Filter“ und nennt, was gesetzt ist',
+    async (breite) => {
+      setzeViewportBreite(breite);
+      localStorage.setItem('lifeline-hub.dichte', 'handschuh');
+      renderSeite();
+      await geladen();
+      expect(screen.queryAllByRole('radiogroup')).toEqual([]);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      const user = await openFilter();
+      for (const name of ['Art', 'Reihenfolge', 'Zeitraum'])
+        expect(screen.getByRole('radiogroup', { name })).toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: 'Anordnung' }));
+      await waitFor(() => expect(ort()).toBe('etb?typ=anordnung'));
+      expect(screen.queryAllByRole('radiogroup')).toEqual([]);
+      expect(await screen.findByText(/^1 von 3, Anordnung$/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filter aufheben' })).toBeInTheDocument();
+    },
+  );
+
+  it.each(['komfortabel', 'handschuh'])(
+    'nennt am Tablet (%s) den Filter auch neben einem alten Stand ohne Umweg',
+    async (dichte) => {
+      setzeViewportBreite(820);
+      localStorage.setItem('lifeline-hub.dichte', dichte);
+      stand.einsatz = { ...stand.einsatz, status: 'abgeschlossen' };
+      const { client } = renderSeite('etb?typ=meldung');
+      await geladen();
+      stand.stoerung.liste = 500;
+      await act(() => client.refetchQueries({ queryKey: ['etb'] }));
+      expect(await screen.findByRole('button', { name: 'Erneut laden' })).toBeInTheDocument();
+      expect(screen.getByText(/^2 von 3, Meldung$/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Filter aufheben' })).toBeInTheDocument();
+    },
+  );
+
   it('steht quer am Handy im Kopf der Seite und hält ihn, solange die Fläche offen ist', async () => {
     setzeViewportBreite(844);
     renderSeite('etb?typ=meldung', { isQuer: true });
@@ -669,11 +705,13 @@ describe('Nachträge vor der Lagebesprechung', () => {
   });
 
   it.each([
-    ['hand', 2],
-    ['handschuh', 1],
+    [390, 'hand', 2],
+    [390, 'handschuh', 1],
+    [1280, 'handschuh', 1],
   ])(
-    'am Handy, %s: höchstens %i Hinweise über dem Strom, der Rest in der Fläche',
-    async (hand, n) => {
+    '%i px, %s: höchstens %i Hinweise über dem Strom, der Rest in der Fläche',
+    async (breite, hand, n) => {
+      setzeViewportBreite(breite);
       localStorage.setItem('lifeline-hub.dichte', hand === 'hand' ? 'komfortabel' : 'handschuh');
       stand.lb = { abgehalten_at: '2026-01-01 12:00:00', etb_eintrag_id: 4 };
       stand.marke = {
