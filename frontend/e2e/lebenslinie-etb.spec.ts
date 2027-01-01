@@ -557,8 +557,15 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
     await zu();
   });
 
-for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER, { ...HANDY, licht: 'nacht' }] as const)
-  test(`ein Lagebericht steht offen gegliedert, geschlossen ohne Zeichen: ${umstaende.breite} ${umstaende.licht}`, async ({
+for (const umstaende of [
+  HANDY,
+  { ...HANDY, hand: 'handschuh' },
+  HANDSCHUH_QUER,
+  { breite: 820, hand: 'hand', licht: 'tag' },
+  RECHNER,
+  { ...HANDY, licht: 'nacht' },
+] satisfies Umstaende[])
+  test(`ein Lagebericht steht offen gegliedert, geschlossen ohne Zeichen: ${umstaende.breite} ${umstaende.hand} ${umstaende.licht}`, async ({
     page,
   }) => {
     await open(page, umstaende, 'etb', mitBericht);
