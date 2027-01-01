@@ -284,7 +284,9 @@ Führungspersonal; alle anderen lesen hier dasselbe, ohne die Schritte:
    antippen oder unter „Andere Stelle suchen oder eintippen“ suchen, den „Auftrag“ eintragen und bei
    Bedarf unter „Erledigen bis“ eine Dauer, „Uhrzeit“ oder „ohne“ wählen. Die Taste unten nennt die
    Stelle, etwa „An Logistiktrupp erteilen“. „Quittieren bis“, „Dringlichkeit“, „Zielort“, „Mittel“ und
-   „Weitere Angaben“ klappen erst auf Druck auf.
+   „Weitere Angaben“ klappen erst auf Druck auf. Aus einer Meldung oder einem Eintrag im Tagebuch
+   beginnt das Formular mit deren Text und nennt oben die Nummer, etwa „Aus Nr. 12“. Wird der Text
+   geändert, steht der „Wortlaut“ darunter.
 6. Zum Ändern einer Frist oder Angabe im geöffneten Auftrag das Wort selbst wählen, etwa „ohne Frist“ neben
    „Erledigen bis“, und mit „Übernehmen“ bestätigen. „Text und Empfänger berichtigen“, „Auftrag
    aufheben“, „In 15 Minuten erinnern“ und „Drucken“ stehen unter „Mehr“.

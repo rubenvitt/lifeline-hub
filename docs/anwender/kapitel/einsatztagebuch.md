@@ -373,8 +373,9 @@ In Übungen und nur, wo sie eingeschaltet ist (Kapitel
    Eintrag, Enter öffnet.
 4. Am offenen Eintrag „Berichtigen“ wählen: „Eintragen“ geht mit dem bisherigen Wortlaut auf. Ein
    begonnener Eintrag wartet so lange und steht danach wieder da.
-5. „Auftrag erteilen“ öffnet das Fenster der bisherigen Oberfläche. Danach nennt der Eintrag den Auftrag;
-   der neue Eintrag dazu steht am Ende, und die Seite rollt dorthin.
+5. „Auftrag erteilen“ führt zum Formular „Neuer Auftrag“ bei den Aufträgen, mit dem Text des Eintrags.
+   „Schließen“, am Handy „zurück“, führt von dort und aus dem erteilten Auftrag wieder zum offenen
+   Eintrag. Er nennt danach den Auftrag.
 6. „Erinnerung“ und dann „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
 7. Oben in „Suche“ tippen oder die „Art“ wählen. „Systemeinträge zeigen“, „Reihenfolge“ mit „nach Nummer“
    und „nach Zeit“, „Zeitraum“ und „Einheit“ stehen daneben oder unter „Zeitraum, Einheit“. An
