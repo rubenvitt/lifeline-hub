@@ -212,6 +212,7 @@ const SCHIRME = [
   { breite: 390, hand: 'hand', licht: 'nacht' },
   { breite: 844, hand: 'handschuh', licht: 'tag' },
   { breite: 820, hand: 'hand', licht: 'tag' },
+  { breite: 1280, hoehe: 800, hand: 'handschuh', licht: 'tag' },
   { breite: 1440, hand: 'maus', licht: 'tag' },
   { breite: 1440, hand: 'maus', licht: 'nacht' },
 ] as const satisfies Umstaende[];
@@ -382,6 +383,50 @@ test('wer oben liest, dem springt nichts weg; der Neue wartet hinter der Taste',
   expect(neu.ok(), await neu.text()).toBe(true);
   await expect(page.getByRole('button', { name: '1 neuen zeigen' })).toBeVisible();
   expect(Math.abs((await top()) - vorher)).toBeLessThanOrEqual(1);
+});
+
+test('zwei Fenster: Was eins einträgt, steht im anderen einmal da, und wer dort liest, bleibt stehen', async ({
+  page,
+}) => {
+  const inhalt = 'Pumpe zwei läuft wieder';
+  const neu = (fenster: Page) => fenster.locator('[data-zeile]', { hasText: inhalt });
+  await open(page, RECHNER, 'etb', lebend);
+  const zweites = await page.context().newPage();
+  await open(zweites, RECHNER, 'etb', lebend);
+  const drittes = await page.context().newPage();
+  await open(drittes, RECHNER, 'etb', lebend);
+  await zeile(drittes, 40).click();
+  await ruhe(drittes);
+  const vorher = await drittes.evaluate(() => window.scrollY);
+
+  await trageEin(page, RECHNER, inhalt);
+  await expect(neu(page)).toBeInViewport();
+  // Am Ende läuft es mit, neben einem offenen Eintrag wartet es.
+  await expect(neu(zweites)).toBeInViewport();
+  await expect(neu(zweites)).toHaveCount(1);
+  await expect(drittes.getByRole('button', { name: '1 neuen zeigen' })).toBeVisible();
+  await expect(neu(drittes)).toHaveCount(0);
+  expect(await drittes.evaluate(() => window.scrollY)).toBe(vorher);
+});
+
+test('zum Druck und zurück: Der Filter geht mit, und die Seite steht wieder da', async ({
+  page,
+}) => {
+  await open(page, RECHNER, 'etb?typ=anordnung');
+  const anordnungen = zeilen(page);
+  await expect(anordnungen).not.toHaveCount(0);
+  await page.locator('.ll-ort').getByRole('button', { name: 'Mehr' }).click();
+  // Eben geöffnet nimmt das Menü einen Augenblick lang nichts an.
+  await expect(async () => {
+    await page.getByRole('menuitem', { name: 'Druckansicht' }).click({ timeout: 500 });
+    await expect(page).toHaveURL(/\/etb\/druck\?.*typ=anordnung/, { timeout: 500 });
+  }).toPass();
+  await expect(page.getByRole('button', { name: 'Drucken / als PDF' })).toBeEnabled();
+  await expect(page.getByText(/\(21\)/)).toBeVisible();
+  await expect(page.getByText(/\(22\)/)).toHaveCount(0);
+  await page.goBack();
+  await expect(zeile(page, 21)).toBeVisible();
+  await expect(zeile(page, 22)).toHaveCount(0);
 });
 
 test('ein Verweis hierher zeigt seinen Eintrag offen, auch wenn der Filter ihn ausschließt', async ({
