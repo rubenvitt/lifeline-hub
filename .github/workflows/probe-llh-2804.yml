@@ -1,0 +1,66 @@
+# WEGWERF-PROBE für LLH-2804, wird vor dem PR entfernt: Update von Beta 3 auf echten Runnern.
+# Steht in scripts/probe-2804/lauf.txt eine Lauf-ID, nimmt die Prüfung deren Pakete statt neu zu bauen.
+name: Probe LLH-2804
+on:
+  push:
+    branches: [claude/project-thread-v6i6g8]
+    paths: ['.github/workflows/probe-llh-2804.yml', 'scripts/probe-2804/**']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: probe-llh-2804
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac, target: aarch64-apple-darwin, bundles: 'app,dmg' }
+          - { os: windows-latest, name: windows, target: x86_64-pc-windows-msvc, bundles: nsis }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: lauf
+        run: echo "id=$(tr -d '[:space:]' < scripts/probe-2804/lauf.txt)" >> "$GITHUB_OUTPUT"
+      - if: steps.lauf.outputs.id != ''
+        run: gh run download ${{ steps.lauf.outputs.id }} -n pakete-${{ matrix.name }} -D pakete && find pakete -type f
+      - if: steps.lauf.outputs.id == ''
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add ${{ matrix.target }}
+      - if: steps.lauf.outputs.id == ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: probe-2804-${{ matrix.target }}
+      - if: steps.lauf.outputs.id == ''
+        run: bash scripts/probe-2804/bauen.sh ${{ matrix.target }} ${{ matrix.bundles }}
+      - if: steps.lauf.outputs.id == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pakete-${{ matrix.name }}
+          path: pakete/
+          retention-days: 7
+      - if: matrix.name == 'mac'
+        run: bash scripts/probe-2804/pruefe-mac.sh
+      - if: matrix.name == 'windows'
+        shell: pwsh
+        run: ./scripts/probe-2804/pruefe-windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ergebnis-${{ matrix.name }}
+          path: |
+            aus/
+            srv/server.log
+          retention-days: 7
