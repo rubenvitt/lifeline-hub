@@ -1,7 +1,7 @@
 import HelferKern
 import SwiftUI
 
-/// Lifeline Helfer (ADR-0101, Regeln `ios/Helfer/AGENTS.md`): am Einsatz anmelden, die Position
+/// Lageline Helfer (ADR-0101, Regeln `ios/Helfer/AGENTS.md`): am Einsatz anmelden, die Position
 /// senden und Aufträge empfangen (ADR-0111); eingerichtet mit Heimat und Profil (ADR-0153). Welche
 /// Seite gilt, entscheidet die Phase der `Anmeldung` im Kern.
 @main

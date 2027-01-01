@@ -60,7 +60,7 @@ const BEIDE = [
 
 const lauf = (a, opts = {}) => verteilen({
   request: a.request, bundleId: 'dev.rubeen.lifeline.ios', buildNummer: '202611221005',
-  gruppen: ['Intern', 'Extern'], wasTesten: 'Lifeline 1.0.0-beta.3', schlafe: async () => {}, log: () => {}, ...opts,
+  gruppen: ['Intern', 'Extern'], wasTesten: 'Lageline 1.0.0-beta.3', schlafe: async () => {}, log: () => {}, ...opts,
 });
 
 const schreibend = (aufrufe) => aufrufe.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`);
@@ -98,17 +98,17 @@ test('wasTesten: volle Version oben, Notizen als Klartext, höchstens 4000 Zeich
   const notizen = '## [1.0.0-alpha.196](https://example.test/x) (2026-11-22)\n\n### Wichtige Änderungen\n\n- **Gleichzeitiges Bearbeiten:** siehe [Doku](https://example.test/d).\n';
   assert.equal(
     wasTesten({ version: '1.0.0-alpha.196', notizen }),
-    'Lifeline 1.0.0-alpha.196\n\n1.0.0-alpha.196 (2026-11-22)\n\nWichtige Änderungen\n\n- Gleichzeitiges Bearbeiten: siehe Doku.',
+    'Lageline 1.0.0-alpha.196\n\n1.0.0-alpha.196 (2026-11-22)\n\nWichtige Änderungen\n\n- Gleichzeitiges Bearbeiten: siehe Doku.',
   );
-  assert.equal(wasTesten({ version: '1.0.0', notizen: '' }), 'Lifeline 1.0.0');
-  assert.equal(wasTesten({ version: '1.0.0' }), 'Lifeline 1.0.0');
+  assert.equal(wasTesten({ version: '1.0.0', notizen: '' }), 'Lageline 1.0.0');
+  assert.equal(wasTesten({ version: '1.0.0' }), 'Lageline 1.0.0');
   // App Store Connect lehnt Bildzeichen ab (409, LLH-2642); Marken des Beta-Vorspanns fallen weg.
   assert.equal(
     wasTesten({
       version: '1.0.0-beta.2',
       notizen: '<!-- beta-vorspann:anfang -->\n## Beta\n<!-- beta-vorspann:ende -->\n\n### ⚠ BREAKING CHANGES\n\n* Neu ⚠️ ✅ „ä“ → bleibt\n',
     }),
-    'Lifeline 1.0.0-beta.2\n\nBeta\n\nBREAKING CHANGES\n\n* Neu „ä“ → bleibt',
+    'Lageline 1.0.0-beta.2\n\nBeta\n\nBREAKING CHANGES\n\n* Neu „ä“ → bleibt',
   );
   const lang = wasTesten({ version: '1.0.0', notizen: 'x'.repeat(5000) });
   assert.equal(lang.length, 4000);
@@ -126,7 +126,7 @@ test('wartet auf die Verarbeitung, setzt „Was testen“, hängt an beide Grupp
     'POST /v1/betaAppReviewSubmissions',
   ]);
   const sprache = a.aufrufe.find((c) => c.path === '/v1/betaBuildLocalizations').body.data;
-  assert.deepEqual(sprache.attributes, { locale: 'de-DE', whatsNew: 'Lifeline 1.0.0-beta.3' });
+  assert.deepEqual(sprache.attributes, { locale: 'de-DE', whatsNew: 'Lageline 1.0.0-beta.3' });
   assert.equal(sprache.relationships.build.data.id, 'b1');
   const filter = new URLSearchParams(a.aufrufe.find((c) => c.path.startsWith('/v1/builds?')).path.split('?')[1]);
   assert.equal(filter.get('filter[version]'), '202611221005');
@@ -230,7 +230,7 @@ const helferLauf = (a, opts = {}) => {
   const links = [];
   const lauf = verteilen({
     request: a.request, bundleId: APPS.helfer.bundleId, buildNummer: '1042', gruppen: gruppenFuer('beta', 'helfer'),
-    wasTesten: 'Lifeline Helfer, Stand von Lifeline Hub 1.0.0-beta.3', oeffentlich: APPS.helfer.oeffentlich,
+    wasTesten: 'Lageline Helfer, Stand von Lageline 1.0.0-beta.3', oeffentlich: APPS.helfer.oeffentlich,
     meldeLink: (m) => links.push(m), schlafe: async () => {}, log: () => {}, ...opts,
   });
   return lauf.then(() => links);
@@ -284,7 +284,7 @@ test('Helfer-App: lehnt Apple den Link vor der ersten Beta-Prüfung ab, bleibt d
   await assert.rejects(helferLauf(verboten), /403 FORBIDDEN/);
 });
 
-test('Lifeline-App: schaltet nie einen öffentlichen Link', async () => {
+test('Lageline-App: schaltet nie einen öffentlichen Link', async () => {
   const a = api({ gruppen: BEIDE });
   await lauf(a);
   assert.ok(!a.aufrufe.some((c) => c.method === 'PATCH' && c.path.startsWith('/v1/betaGroups/')));
@@ -297,8 +297,8 @@ test('appAusArgumenten, linkZeile und wasTesten mit Namen', () => {
   assert.throws(() => appAusArgumenten(['--app', 'x']), /nicht 'x'/);
   assert.match(linkZeile({ gruppe: 'Extern', link: 'https://testflight.apple.com/join/AB' }), /: https:\/\/testflight\.apple\.com\/join\/AB\n$/);
   assert.match(linkZeile({ gruppe: 'Extern', link: null }), /noch aus/);
-  assert.equal(wasTesten({ version: '1.0.0-beta.3', name: 'Lifeline Helfer, Stand von Lifeline Hub' }),
-    'Lifeline Helfer, Stand von Lifeline Hub 1.0.0-beta.3');
+  assert.equal(wasTesten({ version: '1.0.0-beta.3', name: 'Lageline Helfer, Stand von Lageline' }),
+    'Lageline Helfer, Stand von Lageline 1.0.0-beta.3');
 });
 
 test('CLI: Helfer-App am Alpha-Tag endet ohne Netz und ohne Schlüssel grün', () => {
@@ -310,5 +310,5 @@ test('CLI: Helfer-App am Alpha-Tag endet ohne Netz und ohne Schlüssel grün', (
     },
     encoding: 'utf8',
   });
-  assert.match(aus, /Kanal alpha: Lifeline Helfer hat keine Gruppe zu verteilen/);
+  assert.match(aus, /Kanal alpha: Lageline Helfer hat keine Gruppe zu verteilen/);
 });

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Vertrauen wie die Lifeline-App (android/AGENTS.md, „Vertrauen wie das System“): System-CAs und vom
+  Vertrauen wie die Lageline-App (android/AGENTS.md, „Vertrauen wie das System“): System-CAs und vom
   Nutzer installierte CAs (eigene CA eines Einsatzservers), keine Ausnahme, kein Pinning, kein
   Klartext. Die Helfer-App spricht nur den Server ihrer Kopplung an; daneben liest ihr Updater
   (LLH-2373) Manifest und APK nur von GitHub (`Updateentscheidung.ERLAUBTE_HOSTS`). Dort gelten wie
-  in der Lifeline-App nur die CAs des Systems, damit eine vom Nutzer installierte CA (Einsatz-LAN,
+  in der Lageline-App nur die CAs des Systems, damit eine vom Nutzer installierte CA (Einsatz-LAN,
   Firmen-Proxy) Manifest und APK nicht austauschen kann.
 -->
 <network-security-config>

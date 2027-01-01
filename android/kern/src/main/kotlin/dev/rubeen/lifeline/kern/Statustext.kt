@@ -71,7 +71,7 @@ fun Statusseite.text(servername: String?, appVersion: String?): Statustext {
                 Statustext(
                     titel = "App aktualisieren",
                     text = "„$name“ (Version ${serverVersion ?: "unbekannt"}) braucht eine neuere " +
-                        "Lifeline-App. Diese App hat Version $app. Bitte die App aktualisieren.",
+                        "Lageline-App. Diese App hat Version $app. Bitte die App aktualisieren.",
                     schritte = emptyList(),
                 )
             } else {

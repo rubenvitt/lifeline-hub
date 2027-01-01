@@ -46,7 +46,7 @@ public enum Anzeige {
     // Helfer-App“, Seiten 1–6); wörtlich aus dem Seitenentwurf (LLH-2394).
 
     /// Überschrift der Seite „Willkommen“.
-    public static let willkommen = "Lifeline Helfer auf deinem Handy"
+    public static let willkommen = "Lageline Helfer auf deinem Handy"
     public static let losGehts = "Los geht's"
     public static let geteiltesGeraet = "Das ist ein geteiltes Gerät"
     public static let orgQrScannen = "Org-QR scannen"
@@ -91,7 +91,7 @@ public enum Anzeige {
         "Mit dem Anmelden gehen Name, Qualifikationen und Telefon an die Einsatzleitung dieses Einsatzes."
     /// Zusatz zu `einwilligung` mit „Mich orten lassen“: was an wen geht und bis wann.
     public static let einwilligungOrtung =
-        "Mit „Mich orten lassen“ sendet Lifeline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
+        "Mit „Mich orten lassen“ sendet Lageline Helfer deine Position an die Einsatzleitung, auch bei gesperrtem Bildschirm, bis du raus bist, pausierst oder der Einsatz endet. Gespeichert wird nur die letzte Position."
     /// Unter „… auch als Person“.
     public static let personZuordnung = "Die Einsatzleitung ordnet dich beim Bestätigen einer Kraft zu."
 
@@ -109,7 +109,7 @@ public enum Anzeige {
     public static let weiterDabei = "Weiter dabei"
     // Allgemein.
     /// Name der App im Kopf der Seiten.
-    public static let appName = "Lifeline Helfer"
+    public static let appName = "Lageline Helfer"
     public static let zurueck = "Zurück"
     public static let abbrechen = "Abbrechen"
     public static let weiter = "Weiter"
@@ -239,10 +239,10 @@ public enum Anzeige {
     /// Aus „Bild wählen“: im gewählten Bild steht kein QR-Code (LLH-2530).
     public static let keinQrImBild = "Im Bild ist kein QR-Code."
     /// Blatt der Share Extension (LLH-2531): Knopf, Art des QR-Codes, Öffnen gescheitert.
-    public static let teilenOeffnen = "In Lifeline Helfer öffnen"
+    public static let teilenOeffnen = "In Lageline Helfer öffnen"
     public static let teilenOrg = "Zugang der Organisation"
     public static let teilenEinsatz = "Einladung zum Einsatz"
-    public static let teilenNichtGeoeffnet = "Lifeline Helfer konnte nicht geöffnet werden."
+    public static let teilenNichtGeoeffnet = "Lageline Helfer konnte nicht geöffnet werden."
     /// Aus „Adresse eingeben“.
     public static let adresseUngueltig = "Die Adresse passt nicht. Die Heimat braucht eine https-Adresse."
     public static let profilNichtGespeichert = "Das Profil ließ sich auf diesem Handy nicht speichern."
@@ -361,7 +361,7 @@ public enum Anzeige {
     public static let beendenText = "Alle Patienten und Sichtungen werden von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen."
     public static let loeschen = "Löschen"
     public static let fristHinweis = "Die App löscht die Sichtung 72 Stunden nach der letzten Änderung."
-    public static let pdfHinweis = "Erstellt mit Lifeline Helfer. Nur Nummern, keine Namen."
+    public static let pdfHinweis = "Erstellt mit Lageline Helfer. Nur Nummern, keine Namen."
     /// Anfang; die App hängt Datum und Uhrzeit an.
     public static let standPdf = "Stand "
     public static let nummerUngueltig = "Diese Nummer passt nicht. Bitte erneut scannen oder eintippen."

@@ -28,7 +28,7 @@ public struct PagerMeldung: Equatable, Sendable {
 
 /// Die Nutzlast eines Auftrags-Push lesen (ADR-0111, gemeinsame Fälle
 /// `src-tauri/faelle/helfer-auftrag.json`, Abschnitt `nutzlast`): erst den Umschlag `l` wie die
-/// Lifeline-App (`PushNutzlast.umschlag`, AES-256-GCM, AAD = Kennung), nach dem Entschlüsseln den
+/// Lageline-App (`PushNutzlast.umschlag`, AES-256-GCM, AAD = Kennung), nach dem Entschlüsseln den
 /// Klartext. Die Entschlüsselung selbst gehört wie bei der Hülle nicht in den Kern: unter Linux gibt
 /// es kein CryptoKit; sie steht in `ios/Gemeinsam/Entschluesseler.swift`, den App und
 /// Mitteilungsdienst `ios/Helfer/Dienst` einbinden.

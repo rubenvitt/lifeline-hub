@@ -34,7 +34,7 @@ extension Statusseite {
             return Statustext(
                 titel: "App aktualisieren",
                 text: "„\(servername)“ (Version \(serverVersion ?? "unbekannt")) braucht eine "
-                    + "neuere Lifeline-App. Diese App hat Version \(app). Bitte die App über "
+                    + "neuere Lageline-App. Diese App hat Version \(app). Bitte die App über "
                     + "TestFlight aktualisieren.",
                 schritte: [])
         case .nichtVertraeglich(_, let serverVersion):

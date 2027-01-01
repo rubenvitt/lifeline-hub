@@ -9,7 +9,7 @@ final class Teilenzustand {
     var nichtGeoeffnet = false
 }
 
-/// Blatt der Teilen-Erweiterung: Kopf der App, was im Bild steckt, „In Lifeline Helfer öffnen“
+/// Blatt der Teilen-Erweiterung: Kopf der App, was im Bild steckt, „In Lageline Helfer öffnen“
 /// und „Schließen“. Erklärt keine Bedienung.
 struct TeilenBlatt: View {
     let zustand: Teilenzustand

@@ -45,7 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Dauerdienst der Meldungen bei geschlossener App (LLH-2633, ADR-0197; Vorbild ist der Empfang der
  * Helfer-App, ADR-0176): ein Vordergrund-Dienst `remoteMessaging` mit der ständigen Meldung
- * „Lifeline empfängt Meldungen“ und einer Verbindung zu `GET /api/android-push/live` je Server mit
+ * „Lageline empfängt Meldungen“ und einer Verbindung zu `GET /api/android-push/live` je Server mit
  * Schalter an ([Hintergrundablage]). Neue Benachrichtigungen erscheinen als Systemmeldung, eine
  * Quittung räumt sie. Steht die App mit genau diesem Server vorn, meldet die Oberfläche selbst.
  *
@@ -264,7 +264,7 @@ class Meldungsdienst : Service() {
         val text = if (aktive.size == 1) null else "${aktive.size} Server"
         return NotificationCompat.Builder(this, KANAL_DIENST)
             .setSmallIcon(R.drawable.symbol_meldung)
-            .setContentTitle("Lifeline empfängt Meldungen")
+            .setContentTitle("Lageline empfängt Meldungen")
             .setContentText(text)
             .setContentIntent(oeffnen)
             .setOngoing(true)
@@ -309,7 +309,7 @@ class Meldungsdienst : Service() {
             NotificationManagerCompat.from(context).createNotificationChannel(
                 NotificationChannelCompat.Builder(KANAL_DIENST, NotificationManagerCompat.IMPORTANCE_MIN)
                     .setName("Empfang im Hintergrund")
-                    .setDescription("Zeigt, solange Lifeline Meldungen bei geschlossener App empfängt.")
+                    .setDescription("Zeigt, solange Lageline Meldungen bei geschlossener App empfängt.")
                     .setShowBadge(false)
                     .build(),
             )

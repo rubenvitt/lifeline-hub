@@ -22,7 +22,7 @@ set -euo pipefail
 
 wurzel="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 quelle="$wurzel/scripts/marke/symbol.svg"
-# Lifeline-App und Helfer-App bekommen dasselbe Symbol.
+# Lageline-App und Helfer-App bekommen dasselbe Symbol.
 ziele=("$wurzel/android/app/src/main/res" "$wurzel/android/helfer/src/main/res")
 KOPF_SCHWARZ="#0c0e11"
 # Die Ecken des Rahmens um die Marke (±198, ±189 um die Mitte, MARKE_RAHMEN) liegen bei 0,56 auf

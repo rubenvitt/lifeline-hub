@@ -68,7 +68,7 @@ import dev.rubeen.lifeline.helferkern.Anzeige
 
 /**
  * Scanner über den ganzen Bildschirm (Spec „Scanner“): CameraX mit dem Barcode-Leser von ML Kit
- * (Modell in der App, keine Play-Dienste nötig), wie im Onboarding der Lifeline-App. Die Kamera
+ * (Modell in der App, keine Play-Dienste nötig), wie im Onboarding der Lageline-App. Die Kamera
  * wird erst hier erfragt. Meldet den ersten QR-Code mit Text genau einmal; ob er eine
  * Helfer-Einladung ist, entscheidet `deuteHelferLink` im Modell. Mit [onBild] steht unten „Bild
  * wählen“ (QR-Code aus einem Bild, LLH-2530), auch wenn die Kamera nicht geht.
@@ -201,13 +201,13 @@ private fun KameraMitRecht(onGefunden: (String) -> Unit, rahmen: Boolean, ausweg
             ) {
                 Icon(painterResource(R.drawable.symbol_kamera), contentDescription = null, tint = farbe.gedaempft, modifier = Modifier.size(40.dp))
                 Text(
-                    if (stand == Kamerastand.OHNE) "Dieses Gerät hat keine Kamera." else "Die Kamera ist für Lifeline Helfer nicht freigegeben.",
+                    if (stand == Kamerastand.OHNE) "Dieses Gerät hat keine Kamera." else "Die Kamera ist für Lageline Helfer nicht freigegeben.",
                     style = Stil.kartentitel,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Einstellungen → Apps → Lifeline Helfer → Berechtigungen → Kamera. $ausweg",
+                    "Einstellungen → Apps → Lageline Helfer → Berechtigungen → Kamera. $ausweg",
                     style = Stil.klein,
                     color = farbe.gedaempft,
                     textAlign = TextAlign.Center,

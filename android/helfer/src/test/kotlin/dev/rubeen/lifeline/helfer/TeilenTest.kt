@@ -20,7 +20,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * „Teilen → Lifeline Helfer“ (LLH-2531, ADR-0187): die App steht im Teilen-Menü für genau ein Bild,
+ * „Teilen → Lageline Helfer“ (LLH-2531, ADR-0187): die App steht im Teilen-Menü für genau ein Bild,
  * liest das geteilte Bild einmal und geht weiter wie ein Deeplink. ML Kit läuft unter Robolectric
  * nicht; der Leser ist deshalb über [MainActivity.qrLeser] ersetzt.
  */
