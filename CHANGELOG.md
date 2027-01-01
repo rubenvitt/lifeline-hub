@@ -1,3 +1,25 @@
+## [1.0.0-alpha.286](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.285...v1.0.0-alpha.286) (2027-01-01)
+
+### Einsatztagebuch
+
+- Das Tagebuch bleibt auch bei sehr vielen Einträgen flüssig. Bisher wurde bei jeder neuen Eingabe die ganze Seite neu gestaltet. Bei 3.000 Einträgen betraf das rund 24.300 Elemente je Schritt, jetzt sind es 46. Das Erscheinungsbild ändert sich nicht.
+- Wer direkt nach einem Filterwechsel „Eintragen“ wählt, bekommt nun zuverlässig den Hinweis „außerhalb des Filters“. Das gilt auch, wenn die Antwort schon vor dem Zeichnen des Filters eintrifft.
+
+### Lagekarte
+
+- Koordinaten und Kreisradien werden beim Bearbeiten exakt verglichen. Zuvor meldete der Server in Einzelfällen fälschlich einen Konflikt („veraltet“, 409), obwohl niemand etwas geändert hatte. Betroffen waren Werte, die nicht über JSON in die Datenbank gelangt waren.
+- Kartenläufe überstehen Neustarts und Netzfehler:
+  - Ein laufender Kartenbau wird nach einem Neustart des Dienstes übernommen. Der neue Dienst wartet auf ihn oder liest sein Ergebnis.
+  - Fällt Docker kurzzeitig aus, geht ein laufender Bau nicht verloren.
+  - Der Abruf des Abbilds wird bis zu dreimal versucht.
+  - Fehlgeschlagene Regionen des Quartalslaufs werden nach 1 und nach 24 Stunden erneut versucht. Ein verpasster Termin wird beim Start nachgeholt.
+
+### Anzeige und Meldungen
+
+- Alarmzeiten erscheinen in der Zeitzone und Schreibweise des Einsatzes. Der Unwetteralarm zeigte sie zuvor manchmal in der Zeitzone des Browsers und in der Standardschreibweise, weil er die Einstellungen vor der übrigen Anzeige erhielt.
+- Nachgereichte Alarme und Eingänge erscheinen sofort. Zeit und Detailzeile werden still berichtigt, sobald die Einstellungen geladen sind oder sich ändern.
+- „Heute“ in Vorlagen wird erst festgelegt, wenn die Zeitzone feststeht.
+
 ## [1.0.0-alpha.285](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.284...v1.0.0-alpha.285) (2027-01-01)
 
 ### Einsatztagebuch
