@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { dialogSteht } from './dialog-kern';
 import {
   bereiteMessungVor,
   KOPF_BEI_360,
@@ -565,6 +566,35 @@ test('kommt die Ablehnung, während jemand weiter oben liest, rückt nichts', as
   await ruhe(page);
   expect(await page.evaluate(() => window.scrollY)).toBe(vorher);
 });
+
+for (const umstaende of [HANDY, RECHNER])
+  test(`ein Auftrag aus dem Eintrag wird erteilt und steht danach an ihm: ${umstaende.breite}`, async ({
+    page,
+  }) => {
+    const nr = umstaende === HANDY ? 27 : 29;
+    await open(page, umstaende, 'etb', arbeit);
+    await openZeile(page, nr);
+    await expect(page.getByRole('link', { name: /^Folgeauftrag/ })).toHaveCount(0);
+    await taste(page, 'Auftrag erteilen').click();
+    // Vorerst das Fenster von heute.
+    const fenster = await dialogSteht(page, /Auftrag erteilen/);
+    await expect(fenster.getByLabel('Auftrag / Was')).toHaveValue(new RegExp(`\\(${nr}\\)$`));
+    const empfaenger = fenster.getByRole('combobox', { name: 'Empfänger' });
+    await empfaenger.fill('THW Musterstadt');
+    await empfaenger.press('Enter');
+    await fenster.getByRole('button', { name: 'Auftrag erteilen' }).click();
+    await expect(quittung(page)).toHaveText(/^Auftrag aus Nr\. \d+ erteilt/);
+    await expect(fenster).toHaveCount(0);
+    await expect(zeile(page, nr)).toHaveAttribute('aria-expanded', 'true');
+    const verweis = page.getByRole('link', { name: /^Folgeauftrag/ });
+    await expect(verweis).toBeVisible();
+    // Der Eintrag zum Auftrag gilt als eigener, und der Strom führt zu ihm ans Ende.
+    await verweis.scrollIntoViewIfNeeded();
+    await bild(page, umstaende, 'auftrag-erteilt');
+    // Auch am Server: Nach dem Neuladen nennt ihn die geschlossene Zeile.
+    await page.reload();
+    await expect(zeile(page, nr)).toContainText('Folgeauftrag');
+  });
 
 for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER])
   test(`berichtigen lässt einen halb getippten Eintrag stehen: ${umstaende.breite}`, async ({
