@@ -1,0 +1,30 @@
+# WEGWERF-PROBE für LLH-2804, wird vor dem PR entfernt: was macht macOS mit einem umbenannten
+# App-Bündel nach dem Update von Beta 3?
+name: Probe LLH-2804
+on:
+  push:
+    branches: [claude/project-thread-v6i6g8]
+    paths: ['.github/workflows/probe-llh-2804.yml', 'scripts/probe-2804/**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-llh-2804
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Umbenennen messen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/probe-2804/mac.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-mac
+          path: aus/
+          retention-days: 7
