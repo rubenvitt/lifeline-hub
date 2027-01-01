@@ -292,6 +292,18 @@ function eingangVon(
   };
 }
 
+/** Ein Eintrag, wie er zuletzt gezeichnet wurde; `mitUhrzeit`: nachgereicht, also mit Anlagezeit. */
+type Gezeichnet = {
+  a: BenachrichtigungAnzeige;
+  inhalt: HinweisInhalt | null;
+  mitUhrzeit: boolean;
+};
+
+/** Rolle „kurz“ (LLH-1061): nachgereicht kann auch eine von gestern sein. */
+function uhrzeitVon({ a, mitUhrzeit }: Gezeichnet, konv: AnzeigeKonventionen): string | null {
+  return (mitUhrzeit && zeitKurz(a.erstellt_at, konv)) || null;
+}
+
 /**
  * Benachrichtigungen in einer Zentrale (design.md D5). Hört auf das Live-Ereignis (über
  * `live/benachrichtigungListener.ts`), holt den Text (`GET /api/notifications/{id}`), zeigt
@@ -304,6 +316,9 @@ function eingangVon(
  * Nachreichen beim Mount (Öffnen eines Einsatzes, Org-Layout) und auf Bitte des Stroms (`lagged`,
  * Neuaufbau): die offene Liste, älteste zuerst, damit die jüngste einzeln stehen bleibt; mit
  * Uhrzeit, und für alles zusammen höchstens EIN dezenter Ton. Eine OS-Meldung nur für Alarme.
+ *
+ * Die Texte warten nicht auf die Einstellungen des Einsatzes: Ein Alarm steht sofort. Kommen Zone
+ * und Schreibweise später oder ändern sie sich, zeichnen die stehenden Einträge still nach (LLH-2766).
  *
  * `einsatzId` `null` ist die Org-Zentrale: nur Org-Arten.
  *
@@ -318,8 +333,10 @@ export function useBenachrichtigungen(
   eingang?: Eingangshinweis,
 ): void {
   // Über eine Ref: laden Zone oder Darstellung nach, soll das nicht noch einmal nachreichen.
-  const konvRef = useRef<AnzeigeKonventionen>({});
-  konvRef.current = useAnzeigeKonventionen().konventionen;
+  const { konventionen } = useAnzeigeKonventionen();
+  const konvRef = useRef(konventionen);
+  konvRef.current = konventionen;
+  const gezeichnetRef = useRef(new Map<number, Gezeichnet>());
   const benutzerIdRef = useRef<number | undefined>(undefined);
   benutzerIdRef.current = useAuthOptional()?.benutzer?.id;
   // Für Inhalte aus dem Cache (LLH-1737, LLH-1909); optional wie in den Tests.
@@ -328,13 +345,30 @@ export function useBenachrichtigungen(
   // Gesehen und Gelesen in einem anderen Fenster desselben Arbeitsplatzes (LLH-2728).
   useQuittungenImArbeitsplatz(einsatzId, toasts, eingang);
 
+  /** Zeichnet einen stehenden Eintrag neu, ohne Ton und ohne OS-Meldung; steht er nicht mehr, nichts. */
+  const zeichneNach = useCallback(
+    (stand: Gezeichnet) => {
+      const { a, inhalt } = stand;
+      if (!toasts.zeigt(a.id) && !eingang?.zeigt(a.id)) {
+        gezeichnetRef.current.delete(a.id);
+        return;
+      }
+      gezeichnetRef.current.set(a.id, stand);
+      const konv = konvRef.current;
+      const uhrzeit = uhrzeitVon(stand, konv);
+      if (eingang && istEingang(a)) eingang.aktualisiere(eingangVon(a, { uhrzeit, inhalt, konv }));
+      else toasts.aktualisiere(eintragVon(a, { uhrzeit, desktop: false, inhalt, konv }));
+    },
+    [toasts, eingang],
+  );
+
+  useEffect(() => {
+    for (const stand of [...gezeichnetRef.current.values()]) zeichneNach(stand);
+  }, [konventionen, zeichneNach]);
+
   useEffect(() => {
     let aktiv = true;
-
-    const uhrzeitVon = (a: BenachrichtigungAnzeige): string | null => {
-      // Rolle „kurz“ (LLH-1061): nachgereicht kann auch eine von gestern sein.
-      return zeitKurz(a.erstellt_at, konvRef.current) || null;
-    };
+    const gezeichnet = gezeichnetRef.current;
 
     // Ausgeblendet (LLH-1736): kommt in diesem Tab nicht wieder, bis sie quittiert ist oder ruft.
     const frei = (id: number) =>
@@ -343,13 +377,9 @@ export function useBenachrichtigungen(
 
     // Kam der Inhalt nicht in der Frist, steht der Eintrag mit dem Text des Servers. Bringt der
     // Abruf, der noch läuft, ihn später, zeichnet er nach (LLH-2686); ein neuer Abruf entsteht nicht.
-    const nachzeichnen = (a: BenachrichtigungAnzeige, uhrzeit: string | null) => {
+    const nachzeichnen = (a: BenachrichtigungAnzeige, mitUhrzeit: boolean) => {
       void spaeterInhalt(a.id).then((inhalt) => {
-        if (!inhalt || !aktiv) return;
-        const konv = konvRef.current;
-        if (eingang && istEingang(a))
-          eingang.aktualisiere(eingangVon(a, { uhrzeit, inhalt, konv }));
-        else toasts.aktualisiere(eintragVon(a, { uhrzeit, desktop: false, inhalt, konv }));
+        if (inhalt && aktiv) zeichneNach({ a, inhalt, mitUhrzeit });
       });
     };
 
@@ -420,7 +450,8 @@ export function useBenachrichtigungen(
           }) === 'neu'
         ) {
           gezeigt.add(id);
-          if (!inhalt) nachzeichnen(anzeige, null);
+          gezeichnet.set(id, { a: anzeige, inhalt, mitUhrzeit: false });
+          if (!inhalt) nachzeichnen(anzeige, false);
         }
         return;
       }
@@ -429,7 +460,10 @@ export function useBenachrichtigungen(
       );
       if (ergebnis === 'inaktiv') return;
       gezeigt.add(id);
-      if (ergebnis === 'neu' && !inhalt) nachzeichnen(anzeige, null);
+      if (ergebnis === 'neu') {
+        gezeichnet.set(id, { a: anzeige, inhalt, mitUhrzeit: false });
+        if (!inhalt) nachzeichnen(anzeige, false);
+      }
       // Je Ruf einmal im Arbeitsplatz (LLH-2728): ein wieder gerufener Alarm klingt wieder.
       if (ergebnis === 'neu')
         spieleAlarmTon(
@@ -477,7 +511,7 @@ export function useBenachrichtigungen(
             if (a.quittiert_at || !passt(a, einsatzId) || unbekannt(a.id)) continue;
             if (gemerkterInhalt(a.id) !== undefined) continue;
             void holeHinweisInhalt(a, { id: a.id, pfad: a.pfad, qc: qcRef.current });
-            nachzeichnen(a, uhrzeitVon(a));
+            nachzeichnen(a, true);
           }
           // Die Inhalte zusammen holen, je mit Frist: ein Abruf je offenem Hinweis. Listen
           // (Erinnerungen, Nachforderungen, Zonen) teilen sich über den Cache einen Abruf.
@@ -491,21 +525,24 @@ export function useBenachrichtigungen(
             // Während der Inhalte kann sie live gekommen oder quittiert worden sein.
             if (!unbekannt(a.id)) continue;
             const wiederholt = gezeigt.has(a.id);
+            const stand: Gezeichnet = { a, inhalt: inhalte[i], mitUhrzeit: true };
+            const uhrzeit = uhrzeitVon(stand, konvRef.current);
             if (eingang && istEingang(a)) {
               const e = eingangVon(a, {
-                uhrzeit: uhrzeitVon(a),
+                uhrzeit,
                 inhalt: inhalte[i],
                 konv: konvRef.current,
               });
               if (eingang.melde(e, { ton: false, desktop: false }) !== 'neu') continue;
               if (!wiederholt) eingangNeu.push(a.id);
               gezeigt.add(a.id);
-              if (!inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
+              gezeichnet.set(a.id, stand);
+              if (!inhalte[i]) nachzeichnen(a, true);
               continue;
             }
             const ergebnis = toasts.melde(
               eintragVon(a, {
-                uhrzeit: uhrzeitVon(a),
+                uhrzeit,
                 desktop: !wiederholt && a.stufe === 'alarm',
                 inhalt: inhalte[i],
                 konv: konvRef.current,
@@ -513,8 +550,10 @@ export function useBenachrichtigungen(
             );
             if (ergebnis === 'inaktiv') return;
             gezeigt.add(a.id);
-            if (ergebnis === 'neu' && !inhalte[i]) nachzeichnen(a, uhrzeitVon(a));
-            if (ergebnis === 'neu' && !wiederholt) ton.push(a.id);
+            if (ergebnis !== 'neu') continue;
+            gezeichnet.set(a.id, stand);
+            if (!inhalte[i]) nachzeichnen(a, true);
+            if (!wiederholt) ton.push(a.id);
           }
           // Für alles zusammen höchstens EIN dezenter Ton; der Eingang zählt ihn in seine Drossel.
           // Schlüssel aus den Kennungen: Fenster, die zugleich nachreichen (Einsatz folgt,
@@ -540,5 +579,5 @@ export function useBenachrichtigungen(
       window.removeEventListener(BENACHRICHTIGUNG_WINDOW_EVENT, beiEreignis);
       window.removeEventListener(NACHREICHEN_WINDOW_EVENT, beiNachreichen);
     };
-  }, [einsatzId, toasts, eingang]);
+  }, [einsatzId, toasts, eingang, zeichneNach]);
 }

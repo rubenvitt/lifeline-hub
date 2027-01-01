@@ -1416,7 +1416,9 @@ anwendbar), „nicht geprüft" ist keins.
   `anzeige/zeitEingabe.ts`), in die Wanduhr der Anzeigezone wandelt nur das Feld. Tagesgrenzen
   über `keineZukunftstage`/`tagInZone`, Uhrzeiten in Texten über die Rollen der Zeitdarstellung;
   `.local()` steht nur in `anzeige/` (Guard `anzeige/zeitEingabe.guard.test.ts`). Außerhalb eines
-  Einsatzes `OrgAnzeigeProvider`. „Jetzt“ beim Erfassen: `frontend/src/offline/AGENTS.md`,
+  Einsatzes `OrgAnzeigeProvider`. Wer Zeittext oder „heute“ **festhält** (Alarm, State), wartet auf
+  `isBereit` aus `useAnzeigeKonventionen` oder zeichnet nach, wenn die Konventionen kommen; die
+  Einstellungen nie selbst abfragen: der Cache ist dem Kontext einen Zug voraus (LLH-2766). „Jetzt“ beim Erfassen: `frontend/src/offline/AGENTS.md`,
   „Schreiben ohne Netz“. Bewusst in der Zone des Geräts: Uhr und Datenstand im Kopf (beide nach der
   Serveruhr, LLH-2324). Die Suiten-Zone
   Europe/Berlin legt Vitest selbst fest (`test/suitenZone.ts`, LLH-1433), ein `TZ` der Shell

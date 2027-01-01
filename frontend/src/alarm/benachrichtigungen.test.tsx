@@ -4,6 +4,9 @@ import { App as AntApp } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { EinsatzAnzeigeProvider } from '../anzeige/AnzeigeKonventionenContext';
+import { einsatzKeys } from '../api/queryKeys';
 import type {
   BenachrichtigungAnzeige,
   BenachrichtigungArt,
@@ -14,6 +17,7 @@ import AlarmZentrale from '../einsatz/AlarmZentrale';
 import { BENACHRICHTIGUNG_WINDOW_EVENT, meldeNachreichen } from '../live/benachrichtigungListener';
 import { beendeHuelle, starteMacHuelle, starteWindowsHuelle } from '../test/huelle';
 import { server } from '../test/server';
+import { neuerQueryClient } from '../test/utils';
 import { setzeViewportBreite, VIEWPORT_STANDARD } from '../test/viewport';
 import AlarmZone from './AlarmZone';
 import { spieleAlarmTon } from './alarmTon';
@@ -761,6 +765,41 @@ describe('Nachreichen (tasks.md 2.3)', () => {
     // Der Eingang steht im Band, nicht im Budget; für beide zusammen EIN Ton.
     await waitFor(() => expect(band()).toHaveTextContent('Auftrag #8 · 141407'));
     expect(ton).toHaveBeenCalledExactlyOnceWith('dezent', expect.any(String));
+  });
+
+  it('kommen die Einstellungen des Einsatzes später, berichtigen Alarm und Eingang ihre Zeit ohne neuen Ton (LLH-2766)', async () => {
+    const ueberfaellig = benachrichtigung(91, 'auftrag_ueberfaellig', 'auftrag', 7);
+    const hinweis = benachrichtigung(92, 'auftrag_erteilt', 'auftrag', 8);
+    serverMit([ueberfaellig, hinweis], [hinweis, ueberfaellig]);
+    server.use(http.get('/api/incidents/1/settings', () => new Promise<never>(() => {})));
+    const client = neuerQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AntApp>
+          <MemoryRouter>
+            <AlarmZone />
+            <EinsatzAnzeigeProvider einsatzId={1}>
+              <AlarmZentrale einsatzId={1} />
+            </EinsatzAnzeigeProvider>
+          </MemoryRouter>
+        </AntApp>
+      </QueryClientProvider>,
+    );
+    // Ein Alarm wartet nicht auf die Einstellungen: bis dahin gilt die Zone des Browsers.
+    await screen.findByText('Auftrag überfällig');
+    expect(notice('Auftrag überfällig')).toHaveTextContent('Auftrag #7 · 141405');
+    await waitFor(() => expect(band()).toHaveTextContent('Auftrag #8 · 141405'));
+    expect(ton).toHaveBeenCalledOnce();
+
+    act(() => {
+      client.setQueryData(einsatzKeys.einstellungen(1), { zeitzone: 'America/New_York' });
+    });
+
+    await waitFor(() =>
+      expect(notice('Auftrag überfällig')).toHaveTextContent('Auftrag #7 · 140805'),
+    );
+    expect(band()).toHaveTextContent('Auftrag #8 · 140805');
+    expect(ton).toHaveBeenCalledOnce();
   });
 
   it('eine nachgereichte Sofortmeldung nennt Absender und Wortlaut mit ihrer Uhrzeit (LLH-1052)', async () => {

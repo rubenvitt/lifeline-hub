@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { useAnzeigeKonventionen } from '../anzeige/AnzeigeKonventionenContext';
 import { FRAME_FAILURES, FRAME_QUERY, useFailures } from '../api/frameQuery';
-import { ladeEinstellungen } from '../api/einsaetze';
 import { einsatzKeys } from '../api/queryKeys';
 import type { BenutzerAnzeige, ModulFreigaben } from '../api/types';
 import { wetterAbfrage } from '../api/wetter';
@@ -58,15 +57,8 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     // Nach altem Stand oder Ausfall einmal kurz nachfragen (LLH-2683).
     refetchInterval: unwetterTakt,
   });
-  // Dasselbe Cache-Fach wie der `EinsatzAnzeigeProvider`: der Text entsteht erst, wenn Zeitzone
-  // und Zeitformat des Einsatzes feststehen (oder ihr Abruf gescheitert ist).
-  const einstellungen = useQuery({
-    ...FRAME_QUERY,
-    queryKey: einsatzKeys.einstellungen(einsatzId),
-    queryFn: () => ladeEinstellungen(einsatzId),
-  });
-  const konventionenBereit = einstellungen.isSuccess || einstellungen.isError;
-  const { konventionen } = useAnzeigeKonventionen();
+  // Der Text entsteht erst, wenn Zeitzone und Schreibweise des Einsatzes feststehen (LLH-2766).
+  const { konventionen, isBereit } = useAnzeigeKonventionen();
   const benutzerId = benutzer?.id;
   const { teil, ortSeit, isVeraltet } = useOrtsstand(einsatzId, data);
   const isGescheitert = useFailures(einsatzKeys.wetter(einsatzId)) >= FRAME_FAILURES;
@@ -104,7 +96,7 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
   }, [aktiv, benutzerId, einsatzId, teil, ortSeit, isGescheitert]);
 
   useEffect(() => {
-    if (!aktiv || benutzerId == null || !teil || !konventionenBereit) return;
+    if (!aktiv || benutzerId == null || !teil || !isBereit) return;
     // Serveruhr (LLH-2417): Beginn und Ende der Warnungen kommen von der Quelle.
     const jetzt = serverJetztMs();
     const lage = unwetterLage(teil, jetzt);
@@ -131,5 +123,5 @@ export function useUnwetterHinweis({ einsatzId, benutzer, freigaben }: Args): vo
     );
     // Die Konventionen formen nur den Text; ein Wechsel ist kein neuer Stand.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktiv, benutzerId, einsatzId, data, teil, konventionenBereit]);
+  }, [aktiv, benutzerId, einsatzId, data, teil, isBereit]);
 }
