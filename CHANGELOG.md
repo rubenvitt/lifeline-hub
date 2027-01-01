@@ -1,3 +1,32 @@
+## [1.0.0-alpha.289](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.288...v1.0.0-alpha.289) (2027-01-01)
+
+### Hinweis zu diesem Release
+
+Diese Version enthält keine Änderungen an Funktionen, Bedienung oder Betrieb von Lifeline Hub. Es gibt keine Breaking Changes. Eine Anpassung von Konfiguration, Daten oder Installation ist nicht nötig.
+
+Enthalten sind ausschließlich interne Verbesserungen an der automatisierten Qualitätssicherung der Entwicklung. Sie wirken sich nicht auf die ausgelieferte Anwendung aus.
+
+## [1.0.0-alpha.288](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.287...v1.0.0-alpha.288) (2027-01-01)
+
+### Aufträge und Befehle
+
+- „Auftrag erteilen“ an einem Tagebucheintrag oder einer Meldung öffnet jetzt das neue Formular „Neuer Auftrag“ statt des Fensters der alten Oberfläche. Das gilt auch für das Kürzel A.
+- „Schließen“ führt zurück zur Seite, von der aus das Formular geöffnet wurde. Derselbe Eintrag oder dieselbe Meldung ist dann wieder geöffnet, bei Systemeinträgen auch innerhalb einer Folge.
+- Das Formular nennt die Herkunft des Auftrags (Tagebucheintrag oder Meldung). Weicht der Auftragstext vom Wortlaut der Herkunft ab, zeigt es auch diesen Wortlaut.
+- Entwurf und Suche nach einem Auftrag ohne Antwort sind jetzt an die Herkunft gebunden.
+- Wird ein Auftrag aus einer Meldung erteilt, geht diese Meldung automatisch in Bearbeitung. Das gilt auch für Sofortmeldungen, bei denen das bisher fehlte. Schlägt das fehl, steht im Formular, was fehlt.
+
+### Bedienung
+
+- Ein Blatt lässt sich sofort wieder öffnen, wenn es zuvor mit Escape oder einem Klick daneben geschlossen wurde. Der Schutz gegen versehentliche Doppelklicks verschluckte bisher in solchen Fällen den nächsten Klick auf denselben Bereich.
+
+### Apps
+
+- Die Handy- und Tablet-Apps heißen jetzt „Lageline“ und „Lageline Helfer“. Der neue Name gilt für iOS und Android auf dem Gerät sowie in allen Texten, Mitteilungen und Store-Texten.
+- Bestehende Installationen werden weiter über normale Updates versorgt. Die Umbenennung wird mit der nächsten App-Store-Version an Apple übermittelt.
+- Support- und Datenschutzadresse im App Store verweisen auf lageline.app.
+- Die Bilder der Helfer-App in der Anwenderdokumentation wurden neu aufgenommen.
+
 ## [1.0.0-alpha.287](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.286...v1.0.0-alpha.287) (2027-01-01)
 
 ### Aufträge und Befehle

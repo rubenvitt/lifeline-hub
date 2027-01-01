@@ -53,7 +53,7 @@ class KanalTest {
         for (kanal in Kanal.entries) assertEquals(true, Updateentscheidung.isErlaubterDownload(kanal.helferManifestUrl))
     }
 
-    /** LLH-2373: eigene Kanal-Releases der Helfer-App neben denen der Lifeline-App. */
+    /** LLH-2373: eigene Kanal-Releases der Helfer-App neben denen der Lageline-App. */
     @Test
     fun `Manifest-Adressen der Helfer-App je Kanal`() {
         assertEquals(

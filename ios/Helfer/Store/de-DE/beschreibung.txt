@@ -1,4 +1,4 @@
-Lifeline Helfer ist die App für Helfende einer Organisation, die ihre Einsätze mit Lifeline Hub führt. Helfende melden sich damit an einem laufenden Einsatz an, empfangen Aufträge und melden auf Wunsch ihre Position an die Einsatzleitung.
+Lageline Helfer ist die App für Helfende einer Organisation, die ihre Einsätze mit Lageline führt. Helfende melden sich damit an einem laufenden Einsatz an, empfangen Aufträge und melden auf Wunsch ihre Position an die Einsatzleitung.
 
 Die App funktioniert nur mit der eigenen Organisation: mit ihrem QR-Code (Org-QR) oder dem QR-Code einer Einsatzleitung. Ohne ihn gibt es nichts zu sehen und nichts zu senden.
 
@@ -24,4 +24,4 @@ AUFTRÄGE
 • Annehmen, Ablehnen und Erledigt melden direkt aus der Liste
 • Ein Tipp auf den Ort öffnet ihn in Apple Karten
 
-Die Organisation schaltet die Ortung in Lifeline Hub frei. Fragen zur Verwendung der Daten beantwortet die eigene Organisation.
+Die Organisation schaltet die Ortung in Lageline frei. Fragen zur Verwendung der Daten beantwortet die eigene Organisation.

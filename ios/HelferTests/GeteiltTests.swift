@@ -3,7 +3,7 @@ import XCTest
 
 @testable import LifelineHelfer
 
-/// Teilen → Lifeline Helfer (LLH-2531, ADR-0187): die Übergabe der Teilen-Erweiterung im
+/// Teilen → Lageline Helfer (LLH-2531, ADR-0187): die Übergabe der Teilen-Erweiterung im
 /// Schlüsselbund (ein Speicher im Arbeitsspeicher wie in `GeraeteschluesselTests`) und wie das
 /// Modell sie abholt.
 @MainActor

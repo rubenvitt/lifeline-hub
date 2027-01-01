@@ -1,6 +1,6 @@
 # Betrieb: Endgeräte (LFH-1094)
 
-Gilt für jedes Gerät, auf dem Lifeline Hub läuft: Laptop, Tablet und Handy im Browser, die
+Gilt für jedes Gerät, auf dem Lageline läuft: Laptop, Tablet und Handy im Browser, die
 [Desktop-App](desktop-app.md), die [iOS-App](ios-app.md) auf iPhone und iPad, die
 [Android-App](android-app.md) auf Handy und Tablet, die [Helfer-App](helfer-app.md) für
 Ortung im Einsatz, gekoppelte Geräte an UHS oder Lagemonitor.
@@ -59,7 +59,7 @@ laufende App wirkt. Herleitung: Bedrohungsmodell im Ticket LFH-1003.
 **aus**, auch wenn das Gerät sie könnte. Das betrifft gerade ältere Fükw- und ELW-Rechner.
 Prüfen mit `manage-bde -status` (Eingabeaufforderung als Administrator): Der Schutzstatus des
 Systemlaufwerks muss eingeschaltet sein. Fehlt die Verschlüsselung und lässt sie sich nicht
-einschalten, gehört Lifeline Hub nicht auf dieses Gerät.
+einschalten, gehört Lageline nicht auf dieses Gerät.
 
 Den Wiederherstellungsschlüssel verwahrt die Organisation getrennt vom Gerät.
 
@@ -123,7 +123,7 @@ spätestens räumt das Gerät sie 30 Tage nach der Ablehnung selbst.
 
 ## Einweisung
 
-Die Vorgaben 1–3 und der Ablauf bei Verlust gehören in die Einweisung jeder Person, die Lifeline
+Die Vorgaben 1–3 und der Ablauf bei Verlust gehören in die Einweisung jeder Person, die Lageline
 Hub nutzt, und in die Gerätecheckliste der Organisation. Für Anwender stehen die Abläufe in der
 Anwenderdokumentation: [Gerät verloren](../anwender/kapitel/geraet-verloren.md),
 [Arbeiten ohne Netz](../anwender/kapitel/ohne-netz.md),

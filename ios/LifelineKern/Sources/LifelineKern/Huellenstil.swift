@@ -37,7 +37,7 @@ extension Testzustand {
         <!doctype html>
         <html lang="de"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Lifeline</title>
+        <title>Lageline</title>
         <style>
         body { margin: 0; font: 17px -apple-system, sans-serif; background: #f4f4f5; color: #18181b; }
         header { background: #18181b; color: #fafafa; padding: 12px 16px; font-weight: 600; }

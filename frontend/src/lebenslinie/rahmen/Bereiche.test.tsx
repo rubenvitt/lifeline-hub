@@ -80,6 +80,47 @@ describe('Bereiche', () => {
     expect(onBlatt).not.toHaveBeenCalled();
   });
 
+  it('ging das Blatt anderswo zu, öffnet der nächste Griff es sofort wieder', async () => {
+    setzeUngewoehnlichSperre(400);
+    const { rerender } = renderBereiche();
+    const show = (offen: 'fuehrung' | null) =>
+      rerender(
+        <Bereiche
+          bereiche={build()}
+          aktuell="fuehrung"
+          ort="kopf"
+          offen={offen}
+          onNavigate={onNavigate}
+          onBlatt={onBlatt}
+        />,
+      );
+    await userEvent.click(link('Führung'));
+    show('fuehrung');
+    await userEvent.click(link('Führung'));
+    expect(onBlatt).toHaveBeenCalledOnce();
+    show(null);
+    await userEvent.click(link('Führung'));
+    expect(onBlatt).toHaveBeenCalledTimes(2);
+  });
+
+  it('ein Doppelklick auf den Bereich mit offenem Blatt schließt es nur', async () => {
+    setzeUngewoehnlichSperre(400);
+    const { rerender } = renderBereiche({ offen: 'fuehrung' });
+    await userEvent.click(link('Führung'));
+    rerender(
+      <Bereiche
+        bereiche={build()}
+        aktuell="fuehrung"
+        ort="kopf"
+        offen={null}
+        onNavigate={onNavigate}
+        onBlatt={onBlatt}
+      />,
+    );
+    await userEvent.click(link('Führung'));
+    expect(onBlatt).toHaveBeenCalledOnce();
+  });
+
   it('gleich nach einem Bereich nimmt ein anderer den Griff an', async () => {
     setzeUngewoehnlichSperre(400);
     renderBereiche();

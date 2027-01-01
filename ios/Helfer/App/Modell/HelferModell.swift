@@ -1204,7 +1204,7 @@ final class HelferModell {
         oeffne(link: url.absoluteString)
     }
 
-    /// Ein Bild mit QR-Code, an „Lifeline Helfer“ geteilt (LLH-2531, ADR-0187): eine gültige
+    /// Ein Bild mit QR-Code, an „Lageline Helfer“ geteilt (LLH-2531, ADR-0187): eine gültige
     /// Übergabe der Erweiterung gilt wie ein geöffneter Link (`oeffne`); sonst nichts, ohne
     /// Meldung. Beim Aktivwerden und mit `lifeline-helfer://geteilt`, wer zuerst kommt.
     func geteiltAbholen(jetzt: Date = .now) {

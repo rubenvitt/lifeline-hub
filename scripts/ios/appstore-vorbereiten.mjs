@@ -17,7 +17,7 @@
  * offene andere Version darauf umbenennen oder neu anlegen (Freigabe nach bestandener Prüfung
  * automatisch) → warten, bis Apple den Build verarbeitet hat → Build anhängen → Texte aus
  * `ios/Helfer/Store/de-DE/` setzen (Beschreibung, Schlüsselwörter, Werbetext, Support-URL, ab der
- * zweiten Version „Neuerungen“; Untertitel und Datenschutz-URL an den App-Infos) → leere
+ * zweiten Version „Neuerungen“; Name, Untertitel und Datenschutz-URL an den App-Infos) → leere
  * Review-Notizen mit der Vorlage füllen. Liegt die Version schon bei Apple oder ist sie
  * freigegeben, ändert das Skript nichts und sagt, was zu tun ist („HELFER_VERSION anheben“); der
  * Lauf bleibt grün.
@@ -43,7 +43,7 @@ import { APPS, aufBuildWarten, client, kanal } from './testflight-verteilen.mjs'
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const STORE_ORDNER = join(WURZEL, 'ios', 'Helfer', 'Store');
 export const SPRACHE = 'de-DE';
-const APP_NAME = 'Lifeline Helfer';
+const APP_NAME = 'Lageline Helfer';
 const ASC_APP_ID = '6838950939';
 export const ASC_VERSION_LINK = `https://appstoreconnect.apple.com/apps/${ASC_APP_ID}/distribution/ios/version/inflight`;
 export const STORE_LINK = `https://apps.apple.com/app/id${ASC_APP_ID}`;
@@ -135,7 +135,7 @@ export function storeTexte(ordner = STORE_ORDNER) {
 const q = (params) => new URLSearchParams(params).toString();
 
 /** Lokalisierung `SPRACHE` an `<pfad>` setzen oder anlegen. */
-async function sprachSichern({ request, liste, typ, beziehung, elternTyp, elternId, attribute, anlegen = {} }) {
+async function sprachSichern({ request, liste, typ, beziehung, elternTyp, elternId, attribute }) {
   const da = (await request('GET', liste)).data.find((s) => s.attributes.locale === SPRACHE);
   if (da) {
     await request('PATCH', `/v1/${typ}/${da.id}`, { data: { type: typ, id: da.id, attributes: attribute } });
@@ -144,7 +144,7 @@ async function sprachSichern({ request, liste, typ, beziehung, elternTyp, eltern
   await request('POST', `/v1/${typ}`, {
     data: {
       type: typ,
-      attributes: { locale: SPRACHE, ...anlegen, ...attribute },
+      attributes: { locale: SPRACHE, ...attribute },
       relationships: { [beziehung]: { data: { type: elternTyp, id: elternId } } },
     },
   });
@@ -220,7 +220,8 @@ export async function vorbereiten({
   });
   log(`Texte der Version gesetzt (${SPRACHE}${erste ? ', erste Version ohne „Neuerungen“' : ''})`);
 
-  // Untertitel und Datenschutz-URL hängen an den App-Infos; die freigegebenen sind gesperrt.
+  // Name, Untertitel und Datenschutz-URL hängen an den App-Infos; die freigegebenen sind gesperrt.
+  // Der Name steht hier, damit eine Umbenennung mit der nächsten Version zu Apple geht.
   const infos = (await request('GET', `/v1/apps/${app.id}/appInfos`)).data;
   const info = infos.find((i) => !['READY_FOR_DISTRIBUTION', 'READY_FOR_SALE', 'REPLACED_WITH_NEW_INFO'].includes(i.attributes.state ?? i.attributes.appStoreState));
   if (info) {
@@ -231,12 +232,11 @@ export async function vorbereiten({
       beziehung: 'appInfo',
       elternTyp: 'appInfos',
       elternId: info.id,
-      attribute: { subtitle: texte.untertitel, privacyPolicyUrl: texte.datenschutzUrl },
-      anlegen: { name: APP_NAME },
+      attribute: { name: APP_NAME, subtitle: texte.untertitel, privacyPolicyUrl: texte.datenschutzUrl },
     });
-    log('Untertitel und Datenschutz-URL gesetzt');
+    log('Name, Untertitel und Datenschutz-URL gesetzt');
   } else {
-    log('App-Infos sind gesperrt (keine offene Fassung); Untertitel und Datenschutz-URL unverändert');
+    log('App-Infos sind gesperrt (keine offene Fassung); Name, Untertitel und Datenschutz-URL unverändert');
   }
 
   // Review-Notizen nur vorbelegen, nie überschreiben: dort steht Rubens Zugang.

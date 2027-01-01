@@ -2,7 +2,7 @@ import XCTest
 
 /// Privacy-Manifest der Helfer-App im gebauten Bündel (LLH-2404). Der Test läuft in der App
 /// (Testhost), `Bundle.main` ist also das App-Bündel. Was die App an den Server der Kopplung
-/// schickt, gilt vorsichtig als erhoben (wie LLH-2071 bei der Lifeline-App): verknüpft, nur für die
+/// schickt, gilt vorsichtig als erhoben (wie LLH-2071 bei der Lageline-App): verknüpft, nur für die
 /// App-Funktion, ohne Tracking. Wer hier einen Typ ändert, ändert die Angabe „App-Datenschutz“ in
 /// App Store Connect und die Liste in `docs/betrieb/helfer-app.md` („App Store“) gleich mit.
 final class PrivacyManifestTests: XCTestCase {

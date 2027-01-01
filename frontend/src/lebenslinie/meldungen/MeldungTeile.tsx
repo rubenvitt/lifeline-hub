@@ -18,6 +18,7 @@ interface MeldungTeileProps {
   zeit: (utc: string) => string;
   /** Steht „Auftrag erteilen“ schon unten, steht es nicht noch einmal hier. */
   isAuftragImFuss: boolean;
+  onErteilen: () => void;
   onDialog: (art: OffenerDialog['art']) => void;
   /** Klappt „In die Lage“ auf. */
   lageStelle?: { offen: boolean };
@@ -33,6 +34,7 @@ export function MeldungTeile({
   folgen,
   zeit,
   isAuftragImFuss,
+  onErteilen,
   onDialog,
   lageStelle,
 }: MeldungTeileProps) {
@@ -48,11 +50,7 @@ export function MeldungTeile({
       {recht.darf && (
         <div className="ll-akte-reihe">
           {isOhneAuftrag && !isAuftragImFuss && (
-            <Taste
-              gesperrt={recht.erteilen ?? gesperrt}
-              laeuft={laeuft}
-              onClick={() => onDialog('erteilen')}
-            >
+            <Taste gesperrt={recht.erteilen ?? gesperrt} laeuft={laeuft} onClick={onErteilen}>
               Auftrag erteilen
             </Taste>
           )}

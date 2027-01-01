@@ -17,6 +17,7 @@ import type {
   AdressatKategorie,
   Auftrag,
   AuftragPrioritaet,
+  EtbEintragAnzeige,
   Meldung,
   NeuerAuftrag,
 } from '../../api/types';
@@ -26,6 +27,7 @@ import { bezugKennung } from '../../erinnerung/bezugWort';
 import { empfaengerTag, EXTERN_KATEGORIE_LABEL } from '../../fuehrung/empfaengerKern';
 import type { FunktionsVorschlaege } from '../../fuehrung/funktionsOptionenKern';
 import { PRIO_META } from '../../kommunikation/phase';
+import type { Erteilen } from '../../routing/deeplinks';
 import { pruefeLaenge } from './pruefeLaenge';
 
 dayjs.extend(utc);
@@ -86,6 +88,21 @@ export const SELTENE: ReadonlySet<Angabe> = new Set([
 export const isTextfeld = (angabe: Angabe): angabe is Textfeld =>
   (TEXTFELDER as readonly string[]).includes(angabe);
 
+/** Woraus er wird, wenn nicht frei. */
+export type Herkunft =
+  { art: 'meldung'; aus: Meldung } | { art: 'eintrag'; aus: EtbEintragAnzeige };
+
+/** Dasselbe für die Adresse. */
+export const toErteilen = (h: Herkunft | undefined): Erteilen =>
+  !h ? 'frei' : h.art === 'meldung' ? h.aus.id : `etb-${h.aus.id}`;
+
+/** Ihr Wortlaut, aus einer Meldung mit dem Absender davor. */
+const wortlautVon = (h: Herkunft): string =>
+  h.art === 'meldung' ? `${h.aus.absender}: ${h.aus.inhalt}` : h.aus.inhalt;
+/** Steht er nicht mehr so im Auftrag? */
+export const isUmformuliert = (h: Herkunft, text: string): boolean =>
+  text.trim() !== wortlautVon(h).trim();
+
 /** Auf ihn kam keine Antwort: was hinausging, und welche Aufträge es nicht sind. */
 export interface Ungewiss {
   text: string;
@@ -115,11 +132,11 @@ export interface Eingaben {
   vorgemerkt: string | null;
 }
 
-/** Womit das Formular beginnt; aus einer Meldung mit ihrem Absender und Wortlaut. */
-export const buildStart = (meldung?: Pick<Meldung, 'absender' | 'inhalt'>): Eingaben => ({
+/** Womit das Formular beginnt: leer oder mit dem Wortlaut, aus dem er wird. */
+export const buildStart = (herkunft?: Herkunft): Eingaben => ({
   empfaenger: [],
   suche: '',
-  text: meldung ? `${meldung.absender}: ${meldung.inhalt}` : '',
+  text: herkunft ? wortlautVon(herkunft) : '',
   erledigen: OHNE_WAHL,
   quittieren: OHNE_WAHL,
   prioritaet: 'normal',
@@ -350,17 +367,17 @@ export function sortHaeufige<T extends { wert: string }>(
   return [...stellen].sort((a, b) => (zahl.get(b.wert) ?? 0) - (zahl.get(a.wert) ?? 0));
 }
 
-/** Der Auftrag als Eintrag im Tagebuch, mit allem, was eingegeben ist, und der Meldung, aus der er kommt. */
+/** Der Auftrag als Eintrag im Tagebuch, mit allem, was eingegeben ist, und dem, woraus er wird. */
 export function buildVormerkung(
   e: Eingaben,
   namen: readonly string[],
   lage: ZeitLage,
   zeit: (at: Dayjs) => string,
   {
-    meldung,
+    herkunft,
     formatKoordinate,
   }: {
-    meldung: Pick<Meldung, 'lfd_nr'> | undefined;
+    herkunft: Herkunft | undefined;
     formatKoordinate: (lat: number, lon: number) => string;
   },
 ): { an: string; inhalt: string } {
@@ -386,7 +403,11 @@ export function buildVormerkung(
     inhalt: [
       e.text.trim(),
       ...zeilen.flatMap(([name, wert]) => (wert?.trim() ? [`${name}: ${wert.trim()}`] : [])),
-      ...(meldung ? [`Aus ${bezugKennung('meldung', meldung.lfd_nr)}`] : []),
+      ...(herkunft
+        ? [
+            `Aus ${bezugKennung(herkunft.art === 'meldung' ? 'meldung' : 'etb', herkunft.aus.lfd_nr)}`,
+          ]
+        : []),
     ].join('\n'),
   };
 }

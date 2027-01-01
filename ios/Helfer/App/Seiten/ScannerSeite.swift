@@ -40,14 +40,14 @@ struct ScannerSeite: View {
                     Image(systemName: "camera.fill")
                         .font(.largeTitle)
                         .foregroundStyle(Farbe.gedaempft)
-                    Text("Die Kamera ist für Lifeline Helfer nicht freigegeben.")
+                    Text("Die Kamera ist für Lageline Helfer nicht freigegeben.")
                         .schrift(Stil.kartentitel, relativeTo: .headline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     Text(
                         bild == nil
-                            ? "Einstellungen → Lifeline Helfer → Kamera. Oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
-                            : "Einstellungen → Lifeline Helfer → Kamera. Oder „\(Anzeige.bildWaehlen)“, oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
+                            ? "Einstellungen → Lageline Helfer → Kamera. Oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
+                            : "Einstellungen → Lageline Helfer → Kamera. Oder „\(Anzeige.bildWaehlen)“, oder von Hand: „Adresse eingeben“ oder „Code eingeben“ im Menü."
                     )
                         .schrift(Stil.klein, relativeTo: .subheadline)
                         .foregroundStyle(Farbe.gedaempft)

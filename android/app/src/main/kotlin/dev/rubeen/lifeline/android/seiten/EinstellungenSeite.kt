@@ -123,10 +123,10 @@ private fun erlaeuterung(kanal: Kanal?, stand: Updatestand): String =
     } else {
         when (stand) {
             Updatestand.KEINS, Updatestand.LAEDT ->
-                "Lifeline sucht beim Start und bei der Rückkehr in die App nach Updates, höchstens " +
+                "Lageline sucht beim Start und bei der Rückkehr in die App nach Updates, höchstens " +
                     "alle vier Stunden, und lädt sie im Hintergrund."
             Updatestand.BEREIT ->
-                "Lifeline installiert das Update beim nächsten Start oder wenn die App länger im " +
+                "Lageline installiert das Update beim nächsten Start oder wenn die App länger im " +
                     "Hintergrund liegt, nie mitten in der Arbeit. Die App schließt sich dabei kurz."
             Updatestand.INSTALLIERT_GLEICH ->
                 "Die App schließt sich gleich und meldet sich nach dem Update wieder."
@@ -134,9 +134,9 @@ private fun erlaeuterung(kanal: Kanal?, stand: Updatestand): String =
                 "Das Gerät lässt keine Apps außerhalb der Stores zu (etwa Samsungs „Auto Blocker“). " +
                     "Wie es sich abschalten lässt, steht in der Anleitung zur Android-App."
             Updatestand.ERLAUBNIS_FEHLT ->
-                "Lifeline darf keine Apps installieren. Erlaube „Unbekannte Apps installieren“ für " +
-                    "Lifeline in den Systemeinstellungen."
+                "Lageline darf keine Apps installieren. Erlaube „Unbekannte Apps installieren“ für " +
+                    "Lageline in den Systemeinstellungen."
             Updatestand.FEHLER ->
-                "Lifeline versucht es später erneut. Die Oberfläche bleibt davon unberührt."
+                "Lageline versucht es später erneut. Die Oberfläche bleibt davon unberührt."
         }
     }

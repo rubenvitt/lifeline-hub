@@ -7,7 +7,14 @@ import {
   useLocation,
 } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { akteAuf, goOhneDruck, isOhneDruck, usePlatzAdresse } from './platzAdresse';
+import {
+  akteAuf,
+  goOhneDruck,
+  isGleicheSeite,
+  isOhneDruck,
+  platzStandVonAussen,
+  usePlatzAdresse,
+} from './platzAdresse';
 
 /** Eine Liste mit Filter in der Adresse; die Akte steht an einer eigenen Adresse. */
 function start(eintraege: string[] = ['/vorher', '/kraefte?frage=offen']) {
@@ -212,6 +219,49 @@ describe('Der offene Platz in der Adresse', () => {
     act(() => blocker.proceed!());
     await waitFor(() => expect(router.state.location.pathname).toBe('/kraefte'));
     router.dispose();
+  });
+});
+
+describe('Ein Platz, den eine andere Seite öffnet (LLH-2773)', () => {
+  const spring = async () => {
+    const s = start(['/vorher', '/etb?q=Deich']);
+    await act(() =>
+      s.router.navigate('/kraefte?frage=offen&erteilen=5', {
+        state: platzStandVonAussen('/kraefte?frage=offen'),
+      }),
+    );
+    return s;
+  };
+
+  it('Schließen führt mit einem Schritt auf die Seite, von der er kam', async () => {
+    const s = await spring();
+    await s.close();
+    expect(s.hier()).toBe('/etb?q=Deich');
+    await s.zurueck();
+    expect(s.hier()).toBe('/vorher');
+  });
+
+  it('auch aus dem, was an seine Stelle tritt', async () => {
+    const s = await spring();
+    await s.ersetze('/kraefte?frage=offen&auftrag=9');
+    await s.close();
+    expect(s.hier()).toBe('/etb?q=Deich');
+  });
+
+  it('was jemand daneben aus der Liste öffnet, schließt zur Liste', async () => {
+    const s = await spring();
+    await s.open('/kraefte?frage=offen&auftrag=3');
+    await s.close();
+    expect(s.hier()).toBe('/kraefte?frage=offen');
+  });
+
+  it('beginnt oben, wie jede andere Seite', async () => {
+    const s = start(['/etb?q=Deich']);
+    const davor = s.router.state.location;
+    await act(() =>
+      s.router.navigate('/kraefte?erteilen=5', { state: platzStandVonAussen('/kraefte') }),
+    );
+    expect(isGleicheSeite(davor, s.router.state.location)).toBe(false);
   });
 });
 
