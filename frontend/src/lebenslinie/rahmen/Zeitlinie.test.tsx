@@ -353,6 +353,8 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
     client
       .getQueryCache()
       .findAll({ queryKey: einsatzKeys.etbTimeline(einsatzId, '', '').slice(0, 3) });
+  /** Versuche der Leitung, die noch öffnen können. */
+  const laufende = () => FakeEventSource.instanzen.filter((q) => !q.closed && q.onopen != null);
 
   beforeEach(() => {
     vi.useFakeTimers({
@@ -384,7 +386,6 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
     // Der Aufbau von vorhin gab kein Zeichen und ist längst abgebrochen (Aufbaufrist, LLH-2677).
     // Mit dem Netz kommt ein neuer Versuch, und der öffnet.
     act(() => setzeOnline(true));
-    const laufende = () => FakeEventSource.instanzen.filter((q) => !q.closed && q.onopen != null);
     await waitFor(() => expect(laufende()).toHaveLength(1));
     act(() => laufende()[0].onopen?.());
     await waitForSatz(/^Zuletzt 1855\. Jetzt 2208\./);
@@ -396,10 +397,12 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
     eintraege = ['2026-09-21 16:00:00'];
     await renderRahmen({ client });
     await waitForSatz('Zuletzt 1800. Jetzt 1805. Als Nächstes 1918 Lagebesprechung.');
-    act(() => setzeLiveStatusFuerTest('lost'));
-    await waitForSatz(/^Zuletzt 1800\. Stand 1805\./);
-
-    await vergehe(40);
+    // Ab hier schweigt die Leitung: Ihre Wache meldet es nach 45 s. Den Zustand von Hand zu setzen, hielte
+    // nicht; die Leitung baut daneben weiter auf und meldet irgendwann wieder „wird verbunden“.
+    await vergehe(39);
+    // Ihr Takt ist gestreut: Zwischen zwei Versuchen liegt bis zu einer guten halben Minute Pause.
+    for (let i = 0; i < 12 && laufende().length === 0; i += 1) await vergehe(1 / 12);
+    expect(satz()).toMatch(/^Zuletzt 1800\. Stand 1805\. Jetzt 184[45]\./);
     eintraege.push('2026-09-21 16:30:00');
     let answer = () => {};
     const gate = new Promise<void>((resolve) => (answer = resolve));
@@ -410,13 +413,13 @@ describe('Zeitlinie: über die volle Stunde, mit den Vorgaben der App', () => {
       }),
     );
     fragen = [];
-    act(() => setzeLiveStatusFuerTest('open'));
+    act(() => laufende()[0].onopen?.());
     // Verpasst ist nichts Bestimmtes: Ohne Nachfrage bliebe der alte Stand stehen.
     await waitFor(() => expect(fragen).toContain('etb/timeline'));
-    expect(satz()).toMatch(/^Zuletzt 1800\. Stand 1805\. Jetzt 1845\./);
+    expect(satz()).toMatch(/^Zuletzt 1800\. Stand 1805\. Jetzt 184[45]\./);
     answer();
     // Auch keine Quelle der Marken bleibt „nicht aktuell“.
-    await waitForSatz(/^Zuletzt 1830\. Jetzt 1845\. Als Nächstes 1918 Lagebesprechung\.$/);
+    await waitForSatz(/^Zuletzt 1830\. Jetzt 184[45]\. Als Nächstes 1918 Lagebesprechung\.$/);
   });
 
   it('auch auf einer Seite ohne Linie geht er nicht verloren', async () => {

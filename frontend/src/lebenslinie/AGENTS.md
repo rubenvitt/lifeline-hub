@@ -201,6 +201,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     weder jetzt noch auf der Tafel so da, geht der Rückweg samt Quittung, ohne neue Meldung. Ein Schritt
     ohne Rückweg quittiert mit `end` am selben Eintrag und nimmt den Rückweg davor mit: „Zurücknehmen“
     gehört immer zum letzten Schritt. Die Quittung nennt den Ort, den der Server meldet.
+    **Einen Rückweg gibt es nur für das Eigene.** Sagt der Server auch Ja, wenn jemand schneller war,
+    zählen Person und Zeit aus seiner Antwort (`liste/gesetzt.ts`); nennt sie beides nicht, sieht der
+    Schritt vorher frisch nach. War jemand schneller, steht „inzwischen …“ da, mit `end`.
     Ausnahme ist „Ich übernehme das“ an einer Meldung (`useMeldungSchritte.ts`): Erst geht die Übernahme
     zurück, dann der Status; blieb der, sagt es die Quittung.
   - **Ohne Antwort heißt es „ungewiss“**, nie „ausgegeben“, „zurückgenommen“ oder „nicht …“
@@ -356,13 +359,14 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     hin. Ob er zum Filter passt, entscheidet nur der Server; ohne Antwort behauptet niemand etwas.
   - **Zeit, Nummer, Art, Von und An brechen um und enden nie mit „…“.** Gekürzt wird nur der Text, auf
     drei Zeilen, und geöffnet steht er ganz da.
-- **Die Liste der Meldungen rutscht niemandem weg** (`GehalteneZeilen.tsx`, `zielen.ts`):
+- **Die Liste der Meldungen rutscht niemandem weg** (`liste/GehalteneZeilen.tsx`,
+  `liste/zielen.ts`):
   - **Solange jemand zielt, wartet Neues:** Zeiger in Bewegung über der Liste, Finger auf dem Schirm,
     Fokus der Tastatur in ihr oder Rollen in den letzten 2 s. Eine Maus, die 10 s ruht, zielt nicht mehr
     (`MAUS_RUHE_MS`), erst ihre nächste Bewegung wieder. Nur „Zuerst“ wächst weiter. Zeilen, die
     wegfallen oder die Gruppe wechseln, bleiben an ihrer Stelle und zeigen ihren Stand von jetzt; Zahlen
     sind immer die von jetzt.
-  - **Was über dem Finger dazukommt, gleicht `ListenAnker.tsx` aus.** Jede neue Liste nimmt
+  - **Was über dem Finger dazukommt, gleicht `liste/ListenAnker.tsx` aus.** Jede neue Liste nimmt
     `GehalteneZeilen` statt `Zeilen`, wenn von selbst etwas dazukommt.
   - **Wartendes steht nie nur in der Liste von später:** Die Zeile am unteren Rand nennt es, quer am
     Handy die Taste im Seitenkopf (`useHinweisOrt`), wo sie nichts zudeckt; ein Druck darauf, ein
@@ -370,7 +374,19 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     („Alle … verwerfen“, „Bis hier eingearbeitet“), lässt es aus (`unten` als Funktion).
   - **Was man selbst erfasst hat, ist nichts Neues:** Es steht sofort da und zählt dort nicht mit, erkannt
     an der Person (`erfasst_von_id`, `erstellt_von_id`), auch vom anderen Gerät aus.
-  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`useRuhigeAnsage.ts`).
+  - **Vorgelesen wird höchstens alle 30 s einmal**, wie viele es sind (`liste/useRuhigeAnsage.ts`).
+  - **Der Anker hört am Baum** (`ListenAnker.tsx`, `observeRahmen`): Eine Zeile des Rahmens, die über der
+    Seite kommt oder geht („Offline“, Alarm), gleicht er noch vor dem nächsten Bild aus; ein Bild später
+    läge die Maus schon neben der Liste. Nur was umbricht, meldet erst die Höhe der Seite. Was die
+    Person selbst über der Liste aufklappt, gleicht er nicht aus.
+- **Jede Liste mit Fragen und Suche** (`Fragenleiste`, `Zeilen`):
+  - **Quer am Handy stehen Suche und „Filter“ im Kopf der Seite**, ab 768 px samt der gestellten Frage; nur
+    was „Filter“ aufklappt, steht über der Liste. Was so aufgeht, holt `useShowFlaeche` ins Bild: Die Taste
+    klebt oben, und wer gerollt hat, sähe sonst nichts davon.
+  - **Was den Ort wechselt, zieht als derselbe Knoten um** (`rahmen/Umzug.tsx`), nie als Portal mit neuem
+    Behälter: Das baut neu, und Fokus, Rollstand, halber Druck und Bildschirmtastatur sind weg.
+  - **Die Taste einer Zeile steht ab 32em Fläche daneben, darunter unter ihr** (`Zeilen.css`, Container
+    Query): Gezählt wird der Platz, nie das Fenster oder die Hand.
 - **Erfassen steht im Platz der Seite** (`ErfassenAkte.tsx`, `?erfassen=`), mit dem Formular von heute.
   `?neu=1` öffnet es einmal, sobald das Recht feststeht, und wird immer geräumt. Zeigt der Filter die
   neue Meldung nicht, geht nur der Teil weg, an dem es liegt (`useErfasste.ts`). Was der Server noch nicht
@@ -397,6 +413,17 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     zu den Meldungen gehört, auch keine Eingänge. Die übrigen Fragen sind gesperrt und sagen warum.
   - **Nachträge fehlen nicht still:** Unter „Seit letzter Lagebesprechung“ steht, was davor geschah und erst
     danach in die Lage kam.
+- **Aufträge und Befehle stehen in einer Liste** (`auftraege/`), geordnet nach dem Schritt, der fehlt
+  (`schritt.ts`, `gruppen.ts`), nie nach Art oder Frist; was eine Art nicht kennt, bleibt an ihr leer.
+  Gemischt wird erst dort, nie im Cache.
+  - **Ab 76em stehen die Schritte in Spalten** (`spalten.ts`, `data-spalten`), und die Taste sitzt in der
+    Spalte des Schritts, den sie tut. Darunter und neben der offenen Akte sagt ein Satz, was fehlt: nie
+    beides zugleich.
+  - **Die Zeile schreibt nur, was eindeutig ist:** eine einzige fehlende Quittung oder die Abnahme. Fehlen
+    mehrere Quittungen oder braucht der Schritt Text, führt sie in die Akte.
+  - **Rot und Gelb rechnet die Serveruhr**, ohne Frist Gelb nach 15 Minuten, bei „sofort“ nach 5.
+  - **Rücken Tasten nach oder heißen anders, ruhen sie kurz und zeigen es** (`liste/useRuhe.ts`): im Fuß,
+    bei Empfängern und Verteiler, im Verlauf und an der Zeile. Was sie verschiebt, gehört in `stelle`.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt

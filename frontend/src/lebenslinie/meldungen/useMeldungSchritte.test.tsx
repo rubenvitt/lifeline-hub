@@ -86,6 +86,27 @@ describe('useMeldungSchritte', () => {
     expect(offene().map(({ id }) => id)).toContain(1);
   });
 
+  it.each([
+    ['gelesen', meldung(1), GELESEN, 'lies'],
+    ['erledigt', meldung(1, GELESEN), erledigt('10:30'), 'erledige'],
+    [
+      'wieder geöffnet',
+      meldung(1, erledigt('10:30')),
+      { ...GELESEN, ist_offen: true },
+      'oeffneWieder',
+    ],
+  ] as const)(
+    'Hat sie inzwischen jemand anders %s, steht das da, und niemand nimmt es ihm zurück',
+    async (wort, gesehen, inzwischen, schritt) => {
+      const { schritte, weg } = await setup(gesehen);
+      stand.meldungen = [{ ...gesehen, ...inzwischen }];
+      await act(() => schritte()[schritt](gesehen));
+      expect(quittung()).toBe(`Nr. 101 inzwischen ${wort}`);
+      expect(weg()).toBeUndefined();
+      expect(stand.schritte).toEqual([]);
+    },
+  );
+
   it('Übernehmen setzt erst die Person, dann den Status; zurück ebenso', async () => {
     const m = meldung(1, GELESEN);
     const { schritte, weg, offene } = await setup(m);

@@ -1,0 +1,16 @@
+/* Wer und was er tat, daneben seine Taste; ist es zu eng, steht sie darunter. */
+.ll-stelle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--ll-a) / 2) var(--ll-a);
+  padding-block: calc(var(--ll-a) / 2);
+}
+
+.ll-stelle-wer {
+  display: grid;
+  flex: 1 1 8em;
+  gap: 0.1em;
+  min-width: 0;
+}

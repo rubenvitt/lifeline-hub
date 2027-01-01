@@ -3,7 +3,7 @@ import { Fragenleiste, Seite, Zustandszeile } from '../bausteine';
 import type { SeitenAngaben, SeitenTaste } from '../rahmen/SeiteContext';
 import { buildFragen } from './fragen';
 import type { ErfassenArt, Sicht } from './useMeldungenAdresse';
-import './MeldungenSeite.css';
+import '../liste/Listenseite.css';
 
 /** Was in dieser Sicht erfasst wird. */
 export const artVon = (sicht: Sicht): ErfassenArt => (sicht === 'lage' ? 'lagemeldung' : 'meldung');
@@ -32,7 +32,7 @@ export function MeldungenGerippe({ sicht }: { sicht: Sicht }) {
     <Seite
       {...meldungenAngaben(sicht, { laeuft: true, onClick: nichts })}
       inhalt={
-        <div className="ll-meldungen" aria-busy="true">
+        <div className="ll-listenseite" aria-busy="true">
           <Fragenleiste
             fragen={LADEND}
             aktiv={sicht === 'lage' ? 'lage' : null}

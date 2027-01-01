@@ -39,6 +39,7 @@ export { Strom, type StromLage } from './Strom';
 export { Tafel, TafelZielName } from './Tafel';
 export { Taste } from './Taste';
 export { TastenRuheContext } from './tastenRuhe';
+export { useShowFlaeche } from './useShowFlaeche';
 export { focusStelle, showSpalte } from './useTafelSeiten';
 export { Verweis } from './Verweis';
 export { Wahl } from './Wahl';

@@ -51,8 +51,8 @@
   margin: 0;
 }
 
-/* Die Taste steht unter der Zeile, rechts beim Daumen, breit neben ihr. Eine `Rueckfrage` darin fragt
-   in eigener Reihe unter beiden. */
+/* Die Taste steht am Handy hochkant unter der Zeile, rechts beim Daumen, sonst neben ihr. Eine
+   `Rueckfrage` darin fragt in eigener Reihe unter beiden. */
 .ll-zeilen-neben {
   display: flex;
   flex-wrap: wrap;
@@ -61,7 +61,8 @@
   padding: var(--ll-a) calc(var(--ll-b) * 0.5) calc(var(--ll-b) * 0.4);
 }
 
-/* Quer ist die Höhe knapp: Die Frage steht neben „Behalten“, sonst läge ihre Taste unter dem Bild. */
+/* Quer ist die Höhe knapp: Steht die Taste dort noch unter der Zeile, steht die Frage neben „Behalten“,
+   sonst läge ihre Taste unter dem Bild. */
 @media (max-height: 500px) and (min-width: 600px) {
   .ll-zeilen-neben {
     flex-wrap: nowrap;
@@ -75,8 +76,15 @@
   }
 }
 
-@container (min-width: 44em) {
-  .ll-zeilen-liste > li:has(> .ll-zeilen-neben) {
+.ll-zeilen-neben[data-nur-spalten],
+.ll-zeilen-spalten {
+  display: none;
+}
+
+/* Ab hier bleiben dem Text neben der breitesten Taste gut 20em: am Tablet hochkant und am queren Handy,
+   auch am kleinen (667 px) mit Handschuh. */
+@container (min-width: 32em) {
+  .ll-zeilen-liste > li:has(> .ll-zeilen-neben:not([data-nur-spalten])) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -89,10 +97,20 @@
   }
 
   .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
+    flex: 1 0 100%;
+    order: 1;
+    margin-block-start: var(--ll-a);
     margin-block-end: calc(var(--ll-b) * 0.4);
   }
 
-  .ll-zeilen-neben {
+  /* Quer zählt ihr Innenabstand zum Abstand der beiden Tasten. */
+  @media (max-height: 500px) {
+    .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
+      margin-block-start: max(0px, var(--ll-a) - var(--ll-b) * 0.7);
+    }
+  }
+
+  .ll-zeilen-neben:not([data-nur-spalten]) {
     display: contents;
   }
 }
@@ -120,7 +138,8 @@
   }
 }
 
-.ll-zeilen-zeile[aria-current] {
+/* Die ganze Zeile, auch hinter der Taste daneben. */
+.ll-zeilen-liste > li:has(> .ll-zeilen-zeile[aria-current]) {
   background: var(--ll-wahl);
 }
 
@@ -132,4 +151,63 @@
 .ll-zeilen-zeile:focus-visible {
   outline: 2px solid var(--ll-bedien);
   outline-offset: -2px;
+}
+
+/* Spalten erst, wo neben ihnen noch eine lange Zeile Platz hat, also am Rechner ohne Akte daneben. Die
+   Zeile reicht als Taste bis vor die in der Spalte; was danach käme, ist noch nicht dran und leer. */
+.ll-zeilen[data-spalten] {
+  /* Fasst „Quittung eintragen“. */
+  --ll-spalte: calc(var(--ll-b) * 10.5);
+}
+
+@container (min-width: 76em) {
+  .ll-zeilen[data-spalten] :is(.ll-zeilen-spalten, .ll-zeilen-liste > li) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(var(--ll-spalten), var(--ll-spalte));
+    gap: 0;
+    align-items: center;
+    padding-inline-end: 0;
+  }
+
+  .ll-zeilen-spalten {
+    padding-block-end: calc(var(--ll-b) * 0.2);
+    color: var(--ll-neben);
+    font-size: var(--ll-t1);
+  }
+
+  .ll-zeilen-spalten > :first-child {
+    padding-inline-start: calc(var(--ll-b) * 0.5);
+  }
+
+  /* So hoch, dass die Taste auch zur Zeile darüber und darunter Abstand hält: Reicht deren Taste weiter
+     nach rechts, liegt sie unter ihr. */
+  .ll-zeilen[data-spalten] .ll-zeilen-liste > li {
+    grid-template-rows: minmax(calc(var(--ll-ziel) + 2 * var(--ll-a) - 2px), auto);
+  }
+
+  .ll-zeilen[data-spalten] .ll-zeilen-zeile {
+    grid-area: 1 / 1 / auto / -1;
+    align-self: stretch;
+    padding-block: calc(var(--ll-b) * 0.35);
+    padding-inline-end: 0;
+  }
+
+  .ll-zeilen[data-spalten] li:has(> .ll-zeilen-neben) > .ll-zeilen-zeile {
+    grid-column-end: var(--ll-spalte-nr);
+    width: auto;
+    margin-inline-end: var(--ll-a);
+  }
+
+  .ll-zeilen[data-spalten] .ll-zeilen-neben {
+    display: flex;
+    grid-area: 1 / var(--ll-spalte-nr);
+    justify-content: flex-start;
+    padding: calc(var(--ll-b) * 0.4) 0;
+  }
+
+  @media (hover: hover) {
+    .ll-zeilen[data-spalten] li:has(> .ll-zeilen-zeile:hover:not([aria-current])) {
+      background: var(--ll-hoch);
+    }
+  }
 }

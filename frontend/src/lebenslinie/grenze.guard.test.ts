@@ -194,8 +194,9 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/ungewoehnlichRiegel',
-    namen: ['useBestaetigungsRiegel', 'createBestaetigungsRiegel'],
-    grund: 'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`; ohne Oberfläche.',
+    namen: ['useBestaetigungsRiegel', 'createBestaetigungsRiegel', 'getUngewoehnlichSperre'],
+    grund:
+      'Riegel gegen Doppelklick und gehaltenes Enter, Kern der `Taste`, und wie lange er hält; ohne Oberfläche.',
   },
   {
     pfad: 'components/ungewoehnlich',
@@ -284,7 +285,9 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   {
     pfad: 'components/Markdown',
     namen: ['default', 'MarkdownText'],
-    grund: 'Lagebericht und Befehl im Tagebuch: ein Umwandler für alle Seiten, ohne rohes HTML.',
+    grund:
+      'Gegliederter Text, Lagebericht und Befehl: ein Umwandler für alle Seiten, ohne rohes HTML. ' +
+      'Bleibt, bis die Schreibflächen umziehen.',
   },
   {
     pfad: 'etb/AuftragAusEtbModal',
@@ -462,6 +465,11 @@ describe('Importgrenze der Lebenslinie', () => {
 
   it('hält den Ordner ein', () => {
     expect(quellen.flatMap(([pfad, text]) => pruefe(pfad, text))).toEqual([]);
+  });
+
+  it('führt jedes Modul in UEBERGANG einmal', () => {
+    const pfade = UEBERGANG.map((u) => u.pfad);
+    expect(pfade.filter((pfad, i) => pfade.indexOf(pfad) !== i)).toEqual([]);
   });
 
   it('führt in UEBERGANG nur vorhandene Module, jedes mit Begründung', () => {

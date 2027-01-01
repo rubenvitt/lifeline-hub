@@ -230,14 +230,61 @@
   outline-offset: -4px;
 }
 
+/* Quer stehen hier Suche und „Filter“ (`bausteine/Fragenleiste.tsx`). Der Titel gibt zuerst nach, bis auf
+   sein längstes Wort. */
+.ll-ort[data-klebt] > .ll-ort-suche {
+  display: flex;
+  flex: 1 1 14em;
+  gap: var(--ll-a);
+  min-width: 0;
+  margin-inline-end: var(--ll-a);
+}
+
+.ll-ort[data-klebt] > .ll-ort-suche:empty {
+  display: none;
+}
+
+.ll-ort[data-klebt]:has(> .ll-ort-suche:not(:empty)) > .ll-ort-titel {
+  flex: 0 1 auto;
+  min-width: min-content;
+}
+
+.ll-ort-suche .ll-taste,
+.ll-ort-suche .ll-fragen-frage {
+  height: 100%;
+  padding-inline: calc(var(--ll-b) * 0.45);
+}
+
+.ll-ort-suche :is(.ll-feld, .ll-feld-eingabe, .ll-fragen-ergebnis) {
+  height: 100%;
+}
+
+.ll-ort-suche .ll-feld {
+  align-content: stretch;
+}
+
+.ll-ort-suche :is(.ll-feld-eingabe, .ll-fragen-frage) {
+  border-block-width: 0;
+}
+
+.ll-ort-suche :is(.ll-feld-eingabe, .ll-fragen-frage):focus-visible {
+  outline-offset: -4px;
+}
+
 /* Was die Seite quer neben ihrem Titel meldet, etwa „3 neue Meldungen“. */
 .ll-ort[data-klebt] > .ll-ort-hinweis {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: min-content;
   margin-inline-start: auto;
 }
 
 .ll-ort-hinweis:empty {
   display: none;
+}
+
+/* Zwei Tasten verschiedener Sache stoßen nicht aneinander. */
+.ll-ort-hinweis:not(:empty) + .ll-ort-tasten {
+  margin-inline-start: var(--ll-a);
 }
 
 .ll-ort[data-klebt] > .ll-ort-tasten {

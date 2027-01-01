@@ -22,6 +22,7 @@
   order: 1;
   gap: var(--ll-a);
   min-width: 0;
+  scroll-margin-block-start: var(--ll-a); /* `useShowFlaeche.ts` */
 }
 
 .ll-fragen-gruppe:not(:has(> .ll-fragen-platz:not([data-weitere]))),
@@ -123,8 +124,8 @@
 }
 
 /* Eines von beiden: Wer sucht, liest das Ergebnis, wo sonst „Filter“ steht. */
-.ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis,
-.ll-fragen-reihe[data-sucht] > .ll-fragen-alle {
+.ll-fragen-suche:not([data-sucht]) > .ll-fragen-ergebnis,
+.ll-fragen-suche[data-sucht] + .ll-fragen-alle {
   display: none;
 }
 
@@ -153,8 +154,36 @@
       max-width: 40em;
     }
 
-    .ll-fragen-reihe:not([data-sucht]) .ll-fragen-ergebnis {
+    .ll-fragen-suche:not([data-sucht]) > .ll-fragen-ergebnis {
       display: flex;
     }
   }
+}
+
+.ll-fragen-ort {
+  display: contents;
+}
+
+/* Quer am Handy steht die Reihe im Kopf der Seite (`rahmen/Ortszeile.css`). Hier bleibt, was „Filter“
+   aufklappt, und nichts davon hält Platz frei. */
+.ll-fragen[data-im-kopf]:not(:has(.ll-fragen-platz:not([data-weitere]))) {
+  display: none;
+}
+
+/* In einer Reihe, die Fragen in zwei Zeilen Schrift: Eine zweite läge mit Handschuh hinter der Leiste
+   unten. Mit dem Grund einer Sperre daneben passen sie nicht hinein. */
+@container (min-width: 38em) {
+  .ll-fragen[data-im-kopf] .ll-fragen-gruppe:not(:has(> [data-gesperrt])) {
+    flex-wrap: nowrap;
+  }
+
+  .ll-fragen[data-im-kopf] .ll-fragen-frage {
+    overflow-wrap: break-word;
+  }
+}
+
+.ll-fragen-gestellt {
+  display: flex;
+  flex: none;
+  gap: var(--ll-a);
 }

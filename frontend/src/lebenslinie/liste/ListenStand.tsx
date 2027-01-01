@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { AbrufZustand } from '../../api/abrufZustand';
 import { fehlerText } from '../../api/client';
 import { Taste, Zustandszeile } from '../bausteine';
+import './Listenseite.css';
 
 interface ListenStandProps {
   /** Was da stünde: „Meldungen“. */
@@ -26,7 +27,7 @@ export function AlterStand({
   ...erneut
 }: { stand: string } & Omit<ListenStandProps, 'was'>) {
   return (
-    <div className="ll-meldungen-zeile">
+    <div className="ll-listenseite-zeile">
       <Zustandszeile zustand="alt" text={stand} />
       {!isOhneNetz && <Erneut {...erneut} />}
     </div>
@@ -43,7 +44,7 @@ export function OhneListe({
   if (zustand === 'laden') return <Zustandszeile zustand="laedt" text={was} />;
   if (zustand === 'gesperrt') return <Zustandszeile zustand="keineFreigabe" text={was} />;
   return (
-    <div className="ll-meldungen-zeile">
+    <div className="ll-listenseite-zeile">
       <Zustandszeile zustand="nichtGeladen" text={was} />
       {erneut.query.error != null && <p>{fehlerText(erneut.query.error)}</p>}
       {!isOhneNetz && <Erneut {...erneut} />}
@@ -72,7 +73,7 @@ export function ZuDenNeuesten({
     }
   };
   return (
-    <div className="ll-meldungen-zeile">
+    <div className="ll-listenseite-zeile">
       <Taste
         laeuft={laeuft}
         laeuftText="Lädt"

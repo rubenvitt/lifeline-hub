@@ -1,4 +1,13 @@
-import { Activity, StrictMode, Suspense, use, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  StrictMode,
+  Suspense,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -268,6 +277,44 @@ const akte = (name: string) => screen.queryByRole('complementary', { name });
 const adresse = () => screen.getByRole('status').textContent;
 const inhalt = () => document.querySelector<HTMLElement>('.ll-seite-inhalt')!;
 const alarme = () => akte('Alarme und Eingänge');
+
+describe('die Seite dahinter wird fertig, während die Alarme offen sind', () => {
+  const Lade = ({ stand }: { stand: 'gerippe' | 'fertig' | 'alt' }) =>
+    stand === 'alt' ? (
+      <p>Alte Seite</p>
+    ) : (
+      <Seite key={stand} titel="Kräfte" form="tafel" inhalt={stand} />
+    );
+  function Ladend({ von, nach }: { von: 'gerippe' | 'alt'; nach: 'fertig' | 'alt' }) {
+    const [stand, setStand] = useState<'gerippe' | 'fertig' | 'alt'>(von);
+    useEffect(() => {
+      const listener = () => setStand(nach);
+      window.addEventListener('geladen', listener);
+      return () => window.removeEventListener('geladen', listener);
+    }, [nach]);
+    return <Lade stand={stand} />;
+  }
+
+  test.each([
+    { von: 'gerippe', nach: 'fertig' },
+    { von: 'alt', nach: 'fertig' },
+    { von: 'gerippe', nach: 'alt' },
+  ] as const)(
+    '$von → $nach: Der Fokus bleibt, nichts darin wird neu gebaut',
+    async ({ von, nach }) => {
+      renderSeite('/kraefte', <Ladend von={von} nach={nach} />);
+      await userEvent.click(taste('Alarme 2'));
+      const gesehen = taste('Gesehen');
+      gesehen.focus();
+      act(() => void window.dispatchEvent(new Event('geladen')));
+      expect(taste('Gesehen')).toBe(gesehen);
+      expect(gesehen).toHaveFocus();
+      await userEvent.click(taste('Alarme 2'));
+      expect(alarme()).toBeNull();
+      expect(document.querySelector('.ll-umzug')).toBeNull();
+    },
+  );
+});
 
 describe('Platz neben dem Inhalt', () => {
   test('öffnet die Akte mit Fokus und Adresse, Schließen bringt beides zurück', async () => {

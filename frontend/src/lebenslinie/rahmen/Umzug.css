@@ -1,0 +1,4 @@
+/* Der Knoten, der umzieht, ordnet nichts: Am Ort steht sein Inhalt, als läge er selbst dort. */
+.ll-umzug {
+  display: contents;
+}

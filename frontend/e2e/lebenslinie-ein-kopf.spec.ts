@@ -44,6 +44,7 @@ const OHNE_KOPF = [
   'Einheit',
   'Meldungen',
   'Lagemeldungen',
+  'Aufträge',
   'Lagekarte',
 ];
 
@@ -182,6 +183,7 @@ test('auch die neuen Seiten und eine geöffnete Einheit haben genau eine Übersc
     ['Einheit', 'Betreuungszug Musterstadt'],
     ['Meldungen', 'Meldungen'],
     ['Lagemeldungen', 'Lagemeldungen'],
+    ['Aufträge', 'Aufträge/Befehle'],
   ])
     await test.step(name, async () => {
       await ladeInDichte(page, seitenPfad(seite(name), lage), 'komfortabel');

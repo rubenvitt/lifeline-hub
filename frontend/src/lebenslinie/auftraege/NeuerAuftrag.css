@@ -1,0 +1,11 @@
+/* Was zu einer Angabe gehört, steht enger beisammen als zwei Angaben. */
+.ll-frist {
+  display: grid;
+  gap: calc(var(--ll-a) / 2);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-frist:focus {
+  outline: none;
+}

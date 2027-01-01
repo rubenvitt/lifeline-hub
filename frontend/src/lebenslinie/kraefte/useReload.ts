@@ -21,6 +21,7 @@ export function useReload(einsatzId: number) {
           einsatzKeys.fahrzeuge(einsatzId),
           einsatzKeys.material(einsatzId),
           einsatzKeys.meldungen(einsatzId),
+          einsatzKeys.auftraege(einsatzId),
           einsatzKeys.br(einsatzId),
           [EINSATZ_KEYS.brDetail, einsatzId],
           einsatzKeys.etb(einsatzId),

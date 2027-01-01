@@ -17,8 +17,8 @@ interface AuftragFilter {
   suche?: string;
 }
 
-/** Vollliste ohne Phase (Überblick, Sprungpalette, Chat, Übernahme); das Board liest getrennt
- *  nach Phase. */
+/** Vollliste ohne Phase (Überblick, Sprungpalette, Chat, Übernahme) oder alle mit einem `status`;
+ *  das Board liest getrennt nach Phase. */
 export function listeAuftraege(einsatzId: number, filter: AuftragFilter = {}): Promise<Auftrag[]> {
   return apiGet<Auftrag[]>(
     mitParametern(`/api/incidents/${einsatzId}/tasks`, {
@@ -26,6 +26,7 @@ export function listeAuftraege(einsatzId: number, filter: AuftragFilter = {}): P
       richtung: filter.richtung,
       abschnitt_id: filter.abschnittId,
       einheit_id: filter.einheitId,
+      q: filter.suche?.trim(),
     }),
   );
 }
@@ -116,6 +117,18 @@ export function quittiereEmpfaenger(
   );
 }
 
+/** Nimmt eine von Hand eingetragene Quittung zurück; nach einer Antwort aus der Helfer-App nicht. */
+export function undoQuittung(
+  einsatzId: number,
+  auftragId: number,
+  empfaengerId: number,
+): Promise<Auftrag> {
+  return apiSend<Auftrag>(
+    `/api/incidents/${einsatzId}/tasks/${auftragId}/recipients/${empfaengerId}/undo`,
+    'POST',
+  );
+}
+
 /** Vollzug setzen: in_arbeit oder vollzogen (mit Rückmeldetext) (LFH-91). */
 export function setzeVollzug(
   einsatzId: number,
@@ -134,6 +147,16 @@ export function setzeVollzug(
 /** Abnahme durch die Führung (LFH-91). */
 export function nimmAb(einsatzId: number, auftragId: number): Promise<Auftrag> {
   return apiSend<Auftrag>(`/api/incidents/${einsatzId}/tasks/${auftragId}/accept`, 'POST');
+}
+
+/** Nimmt den Vollzug zurück, solange er nicht abgenommen ist; der Eintrag im ETB bleibt. */
+export function undoVollzug(einsatzId: number, auftragId: number): Promise<Auftrag> {
+  return apiSend<Auftrag>(`/api/incidents/${einsatzId}/tasks/${auftragId}/execution/undo`, 'POST');
+}
+
+/** Nimmt die Abnahme zurück; der Auftrag ist danach wieder vollzogen. */
+export function undoAbnahme(einsatzId: number, auftragId: number): Promise<Auftrag> {
+  return apiSend<Auftrag>(`/api/incidents/${einsatzId}/tasks/${auftragId}/accept/undo`, 'POST');
 }
 
 /** Hebt einen Auftrag mit Grund auf (LLH-1098); unumkehrbar, der Server schreibt das ETB. */

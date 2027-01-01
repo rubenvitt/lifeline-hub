@@ -441,7 +441,7 @@ describe('Nicht gesendet', () => {
     );
     renderSeite(ziel);
     await expectOben(...da);
-    expect(document.querySelector('.ll-meldungen')).toHaveTextContent(/meldungen.*lädt/i);
+    expect(document.querySelector('.ll-listenseite')).toHaveTextContent(/meldungen.*lädt/i);
     expect(gruppen()).toEqual(['Nicht gesendet: ']);
     await act(async () => weiter());
     await screen.findByText(/Störung am Server/, undefined, { timeout: 4000 });

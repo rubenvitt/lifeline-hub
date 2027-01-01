@@ -70,7 +70,7 @@ test.beforeEach(async ({ page }) => {
 
 const seite = (id: string, ziel = 'meldungen') => `/einsaetze/${id}/${ziel}`;
 const zeilen = (page: Page) => page.locator('.ll-zeilen-zeile');
-const neues = (page: Page) => page.locator('.ll-meldungen-neues button, .ll-ort-hinweis button');
+const neues = (page: Page) => page.locator('.ll-listenseite-neues button, .ll-ort-hinweis button');
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
@@ -181,12 +181,13 @@ for (const [hand, breite, hoehe, licht] of [
         '3 neue Meldungen',
       ]);
       const suche = page.getByRole('textbox', { name: 'Suche' });
-      expect(await obenVon(suche)).toBeGreaterThanOrEqual(
-        (await obenVon(neues(page))) + (await neues(page).boundingBox())!.height,
-      );
+      // Zwischen beiden steht die Suche, noch breit genug für ein Wort.
+      const [feld, taste] = [(await suche.boundingBox())!, (await neues(page).boundingBox())!];
+      expect(feld.x + feld.width).toBeLessThanOrEqual(taste.x);
+      expect(feld.width).toBeGreaterThanOrEqual(120);
       // Auch gerollt bleibt sie da.
       await page.mouse.wheel(0, 400);
-      await expect(suche).not.toBeInViewport();
+      await expect(zeilen(page).first()).not.toBeInViewport();
       await expect(neues(page)).toBeInViewport({ ratio: 0.99 });
       await page.mouse.wheel(0, -400);
     }
@@ -336,6 +337,11 @@ for (const [hand, breite, hoehe] of [
     await formular(page)
       .getByRole('button', { name: /Weitere Angaben/ })
       .click();
+    // Beim Aufklappen ist die Fläche zuerst 0 px hoch: Ihre Felder zählen dann schon, stehen aber
+    // abgeschnitten hinter dem Fuß, und zu rollen gibt es noch nichts.
+    await expect(
+      formular(page).locator('.ant-collapse-panel-active:not(.ant-motion-collapse)'),
+    ).toBeVisible();
     expect(await findVerdeckte(page), 'nicht ganz im Bild').toEqual([]);
     await wortlaut(page).focus();
     await bild(page, `formular-fuss-${breite}x${hoehe}-${hand}`);

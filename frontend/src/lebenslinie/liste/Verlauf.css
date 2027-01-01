@@ -1,5 +1,5 @@
 /* Der Verlauf in der Akte: Zeit und Satz in zwei Spalten, damit die Zeiten untereinander stehen. */
-.ll-meldung-verlauf {
+.ll-verlauf {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: calc(var(--ll-b) * 0.2) calc(var(--ll-b) * 0.6);
@@ -10,8 +10,26 @@
   list-style: none;
 }
 
-.ll-meldung-verlauf > li {
+.ll-verlauf > li {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+
+/* In einem Teil der Akte trennt schon dessen Linie. */
+.ll-akte-teil > .ll-verlauf {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.ll-verlauf > li:has(.ll-taste) {
+  align-items: center;
+}
+
+.ll-verlauf-was {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--ll-a);
 }

@@ -14,7 +14,7 @@ import {
 import { createPortal } from 'react-dom';
 import { zahlText } from '../../anzeige/zahl';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
-import { useRuhigeAnsage } from '../meldungen/useRuhigeAnsage';
+import { useRuhigeAnsage } from '../liste/useRuhigeAnsage';
 import { useHinweisOrt } from '../rahmen/PlatzContext';
 import { gruppiereStrom, isGleicheFolge, lastOf, teileStrom, type StromGruppe } from './stromStand';
 import { Taste } from './Taste';

@@ -8,6 +8,7 @@ import { sucheOrtImEinsatz } from '../../api/ortSuche';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useAuth } from '../../auth/AuthContext';
 import { Feld, Taste } from '../bausteine';
+import './OrtFeld.css';
 
 /** Karte und Bibliothek dazu kommen erst, wenn jemand sie aufmacht. */
 const KarteWaehlen = lazy(() =>

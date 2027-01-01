@@ -7,7 +7,7 @@ import { serverJetzt } from '../../offline/serveruhr';
 import type { RichtungFilter } from '../../routing/deeplinks';
 import { Taste, Zustandszeile } from '../bausteine';
 import { BisHierEingearbeitet } from './BisHierEingearbeitet';
-import { GehalteneZeilen } from './GehalteneZeilen';
+import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { LageEingrenzen } from './LageEingrenzen';
 import {
   describeLageFilter,
@@ -17,9 +17,9 @@ import {
   type LageGruppe,
 } from './lageSicht';
 import { LageZeile } from './LageZeile';
-import { AlterStand, OhneListe } from './ListenStand';
+import { AlterStand, OhneListe } from '../liste/ListenStand';
 import { nenntNeues } from './neues';
-import type { HalteGruppe } from './useGehalteneZeilen';
+import type { HalteGruppe } from '../liste/useGehalteneZeilen';
 import type { LageSchritte, Lagemeldungen } from './useLage';
 import type { MeldungenAdresse } from './useMeldungenAdresse';
 import { meldungZiel, type Ziel } from './ziel';
@@ -134,7 +134,7 @@ export function LageListe({
         onWahl={(ziel) => adresse.open(ziel)}
         leer={
           gruppen.length === 0 && (
-            <div className="ll-meldungen-zeile">
+            <div className="ll-listenseite-zeile">
               {liste.length > 0 ? (
                 <Zustandszeile zustand="gefiltertLeer" text="Lagemeldungen" />
               ) : (
@@ -168,13 +168,13 @@ export function LageListe({
         <AlterStand stand={standText(query)} {...erneut} />
       )}
       {hinweis && (
-        <div className="ll-meldungen-zeile">
+        <div className="ll-listenseite-zeile">
           <p role="status">{hinweis}</p>
           <Taste onClick={clearEingrenzung}>aufheben</Taste>
         </div>
       )}
       {nachtraege.length > 0 && letzteLb && !isSuchend && (
-        <div className="ll-meldungen-zeile">
+        <div className="ll-listenseite-zeile">
           <p role="status">
             {nachtraege.length === 1 ? '1 Nachtrag fehlt' : `${nachtraege.length} Nachträge fehlen`}{' '}
             hier: geschehen vor {zeitraumZeit(letzteLb, bezug)}.

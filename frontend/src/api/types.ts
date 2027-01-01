@@ -2074,6 +2074,8 @@ export interface NeuerAuftrag {
   richtung?: Richtung;
   /** 'YYYY-MM-DD HH:MM' (UTC). */
   frist_at?: string;
+  /** Bis wann er zu erledigen ist, nicht vor `frist_at`. Format wie dort. */
+  erledigungsfrist_at?: string;
   /** Erteilzeitpunkt (UTC); leer = jetzt. */
   erteilt_at?: string;
   empfaenger: NeuerEmpfaenger[];
@@ -2093,6 +2095,8 @@ export type AuftragPatch = {
   prioritaet?: AuftragPrioritaet;
   /** 'YYYY-MM-DD HH:MM' (UTC); `null` entfernt die Frist. */
   frist_at?: string | null;
+  /** Bis wann er zu erledigen ist; Format und `null` wie oben. */
+  erledigungsfrist_at?: string | null;
   /** Koordinate des Ziels (LLH-1114): nur als Paar; `null` entfernt sie, ein leeres Ziel auch. */
   ort_lat?: number | null;
   ort_lon?: number | null;

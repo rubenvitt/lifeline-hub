@@ -1,0 +1,9 @@
+/* Eine Tabelle bricht zwischen Wörtern, nicht mitten darin; passt sie so nicht, rollt der Abschnitt. */
+.ll-befehl-text {
+  overflow-x: auto;
+}
+.ll-befehl-text :is(th, td) {
+  padding: calc(var(--ll-a) / 2);
+  overflow-wrap: normal;
+  word-break: normal;
+}

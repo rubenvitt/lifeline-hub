@@ -1,8 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { abrufZustand, geladeneDaten } from '../../api/abrufZustand';
+import { useMemo } from 'react';
+import { geladeneDaten } from '../../api/abrufZustand';
 import { listeAuftraege } from '../../api/auftraege';
-import { ApiError } from '../../api/client';
 import {
   abschlussCursor,
   ladeMeldung,
@@ -24,6 +23,8 @@ import {
 import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
+import { vereine } from '../liste/seiten';
+import { useEinzeln, type EinzelnQuelle } from '../liste/useEinzeln';
 import type { Eingrenzung, FrageKey } from './fragen';
 import type { AuftragStand } from './MeldungZeile';
 
@@ -36,11 +37,6 @@ const SEITEN = {
   getNextPageParam: (letzte: Meldung[]) =>
     letzte.length < MELDUNGEN_SEITE ? undefined : abschlussCursor(letzte[letzte.length - 1]),
 };
-
-/** Zwischen zwei Seiten kann sich der Bestand verschieben: Dann steht eine Meldung in beiden. */
-const vereine = (seiten: Meldung[][] | undefined): Meldung[] => [
-  ...new Map((seiten ?? []).flat().map((m) => [m.id, m])).values(),
-];
 
 /**
  * Die Meldungen der Seite. Die offenen kommen ganz, in jeder Richtung: Aus ihnen zählen die Fragen.
@@ -129,11 +125,6 @@ export function useMeldungen(
   };
 }
 
-interface Quelle {
-  liste: readonly Meldung[];
-  query: { dataUpdatedAt: number };
-}
-
 /**
  * Die offene Meldung. Steht sie in keiner geladenen Liste, holt die Seite sie einzeln. Kennen sie Liste
  * und Einzelabruf, gilt der jüngere Stand; verlässt sie die Liste, zählt ein älterer Einzelstand nicht,
@@ -142,36 +133,17 @@ interface Quelle {
 export function useOffeneMeldung(
   einsatzId: number,
   id: number | null,
-  quellen: readonly Quelle[],
+  quellen: readonly EinzelnQuelle<Meldung>[],
   isListeLadend: boolean,
 ) {
-  const quelle = quellen.find(({ liste }) => liste.some((m) => m.id === id));
-  const ausListe = quelle?.liste.find((m) => m.id === id);
-  const [zuletzt, setZuletzt] = useState({ id, at: 0 });
-  const at = quelle ? quelle.query.dataUpdatedAt : zuletzt.id === id ? zuletzt.at : 0;
-  if (zuletzt.id !== id || zuletzt.at !== at) setZuletzt({ id, at });
-  const einzeln = useQuery({
+  const { ding: meldung, ...stand } = useEinzeln({
+    id,
+    quellen,
+    isListeLadend,
     queryKey: einsatzKeys.meldungEinzeln(einsatzId, id ?? 0),
-    queryFn: () => ladeMeldung(einsatzId, id!),
-    enabled: id !== null && !ausListe && !isListeLadend,
+    load: (nr) => ladeMeldung(einsatzId, nr),
   });
-  const isNichtGefunden =
-    !ausListe && einzeln.error instanceof ApiError && einzeln.error.status === 404;
-  const isAelter = einzeln.dataUpdatedAt <= at;
-  /** Älter als das, was dastand, und der neue ist noch nicht da. */
-  const isUeberholt = isAelter && (einzeln.fetchStatus !== 'idle' || einzeln.isError);
-  const allein =
-    id === null || (ausListe ? isAelter : isUeberholt) ? undefined : geladeneDaten(einzeln);
-  const meldung = allein ?? ausListe;
-  const zustand = abrufZustand(einzeln);
-  const ohneNeuen = einzeln.isFetching ? ('laden' as const) : ('fehler' as const);
-  return {
-    meldung,
-    zustand: meldung ? ('daten' as const) : zustand === 'daten' ? ohneNeuen : zustand,
-    fehler: einzeln.error,
-    erneut: () => void einzeln.refetch(),
-    isNichtGefunden,
-  };
+  return { meldung, ...stand };
 }
 
 /**

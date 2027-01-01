@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   setzeUngewoehnlichSperre,
   UNGEWOEHNLICH_SPERRE_MS,
 } from '../../components/ungewoehnlichRiegel';
+import { PlatzProvider, useSuchPlatz } from '../rahmen/PlatzContext';
 import { Fragenleiste } from './Fragenleiste';
 
 const FRAGEN = [
@@ -209,10 +210,74 @@ describe('Fragenleiste', () => {
 
   test('solange etwas in der Suche steht, weiß es die Reihe: Eng tritt „Filter“ dem Ergebnis den Platz ab', async () => {
     render(<Probe />);
-    const reihe = document.querySelector('.ll-fragen-reihe')!;
+    const reihe = document.querySelector('.ll-fragen-suche')!;
     expect(reihe).not.toHaveAttribute('data-sucht');
     await userEvent.type(screen.getByRole('textbox', { name: 'Suche' }), 'San');
     expect(reihe).toHaveAttribute('data-sucht');
+  });
+
+  describe('quer am Handy, im Kopf der Seite', () => {
+    function Kopf() {
+      const setSuchOrt = useSuchPlatz();
+      const [isQuer, setIsQuer] = useState(false);
+      return (
+        <>
+          {isQuer && <header ref={setSuchOrt} />}
+          <button onClick={() => setIsQuer(!isQuer)}>drehen</button>
+        </>
+      );
+    }
+    const renderMitKopf = (start?: string) =>
+      render(
+        <PlatzProvider>
+          <Kopf />
+          <Probe start={start} />
+        </PlatzProvider>,
+      );
+    const feld = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Suche' });
+    const kopf = () => screen.queryByRole('banner');
+    // `fireEvent` lässt den Fokus, wo er ist, wie ein gedrehtes Gerät.
+    const drehe = () => fireEvent.click(frage('drehen'));
+
+    test('Suche, „Filter“ und die gestellte Frage stehen im Kopf, aufgeklappt alle Fragen darunter', async () => {
+      renderMitKopf('aus');
+      drehe();
+      expect(kopf()).toContainElement(feld());
+      expect(kopf()).toContainElement(frage('Filter'));
+      expect(kopf()).toContainElement(frage('Ausfall 0'));
+      expect(screen.getAllByRole('button', { name: 'Ausfall 0' })).toHaveLength(1);
+      await userEvent.click(frage('Filter'));
+      expect(kopf()).not.toContainElement(frage('Ausfall 0'));
+      // Ein Griff nimmt sie weg, auch im Kopf.
+      await userEvent.click(frage('Filter'));
+      await userEvent.click(frage('Ausfall 0'));
+      expect(kopf()).not.toContainElement(frage('Ausfall 0'));
+    });
+
+    test('gedreht bleiben Text, Schreibmarke und Fokus im selben Feld', async () => {
+      renderMitKopf();
+      drehe();
+      const vorher = feld();
+      await userEvent.type(vorher, 'San-Zug');
+      vorher.setSelectionRange(3, 3);
+      drehe();
+      expect(kopf()).toBeNull();
+      expect(feld()).toBe(vorher);
+      expect(vorher).toHaveValue('San-Zug');
+      expect(vorher).toHaveFocus();
+      expect(vorher.selectionStart).toBe(3);
+    });
+
+    test('getippt wird, wo das Feld steht: Es zieht erst um, wenn niemand mehr darin ist', async () => {
+      renderMitKopf();
+      await userEvent.type(feld(), 'San');
+      drehe();
+      expect(kopf()).not.toContainElement(feld());
+      expect(feld()).toHaveFocus();
+      act(() => feld().blur());
+      expect(kopf()).toContainElement(feld());
+      expect(feld()).toHaveValue('San');
+    });
   });
 
   test('„Filter“ klappt auf und wieder zu und heißt dabei gleich', async () => {

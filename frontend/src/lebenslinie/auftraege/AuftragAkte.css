@@ -1,0 +1,39 @@
+/* Dieselben Abstände wie der Inhalt einer Akte, für das, was sie umschließt. */
+.ll-auftrag-akte {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.8);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-auftrag-akte > * {
+  min-width: 0;
+}
+
+/* Was noch fehlt, gleich unter dem Wortlaut. */
+.ll-auftrag-fehlt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ll-a) / 2) calc(var(--ll-b) * 0.8);
+}
+
+/* Höhe wie die Karte darin (`AuftragAngaben`), damit nichts springt, wenn sie kommt. */
+.ll-auftrag-karte-platz {
+  height: 160px;
+}
+
+.ll-auftrag-an {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-akte p.ll-akte-neben {
+  margin: 0;
+}
+
+/* Die Karte misst sich ohne ihren Rahmen und ragte sonst um ihn hinaus. */
+.ll-auftrag-karte > [data-lfh] {
+  box-sizing: border-box;
+}

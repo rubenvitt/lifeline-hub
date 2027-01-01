@@ -6,7 +6,13 @@ import {
   prepareRedeem,
   signRequest,
 } from '../../docs/api/clients/typescript/machineClient';
-import { bereiteMessungVor, ladeInUmstaenden, pruefeRueckfrage, sammle } from './lebenslinie-kern';
+import {
+  bereiteMessungVor,
+  ladeInUmstaenden,
+  liesKurz,
+  pruefeRueckfrage,
+  sammle,
+} from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -115,9 +121,6 @@ const seite = (id: string, ziel = 'meldungen') => `/einsaetze/${id}/${ziel}`;
 const bild = async (page: Page, name: string) => {
   if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
 };
-/** Gleich nach dem Öffnen nimmt der Fuß noch keinen Druck an. */
-// oxlint-disable-next-line lfh/e2e-wartezeit -- das Fenster gegen den Doppeltipp ist der Prüfgegenstand
-const liesKurz = (page: Page) => page.waitForTimeout(600);
 const melde = async (page: Page, konto: Konto) => {
   await bereiteMessungVor(page);
   await anmeldenAls(page, konto.benutzername, konto.passwort, { startseite: false });
@@ -212,30 +215,34 @@ test('zwei prüfen denselben: Der Zweite sieht, was der Erste tat, und es bleibt
     await ladeInUmstaenden(p, seite(zuZweit), { hand: 'hand', licht: 'tag', breite: 390 });
   await page.getByRole('button', { name: /auf dem Dach/ }).click();
   await zweite.getByRole('button', { name: /auf dem Dach/ }).click();
-  await liesKurz(page);
   // Zwei Griffe wie bisher: die Zeile, dann „Als Meldung übernehmen“.
-  await page.getByRole('button', { name: 'Als Meldung übernehmen' }).click();
+  const uebernehmen = page.getByRole('button', { name: 'Als Meldung übernehmen' });
+  await liesKurz(uebernehmen);
+  await uebernehmen.click();
   await expect(page.getByRole('complementary', { name: 'Süd-3', exact: true })).toBeVisible();
   await bild(page, 'uebernommen-390');
   await expect(zweite.getByText(/Schon übernommen, steht als Nr\. \d+ da\./)).toBeVisible();
   await bild(zweite, 'schon-uebernommen-390');
-  await liesKurz(zweite);
-  await zweite.getByRole('button', { name: /^Nr\. \d+ öffnen$/ }).click();
+  const oeffnen = zweite.getByRole('button', { name: /^Nr\. \d+ öffnen$/ });
+  await liesKurz(oeffnen);
+  await oeffnen.click();
   await expect(zweite.getByRole('complementary', { name: 'Süd-3', exact: true })).toBeVisible();
 
   // Nach „Gelesen“ geht es mit dem nächsten Eingang weiter.
-  await liesKurz(page);
-  await page.getByRole('button', { name: 'Gelesen, nächste' }).click();
+  const gelesen = page.getByRole('button', { name: 'Gelesen, nächste' });
+  await liesKurz(gelesen);
+  await gelesen.click();
   await expect(page.getByRole('complementary', { name: 'Knoten „Süd-4“' })).toBeVisible();
   await bild(page, 'naechster-390');
   await page.getByRole('button', { name: 'zurück', exact: true }).click();
   await zweite.getByRole('button', { name: 'zurück', exact: true }).click();
   await zweite.getByRole('button', { name: /Boot wird/ }).click();
   await page.getByRole('button', { name: /Boot wird/ }).click();
-  await liesKurz(page);
+  await liesKurz(page.getByRole('button', { name: 'Verwerfen' }));
   await page.getByRole('button', { name: 'Verwerfen' }).click();
-  await liesKurz(page);
-  await page.locator('.ll-rueckfrage-frage').getByRole('button', { name: 'Verwerfen' }).click();
+  const ja = page.locator('.ll-rueckfrage-frage').getByRole('button', { name: 'Verwerfen' });
+  await liesKurz(ja);
+  await ja.click();
   await expect(page.getByRole('complementary')).toHaveCount(0);
   await expect(zweite.getByText(/Eine Meldung dazu wurde nicht gefunden\./)).toBeVisible();
   await expect(zweite.getByText('Boot wird gebraucht.')).toBeVisible();
@@ -277,11 +284,10 @@ test('eine Flut lässt „Neu“ im Bild, und „Alle verwerfen“ nimmt nur mit
   await reicheEin({ text: 'Doch ein Notfall', sender_id: '!0002', sender_name: 'West-2' });
   await expect(page.getByRole('button', { name: '4 weitere zeigen' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText(/^6 Eingänge von/);
-  await liesKurz(page);
-  await page
-    .locator('.ll-rueckfrage-frage')
-    .getByRole('button', { name: /^Alle 6 von/ })
-    .click();
+  const alle = page.locator('.ll-rueckfrage-frage').getByRole('button', { name: /^Alle 6 von/ });
+  await liesKurz(alle);
+  await alle.click();
+
   await expect(gruppe(page).locator('.ll-zeilen-zeile')).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Doch ein Notfall/ })).toBeVisible();
   await expect(page.getByText(/^6 Eingänge von .+ verworfen$/).first()).toBeVisible();

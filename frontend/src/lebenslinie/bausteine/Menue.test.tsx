@@ -110,7 +110,9 @@ describe('Menue', () => {
 
   describe('klappt zur Seite mit Platz', () => {
     /** Die Tafel ist 300 × 200 groß, das Menü 150 × 100. `x`, `y`: Lage der Taste (40 × 40) darin. */
-    async function openAt(x: number, y: number, fenster = 1000) {
+    async function openAt(x: number, y: number, fenster = 1000, unten?: number) {
+      // Mit Leiste ist sie doppelt so hoch: Sonst schnitte sie das Menü selbst ab.
+      const hoch = unten === undefined ? 200 : 400;
       const kasten = (links: number, oben: number, breite: number, hoehe: number) =>
         new DOMRect(links, oben, breite, hoehe);
       vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(fenster);
@@ -118,18 +120,22 @@ describe('Menue', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
-        if (this.getAttribute('data-testid') === 'tafel') return kasten(100, 100, 300, 200);
+        if (this.getAttribute('data-testid') === 'tafel') return kasten(100, 100, 300, hoch);
+        if (this.className === 'll-rahmen-unten') return kasten(0, unten!, fenster, 100);
         if (this.getAttribute('role') === 'menu') return kasten(100 + x, 144 + y, 150, 100);
         return kasten(100 + x, 100 + y, 40, 40);
       });
       const { unmount } = render(
-        <div data-testid="tafel" style={{ overflowX: 'auto', overflowY: 'auto' }}>
-          <div>{probe}</div>
-        </div>,
+        <>
+          <div data-testid="tafel" style={{ overflowX: 'auto', overflowY: 'auto' }}>
+            <div>{probe}</div>
+          </div>
+          {unten !== undefined && <div className="ll-rahmen-unten" />}
+        </>,
       );
       const tafel = screen.getByTestId('tafel');
       vi.spyOn(tafel, 'clientWidth', 'get').mockReturnValue(300);
-      vi.spyOn(tafel, 'clientHeight', 'get').mockReturnValue(200);
+      vi.spyOn(tafel, 'clientHeight', 'get').mockReturnValue(hoch);
       await userEvent.click(mehr());
       const menue = screen.getByRole('menu');
       const seiten = ['data-rechts', 'data-oben'].filter((s) => menue.hasAttribute(s));
@@ -142,6 +148,11 @@ describe('Menue', () => {
       expect(await openAt(0, 0)).toEqual([]);
       expect(await openAt(200, 0)).toEqual(['data-rechts']);
       expect(await openAt(0, 150)).toEqual(['data-oben']);
+    });
+
+    test('nicht hinter die Leisten, die unten im Rahmen kleben', async () => {
+      expect(await openAt(0, 150, 1000, 390)).toEqual(['data-oben']);
+      expect(await openAt(0, 150, 1000, 394)).toEqual([]);
     });
 
     test('das Fenster gilt weiter, wenn es enger ist', async () => {

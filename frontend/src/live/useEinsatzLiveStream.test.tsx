@@ -661,25 +661,31 @@ describe('useEinsatzLiveStream', () => {
     expect(ton).not.toHaveBeenCalled();
   });
 
-  it('fällige Quittierfrist (bezug_typ=auftrag) frischt zusätzlich die Aufträge auf, ohne Ton', async () => {
-    vi.stubGlobal('EventSource', FakeEventSource);
-    const client = neuerQueryClient();
-    const spy = vi.spyOn(client, 'invalidateQueries');
-    render(
-      <QueryClientProvider client={client}>
-        <Probe id={9} />
-      </QueryClientProvider>,
-    );
-    FakeEventSource.letzte?.emit(
-      'erinnerung',
-      JSON.stringify({ einsatz_id: 9, erinnerung_id: 6, bezug_typ: 'auftrag', bezug_id: 12 }),
-    );
-    await waitFor(() => {
-      const calls = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey);
-      expect(calls).toContainEqual(['einsatz-auftraege', 9]);
-    });
-    expect(ton).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['Quittierfrist', 'auftrag'],
+    ['Erledigungsfrist', 'auftrag_erledigung'],
+  ])(
+    'fällige %s (bezug_typ=%s) frischt zusätzlich die Aufträge auf, ohne Ton',
+    async (_, bezug_typ) => {
+      vi.stubGlobal('EventSource', FakeEventSource);
+      const client = neuerQueryClient();
+      const spy = vi.spyOn(client, 'invalidateQueries');
+      render(
+        <QueryClientProvider client={client}>
+          <Probe id={9} />
+        </QueryClientProvider>,
+      );
+      FakeEventSource.letzte?.emit(
+        'erinnerung',
+        JSON.stringify({ einsatz_id: 9, erinnerung_id: 6, bezug_typ, bezug_id: 12 }),
+      );
+      await waitFor(() => {
+        const calls = spy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey);
+        expect(calls).toContainEqual(['einsatz-auftraege', 9]);
+      });
+      expect(ton).not.toHaveBeenCalled();
+    },
+  );
 
   it('abloesung-Event, auch mit `art` vom Scheduler: nur Refresh, kein Ton (LFH-635, LLH-1209)', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);

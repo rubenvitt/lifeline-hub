@@ -1,0 +1,22 @@
+.ll-stellen {
+  display: grid;
+  gap: var(--ll-a);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-stellen:focus {
+  outline: none;
+}
+
+.ll-stellen:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 4px;
+}
+
+/* Mit Abstand auch für die Maus: Mehrere gelten zugleich, anders als in einer `Wahl`. */
+.ll-stellen-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+}

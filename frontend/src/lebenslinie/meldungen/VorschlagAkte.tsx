@@ -20,6 +20,7 @@ import { describeHerkunft, VERFALL_STUNDEN, zeitVon } from './vorschlaege';
 import type { Ziel } from './ziel';
 import '../kraefte/KraefteSeite.css';
 import '../kraefte/Schritte.css';
+import '../liste/Akteninhalt.css';
 import './MeldungAkte.css';
 import './VorschlagZeile.css';
 
@@ -67,7 +68,7 @@ export function VorschlagAkte(props: VorschlagAkteProps) {
           Dieser Eingang ist nicht mehr offen: übernommen, verworfen oder abgelaufen.
         </p>
       ) : zustand === 'fehler' ? (
-        <div className="ll-meldung-fehler">
+        <div className="ll-akte-fehler">
           <Zustandszeile zustand="nichtGeladen" text="Eingang" />
           {!!fehler && <p>{fehlerText(fehler)}</p>}
           <Taste onClick={onErneut}>Erneut laden</Taste>
@@ -294,7 +295,7 @@ function Geladen({
         <div role="status">
           {VERBLEIB[fuss] && <p className="ll-akte-satz">{VERBLEIB[fuss]}</p>}
         </div>
-        <p className="ll-meldung-wortlaut">{v.text}</p>
+        <p className="ll-akte-wortlaut">{v.text}</p>
         <dl className="ll-eingang-angaben">
           <dt>Quelle</dt>
           <dd>{[herkunft.weg, v.access?.name].filter(Boolean).join(', ')}</dd>

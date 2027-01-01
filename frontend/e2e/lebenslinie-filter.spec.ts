@@ -164,17 +164,11 @@ test('ein gesetzter Filter steht nach Weg und Zurück zugeklappt als Text da und
 
 /**
  * Seiten, die ihre Leiste selbst bauen oder eine Statusleiste mitbringen: je eine
- * Einschränkung in der Adresse, ihr Text am Handy.
+ * Einschränkung in der Adresse, ihr Text am Handy. Aufträge und Meldungen haben im neuen Rahmen eine
+ * Fragenleiste; ihre Einschränkungen messen `lebenslinie-auftraege.spec.ts` und
+ * `lebenslinie-meldungen.spec.ts`.
  */
-const EIGENE = [
-  {
-    name: 'Aufträge',
-    wahl: 'reiter=befehle&befehle_sicht=freigegeben',
-    text: 'Status: Freigegeben',
-  },
-  { name: 'Aufträge', wahl: 'richtung=intern', text: 'Richtung: Intern' },
-  { name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true },
-];
+const EIGENE = [{ name: 'Schäden', wahl: 'sicht=alle', text: 'Status: Alle', zaehltNicht: true }];
 const textsuche = (page: Page) =>
   page.locator('main .lfh-filterbereich').locator('input[type="text"], input[type="search"]');
 
@@ -221,9 +215,14 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     for (const name of ['Lagemeldungen', 'Aufträge', 'Schäden', 'Tiere']) {
       const s = seite(name);
+      const alle = page.locator('main li');
       await ladeInDichte(page, seitenPfad(s, lage), 'komfortabel');
       await seiteSteht(page, s, 'neu');
-      const eintrag = page.locator('main li').filter({ hasText: s.anker }).first();
+      // Über „Deich sichern“ steht die Sofortmeldung, zu der noch ein Auftrag fehlt.
+      const isAuftraege = name === 'Aufträge';
+      const eintrag = alle
+        .filter(isAuftraege ? { has: page.locator('.ll-zeilen-zeile') } : { hasText: s.anker })
+        .first();
       const oben = (await eintrag.boundingBox())!.y;
       expect.soft(oben, name).toBeLessThanOrEqual(300);
     }

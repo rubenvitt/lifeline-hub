@@ -6,7 +6,7 @@ import { Menue, Taste } from '../bausteine';
 import { blattId } from './Blatt';
 import { BlattKnopf } from './BlattKnopf';
 import { kurzeZahl, type Bereich, type BereichKey, type ModulPunkt } from './navigation';
-import { useHinweisPlatz, useIsPlatzStatt } from './PlatzContext';
+import { useHinweisPlatz, useIsPlatzStatt, useSuchPlatz } from './PlatzContext';
 import { useAngemeldeteSeite } from './SeiteContext';
 import { useReihe } from './useReihe';
 import type { Hand, Licht } from './useUmstaende';
@@ -33,8 +33,8 @@ interface OrtszeileProps {
  * (`useWeichen.ts`). Dort steht nur eine Haupttaste, die gerade geht: Mit dem Grund ihrer Sperre
  * passte sie nicht in die eine Zeile und steht so lange oben unter „Mehr“. Mit `isUnten` steht sie
  * beim Daumen (`Rahmen.tsx`). Quer steht neben dem Titel auch, was die Seite dort meldet
- * (`useHinweisOrt`). Für die Module gilt
- * „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
+ * (`useHinweisOrt`), und Suche und „Filter“ stehen dort (`useSuchOrt`): Über der Liste ließen sie ihr
+ * mit Handschuh keine Zeile. Für die Module gilt „alle oder keins“: Passt der breiteste Bereich nicht, steht in keinem Bereich eines da, und der
  * Titel öffnet das Modulblatt. Eine alte Seite hat ihren Titel selbst, dort stehen nur die Module.
  */
 export function Ortszeile({
@@ -57,6 +57,7 @@ export function Ortszeile({
   const viewport = useViewport();
   const isHandy = isAmHandy(viewport);
   const { setHinweisOrt, hasHinweis } = useHinweisPlatz();
+  const setSuchOrt = useSuchPlatz();
   useWeichen(zeile, isHandy, useIsPlatzStatt(), hasHinweis);
 
   useLayoutEffect(() => {
@@ -139,6 +140,9 @@ export function Ortszeile({
           onBlatt={onBlatt}
           onNavigate={onNavigate}
         />
+      )}
+      {isHandy && viewport.istNiedrigerAls(500) && viewport.abBreite('sm') && (
+        <div ref={setSuchOrt} className="ll-ort-suche" />
       )}
       {isHandy && viewport.abBreite('sm') && <div ref={setHinweisOrt} className="ll-ort-hinweis" />}
       {(mehr.length > 0 || hauptTaste) && (

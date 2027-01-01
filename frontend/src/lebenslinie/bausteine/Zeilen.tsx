@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -25,6 +26,10 @@ export interface ZeilenGruppe<K extends string | number> {
     inhalt: ReactNode;
     /** Eine Taste neben der Zeile, außerhalb ihrer Fläche. Nur für Eiliges, das nicht warten kann. */
     neben?: ReactNode;
+    /** In welcher der `spalten` (ab 0) `neben` sitzt, wenn die Liste breit genug für sie ist. */
+    spalte?: number;
+    /** `neben` steht nur dort: Schmal führt die Zeile selbst dorthin. */
+    isNurInSpalte?: boolean;
   }[];
 }
 
@@ -34,6 +39,11 @@ interface ZeilenProps<K extends string | number> {
   /** Die Zeile, deren Akte offen ist. */
   aktiv: K | null;
   onWahl: (key: K) => void;
+  /**
+   * Breit steht über der Liste, was in den Spalten rechts steht; der erste Name gilt dem Rest der Zeile.
+   * Wie breit eine ist, sagt `--ll-spalte`, der Inhalt der Zeile richtet sich danach.
+   */
+  spalten?: readonly string[];
   /** Steht unter der letzten Zeile, etwa „Ältere laden“. */
   unten?: ReactNode;
 }
@@ -56,6 +66,7 @@ export function Zeilen<K extends string | number>({
   gruppen,
   aktiv,
   onWahl,
+  spalten,
   unten,
 }: ZeilenProps<K>) {
   const id = useId();
@@ -87,7 +98,21 @@ export function Zeilen<K extends string | number>({
   };
 
   return (
-    <div ref={liste} className="ll-zeilen" onKeyDown={handleTaste} onBlur={handleBlur}>
+    <div
+      ref={liste}
+      className="ll-zeilen"
+      data-spalten={spalten ? '' : undefined}
+      style={spalten && ({ '--ll-spalten': spalten.length - 1 } as CSSProperties)}
+      onKeyDown={handleTaste}
+      onBlur={handleBlur}
+    >
+      {spalten && (
+        <div className="ll-zeilen-spalten" aria-hidden="true">
+          {spalten.map((name) => (
+            <span key={name}>{name}</span>
+          ))}
+        </div>
+      )}
       {gruppen.map(({ key, titel, zahl, zeilen, unten: darunter }) => (
         <section key={key} className="ll-zeilen-gruppe" aria-labelledby={`${id}-${key}`}>
           <h2 id={`${id}-${key}`} className="ll-zeilen-kopf">
@@ -102,7 +127,15 @@ export function Zeilen<K extends string | number>({
           <ul className="ll-zeilen-liste">
             {zeilen.map((z) => (
               // Auch von der Taste daneben: Verschwindet sie, hat die Zeile den Fokus.
-              <li key={z.key} onFocus={() => setFokus(z.key)}>
+              <li
+                key={z.key}
+                style={
+                  z.spalte === undefined
+                    ? undefined
+                    : ({ '--ll-spalte-nr': z.spalte + 1 } as CSSProperties)
+                }
+                onFocus={() => setFokus(z.key)}
+              >
                 <button
                   type="button"
                   id={z.id}
@@ -113,7 +146,14 @@ export function Zeilen<K extends string | number>({
                 >
                   {z.inhalt}
                 </button>
-                {z.neben && <div className="ll-zeilen-neben">{z.neben}</div>}
+                {z.neben && (
+                  <div
+                    className="ll-zeilen-neben"
+                    data-nur-spalten={z.isNurInSpalte ? '' : undefined}
+                  >
+                    {z.neben}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { ApiError, fehlerText } from '../../api/client';
-import { bestaetigeMeldung, setzeMeldungStatus, weiseBearbeiterZu } from '../../api/meldungen';
+import {
+  bestaetigeMeldung,
+  ladeMeldung,
+  setzeMeldungStatus,
+  weiseBearbeiterZu,
+} from '../../api/meldungen';
 import type { Meldung } from '../../api/types';
 import { isVergeben } from '../../meldungen/meldungKennzahlen';
 import { returnUebernahme, startUebernahme } from '../../api/uebernahmen';
@@ -63,7 +68,17 @@ export function useMeldungSchritte(einsatzId: number) {
         betrifft: [meldungWeg(davor.id)],
       });
     };
+    /**
+     * Der Server sagt auch Ja, wenn der Status schon steht, und nennt nicht, wer ihn setzte. Deshalb liest
+     * die Seite sie davor frisch: War jemand anders schneller, nimmt es ihm von hier niemand zurück. Nur was
+     * in den Millisekunden dazwischen kommt, sieht niemand.
+     */
     const changeStatus = async (m: Meldung, status: Meldung['status'], text: string) => {
+      const frisch = await ladeMeldung(einsatzId, m.id);
+      if (frisch.status === status) {
+        show(frisch);
+        return end(meldungWeg(m.id), `Nr. ${m.lfd_nr} inzwischen ${text}`);
+      }
       const neu = await setStatus(m, status);
       addWeg(m, neu, text, async () => void (await setStatus(m, m.status)));
     };

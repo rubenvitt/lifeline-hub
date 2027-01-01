@@ -1,9 +1,13 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { zahlText } from '../../anzeige/zahl';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
+import { useViewport } from '../../components/useViewport';
 import { IconSchloss } from '../../icons';
+import { useSuchOrt } from '../rahmen/PlatzContext';
+import { Umzug } from '../rahmen/Umzug';
 import { Aufklapper } from './Aufklapper';
 import { Feld } from './Feld';
+import { useShowFlaeche } from './useShowFlaeche';
 import './Waehlbar.css';
 import './Fragenleiste.css';
 
@@ -48,6 +52,10 @@ interface FragenleisteProps {
  * bricht um und rollt nie. In einer schmalen Fläche stehen ab vier Fragen nur die Suche und
  * „Filter“ in einer Reihe, darunter die gestellte (`Fragenleiste.css`). In der Oberfläche heißt sie nie
  * „Fragen“: Das Wort sagt einer Einsatzkraft nicht, dass sie damit eingrenzt.
+ *
+ * Quer am Handy steht diese Reihe im Kopf der Seite, ab 768 px samt der gestellten Frage; nur was
+ * „Filter“ aufklappt, steht weiter über der Liste. Dreht jemand das Gerät, zieht das Suchfeld um, mit
+ * Text, Schreibmarke und Bildschirmtastatur (`rahmen/Umzug.tsx`).
  */
 export function Fragenleiste({
   fragen,
@@ -83,69 +91,86 @@ export function Fragenleiste({
   // Lädt alles, hält „—“ die Größe; lädt nur eine noch, sagt sie es.
   const ladend = fragen.every((f) => f.laedt) ? '—' : 'lädt';
 
-  return (
-    <div className="ll-fragen">
-      <div className="ll-fragen-reihe" data-sucht={suche.wert ? '' : undefined}>
-        <div id={id} role="group" aria-label="Filter" className="ll-fragen-gruppe">
-          {fragen.map((frage, i) => {
-            const { key, text, zahl, unvollstaendig, laedt } = frage;
-            const grund = readGrund(frage);
-            const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
-            const isAktiv = key === aktiv;
-            // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
-            const isGesperrt = grund !== undefined && !isAktiv;
-            return (
-              <span
-                key={key}
-                className="ll-fragen-platz"
-                data-gesperrt={isGesperrt && !laedt ? '' : undefined}
-                data-weitere={fragen.length > 3 && !isAktiv && !alle ? '' : undefined}
-              >
-                <button
-                  type="button"
-                  className="ll-fragen-frage ll-waehlbar"
-                  aria-pressed={isAktiv}
-                  aria-disabled={isGesperrt ? true : undefined}
-                  aria-describedby={(grund ?? mindest) ? `${id}-${i}` : undefined}
-                  title={mindest}
-                  onClick={() => {
-                    if (!isGesperrt) press(key);
-                  }}
-                >
-                  {isGesperrt && !laedt && <IconSchloss />}
-                  <span>
-                    {text}
-                    {(laedt || (grund === undefined && zahl !== null)) && (
-                      <>
-                        {mindest ? ' mind. ' : ' '}
-                        <strong className={ladend === '—' ? 'll-fragen-ladend' : undefined}>
-                          {laedt || zahl === null ? ladend : zahlText(zahl)}
-                        </strong>
-                      </>
-                    )}
-                  </span>
-                </button>
-                {(grund ?? mindest) && (
-                  <span
-                    id={`${id}-${i}`}
-                    hidden={laedt || grund === undefined || isGrundAnderswo(grund, i)}
-                  >
-                    {grund ?? mindest}
-                  </span>
-                )}
-              </span>
-            );
-          })}
-          {daneben && <span className="ll-fragen-daneben">{daneben}</span>}
-        </div>
-        {fragen.length > 3 && (
-          <span className="ll-fragen-alle">
-            <Aufklapper offen={alle} flaeche={id} onUmschalten={() => setAlle(!alle)}>
-              Filter
-            </Aufklapper>
+  const renderFrage = (frage: (typeof fragen)[number]) => {
+    const i = fragen.indexOf(frage);
+    const { key, text, zahl, unvollstaendig, laedt } = frage;
+    const grund = readGrund(frage);
+    const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
+    const isAktiv = key === aktiv;
+    // Eine gestellte Frage lässt sich immer wegnehmen, auch wenn ihre Daten fehlen.
+    const isGesperrt = grund !== undefined && !isAktiv;
+    return (
+      <span
+        key={key}
+        className="ll-fragen-platz"
+        data-gesperrt={isGesperrt && !laedt ? '' : undefined}
+        data-weitere={fragen.length > 3 && !isAktiv && !alle ? '' : undefined}
+      >
+        <button
+          type="button"
+          className="ll-fragen-frage ll-waehlbar"
+          aria-pressed={isAktiv}
+          aria-disabled={isGesperrt ? true : undefined}
+          aria-describedby={(grund ?? mindest) ? `${id}-${i}` : undefined}
+          title={mindest}
+          onClick={() => {
+            if (!isGesperrt) press(key);
+          }}
+        >
+          {isGesperrt && !laedt && <IconSchloss />}
+          <span>
+            {text}
+            {(laedt || (grund === undefined && zahl !== null)) && (
+              <>
+                {mindest ? ' mind. ' : ' '}
+                <strong className={ladend === '—' ? 'll-fragen-ladend' : undefined}>
+                  {laedt || zahl === null ? ladend : zahlText(zahl)}
+                </strong>
+              </>
+            )}
+          </span>
+        </button>
+        {(grund ?? mindest) && (
+          <span
+            id={`${id}-${i}`}
+            hidden={laedt || grund === undefined || isGrundAnderswo(grund, i)}
+          >
+            {grund ?? mindest}
           </span>
         )}
-        <div className="ll-fragen-suche">
+      </span>
+    );
+  };
+
+  const { ort: imKopf, subscribe } = useSuchOrt();
+  const [reihe, setReihe] = useState<HTMLElement | null>(null);
+  // Am Tablet macht erst die Bildschirmtastatur das Fenster so niedrig: Zöge das Feld dann um, ginge
+  // sie zu, das Feld zurück, und sie ginge wieder auf.
+  const [isFest, setIsFest] = useState(false);
+  const kopf = isFest ? null : imKopf;
+  const viewport = useViewport();
+  const gestellte = fragen.find((f) => f.key === aktiv);
+  const isFrageImKopf = kopf !== null && viewport.abBreite('md') && fragen.length > 3 && !alle;
+
+  const isImKopf = kopf !== null;
+  useShowFlaeche(id, alle && isImKopf);
+
+  return (
+    <div className="ll-fragen" data-im-kopf={isImKopf ? '' : undefined}>
+      <div className="ll-fragen-reihe">
+        <div id={id} role="group" aria-label="Filter" className="ll-fragen-gruppe">
+          {fragen.filter((f) => !isFrageImKopf || f !== gestellte).map(renderFrage)}
+          {daneben && !isFrageImKopf && <span className="ll-fragen-daneben">{daneben}</span>}
+        </div>
+        <div ref={setReihe} className="ll-fragen-ort" />
+      </div>
+      <Umzug ort={kopf ?? reihe} subscribe={subscribe}>
+        <div
+          className="ll-fragen-suche"
+          data-sucht={suche.wert ? '' : undefined}
+          onFocus={() => setIsFest(!isImKopf)}
+          onBlur={() => setIsFest(false)}
+        >
           <Feld
             name="Suche"
             {...suche}
@@ -157,7 +182,20 @@ export function Fragenleiste({
             </span>
           )}
         </div>
-      </div>
+        {fragen.length > 3 && (
+          <span className="ll-fragen-alle">
+            <Aufklapper offen={alle} flaeche={id} onUmschalten={() => setAlle(!alle)}>
+              Filter
+            </Aufklapper>
+          </span>
+        )}
+        {isFrageImKopf && gestellte && (
+          <span role="group" aria-label="Filter" className="ll-fragen-gestellt">
+            {renderFrage(gestellte)}
+            {daneben}
+          </span>
+        )}
+      </Umzug>
     </div>
   );
 }

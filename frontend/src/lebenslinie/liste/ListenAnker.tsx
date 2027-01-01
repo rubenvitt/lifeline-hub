@@ -20,7 +20,7 @@ interface Anker {
 }
 
 /** „Ältere laden“ rückt mit den neuen Zeilen nach unten: Wer sie drückt, will sie dort sehen, wo es stand. */
-const isNachladen = (element: Element) => element.closest('.ll-meldungen-unten') !== null;
+const isNachladen = (element: Element) => element.closest('.ll-listenseite-unten') !== null;
 
 /**
  * Hält fest, was unter dem Finger steht: Kommt darüber etwas dazu, rollt die Seite um dieselbe Höhe
@@ -57,9 +57,17 @@ export class ListenAnker extends Component<ListenAnkerProps> {
     );
   }
 
-  /** Wo die Liste in der Seite beginnt. Rollen ändert es nicht, nur was über ihr dazukommt. */
+  /**
+   * Wo der Inhalt der Seite beginnt. Rollen ändert es nicht, nur was der Rahmen darüber zeigt. Nicht die
+   * Liste selbst: Was in der Seite über ihr aufklappt, etwa „Filter“, soll zu sehen sein.
+   */
   private beginn = 0;
-  private readBeginn = () => this.liste.current!.getBoundingClientRect().top + window.scrollY;
+  private readBeginn = () => {
+    const liste = this.liste.current!;
+    return (
+      (liste.closest('.ll-seite-inhalt') ?? liste).getBoundingClientRect().top + window.scrollY
+    );
+  };
 
   private readonly onRahmen = () => {
     if (!this.liste.current) return;
@@ -70,13 +78,34 @@ export class ListenAnker extends Component<ListenAnkerProps> {
     if (element) this.hold(element, element.getBoundingClientRect().top - um, this.props.isZielend);
   };
 
+  /**
+   * Meldet, was im Rahmen über der Seite kommt, geht oder umbricht. Eine ganze Zeile, etwa „Offline“, meldet der
+   * Baum noch vor dem nächsten Bild: Danach läge die Maus neben der Liste, und nichts hielte sie mehr.
+   * Den Rest meldet die Höhe der Seite, ein Bild später wie `rahmenOben.ts`.
+   */
+  private observeRahmen(): () => void {
+    const baum = new MutationObserver(this.onRahmen);
+    for (let e = this.liste.current!.parentElement; e; e = e.parentElement)
+      baum.observe(e, { childList: true });
+    let bild = 0;
+    const hoehe = new ResizeObserver(() => {
+      cancelAnimationFrame(bild);
+      bild = requestAnimationFrame(this.onRahmen);
+    });
+    hoehe.observe(document.body);
+    const abmelden = abonniereRahmenOben(this.onRahmen);
+    return () => {
+      baum.disconnect();
+      hoehe.disconnect();
+      cancelAnimationFrame(bild);
+      abmelden();
+    };
+  }
+
   private abmelden: (() => void)[] = [];
   override componentDidMount() {
     this.beginn = this.readBeginn();
-    this.abmelden = [
-      this.props.zielen.start(() => this.liste.current),
-      abonniereRahmenOben(this.onRahmen),
-    ];
+    this.abmelden = [this.props.zielen.start(() => this.liste.current), this.observeRahmen()];
   }
   override componentWillUnmount() {
     for (const melde of this.abmelden) melde();
@@ -84,6 +113,9 @@ export class ListenAnker extends Component<ListenAnkerProps> {
 
   override getSnapshotBeforeUpdate(vorher: ListenAnkerProps): Anker | null {
     if (vorher.ansicht !== this.props.ansicht) return null;
+    // Was der Rahmen noch nicht gemeldet hat, wäre sonst verschluckt: `componentDidUpdate` liest den
+    // neuen Beginn.
+    this.onRahmen();
     const element = this.findAnker();
     if (!element) return null;
     const zeilen = this.liste.current!.querySelectorAll<HTMLElement>('.ll-zeilen-liste > li');
@@ -148,7 +180,7 @@ export class ListenAnker extends Component<ListenAnkerProps> {
 
   override render() {
     return (
-      <div ref={this.liste} className="ll-meldungen-liste">
+      <div ref={this.liste} className="ll-listenseite-liste">
         <div ref={this.oben} />
         {this.props.children}
         <div ref={this.unten} />

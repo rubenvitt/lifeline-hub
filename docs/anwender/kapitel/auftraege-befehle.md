@@ -2,7 +2,7 @@
 titel: Aufträge und Befehle
 gruppen: [fuehrung]
 reihenfolge: 140
-quellen: [frontend/src/auftraege/fachzeile.ts, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, crates/lifeline-einsatz/src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, crates/lifeline-einsatz/src/auftrag/eingabe.rs, src/routes/befehl.rs, crates/lifeline-fuehrung/src/befehl/mod.rs, crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs, crates/lifeline-fuehrung/src/vorlagendokument/repo.rs, crates/lifeline-fuehrung/src/vorlagendokument/benachrichtigung.rs, crates/lifeline-einsatz/src/auftrag/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, crates/lifeline-fachmodule/src/ausgang/lauf.rs, crates/lifeline-fuehrung/src/helfer/pager.rs, frontend/src/components/SeitenAnfang.tsx]
+quellen: [frontend/src/auftraege/fachzeile.ts, frontend/src/components/listenFenster.ts, frontend/src/components/ZumKopfKnopf.tsx, frontend/src/pages/AuftraegePage.tsx, frontend/src/components/ListeDetail.tsx, frontend/src/auftraege/AuftraegeListe.tsx, frontend/src/auftraege/AuftragVerlauf.tsx, frontend/src/auftraege/auftragVerlaufKern.ts, frontend/src/components/instrument/diagramm/Wasserfall.tsx, frontend/src/auftraege/AuftragErteilenDialog.tsx, frontend/src/auftraege/AuftragFormular.tsx, frontend/src/auftraege/auftragsschemaKern.ts, frontend/src/auftraege/auftragBerichtigungKern.ts, frontend/src/auftraege/AuftragListenKarte.tsx, frontend/src/auftraege/AuftragDetail.tsx, frontend/src/auftraege/AuftragTeile.tsx, frontend/src/auftraege/empfaengerPfad.ts, frontend/src/auftraege/EmpfaengerQuittung.tsx, frontend/src/auftraege/EmpfaengerFilter.tsx, frontend/src/auftraege/VollzugMeldenModal.tsx, frontend/src/auftraege/AuftragAufhebenDialog.tsx, frontend/src/pages/AuftragDruckPage.tsx, frontend/src/auftraege/AuftragDruckBlatt.tsx, frontend/src/auftraege/BefehlListe.tsx, frontend/src/auftraege/BefehlListenKarte.tsx, frontend/src/auftraege/BefehlDetail.tsx, frontend/src/pages/BefehlDetailPage.tsx, frontend/src/entwurf/DokumentEntwurf.tsx, frontend/src/entwurf/VerteilerField.tsx, frontend/src/entwurf/verteilerKern.ts, frontend/src/fuehrung/EmpfaengerWahl.tsx, frontend/src/fuehrung/ExterneEmpfaenger.tsx, frontend/src/befehle/vorlagen.ts, frontend/src/entwurf/useEntwurfVerlustschutz.ts, frontend/src/entwurf/useDokumentFreigabe.ts, frontend/src/entwurf/DokumentAnlagen.tsx, frontend/src/kommunikation/gruppierung.ts, frontend/src/einsatz/AlarmZentrale.tsx, frontend/src/pages/einstellungen/EinsatzVerhalten.tsx, src/routes/auftrag.rs, crates/lifeline-einsatz/src/auftrag/repo.rs, frontend/src/auftraege/helferZustellung.ts, crates/lifeline-einsatz/src/auftrag/eingabe.rs, src/routes/befehl.rs, crates/lifeline-fuehrung/src/befehl/mod.rs, crates/lifeline-fuehrung/src/vorlagendokument/verteiler.rs, crates/lifeline-fuehrung/src/vorlagendokument/repo.rs, crates/lifeline-fuehrung/src/vorlagendokument/benachrichtigung.rs, crates/lifeline-einsatz/src/auftrag/benachrichtigung.rs, crates/lifeline-einsatz/src/benachrichtigung/text.rs, crates/lifeline-fuehrung/src/erinnerung/benachrichtigung.rs, frontend/src/ausgang/SendenDialog.tsx, frontend/src/ausgang/Versandliste.tsx, crates/lifeline-fachmodule/src/ausgang/lauf.rs, crates/lifeline-fuehrung/src/helfer/pager.rs, frontend/src/components/SeitenAnfang.tsx, frontend/src/lebenslinie/auftraege/AuftraegeSeite.tsx, frontend/src/lebenslinie/auftraege/gruppen.ts, frontend/src/lebenslinie/auftraege/fragen.ts, frontend/src/lebenslinie/auftraege/schritt.ts, frontend/src/lebenslinie/auftraege/spalten.ts, frontend/src/lebenslinie/auftraege/regeln.ts, frontend/src/lebenslinie/auftraege/zeilenText.ts, frontend/src/lebenslinie/auftraege/useZeilenSchritte.ts, frontend/src/lebenslinie/auftraege/AuftragAkte.tsx, frontend/src/lebenslinie/auftraege/AuftragEmpfaenger.tsx, frontend/src/lebenslinie/auftraege/AuftragAngaben.tsx, frontend/src/lebenslinie/auftraege/AuftragBerichtigen.tsx, frontend/src/lebenslinie/auftraege/AuftragVerlauf.tsx, frontend/src/lebenslinie/auftraege/NeuerAuftrag.tsx, frontend/src/lebenslinie/auftraege/StellenWahl.tsx, frontend/src/lebenslinie/auftraege/FristWahl.tsx, frontend/src/lebenslinie/auftraege/useVormerken.ts, frontend/src/lebenslinie/auftraege/BefehlAkte.tsx, frontend/src/lebenslinie/auftraege/BefehlEntwerfen.tsx, frontend/src/lebenslinie/auftraege/auftraegeWeiche.ts, frontend/src/lebenslinie/liste/GehalteneZeilen.tsx]
 ---
 
 ## Überblick
@@ -259,6 +259,60 @@ Für Einsatzverwaltung und Führungspersonal, mit freigegebenem Befehl:
    die dieser Befehl schon ging, steht im Dialog mit „gesendet“ und ist nicht wählbar; Grenzen
    wie beim Lagebericht.
 
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Für Einsatzverwaltung und
+Führungspersonal; alle anderen lesen hier dasselbe, ohne die Schritte:
+
+1. Unter „Führung“ „Aufträge/Befehle“ öffnen. Aufträge und Befehle stehen in einer Liste, geordnet nach
+   dem, was fehlt: „Auftrag fehlt“ (Sofortmeldungen, aus denen noch keiner wurde), „Quittung fehlt“,
+   „Abnahme fehlt“, „Läuft“ und „Entwürfe“. Oben in jeder Gruppe steht, was überfällig ist, danach das
+   Dringende. Am Rechner und Tablet stehen dieselben Worte mit ihrer Zahl über der Liste, am Handy
+   hinter „Filter“; ein Druck zeigt nur diese Gruppe, ein zweiter wieder alles. „abgeschlossen“ zeigt,
+   was erledigt oder aufgehoben ist.
+2. Fehlt nur noch eine Quittung, an der Zeile „Quittung eintragen“ wählen, fehlt die Abnahme,
+   „Abnehmen“. Beides gilt sofort. Unten steht danach, was geschah, mit „Zurücknehmen“.
+3. Sonst die Zeile wählen: Der Auftrag öffnet sich neben der Liste, am Handy an deren Stelle, mit ganzem
+   Wortlaut. Unten steht der nächste Schritt: „Quittung eintragen“ oder „Alle quittieren“, „Vollzug
+   melden“, „Abnehmen“. Die Quittung eines einzelnen Empfängers steht bei seinem Namen unter „Empfänger“.
+   „Bearbeitung beginnen“ steht bei dem, was fehlt, nach der letzten Quittung unten.
+4. Zum Melden des Vollzugs „Vollzug melden“ wählen, die „Vollzugsmeldung“ eintragen und noch einmal
+   „Vollzug melden“ wählen. Stammt der Auftrag aus einer Meldung, setzt „Text aus Meldung … einsetzen“
+   deren Wortlaut ein.
+5. Zum Erteilen „Auftrag erteilen“ wählen, am Handy unten. Unter „An wen“ eine oder mehrere Stellen
+   antippen oder unter „Andere Stelle suchen oder eintippen“ suchen, den „Auftrag“ eintragen und bei
+   Bedarf unter „Erledigen bis“ eine Dauer, „Uhrzeit“ oder „ohne“ wählen. Die Taste unten nennt die
+   Stelle, etwa „An Logistiktrupp erteilen“. „Quittieren bis“, „Dringlichkeit“, „Zielort“, „Mittel“ und
+   „Weitere Angaben“ klappen erst auf Druck auf.
+6. Zum Ändern einer Frist oder Angabe im geöffneten Auftrag das Wort selbst wählen, etwa „ohne Frist“ neben
+   „Erledigen bis“, und mit „Übernehmen“ bestätigen. „Text und Empfänger berichtigen“, „Auftrag
+   aufheben“, „In 15 Minuten erinnern“ und „Drucken“ stehen unter „Mehr“.
+7. Einen Befehl ebenso in der Liste wählen. Er öffnet sich mit Verteiler und ganzem Text. „Quittung
+   eintragen“ steht unten und bei jeder Stelle. Ist eine neuere Fassung freigegeben, sagt das die alte,
+   und „Fassung … öffnen“ führt hin.
+8. Zum Entwerfen „Mehr“ und „Befehl entwerfen“ wählen, „Schema“ und „Titel“ angeben und „Entwurf
+   anlegen“ wählen. Verteiler, Text und Freigabe folgen auf der bekannten Seite des Befehls. Dorthin
+   führen auch „Bearbeiten und freigeben“ am Entwurf und „Fortschreiben, senden, drucken“ am
+   freigegebenen Befehl.
+
+Auf breitem Bildschirm, solange kein Auftrag geöffnet ist, stehen die Zeiten in Spalten: „Erteilt“,
+„Quittiert“, „Vollzogen“ und „Abgenommen“. Wo ein Schritt aussteht, steht dort seine Taste, „fehlt“ oder
+„überfällig“. Eine Ansicht „Verlauf“ gibt es nicht: Diese Spalten und der „Verlauf“ unten im geöffneten
+Auftrag sagen dasselbe. Den letzten Schritt nimmt dort „Zurücknehmen“ zurück, auch die Abnahme; der
+Vollzugstext ist dann weg, sein Eintrag im Tagebuch bleibt. Was jemand in der Helfer-App angenommen,
+abgelehnt oder erledigt hat, lässt sich hier nicht zurücknehmen, und Aufheben ist endgültig.
+
+Trifft etwas ein, während jemand in der Liste zielt oder rollt, wartet es wie bei den
+[Meldungen](meldungen.md). Hat jemand anderes den Vollzug schon gemeldet oder den Auftrag aufgehoben, steht
+das im geöffneten Auftrag; getippter Text bleibt zum Lesen stehen und wird nicht gesendet. Eine Quittung,
+die schon eingetragen ist, bleibt, wie sie ist: Unten steht dann „inzwischen quittiert“ mit der Zeit, ohne
+„Zurücknehmen“.
+
+Ohne Netz bleibt alles lesbar, was geladen war; den Text eines Befehls gibt es nur, wenn er schon geöffnet
+war. Die Schritte sind gesperrt. Ein neuer Auftrag lässt sich dann mit „Als Tagebucheintrag vormerken“
+festhalten: Er geht ins Tagebuch, sobald die Verbindung steht, erteilt ist er damit nicht.
+
 ## Hintergrund
 
 ### Was ist ein Auftrag, was ein Befehl
@@ -282,6 +336,10 @@ Lageänderung neu gefasst wird, etwa zu Beginn des Einsatzes.
 Eine Frist am Auftrag gilt für Quittung und Vollzug. Bleibt das Feld leer, setzt die App die
 Vorgabe aus den Einstellungen des Einsatzes unter „Verhalten & Automatik“, Feld „Quittierfrist
 Aufträge (Minuten)“; ohne Vorgabe hat der Auftrag keine Frist.
+
+In der neuen Oberfläche sind es zwei Fristen: „Quittieren bis“ und „Erledigen bis“. Die Vorgabe gilt nur
+für die Quittung. Überfällig ist ein Auftrag, sobald eine der beiden vorbei ist und der Schritt dazu
+fehlt. Ohne Frist fällt eine fehlende Quittung nach 15 Minuten auf, bei Dringlichkeit „Sofort“ nach 5.
 
 Mit einer Frist legt die App die automatische Erinnerung „Auftrag #… Quittierfrist“ an. Läuft
 die Frist ab, bevor alle Empfänger quittiert haben, erscheint der Alarm „Auftrag überfällig“ mit
@@ -315,7 +373,7 @@ Wer einen Auftrag bekommt oder erteilt hat, erhält einen Hinweis, ohne das Modu
   Einheitsführer, bei einem Abschnitt der Abschnittsleiter, bei einem Fahrzeug der Führer der
   Einheit, der das Fahrzeug zugeordnet ist; jeweils nur, wenn sein Personal mit einem Konto
   verknüpft ist. Externe Stellen und eine frei eingetippte Funktion bekommen keinen Hinweis, weil
-  an ihnen kein Konto hängt; am Empfänger steht dann „ohne Zustellung“. Kommt durch eine
+  an ihnen kein Konto hängt; am Empfänger steht dann „ohne Zustellung“, in der neuen Oberfläche nichts. Kommt durch eine
   Berichtigung ein Empfänger hinzu, erhält nur er den Hinweis.
 - **„Auftrag quittiert“** geht an die Person, die den Auftrag erteilt hat, sobald ein Empfänger
   quittiert, etwa „Auftrag #12 an S2“. Bei einer Einsatzkraft als Empfänger steht nur die

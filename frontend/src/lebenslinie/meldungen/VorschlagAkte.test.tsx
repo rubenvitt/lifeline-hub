@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -167,13 +168,22 @@ describe('Gruppe „Nicht geprüft“', () => {
 });
 
 describe('Akte eines Eingangs', () => {
+  it('hält Zeichen, die die Schreibrichtung drehen, in jedem fremden Feld', async () => {
+    const css = readFileSync(`${import.meta.dirname}/VorschlagZeile.css`, 'utf8');
+    const selektoren = /([^{}]*)\{\s*unicode-bidi: isolate/.exec(css)![1];
+    renderSeite('meldungen?eingang=1');
+    const a = await akte('Knoten „Nord-1“');
+    for (const fremd of a.querySelectorAll('.ll-akte-wortlaut, .ll-eingang-angaben > dd'))
+      expect(fremd.matches(selektoren), fremd.className).toBe(true);
+  });
+
   it('zeigt den Wortlaut mit seinen Umbrüchen, Quelle, Absender, Zeit und dass niemand ihn prüfte', async () => {
     stand.vorschlaege = [vorschlag(1, { text: 'Erste Zeile\nzweite  Zeile' })];
     renderSeite();
     await userEvent.click(await zeile(/Erste Zeile/));
     expect(ort()).toBe('meldungen?eingang=1');
     const a = await akte('Knoten „Nord-1“');
-    expect(a.querySelector('.ll-meldung-wortlaut')?.textContent).toBe('Erste Zeile\nzweite  Zeile');
+    expect(a.querySelector('.ll-akte-wortlaut')?.textContent).toBe('Erste Zeile\nzweite  Zeile');
     expect(a).toHaveTextContent('Nicht geprüft');
     for (const wort of ['Mesh', 'Brücke Nord', 'Nord-1, !a1b2c3d1', 'nicht signiert'])
       expect(a).toHaveTextContent(wort);

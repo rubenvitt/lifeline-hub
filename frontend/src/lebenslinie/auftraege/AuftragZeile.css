@@ -1,0 +1,141 @@
+/* Ein Auftrag in der Liste. Die Breite ist die der Liste (`.ll-zeilen`): Neben einer Akte ist auch am
+   Rechner wenig Platz. Schmal steht die Uhrzeit vorn, alles andere untereinander daneben. */
+.ll-auftrag {
+  display: grid;
+  grid-template-areas: 'zeit text' 'zeit dazu' 'zeit stand';
+  grid-template-columns: minmax(2.6em, max-content) minmax(0, 1fr);
+  column-gap: calc(var(--ll-b) * 0.6);
+  line-height: 1.3;
+}
+
+.ll-auftrag-breit,
+.ll-auftrag-spalten {
+  display: none;
+}
+
+.ll-auftrag-zeit {
+  grid-area: zeit;
+}
+
+/* Zwei Zeilen, dann abgeschnitten: Der ganze Wortlaut steht in der Akte. */
+.ll-auftrag-text {
+  display: -webkit-box;
+  grid-area: text;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ll-auftrag-dazu {
+  grid-area: dazu;
+  min-width: 0;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+.ll-auftrag-stand {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: stand;
+  align-items: center;
+  gap: 0.2em 0.8em;
+  min-width: 0;
+  margin-block-start: 0.2em;
+  font-size: var(--ll-t1);
+}
+
+/* Quer am Handy zählt jede Zeile Schrift: Was fehlt, steht dort neben den Angaben. So passt mit Handschuh
+   auch ein langer Auftrag samt Taste ins Bild. */
+@media (max-height: 500px) {
+  @container (min-width: 32em) {
+    .ll-auftrag {
+      grid-template-areas: 'zeit text text' 'zeit dazu stand';
+      grid-template-columns: minmax(2.6em, max-content) fit-content(45%) minmax(0, 1fr);
+    }
+
+    .ll-auftrag:not(:has(> .ll-auftrag-stand)) {
+      grid-template-areas: 'zeit text text' 'zeit dazu dazu';
+    }
+
+    .ll-auftrag-stand {
+      margin-block-start: 0;
+    }
+  }
+}
+
+@container (min-width: 44em) {
+  .ll-auftrag {
+    grid-template-areas: 'zeit text stand' 'zeit dazu stand';
+    /* Der Text misst sich an der Liste, nicht an der Zeile: Neben einer Taste ist sie schmaler, und
+       was fehlt, stünde sonst in jeder Zeile woanders. */
+    grid-template-columns: minmax(2.6em, max-content) minmax(0, 42cqi) minmax(0, 1fr);
+    /* Ein hoher Stand macht die zweite Zeile höher, statt Text und Angaben zu trennen. */
+    grid-template-rows: auto 1fr;
+    align-items: baseline;
+  }
+
+  .ll-auftrag-stand {
+    margin-block-start: 0;
+  }
+}
+
+/* Mit Spalten (`Zeilen.css`): Wann er erteilt ist, steht in der ersten, und was fehlt, neben den Angaben.
+   So passt ein Auftrag in zwei Zeilen Schrift. */
+@container (min-width: 76em) {
+  .ll-auftrag {
+    grid-template-areas: 'text text spalten' 'dazu stand spalten';
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+  }
+
+  .ll-auftrag:not(:has(> .ll-auftrag-stand)) {
+    grid-template-areas: 'text text spalten' 'dazu dazu spalten';
+  }
+
+  .ll-auftrag-zeit,
+  .ll-auftrag-schmal {
+    display: none;
+  }
+
+  .ll-auftrag-breit {
+    display: inline;
+  }
+
+  .ll-auftrag-spalten {
+    display: grid;
+    grid-area: spalten;
+    grid-auto-columns: var(--ll-spalte);
+    grid-auto-flow: column;
+    align-self: center;
+  }
+
+  /* Die Zeile hält vor der Taste Abstand, ihre letzte Spalte beginnt trotzdem unter ihrem Namen. */
+  li:has(> .ll-zeilen-neben) .ll-auftrag-spalten:not(:empty) {
+    margin-inline-end: calc(-1 * var(--ll-a));
+  }
+
+  /* Eine Sofortmeldung hat ihre eigene Zeile; sie endet vor den Spalten. */
+  .ll-auftrag-meldung {
+    display: block;
+  }
+
+  li:not(:has(> .ll-zeilen-neben)) .ll-auftrag-meldung {
+    margin-inline-end: calc(4 * var(--ll-spalte));
+  }
+
+  /* Ihr Teil der Zeile ist halb so breit wie die Liste. Wie ein Auftrag trägt sie darum oben, was
+     gemeldet ist, und darunter, was daran abweicht: So hat der Text die ganze Breite. */
+  .ll-auftrag-meldung > .ll-meldung {
+    grid-template-areas: 'zeit von text' 'zeit stand stand';
+    grid-template-columns: minmax(2.6em, max-content) fit-content(13em) minmax(0, 1fr);
+  }
+
+  .ll-auftrag-meldung > .ll-meldung > .ll-meldung-stand {
+    justify-content: flex-start;
+    margin-block-start: 0.2em;
+  }
+}

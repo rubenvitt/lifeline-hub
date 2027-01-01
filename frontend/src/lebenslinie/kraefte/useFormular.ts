@@ -90,7 +90,9 @@ export function useFormular({
     const closeForm = openForm(ziel);
     // Nach der `Akte`, die den Fokus beim Öffnen selbst nimmt. Hat sie ihn nicht, steht etwas vor ihr.
     if (isTippenZuerst && document.activeElement?.matches('.ll-akte'))
-      flaeche.current?.querySelector('textarea')?.focus({ preventScroll: true });
+      flaeche.current
+        ?.querySelector<HTMLElement>('textarea, input')
+        ?.focus({ preventScroll: true });
     return () => {
       isOffen.current = false;
       closeForm();
