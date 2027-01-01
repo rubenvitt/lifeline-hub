@@ -108,7 +108,7 @@ Erzeuge für AWS einen IAM-User/eine Rolle mit minimalen Rechten (`s3:PutObject`
 ### 2.1 Voraussetzungen
 
 - **Docker** (der `MakeRunner` in `karten-service/src/build/make_runner.rs` shellt zu
-  `make -C <KS_KARTEN_BUILD_DIR> tiles AREA=<geofabrik_area>`, was wiederum
+  `make -C <KS_KARTEN_BUILD_DIR> tiles-start AREA=<geofabrik_area>`, was wiederum
   `docker run … versatiles/versatiles-planetiler` aufruft — Docker-Daemon muss laufen und
   für den Service-Prozess erreichbar sein).
 - **GNU Make** und die **`sqlite3`-CLI** (der Runner liest nach dem Bau die `bounds` aus
@@ -144,8 +144,9 @@ Bundesländer entsprechend weniger.
 **Empfehlung:** dedizierte Platte/Volume mit **mindestens 20–30 GB** frei einplanen (Puffer
 für Wasser-Polygone + größtes Regions-Ergebnis + `tmp` gleichzeitig, plus Marge, da es
 aktuell keinen automatisierten Disk-Guard gibt). `out/` ist gitignored und kann bei Bedarf
-manuell geleert werden (`out/sources/` außer den `.osm.pbf`/`renumbered.osm.pbf` bleibt
-sinnvoll gecacht, siehe README/Makefile-Kommentar zu LFH-200).
+manuell geleert werden, solange der Dienst steht und kein Bau läuft. Dabei `auftraege.json` liegen
+lassen: das ist die Warteschlange (Abschnitt 6.4). Auch `out/sources/` außer den
+`.osm.pbf`/`renumbered.osm.pbf` bleibt sinnvoll gecacht (README und Makefile-Kommentar zu LFH-200).
 
 **Ganze Welt (`planet`) ist ein eigener Fall (LFH-929):** etwa **70–80 GB Download** und
 rund **300 GB Build-Platte**, dazu ein Planetiler-Lauf mit hohem RAM-Bedarf im zweistelligen
@@ -476,6 +477,37 @@ Region entfernt. Danach läuft der nächste wartende Auftrag ohne Neustart an.
 
 Von Hand prüfen, ob noch ein Bau-Container läuft: `docker ps --filter name=ks-`.
 
+### 6.4 Neustart und Fehler während eines Kartenlaufs (LLH-2769)
+
+Ein Neustart des Dienstes, etwa durch den Pull-Agent, kostet keine Region. Es gibt nichts von Hand
+zu tun:
+
+- **Warteschlange:** `out/auftraege.json` im Volume, geschrieben bei jeder Änderung. Der
+  unterbrochene Auftrag kommt nach dem Start zuerst dran, dann die wartenden in ihrer Reihenfolge.
+  Die Auftragsnummern laufen weiter. Eine unlesbare Datei liegt danach als
+  `auftraege.json.defekt` daneben, der Dienst startet leer und warnt im Log. Ohne lesbare Datei
+  beginnen die Nummern bei der Unixzeit, damit der Hub keinen alten Auftrag verwechselt.
+- **Laufender Bau:** Der Bau-Container läuft abgekoppelt weiter. Der neue Dienst erkennt ihn am Label
+  `lifeline.karten-service`, wartet auf sein Ende (Log „Bau übernommen“) oder liest das fertige
+  Ergebnis. Scheiterte der Container in der Zwischenzeit, beginnt der Bau neu. Die Frist aus 6.3
+  zählt ab Start des Containers. Beim Start entfernt der Dienst eigene Container ohne offenen
+  Auftrag; Container ohne Label (`make tiles` von Hand) und Dateien in `out/result/` bleiben.
+- **Abbruch im Kreis:** Beendet ein Bau den Dienst immer wieder, gilt der Auftrag nach 20
+  Neustarts als gescheitert, und die übrigen laufen weiter. Lief der Container beim Neustart noch,
+  zählt dieser nicht.
+- **Docker antwortet nicht:** Der Dienst fragt fünf Minuten lang alle 10 s nach, bevor ein Auftrag
+  scheitert. Läuft der Container danach noch, wartet er weiter auf ihn.
+- **`karten-service build`** auf der Kommandozeile merkt sich nichts: der Container läuft im
+  Vordergrund und endet mit einem Abbruch.
+- **Abruf des Planetiler-Abbilds:** drei Versuche mit 20 s Pause.
+- **Gescheiterte Region eines Cron-Laufs:** wird nach einer Stunde und, falls nötig, einen Tag
+  später noch einmal gebaut, jeweils als eigener Auftrag. Ist sie inzwischen gebaut, entfällt das.
+  Aufträge aus der Admin-Ansicht oder per `POST /builds` holt der Dienst nicht nach.
+- **Verpasster Termin:** Stand der Dienst zum Termin still, startet der Lauf beim Hochfahren.
+
+Die Warteschlange bewusst leeren: Dienst anhalten, `out/auftraege.json` löschen, Dienst starten. Er
+räumt dabei auch einen noch laufenden eigenen Bau-Container weg.
+
 ---
 
 ## 7. Verifikation
@@ -536,13 +568,8 @@ Update-/Download-Flow (unverändert, LFH-181/183).
 - **Token bleibt server-side:** Browser → lifeline-hub (Session-Cookie/Admin-Guard) →
   lifeline-hub hält `LIFELINE_KARTEN_SERVICE_TOKEN` (`GeheimesPasswort`, Debug-maskiert) und
   reicht es serverseitig als Bearer an den Service weiter. Der Browser sieht das Token nie.
-- **Status ist in-memory, nicht persistent:** Ein Service-Neustart verwirft die komplette
-  Job-Historie (`Registry::neu(...)` legt bei jedem Prozessstart eine leere Registry an —
-  es gibt **keine** explizite „als failed markieren"-Logik für einen zuvor laufenden Job,
-  wie es das Design-Dokument suggeriert; er verschwindet schlicht). Praktische Konsequenz:
-  nach einem Neustart mitten in einem Bau ist der Job nicht mehr sichtbar/abfragbar — der
-  nächste Cron-Tick bzw. manuelle Trigger baut die Region erneut, ohne Datenverlust (Builds
-  sind idempotent wiederholbar, keine Nutzerdaten betroffen).
+- **Aufträge überleben den Neustart (LLH-2769):** Die Warteschlange samt Verlauf liegt in
+  `out/auftraege.json` im Volume; was beim Neustart geschieht, steht in Abschnitt 6.4.
 - **Verlauf ist begrenzt (LFH-929):** `GET /builds` liefert alle offenen Aufträge und höchstens
   die letzten 100 abgeschlossenen; der jeweils neueste abgeschlossene Auftrag je Region bleibt
   dabei immer erhalten. Ältere Fehlschläge fallen aus der Liste.

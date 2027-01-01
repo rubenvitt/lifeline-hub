@@ -524,6 +524,9 @@ Entwürfe daneben (`neuentwurf.dc.html`, `shell.dc.html`, Inline-Styles maßgebl
   einen gestrichelten Rand in `steuer-rahmen`, randlose Einträge (Menü, Auswahlliste, antds
   `Segmented`, eigene `Segmentleiste`) eine Strichlinie nach innen (`index.css`, `sprache.css`).
   Gestrichelt heißt nur gesperrt: die Knopfvariante `dashed` ist gesperrt.
+- **Kein `X:has(…) > *`**: Ein Ziel ohne Klasse, Typ oder
+  Attribut hinter einem `:has()` macht jedes eingefügte Element zur Neugestaltung der ganzen Seite.
+  Am Träger eine Variable setzen oder die Kinder benennen.
 
 ## Farbe und Zeichen
 

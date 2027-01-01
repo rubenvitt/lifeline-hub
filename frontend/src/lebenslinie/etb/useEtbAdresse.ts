@@ -63,6 +63,8 @@ export function useEtbAdresse(einsatzId: number) {
 
   return {
     filter,
+    /** Der Filter, der gilt oder gleich gilt. Für das, was zwischen zwei Zeichnungen fragt. */
+    getNeuester: useCallback(() => neuester.current, []),
     change,
     /** Setzt den ganzen Filter samt Suchfeld. */
     replace: (neu: EtbFilterWerte) => {

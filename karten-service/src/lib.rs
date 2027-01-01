@@ -4,6 +4,7 @@ pub mod build;
 pub mod config;
 pub mod jobs;
 pub mod manifest;
+pub mod queue_file;
 pub mod regions;
 pub mod scheduler;
 pub mod storage;
