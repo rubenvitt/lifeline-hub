@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { sende } from './lebenslinie-auftraege-kern';
 import {
@@ -10,58 +9,31 @@ import {
   type Umstaende,
 } from './lebenslinie-kern';
 import {
-  anmeldenAls,
-  anmeldenAlsAdmin,
-  benachrichtigungenQuittieren,
-  benutzerAnlegen,
-  mitgliedEintragen,
-} from './rollen-kern';
+  addPerson as addPersonIn,
+  bild,
+  blick,
+  flaeche,
+  nr,
+  sichten,
+  startUebung,
+  waehle,
+  zeile,
+  type Angelegt,
+} from './lebenslinie-betroffene-kern';
+import { anmeldenAls, anmeldenAlsAdmin, type Konto } from './rollen-kern';
 
 // Der Seitenblick der Betroffenen (`src/lebenslinie/betroffene/Seitenblick.tsx`) im echten Browser: Was
 // beim Sichten ohne Rollen zu sehen ist, was nach einem Doppeltipp geschieht, und was das echte Backend
 // ins Protokoll der Zugriffe schreibt. Zustände und Wortlaute prüft Vitest.
 
-/** `BILDER=<Ordner>` legt Bilder ab. */
-const BILDER = process.env.BILDER;
 const HAND: Umstaende = { hand: 'hand', licht: 'tag', breite: 390 };
 
-interface Angelegt {
-  id: number;
-  registrier_nr: number;
-}
-
-let konto: { benutzername: string; passwort: string };
+let konto: Konto;
 let einsatzId: string;
-
-const addPerson = (page: Page, person: object = {}) =>
-  sende<Angelegt>(page, `/api/incidents/${einsatzId}/persons`, {
-    name: 'Muster',
-    vorname: 'Ida',
-    geschlecht: 'weiblich',
-    alter_geschaetzt: 41,
-    zustand: 'Kopfplatzwunde, ansprechbar',
-    antreff_ort: 'Halle 3, Tor Nord',
-    ...person,
-  });
-const nr = (p: Angelegt) => `R-${String(p.registrier_nr).padStart(3, '0')}`;
+const addPerson = (page: Page, person?: object) => addPersonIn(page, einsatzId, person);
 
 test.beforeAll(async ({ browser }) => {
-  const page = await browser.newPage();
-  await anmeldenAlsAdmin(page, { startseite: false });
-  const neu = await benutzerAnlegen(page, 'fuehrungskraft');
-  await sende(page, `/api/users/${neu.id}`, { neue_oberflaeche: true }, 'PATCH');
-  const { id } = await sende(page, '/api/incidents', {
-    bezeichnung: 'Übung Sichten',
-    einsatzart: 'uebung',
-  });
-  einsatzId = String(id);
-  await mitgliedEintragen(page, einsatzId, neu.id, 'fuehrungspersonal');
-  for (const sichtung of ['sk2', 'sk3', 'sk3', 'sk1', 'unverletzt'])
-    await addPerson(page, { sichtung, name: 'Beispiel', vorname: 'Kim' });
-  await benachrichtigungenQuittieren(neu);
-  konto = neu;
-  await page.close();
-  if (BILDER) mkdirSync(BILDER, { recursive: true });
+  ({ konto, einsatzId } = await startUebung(browser));
 });
 
 test.beforeEach(async ({ page }) => {
@@ -70,26 +42,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const seite = (ziel = '') => `/einsaetze/${einsatzId}/personen${ziel}`;
-const zeile = (page: Page, p: Angelegt) => page.locator(`#person-${p.id}`);
-const blick = (page: Page) => page.locator('.ll-akte');
-const flaeche = (page: Page, name: string) => blick(page).getByRole('radio', { name, exact: true });
-const sichten = (page: Page) => blick(page).getByRole('button', { name: /(sichten|vormerken)$/ });
-const bild = async (page: Page, name: string) => {
-  if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` });
-};
 const open = async (page: Page, p: Angelegt, umstaende = HAND) => {
   await ladeInUmstaenden(page, seite(), umstaende);
   await zeile(page, p).click();
   await expect(sichten(page)).toBeVisible();
 };
-/** Gewählt, sobald die Ruhe nach dem Öffnen um ist. */
-const waehle = async (page: Page, name: string) => {
-  await expect(async () => {
-    await flaeche(page, name).click();
-    await expect(flaeche(page, name)).toBeChecked({ timeout: 100 });
-  }).toPass();
-};
-
 for (const umstaende of [
   { hand: 'hand', licht: 'tag', breite: 390 },
   { hand: 'hand', licht: 'nacht', breite: 390 },
@@ -157,40 +114,37 @@ test('am Handy trifft ein Tipp gleich nach dem Schließen nichts, was unter der 
 }) => {
   const p = await addPerson(page);
   await ladeInUmstaenden(page, seite(), HAND);
-  // Einmal geöffnet ist die Maske geladen und stünde danach sofort da.
-  await page.getByRole('button', { name: 'Person erfassen' }).click();
-  const maske = page.getByRole('dialog');
-  await expect(maske.getByRole('textbox').first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(maske).toHaveCount(0);
   await zeile(page, p).click();
   await waehle(page, 'SK I, akut');
   const { x, y, width, height } = (await sichten(page).boundingBox())!;
   // Der Finger tippt in dem Augenblick, in dem der Seitenblick verschwindet; von außen käme er zu spät.
   const getroffen = page.evaluate(
-    ([links, oben]) =>
+    ([links, oben, unten]) =>
       new Promise<string | undefined>((fertig) => {
         new MutationObserver((_, beobachter) => {
           if (document.querySelector('.ll-akte')) return;
           beobachter.disconnect();
-          const taste = document.elementFromPoint(links, oben)?.closest('button');
-          taste?.click();
-          fertig(taste?.textContent ?? undefined);
+          for (let hier = oben; hier < unten; hier += 4) {
+            const taste = document.elementFromPoint(links, hier)?.closest('button');
+            if (!taste) continue;
+            taste.click();
+            return fertig(taste.textContent);
+          }
+          fertig(undefined);
         }).observe(document.body, { childList: true, subtree: true });
       }),
-    // Am unteren Rand der Taste: Dort liegt danach „Person erfassen“.
-    [x + width / 4, y + height - 3] as const,
+    [x + width / 4, y + 2, y + height] as const,
   );
   await sichten(page).click();
-  // Liegt dort einmal etwas anderes, prüft dieser Test nichts.
-  expect(await getroffen).toBe('Person erfassen');
+  // Liegt dort einmal etwas anderes als eine Person, prüft dieser Test nichts.
+  expect(await getroffen).toMatch(/R-\d+/);
   await expect(page.getByText(`${nr(p)} auf SK I gesichtet`)).toBeVisible();
-  await expect(maske).toHaveCount(0);
+  await expect(blick(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/personen$/);
 });
 
 // Zeile, Fläche, Taste: Danach steht wieder die Liste da. Der zweite Tipp träfe dort, wo die Taste war,
-// „Person erfassen“ oder eine Zeile.
+// eine Zeile oder die Quittung und schöbe sie ungelesen weg.
 test('am Handy führt ein Doppeltipp auf die Taste zur Liste und löst dort nichts aus', async ({
   page,
 }) => {
