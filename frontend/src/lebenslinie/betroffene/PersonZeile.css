@@ -62,6 +62,8 @@
   display: flex;
   flex-wrap: wrap;
   grid-area: wo;
+  align-items: baseline;
+  align-content: flex-start;
   column-gap: 0.8em;
   color: var(--ll-neben);
   font-size: var(--ll-t1);

@@ -152,6 +152,23 @@ test('mit Handschuh sind Zeilen 72 px hoch, auch am queren Handy', async ({ page
   }
 });
 
+test('am Rechner steht „Verbleib offen“ auf der Grundlinie des Textes daneben', async ({
+  page,
+}) => {
+  await ladeInUmstaenden(page, seite(), { hand: 'maus', licht: 'tag', breite: 1440 });
+  const unten = (wo: string) =>
+    zeilen(page)
+      .filter({ hasText: 'Kai 4' })
+      .locator(wo)
+      .evaluate((e) => {
+        const text = document.createRange();
+        text.selectNodeContents(e.lastChild!);
+        return text.getBoundingClientRect().bottom;
+      });
+  const versatz = (await unten('.ll-stand')) - (await unten('.ll-person-seit'));
+  expect(Math.abs(versatz)).toBeLessThan(1.5);
+});
+
 test('am Handy stehen drei Kategorien da und hinter „Filter“ alle', async ({ page }) => {
   await ladeInUmstaenden(page, seite(), HAND);
   const leiste = page.getByRole('group', { name: 'Filter' });
