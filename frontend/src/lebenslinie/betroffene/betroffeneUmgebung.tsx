@@ -3,7 +3,8 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
-import type { EinsatzAnzeige, Person, Sichtung } from '../../api/types';
+import type { VerbleibEingabe } from '../../api/einsatzPerson';
+import type { EinsatzAnzeige, Person, Sichtung, Uhs, UhsPlatz } from '../../api/types';
 import { serverJetzt } from '../../offline/serveruhr';
 import { benutzerFixture, freigabenFixture } from '../../test/fixtures';
 import { rechteFuer } from '../../test/rechte';
@@ -31,6 +32,13 @@ interface Stand {
   ablehnung: Partial<Record<Schritt, readonly [number, string] | 'netz'>>;
   /** Was geschrieben wurde, in der Folge: „sichte 101 sk1 Atemnot“. */
   schritte: string[];
+  /** Was als Verbleib ankam, der letzte hinten. */
+  verbleibe: VerbleibEingabe[];
+  uhs: Partial<Uhs>[];
+  /** Die Plätze der UHS 3; `null` lädt sie nicht. */
+  plaetze: Partial<UhsPlatz>[] | null;
+  /** Beim Zurücknehmen ist der Platz nicht mehr frei. */
+  isPlatzWeg?: boolean;
   /** Hält jeden Schritt auf, bis sie erfüllt ist. */
   halt?: Promise<void>;
   /** Jeder Abruf unter dem Einsatz, „GET /persons“. */
@@ -38,7 +46,16 @@ interface Stand {
   client: QueryClient;
   geh: (ziel: string) => void;
 }
-type Schritt = 'sichte' | 'status';
+type Schritt =
+  | 'sichte'
+  | 'status'
+  | 'zustand'
+  | 'notiz'
+  | 'verbleib'
+  | 'belegung'
+  | 'aktiviere'
+  | 'zurueck'
+  | 'abgleich';
 export const stand = {} as Stand;
 
 const API = '/api/incidents/7';
@@ -51,6 +68,8 @@ const tu = async (schritt: Schritt, was: string) => {
   if (nein === 'netz') return HttpResponse.error();
   return nein && HttpResponse.json({ error: nein[1] }, { status: nein[0] });
 };
+/** Wo die Person vor ihrer letzten Belegung war. */
+let vorAustritt: Person | undefined;
 /** Ändert eine Person am Server. */
 export const change = (id: number, teil: (p: Person) => Partial<Person>): Person => {
   stand.personen = stand.personen.map((p) => (p.id === id ? { ...p, ...teil(p) } : p));
@@ -66,6 +85,16 @@ export const resetStand = () => {
   stand.erfassen = undefined;
   stand.ablehnung = {};
   stand.schritte = [];
+  stand.verbleibe = [];
+  stand.uhs = [
+    { id: 3, bezeichnung: 'UHS Nord', status: 'aktiv' },
+    { id: 4, bezeichnung: 'UHS Süd', status: 'geplant' },
+  ];
+  stand.plaetze = [
+    { id: 31, uhs_id: 3, bezeichnung: 'Bett 1', verfuegbarkeit: 'frei' },
+    { id: 32, uhs_id: 3, bezeichnung: 'Bett 2', verfuegbarkeit: 'gesperrt' },
+  ];
+  stand.isPlatzWeg = false;
   stand.halt = undefined;
   stand.abrufe = [];
   stand.einsatz = {
@@ -87,7 +116,106 @@ export const resetStand = () => {
     http.get('/api/user-settings', () => HttpResponse.json({})),
     http.get(API, () => HttpResponse.json(stand.einsatz)),
     http.get(`${API}/module-access`, () => HttpResponse.json(freigabenFixture(stand.freigaben))),
-    http.get(`${API}/uhs`, () => HttpResponse.json([{ id: 3, bezeichnung: 'UHS Nord' }])),
+    http.get(`${API}/uhs`, () => HttpResponse.json(stand.uhs)),
+    http.get(`${API}/uhs/:id`, ({ params }) =>
+      stand.plaetze
+        ? HttpResponse.json({
+            ...stand.uhs.find((u) => u.id === Number(params.id)),
+            plaetze: stand.plaetze.filter((p) => p.uhs_id === Number(params.id)),
+          })
+        : HttpResponse.json({ error: 'Störung' }, { status: 500 }),
+    ),
+    http.post(`${API}/uhs/:id/status`, async ({ params, request }) => {
+      const { status } = (await request.json()) as Pick<Uhs, 'status'>;
+      const id = Number(params.id);
+      const nein = await tu('aktiviere', `${id} ${status}`);
+      if (nein) return nein;
+      stand.uhs = stand.uhs.map((u) => (u.id === id ? { ...u, status } : u));
+      return HttpResponse.json(stand.uhs.find((u) => u.id === id));
+    }),
+    http.get(`${API}/persons/transport-means`, () =>
+      HttpResponse.json({
+        im_einsatz: [{ einsatz_fahrzeug_id: 51, funkrufname: 'Ahlen 1/83-1', fahrzeugtyp: 'RTW' }],
+        bisher: ['Christoph 8'],
+        stamm: [],
+      }),
+    ),
+    http.get(`${API}/persons/hospitals`, () =>
+      HttpResponse.json([{ id: 1, name: 'Klinikum Mitte', location: 'Ahlen', specialties: [] }]),
+    ),
+    http.get(`${API}/care`, () =>
+      HttpResponse.json({
+        stellen: [{ id: 6, bezeichnung: 'Turnhalle', status: 'offen' }],
+      }),
+    ),
+    http.patch(`${API}/persons/:pid`, async ({ params, request }) => {
+      const { zustand, erwartet } = (await request.json()) as {
+        zustand: string | null;
+        erwartet?: { zustand?: string | null };
+      };
+      const id = Number(params.pid);
+      const nein = await tu('zustand', `${id} ${zustand ?? ''}`);
+      if (nein) return nein;
+      const jetzt = stand.personen.find((p) => p.id === id)?.zustand ?? null;
+      return (erwartet?.zustand ?? null) === jetzt
+        ? HttpResponse.json(change(id, () => ({ zustand })))
+        : HttpResponse.json({ error: 'veraltet', grund: 'veraltet' }, { status: 409 });
+    }),
+    http.post(`${API}/persons/:pid/notes`, async ({ params, request }) => {
+      const { text } = (await request.json()) as { text: string };
+      return (
+        (await tu('notiz', `${String(params.pid)} ${text}`)) ??
+        HttpResponse.json({ id: 1, text }, { status: 201 })
+      );
+    }),
+    http.post(`${API}/persons/:pid/whereabouts`, async ({ params, request }) => {
+      const daten = (await request.json()) as VerbleibEingabe;
+      const id = Number(params.pid);
+      const nein = await tu('verbleib', `${id} ${daten.art} ${daten.status ?? ''}`);
+      if (nein) return nein;
+      stand.verbleibe.push(daten);
+      change(id, () => ({
+        aktuelle_verbleib_art: daten.art,
+        aktuelles_verbleib_ziel: daten.ziel,
+        aktueller_verbleib_status: daten.status,
+        aktuelles_einsatz_fahrzeug_id: daten.einsatz_fahrzeug_id,
+        versorgung:
+          daten.transport_durch === 'eigen' && daten.status !== 'uebergeben'
+            ? 'unterwegs'
+            : 'abgeschlossen',
+      }));
+      return HttpResponse.json({ id: 1, person_id: id, ...daten }, { status: 201 });
+    }),
+    http.post(`${API}/persons/:pid/uhs-occupancy`, async ({ params, request }) => {
+      const { art, uhs_id, platz_id, notiz } = (await request.json()) as Record<string, unknown>;
+      const id = Number(params.pid);
+      const wo = [art, uhs_id, platz_id, notiz].filter((x) => x != null).join(' ');
+      const nein = await tu('belegung', `${id} ${wo}`);
+      if (nein) return nein;
+      const neu = { aktuelle_uhs_id: uhs_id ?? null, aktueller_platz_id: platz_id ?? null };
+      vorAustritt = change(id, () => ({}));
+      change(id, () => neu as Partial<Person>);
+      return HttpResponse.json({ id: 77, art, uhs_id, platz_id }, { status: 201 });
+    }),
+    http.post(`${API}/persons/:pid/uhs-occupancy/:bid/undo`, async ({ params }) => {
+      const id = Number(params.pid);
+      const nein = await tu('zurueck', `${id} ${String(params.bid)}`);
+      if (nein) return nein;
+      const { aktuelle_uhs_id, aktueller_platz_id } = vorAustritt!;
+      const platz_id = stand.isPlatzWeg ? null : aktueller_platz_id;
+      change(id, () => ({ aktuelle_uhs_id, aktueller_platz_id: platz_id }));
+      return HttpResponse.json({
+        ereignis: { id: 78, art: 'eintritt', uhs_id: aktuelle_uhs_id, platz_id },
+        ohne_platz: stand.isPlatzWeg,
+      });
+    }),
+    http.post(`${API}/persons/:pid/matches`, async ({ params, request }) => {
+      const daten = Object.values((await request.json()) as object).join(' ');
+      return (
+        (await tu('abgleich', `${String(params.pid)} ${daten}`)) ??
+        HttpResponse.json({ id: 1 }, { status: 201 })
+      );
+    }),
     http.get(`${API}/persons`, async () => {
       if (stand.stoerung === 'nie') await new Promise(() => undefined);
       await stand.listeHalt;

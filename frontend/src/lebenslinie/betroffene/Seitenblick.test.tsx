@@ -127,7 +127,7 @@ describe('Wechsel der Person im selben Platz', () => {
     stand.ablehnung.sichte = [422, 'Nein'];
     renderSeite();
     await openBlick(/R-001/);
-    await userEvent.type(inBlick().getByRole('textbox'), 'Atemnot');
+    await userEvent.type(inBlick().getByRole('textbox', { name: /Kurzbegründung/ }), 'Atemnot');
     await waehle('SK I, akut');
     await userEvent.click(sichten());
     await inBlick().findByRole('alert');
@@ -135,13 +135,13 @@ describe('Wechsel der Person im selben Platz', () => {
     await openBlick(/R-002/);
     expect(blick()).toHaveAccessibleName('R-002 Beispiel');
     for (const r of inBlick().getAllByRole('radio')) expect(r).not.toBeChecked();
-    expect(inBlick().getByRole('textbox')).toHaveValue('');
+    expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('');
     expect(inBlick().queryByRole('alert')).toBeNull();
     expect(document.getElementById('person-101')).toHaveTextContent('Begründung angefangen');
     expect(document.getElementById('person-102')).not.toHaveTextContent('angefangen');
 
     await openBlick(/R-001/);
-    expect(inBlick().getByRole('textbox')).toHaveValue('Atemnot');
+    expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('Atemnot');
     for (const r of inBlick().getAllByRole('radio')) expect(r).not.toBeChecked();
   });
 
@@ -153,13 +153,13 @@ describe('Wechsel der Person im selben Platz', () => {
     await waehle('SK I, akut');
     await userEvent.click(sichten());
     await openBlick(/R-002/);
-    await userEvent.type(inBlick().getByRole('textbox'), 'zweite');
+    await userEvent.type(inBlick().getByRole('textbox', { name: /Kurzbegründung/ }), 'zweite');
     await waehle('tot');
     act(() => frei());
     await quittung('R-001 auf SK I gesichtet');
     expect(blick()).toHaveAccessibleName('R-002 Beispiel');
     expect(flaeche('tot')).toBeChecked();
-    expect(inBlick().getByRole('textbox')).toHaveValue('zweite');
+    expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('zweite');
   });
 
   it('Filter, Suche und Gliederung lassen die Wahl stehen', async () => {
@@ -209,9 +209,9 @@ describe('Tasten', () => {
     await press('1');
     expect(ort()).toBe('personen');
     await openBlick(/R-001/);
-    await userEvent.type(inBlick().getByRole('textbox'), '1tu');
+    await userEvent.type(inBlick().getByRole('textbox', { name: /Kurzbegründung/ }), '1tu');
     for (const r of inBlick().getAllByRole('radio')) expect(r).not.toBeChecked();
-    expect(inBlick().getByRole('textbox')).toHaveValue('1tu');
+    expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('1tu');
   });
 
   it('Pfeile blättern in der Folge am Schirm und laden niemanden', async () => {

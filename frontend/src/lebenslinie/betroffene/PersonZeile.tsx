@@ -9,8 +9,8 @@ interface PersonZeileProps extends PersonText {
   sichtung: string | null;
   /** „SK I vorgemerkt“: gesichtet, aber noch nicht am Server. */
   vorgemerkt?: string | null;
-  /** Im Seitenblick dieser Person steht eine Begründung, die noch niemand gesendet hat. */
-  isTextOffen?: boolean;
+  /** „Notiz angefangen“: Im Seitenblick dieser Person steht etwas, das noch niemand gesendet hat. */
+  angefangen?: string | null;
 }
 
 /** Eine Person in der Liste. Nur einfache Werte, damit tausend Zeilen nicht mit jeder Minute neu entstehen. */
@@ -26,7 +26,7 @@ export const PersonZeile = memo(function PersonZeile({
   isKontaminiert,
   seit,
   vorgemerkt,
-  isTextOffen,
+  angefangen,
 }: PersonZeileProps) {
   return (
     <span className="ll-person">
@@ -49,7 +49,7 @@ export const PersonZeile = memo(function PersonZeile({
           <span className="ll-person-seit">{seit}</span>
         </span>{' '}
         {vorgemerkt && <Stand art="beachten">{vorgemerkt}</Stand>}{' '}
-        {isTextOffen && <Stand art="beachten">Begründung angefangen</Stand>}{' '}
+        {angefangen && <Stand art="beachten">{angefangen}</Stand>}{' '}
         {isKontaminiert && <Stand art="beachten">kontaminiert</Stand>}{' '}
         {isVerbleibOffen && <Stand art="beachten">Verbleib offen</Stand>}
       </span>

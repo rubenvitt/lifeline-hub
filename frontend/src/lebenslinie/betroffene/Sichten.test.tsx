@@ -34,7 +34,9 @@ describe('Sichten', () => {
     await openBlick(/R-001/);
     await waehle('SK I, akut');
     expect(sichten()).toHaveAccessibleName('R-001 auf SK I sichten');
-    expect(inBlick().getByText('Zurück geht es nur mit einer neuen Sichtung.')).toBeVisible();
+    expect(
+      inBlick().getByText('Kommt ins Tagebuch. Zurück geht es nur mit einer neuen Sichtung.'),
+    ).toBeVisible();
     await userEvent.click(sichten());
     await quittung('R-001 auf SK I gesichtet');
     expect(stand.schritte).toEqual(['sichte 101 sk1']);
@@ -82,12 +84,12 @@ describe('Sichten', () => {
   it('die Begründung geht mit und ist danach weg', async () => {
     renderSeite();
     await openBlick(/R-001/);
-    await userEvent.type(inBlick().getByRole('textbox'), 'Atemnot');
+    await userEvent.type(inBlick().getByRole('textbox', { name: /Kurzbegründung/ }), 'Atemnot');
     await waehle('SK I, akut');
     await userEvent.click(sichten());
     await quittung('R-001 auf SK I gesichtet');
     expect(stand.schritte).toEqual(['sichte 101 sk1 Atemnot']);
-    expect(inBlick().getByRole('textbox')).toHaveValue('');
+    expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('');
   });
 });
 
@@ -165,7 +167,7 @@ describe('„tot“', () => {
     act(() => setzeOnline(false));
     await waehle('tot');
     expect(haekchen()).toHaveAttribute('aria-disabled', 'true');
-    expect(haekchen()).toHaveAccessibleDescription(/ohne Netz/);
+    expect(haekchen()).toHaveAccessibleDescription(/Ohne Verbindung/);
   });
 });
 
@@ -200,14 +202,14 @@ describe('Inzwischen und abgelehnt', () => {
       stand.ablehnung.sichte = [code, text];
       renderSeite();
       await openBlick(/R-001/);
-      await userEvent.type(inBlick().getByRole('textbox'), 'Atemnot');
+      await userEvent.type(inBlick().getByRole('textbox', { name: /Kurzbegründung/ }), 'Atemnot');
       await waehle('SK I, akut');
       await userEvent.click(sichten());
       expect(await inBlick().findByRole('alert')).toHaveTextContent(
         `R-001 nicht gesichtet: ${text}`,
       );
       expect(flaeche('SK I, akut')).toBeChecked();
-      expect(inBlick().getByRole('textbox')).toHaveValue('Atemnot');
+      expect(inBlick().getByRole('textbox', { name: /Kurzbegründung/ })).toHaveValue('Atemnot');
       expect(sichten()).toHaveAttribute('aria-disabled', 'true');
       expect(sichten()).toHaveAccessibleDescription('nicht angenommen');
       expect(einzelne()).toEqual(['POST /persons/101/triage']);

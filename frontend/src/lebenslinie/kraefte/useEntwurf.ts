@@ -138,16 +138,19 @@ export function useHasEntwurf(ziel: string): boolean {
   return kontext?.[0].has(`${person}|${ziel}`) ?? false;
 }
 
-/** Unter welchen Adressen noch ein begonnener Text steht, für die Zeilen einer Liste. */
-export function useZieleMitText(): ReadonlySet<string> {
+/** Unter welchen Adressen noch etwas Begonnenes steht, für die Zeilen einer Liste. */
+export function useEntwurfZiele(): ReadonlySet<string> {
   const alle = use(EntwuerfeContext)?.[0];
   const vorn = `${useAuth().benutzer?.id}|`;
-  return useMemo(() => {
-    const ziele = [...(alle ?? [])]
-      .filter(([key, e]) => key.startsWith(vorn) && (e.werte as { text?: string }).text?.trim())
-      .map(([key]) => key.slice(vorn.length));
-    return new Set(ziele);
-  }, [alle, vorn]);
+  return useMemo(
+    () =>
+      new Set(
+        [...(alle?.keys() ?? [])]
+          .filter((key) => key.startsWith(vorn))
+          .map((key) => key.slice(vorn.length)),
+      ),
+    [alle, vorn],
+  );
 }
 
 interface RejectAngaben<T> {

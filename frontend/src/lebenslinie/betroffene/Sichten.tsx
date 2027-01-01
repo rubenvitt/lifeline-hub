@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { registrierAnzeige } from '../../api/einsatzPerson';
 import type { Person, Sichtungskategorie } from '../../api/types';
 import { personenPfad } from '../../routing/deeplinks';
 import { Feld, Haekchen, isAbgelehnt, Taste } from '../bausteine';
 import { sichtungKurz } from '../bausteine/sichtungText';
-import { useSchritte } from '../kraefte/SchritteContext';
 import { useEntwurf } from '../kraefte/useEntwurf';
-import { useFormular } from '../kraefte/useFormular';
-import { useHandlung } from '../kraefte/useHandlung';
+import type { useHandlung } from '../kraefte/useHandlung';
 import { betroffenWeg } from '../kraefte/useRueckwege';
 import { useRuhe } from '../liste/useRuhe';
+import { INS_TAGEBUCH, type BlickLage } from './blickHandlung';
 import { SichtungFlaechen } from './SichtungFlaechen';
 import { StatusFehlt, type PersonSchritte } from './usePersonSchritte';
 
@@ -17,35 +16,24 @@ import { StatusFehlt, type PersonSchritte } from './usePersonSchritte';
 export const sichtenZiel = (einsatzId: number, personId: number) =>
   personenPfad(einsatzId, { blick: personId });
 
-export interface SichtenLage {
-  /** Warum diese Person gerade niemand sichten kann: „R-009 ist abgemeldet“. */
-  sperre: string | null;
-  /** Ob die Person sichten darf, steht noch nicht fest. */
-  isLadend: boolean;
-  ohneNetz: boolean;
-  /** Der Einsatz ist hier ein Spiegel: Was hinausgeht, ist ein Antrag. */
-  isAntrag: boolean;
-  /** Warum der Status nicht mitgeht. */
-  statusSperre?: string;
-}
-
 interface SichtenArgs {
   einsatzId: number;
   person: Person;
-  lage: SichtenLage;
+  lage: BlickLage;
   schritte: PersonSchritte;
   zeit: (utc: string) => string;
-  /** Die Sichtung ist eingetragen oder vorgemerkt. */
-  onFertig: () => void;
-  /** Der Seitenblick steht an Stelle der Liste: Danach geht es dort weiter. */
-  isStatt: boolean;
+  handlung: ReturnType<typeof useHandlung>;
+  /** Was sonst noch Tasten verschiebt: Ändert es sich, nimmt kurz keine etwas an. */
+  stelle: string;
+  /** Ein Versuch ist zu Ende. */
+  onEnde: (isGelungen: boolean) => void;
 }
 
 const standVon = (p: Person) => `${p.aktuelle_sichtung ?? ''} ${p.aktuelle_sichtung_at ?? ''}`;
 
 /**
  * Eine Person sichten: eine Fläche, dann die Taste. Das Bauteil gehört zu einer Person (`key`): Wahl,
- * Häkchen und Ablehnung enden mit ihm; nur der Text bleibt, an seiner Person.
+ * Häkchen und Ablehnung enden mit dem Schließen; nur der Text bleibt, an seiner Person.
  */
 export function useSichten({
   einsatzId,
@@ -53,16 +41,14 @@ export function useSichten({
   lage,
   schritte,
   zeit,
-  onFertig,
-  isStatt,
+  handlung: { run, laeuftAn },
+  stelle,
+  onEnde,
 }: SichtenArgs) {
   const { sperre, isLadend, ohneNetz, isAntrag } = lage;
   const nr = registrierAnzeige(p.registrier_nr);
   const ziel = sichtenZiel(einsatzId, p.id);
   const sachen = [betroffenWeg(p.id)];
-  const { wege } = useSchritte();
-  const { flaeche, senden } = useFormular({ ziel, hasFehler: false });
-  const { run, laeuftAn, gruende } = useHandlung(wege, senden);
   const text = useEntwurf(ziel, { text: '' });
 
   const [wahl, setWahl] = useState<Sichtungskategorie | null>(null);
@@ -80,13 +66,23 @@ export function useSichten({
     ? `inzwischen ${sichtungKurz(p.aktuelle_sichtung!)}, ${zeit(p.aktuelle_sichtung_at!)}`
     : null;
   const isStatusOffen = isNurStatus && p.status !== 'verstorben';
-  const statusSperre = ohneNetz ? 'ohne Netz nicht möglich' : lage.statusSperre;
+  const statusSperre = lage.direktSperre;
   const personStand = `${p.status} ${p.storniert_at ?? ''}`;
   const isSoAbgelehnt = abgelehnt === personStand;
 
-  const { riegel } = useRuhe(`${p.id} ${inzwischen ?? ''} ${isStatusOffen}`);
+  const { riegel } = useRuhe(`${p.id} ${inzwischen ?? ''} ${isStatusOffen} ${stelle}`);
   const gruppe = useRef<HTMLDivElement>(null);
   const taste = useRef<HTMLButtonElement>(null);
+  // Eine andere begonnene Eingabe hält den Seitenblick über das Schließen hinaus: Die Wahl kommt nicht wieder.
+  useLayoutEffect(() => {
+    setWahl(null);
+    setIsMitStatus(false);
+    setIsNurStatus(false);
+    setAbgelehnt(null);
+    setGesehen(standVon(p));
+    // Nur beim Öffnen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     // Nach der `Akte`, die den Fokus beim Öffnen selbst nimmt. Hat sie ihn nicht, steht etwas vor ihr.
     if (document.activeElement?.matches('.ll-akte')) gruppe.current?.focus({ preventScroll: true });
@@ -130,13 +126,12 @@ export function useSichten({
       scheitert: `${nr} nicht gesichtet`,
       nennt: (e) => (e instanceof StatusFehlt ? e.message : undefined),
     });
-    onFertig();
-    if (!isGelungen) return;
-    setWahl(null);
-    setIsMitStatus(false);
-    // An Stelle der Liste führt sie dorthin zurück, sonst wäre es ein Griff mehr als früher.
-    if (isStatt) text.verwerfen();
-    else text.clear();
+    if (isGelungen) {
+      setWahl(null);
+      setIsMitStatus(false);
+      text.clear();
+    }
+    onEnde(isGelungen);
   };
   const setStatus = async () => {
     const isGelungen = await run({
@@ -148,8 +143,7 @@ export function useSichten({
     });
     if (!isGelungen) return;
     setIsNurStatus(false);
-    onFertig();
-    if (isStatt) text.verwerfen();
+    onEnde(true);
   };
 
   const verb = isAntrag ? 'beantragen' : ohneNetz ? 'vormerken' : 'sichten';
@@ -179,8 +173,8 @@ export function useSichten({
         >
           {wahl ? `${nr} auf ${sichtungKurz(wahl)} ${verb}` : `${nr} ${verb}`}
         </Taste>
-        <p className="ll-akte-folge ll-akte-neben ll-sichten-zurueck">
-          Zurück geht es nur mit einer neuen Sichtung.
+        <p className="ll-akte-folge ll-akte-neben ll-blick-folge">
+          {INS_TAGEBUCH} Zurück geht es nur mit einer neuen Sichtung.
         </p>
       </>
     );
@@ -189,10 +183,9 @@ export function useSichten({
   // Fällt das Recht oder die Person während der Wahl weg, bleibt sie mit dem Grund stehen.
   const isWaehlbar = !sperre || wahl !== null;
   return {
-    flaeche,
     /** Die Wahl und was dazugehört. */
     inhalt: (
-      <div ref={flaeche} className="ll-sichten">
+      <div className="ll-sichten">
         {isWaehlbar ? (
           <>
             <p className="ll-sichten-kopf">
@@ -227,16 +220,9 @@ export function useSichten({
         )}
       </div>
     ),
-    fuss: (
-      <>
-        {[...new Set(gruende)].map((grund) => (
-          <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
-            {grund}
-          </p>
-        ))}
-        {(isWaehlbar || isStatusOffen) && renderTaste()}
-      </>
-    ),
+    fuss: (isWaehlbar || isStatusOffen) && renderTaste(),
+    /** Es ist eine Kategorie gewählt und noch nicht gesendet. */
+    isGewaehlt: wahl !== null,
     /** Wählt über ein Tastenkürzel und führt zur Taste: Gesendet wird erst mit ihr. */
     chooseMitTaste: (neu: Sichtungskategorie): boolean => {
       if (!isWaehlbar) return false;
@@ -244,6 +230,6 @@ export function useSichten({
       return true;
     },
     /** Eben geöffnet oder verrutscht: So lange nimmt nichts einen Druck an. */
-    isRuhe: () => riegel.gesperrt(),
+    riegel,
   };
 }

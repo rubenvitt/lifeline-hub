@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   useCallback,
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useState,
@@ -16,26 +17,31 @@ import { ladeEinsatz } from '../../api/einsaetze';
 import { listePersonen, registrierAnzeige } from '../../api/einsatzPerson';
 import { listeUhs } from '../../api/einsatzUhs';
 import { einsatzKeys } from '../../api/queryKeys';
+import { useServerStand } from '../../api/serverStand';
 import type { Person } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
-import { einsatzRechteGrund } from '../../components/nurAnsicht';
+import { einsatzRechteGrund, modulSperre, zielmodulGrund } from '../../components/nurAnsicht';
 import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { modulName } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
-import { useSprungSperreStand } from '../../einsatz/useSprungSperre';
+import { useModulFreigaben, useSprungSperreStand } from '../../einsatz/useSprungSperre';
+import type { PersonEintragArt } from '../../offline/personEintrag';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
-import { useVorgemerkteSchreibaktionen } from '../../offline/useVorgemerkteSchreibaktionen';
-import { useOhneVerbindung } from '../../offline/verbindung';
+import { useVorgemerktePersonEintraege } from '../../offline/useVorgemerkteSchreibaktionen';
+import { OHNE_VERBINDUNG_NICHT_AENDERBAR, useOhneVerbindung } from '../../offline/verbindung';
 import { istAngetroffen } from '../../personen/personenBilanz';
-import { personDetailPfad, personenPfad } from '../../routing/deeplinks';
+import { gefundenePersonen } from '../../personen/personenFilter';
+import { lagekartePfad, personDetailPfad, personenPfad } from '../../routing/deeplinks';
 import { Seite, Taste, Zustandszeile } from '../bausteine';
 import { sichtungKurz } from '../bausteine/sichtungText';
-import { useZieleMitText } from '../kraefte/useEntwurf';
+import { useSchritte } from '../kraefte/SchritteContext';
+import { useEntwurfZiele } from '../kraefte/useEntwurf';
 import { AkteOhneDing } from '../liste/AkteOhneDing';
 import { GehalteneZeilen } from '../liste/GehalteneZeilen';
 import { AlterStand, OhneListe } from '../liste/ListenStand';
 import type { HalteZeile } from '../liste/useGehalteneZeilen';
 import { betroffeneAngaben } from './BetroffeneGerippe';
+import { handlungZiel } from './blickHandlung';
 import { buildListe, frageText, OHNE_SICHTUNG } from './fragen';
 import { buildGruppen, ZUERST, type Gliederung } from './gruppen';
 import { PersonErfassen } from './PersonErfassen';
@@ -57,6 +63,22 @@ const GLIEDERN: readonly { wert: Gliederung; text: string }[] = [
   { wert: 'ort', text: 'Nach Ort gliedern' },
   { wert: 'ohne', text: 'Nicht gliedern' },
 ];
+
+const ANGEFANGEN = [
+  ['Begründung', sichtenZiel],
+  ['Notiz', (e: number, p: number) => handlungZiel(e, p, 'notiz')],
+  ['Verbleib', (e: number, p: number) => handlungZiel(e, p, 'verbleib')],
+  ['Übergabe', (e: number, p: number) => handlungZiel(e, p, 'uebergabe')],
+  ['Hilfsstelle', (e: number, p: number) => handlungZiel(e, p, 'hilfsstelle')],
+] as const;
+const EINTRAG: Record<Exclude<PersonEintragArt, 'sichtung'>, string> = {
+  anlass: 'Anlass',
+  verbleib: 'Verbleib',
+  transport: 'Transport',
+  massnahme: 'Maßnahme',
+  verletzung: 'Verletzung',
+  notiz: 'Notiz',
+};
 
 type Ziel = `person-${number}`;
 const toZiel = (p: Pick<Person, 'id'>): Ziel => `person-${p.id}`;
@@ -98,7 +120,9 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
     queryKey: einsatzKeys.personen(einsatzId),
     queryFn: () => listePersonen(einsatzId),
   });
-  const isUhsFrei = useSprungSperreStand(einsatzId)('unfallhilfsstellen') === 'frei';
+  const sprungSperre = useSprungSperreStand(einsatzId);
+  const freigaben = useModulFreigaben(einsatzId);
+  const isUhsFrei = sprungSperre('unfallhilfsstellen') === 'frei';
   const uhsQuery = useQuery({
     queryKey: einsatzKeys.uhs(einsatzId),
     queryFn: () => listeUhs(einsatzId),
@@ -114,6 +138,15 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
 
   const zustand = abrufZustand(query);
   const personen = zustand === 'daten' ? query.data : undefined;
+  // Nimmt jemand anders die Person inzwischen wieder auf, geht der Rückweg des Austragens.
+  const { checkBetroffene } = useSchritte().wege;
+  const geladenAt = useServerStand([einsatzKeys.personen(einsatzId)]);
+  useEffect(() => {
+    if (!personen) return;
+    const je = new Map(personen.map((p) => [p.id, p]));
+    checkBetroffene({ geladenAt, person: (id) => je.get(id) });
+  }, [checkBetroffene, geladenAt, personen]);
+
   const wahl = { eingrenzung, sichtung, suche };
   const liste = personen && buildListe(personen, wahl);
   const gezeigt = liste?.gezeigt ?? [];
@@ -168,15 +201,25 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
     if (ziel) adresse.openBlick(ziel, { ersetzt: true });
   };
 
-  const vorgemerkteSichtungen = useVorgemerkteSchreibaktionen(benutzerId, einsatzId, 'sichtung');
-  /** „SK I vorgemerkt“; die letzte zählt. In die Zahlen geht sie erst, wenn der Server sie hat. */
+  const vorgemerkteEintraege = useVorgemerktePersonEintraege(benutzerId, einsatzId);
+  /** „SK I vorgemerkt, Notiz vorgemerkt“; je Art die letzte. In die Zahlen geht sie erst, wenn der Server sie hat. */
   const findVorgemerkt = (id: number): string | null => {
-    const [v] = vorgemerkteSichtungen.filter((x) => x.aktion.person_id === id).reverse();
-    return v
-      ? `${sichtungKurz(v.aktion.daten.kategorie)} ${v.antrag ? 'beantragt' : 'vorgemerkt'}`
-      : null;
+    const je = new Map(
+      vorgemerkteEintraege
+        .filter((x) => x.aktion.person_id === id)
+        .map(({ aktion, antrag }) => [
+          aktion.art,
+          `${aktion.art === 'sichtung' ? sichtungKurz(aktion.daten.kategorie) : EINTRAG[aktion.art]} ${antrag ? 'beantragt' : 'vorgemerkt'}`,
+        ]),
+    );
+    return [...je.values()].join(', ') || null;
   };
-  const zieleMitText = useZieleMitText();
+  const entwurfZiele = useEntwurfZiele();
+  /** „Notiz, Verbleib angefangen“. */
+  const findAngefangen = (id: number): string | null => {
+    const was = ANGEFANGEN.filter(([, ziel]) => entwurfZiele.has(ziel(einsatzId, id)));
+    return was.length > 0 ? `${was.map(([name]) => name).join(', ')} angefangen` : null;
+  };
 
   const umfeld = {
     uhsName,
@@ -192,7 +235,7 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         status={istAngetroffen(p) ? null : p.status}
         sichtung={p.aktuelle_sichtung ?? null}
         vorgemerkt={findVorgemerkt(p.id)}
-        isTextOffen={zieleMitText.has(sichtenZiel(einsatzId, p.id))}
+        angefangen={findAngefangen(p.id)}
       />
     ),
   });
@@ -367,20 +410,40 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
           onErneut={reload}
         />
       );
+    const isWeg = !!personen && !imBlick;
+    const direktSperre = ohneNetz
+      ? OHNE_VERBINDUNG_NICHT_AENDERBAR
+      : einsatz && !darfImEinsatzSchreiben(einsatz, 'personen')
+        ? einsatzRechteGrund(einsatz, 'personen')
+        : undefined;
+    const isAbzugleichen =
+      naechste.status === 'vermisst' && !naechste.storniert_at && !isWeg && !erfassen.gesperrt;
     return (
       <Seitenblick
         key={naechste.id}
         einsatzId={einsatzId}
         person={naechste}
+        personen={personen ?? null}
         umfeld={umfeld}
         lage={{
-          sperre: findSichtungSperre(naechste, !!personen && !imBlick) ?? erfassen.gesperrt ?? null,
+          sperre: findSichtungSperre(naechste, isWeg) ?? erfassen.gesperrt ?? null,
           isLadend: erfassen.isLadend,
           ohneNetz,
           isAntrag: einsatz?.spiegel != null,
-          statusSperre:
-            einsatz && !darfImEinsatzSchreiben(einsatz, 'personen')
-              ? einsatzRechteGrund(einsatz, 'personen')
+          direktSperre,
+          uhsSperre: direktSperre ?? zielmodulGrund(einsatz, 'unfallhilfsstellen', freigaben),
+        }}
+        gefundene={isAbzugleichen && !erfassen.isLadend ? gefundenePersonen(personen ?? []) : null}
+        karte={{
+          onOeffnen: () =>
+            void navigate(
+              lagekartePfad(einsatzId, {
+                platzieren: { typ: 'person', id: naechste.id, zurueck: true },
+              }),
+            ),
+          gesperrt:
+            sprungSperre('lagekarte') === 'gesperrt'
+              ? (modulSperre([modulName('lagekarte')]) ?? undefined)
               : undefined,
         }}
         schritte={schritte}

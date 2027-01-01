@@ -130,7 +130,7 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/nurAnsicht',
-    namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund'],
+    namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund', 'zielmodulGrund'],
     grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
   },
   {
@@ -304,6 +304,16 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     namen: ['*'],
     grund:
       'Die Maske „Person erfassen“, in der Liste der Betroffenen und aus einer Meldung, bis die Aufnahme neu gebaut ist.',
+  },
+  {
+    pfad: 'personen/AbgleichVorschlagModal',
+    namen: ['*'],
+    grund: 'Der Dialog „Abgleich vorschlagen“, bis die vermissten Personen neu gebaut sind.',
+  },
+  {
+    pfad: 'pages/uhs/uhsLage',
+    namen: ['belegtePlaetze'],
+    grund: 'Welche Plätze einer Hilfsstelle belegt sind, für beide Oberflächen gleich gezählt.',
   },
 ];
 

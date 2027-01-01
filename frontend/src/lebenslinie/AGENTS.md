@@ -441,6 +441,16 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Gesichtet wird mit Fläche und Taste** (`Sichten.tsx`), nichts ist vorgewählt. Die Wahl gilt für diese
     eine Person bis zum Schließen und kommt nicht wieder; nur die Begründung bleibt an ihr stehen und
     steht an der Zeile. Einen Rückweg gibt es nicht, nur eine neue Sichtung.
+  - **Eine Handlung (Verbleib, Übergabe, Hilfsstelle) tritt an die Stelle der Sichtung** und bekommt den
+    Fuß; „Zurück zum Sichten“ führt zurück, die Wahl dort bleibt. Der Zustand ändert sich am Wort, die
+    Notiz hat ihr Feld gleich da. Jede sagt, ob sie ins Tagebuch kommt (`blickHandlung.ts`).
+  - **Entwürfe liegen je Einsatz, Person und Handlung** (`handlungZiel`), nie an Filter oder Adresse, und
+    stehen an der Zeile („Verbleib angefangen“). Nur ein begonnener Zustand hält den Seitenblick über das
+    Schließen hinaus; er beginnt dann trotzdem mit der Sichtung, ohne Wahl.
+  - **Ablehnungen aller Handlungen stehen in dem einen Fuß**, auch nach „Zurück zum Sichten“.
+  - **Ohne Netz gehen nur die Arten aus `PERSON_EINTRAG_ARTEN`.** Zustand, Hilfsstelle, Karte und Abgleich
+    sperrt `direktSperre` mit ihrem Grund; die Hilfsstelle braucht dazu ihr eigenes Modul (`uhsSperre`).
+  - **Zurücknehmen lässt sich nur das Austragen**, und nur, bis jemand die Person wieder aufnimmt.
   - **Nach jedem Schritt öffnet ein Tipp auf die Liste kurz niemanden:** Die Person wechselt die Gruppe, und
     an ihrer Stelle steht eine andere.
 - **Eine Sichtung zeigt nur `Sichtung`**, immer mit Ziffer oder Wort. Ihre Farben sind in jedem Licht

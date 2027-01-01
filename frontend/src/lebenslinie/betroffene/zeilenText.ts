@@ -38,6 +38,10 @@ export interface PersonText {
   seit: string;
 }
 
+/** Steht im Zustand, was sich ändern lässt? Nicht Geladenes und Geschwärztes ginge sonst verloren. */
+export const isZustandLesbar = (p: Person): boolean =>
+  !nichtGeladen(p, 'zustand') && p.zustand !== GESCHWAERZT;
+
 const zeige = (wert: string) => (wert === GESCHWAERZT ? 'geschwärzt' : wert);
 
 /** „Muster, Ida“. Name und Vorname sind je für sich geschwärzt oder leer. */

@@ -31,3 +31,8 @@ export const waehle = (name: string) => userEvent.click(flaeche(name));
 export const einzelne = () => stand.abrufe.filter((a) => /persons\/\d/.test(a));
 export const reload = () => act(() => stand.client.invalidateQueries());
 export const quittung = (text: string | RegExp) => screen.findByText(text);
+export const taste = (name: string | RegExp) => inBlick().getByRole('button', { name });
+export const tippe = (name: string | RegExp) => userEvent.click(taste(name));
+export const feld = (name: string | RegExp) => inBlick().getByRole('textbox', { name });
+/** Keine Handlung hat die Person geladen: Jeder solche Abruf stünde im Protokoll der Zugriffe. */
+export const geladene = () => stand.abrufe.filter((a) => /^GET \/persons\/\d/.test(a));
