@@ -161,6 +161,11 @@ bereiche_von() {
       echo "rust frontend" ;;
     src/* | tests/* | migrations/* | crates/* | .cargo/* | Cargo.toml | Cargo.lock | build.rs | quellwurzeln.txt)
       echo "rust e2e" ;;
+    # Eigene Rust-Dienste neben dem Hub (LLH-2789): der Kartendienst samt seinem Makefile
+    # (karten-service/tests/makefile.rs führt es aus) und das Push-Relais. e2e fährt nur den Hub; was
+    # beide teilen (Manifest, Bau-Aufträge), liegt in `crates/karten-katalog`.
+    karten-service/* | karten-build/* | push-relais/*)
+      echo "rust" ;;
     # Die iOS-Hülle (LLH-1978): `swift test` des Kerns (Schritt `ios` von check-all.sh); das
     # App-Target baut nur der macOS-Lauf `ios-pruefung.yml`.
     ios/*)
