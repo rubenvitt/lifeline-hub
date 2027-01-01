@@ -54,6 +54,7 @@ export function AuftragVollzug({
       taste="Vollzug melden"
       fehlt="Vollzugsmeldung fehlt"
       zuSpaet={isVollziehbar(a) ? null : ZU_SPAET[status as keyof typeof ZU_SPAET]}
+      gespeichert={a.vollzugsmeldung}
       scheitert={`${auftragName(a)} nicht vollzogen`}
       tu={(text) => vollziehe(a, text)}
       dazu={(add) =>

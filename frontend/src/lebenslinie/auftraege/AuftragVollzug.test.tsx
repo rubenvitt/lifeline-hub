@@ -235,6 +235,62 @@ describe('Was jemand getippt hat', () => {
   });
 });
 
+describe('Der Text kam an, die Antwort nicht', () => {
+  const ohneAntwort = async (was: 'vollziehe' | 'hebeAuf', name: string, teil: string) => {
+    stand.antwortVerloren = was;
+    await userEvent.type(await feld(name), ' Deich hält ');
+    await sende(teil);
+    await waitFor(() => expect(stand.schritte).toHaveLength(1));
+    await reload();
+  };
+
+  it('Vollzug: schließt das Feld und behauptet nicht, er sei nicht gesendet', async () => {
+    const a = await open(LAEUFT);
+    await druecke('Vollzug melden');
+    await ohneAntwort('vollziehe', 'Vollzugsmeldung', 'Vollzug melden');
+    await within(a).findByRole('button', { name: 'Abnehmen' });
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: 'Vollzugsmeldung' })).toBeNull(),
+    );
+    expect(a).toHaveTextContent('Deich hält');
+    expect(document.body).not.toHaveTextContent(/nicht gesendet|nicht vollzogen/);
+    // Auch nicht, wenn jemand den Vollzug zurücknimmt: Der Entwurf ist weg, nicht nur verborgen.
+    aendere(1, () => ({ bearbeitungsstatus: 'offen', vollzogen_at: null, vollzugsmeldung: null }));
+    await reload();
+    await within(a).findByRole('button', { name: 'Vollzug melden' });
+    expect(screen.queryByRole('textbox', { name: 'Vollzugsmeldung' })).toBeNull();
+  });
+
+  it('Aufheben: ebenso', async () => {
+    const a = await open(LAEUFT);
+    await waehle('Auftrag aufheben');
+    await ohneAntwort('hebeAuf', 'Grund', 'Auftrag aufheben');
+    await within(a).findByRole('region', { name: 'Aufgehoben' });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Grund' })).toBeNull());
+    expect(a).toHaveTextContent('Deich hält');
+    expect(document.body).not.toHaveTextContent(/nicht gesendet|nicht aufgehoben/);
+  });
+
+  it('steht ein anderer Text am Auftrag, bleibt der eigene stehen', async () => {
+    const a = await open(LAEUFT);
+    await druecke('Vollzug melden');
+    await userEvent.type(await feld(), 'Deich hält');
+    aendere(1, () => ({ ...VOLLZOGEN, vollzugsmeldung: 'Deich hält nicht' }));
+    await reload();
+    expect(
+      await within(a).findByText(/Vollzug ist inzwischen gemeldet. Der Text ist nicht gesendet/),
+    ).toBeVisible();
+    expect(await feld()).toHaveValue('Deich hält');
+  });
+
+  it('nach einem zurückgenommenen Vollzug lässt sich derselbe Text wieder schreiben', async () => {
+    await open({ ...LAEUFT, vollzugsmeldung: 'Deich hält' });
+    await druecke('Vollzug melden');
+    await userEvent.type(await feld(), 'Deich hält');
+    expect(await feld()).toHaveValue('Deich hält');
+  });
+});
+
 describe('Aufheben', () => {
   it('verlangt den Grund und nennt die Folge, bevor es jemand tut', async () => {
     const a = await open(LAEUFT);
