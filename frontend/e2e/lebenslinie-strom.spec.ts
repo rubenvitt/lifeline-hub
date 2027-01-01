@@ -527,7 +527,9 @@ test('3000 Einträge: Rollen, Neues und Öffnen fassen nur an, was sich ändert'
   expect(Math.max(...gemessen), werte).toBeLessThan(200);
   const ZEILEN = { wartet: 1, oeffnen: 20, eigen: 20, aeltere: 400 };
   for (const [name, { gezeichnet, gestaltet }] of Object.entries(arbeit)) {
-    expect.soft(gezeichnet, `${name}: gezeichnete Zeilen`).toBeLessThan(ZEILEN[name as keyof typeof ZEILEN]);
+    expect
+      .soft(gezeichnet, `${name}: gezeichnete Zeilen`)
+      .toBeLessThan(ZEILEN[name as keyof typeof ZEILEN]);
     // Was wartet, gibt jedem `li` einmal einen Stil, gut ein Zehntel der Seite. Eine Regel in
     // irgendeinem CSS, die die ganze Seite trifft, brächte hier jeden Schritt auf das Ganze.
     expect.soft(gestaltet, `${name}: neu gestaltete Elemente`).toBeLessThan(alle / 4);
