@@ -155,6 +155,10 @@ const SEITE_MODUL: ReadonlyMap<string, string> = new Map([
   ['useerfassen', 'meldungen'],
   // Neue Seite der Aufträge und Befehle, ebenso.
   ['useerteilen', 'auftraege'],
+  // Neue Liste der Betroffenen: Weiche, Adresse und `?neu=1`, das die Maske öffnet.
+  ['betroffeneweiche', 'personen'],
+  ['usebetroffeneadresse', 'personen'],
+  ['usebetroffeneerfassen', 'personen'],
 ]);
 
 /**

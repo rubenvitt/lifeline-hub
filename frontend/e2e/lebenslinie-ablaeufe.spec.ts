@@ -566,7 +566,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
       page,
       context,
     }) => {
-      for (const pfad of ['etb', 'personen']) {
+      for (const pfad of ['etb', 'personen?liste=bisher']) {
         await ladeInUmstaenden(page, seite(pfad), { ...HANDY, hand });
         const kopf = page.locator('[data-lfh="seitenkopf"]').first();
         const stand = kopf.getByText(/^Stand \d{4}/);

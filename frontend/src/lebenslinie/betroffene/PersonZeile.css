@@ -1,0 +1,105 @@
+/* Eine Person in der Liste. Die Marke hält die Breite von „nicht gesichtet“ in zwei Zeilen, so beginnen
+   alle Namen untereinander. Die Breite ist die der Liste (`.ll-zeilen`), nicht die des Fensters. */
+.ll-person {
+  display: grid;
+  grid-template-areas: 'marke wer' 'marke zustand' 'marke wo';
+  grid-template-columns: 5.1em minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: calc(var(--ll-b) * 0.6);
+  line-height: 1.3;
+}
+
+.ll-person-marke {
+  grid-area: marke;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+  font-weight: 600;
+}
+
+.ll-person-marke > .ll-sichtung {
+  width: 100%;
+}
+
+/* Die Ziffer über dem Wort: nebeneinander liefe „abwartend“ hinaus. */
+.ll-person-marke .ll-sichtung-wort {
+  display: block;
+}
+
+.ll-person-wer {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: wer;
+  align-items: baseline;
+  column-gap: 0.6em;
+}
+
+.ll-person-name {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.ll-person-angaben {
+  flex: none;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+/* Zwei Zeilen, dann abgeschnitten: Der ganze Wortlaut steht in der Akte. */
+.ll-person-zustand {
+  display: -webkit-box;
+  grid-area: zustand;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ll-person-zustand[data-ohne] {
+  color: var(--ll-neben);
+}
+
+.ll-person-wo {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: wo;
+  column-gap: 0.8em;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+.ll-person-seit {
+  white-space: nowrap;
+}
+
+/* Mit Handschuh zählt am Handy jede Reihe Schrift: Seit wann, sagt dort die Akte, der Zustand nie. */
+@container (max-width: 31.98em) {
+  .ll[data-hand='handschuh'] .ll-person-ort ~ :is(.ll-person-komma, .ll-person-seit) {
+    display: none;
+  }
+}
+
+@container (min-width: 44em) {
+  .ll-person {
+    grid-template-areas: 'marke wer zustand wo';
+    grid-template-columns: 5.1em minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr);
+    grid-template-rows: auto;
+  }
+}
+
+/* Was noch nicht gesendet ist, steht in denselben Spalten, aber ohne Taste. */
+.ll-person-vorgemerkte {
+  display: grid;
+  gap: var(--ll-a);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Gehört zur Liste darunter und rückt an sie heran. */
+.ll-person-hinweis {
+  margin: calc(var(--ll-a) * -0.8) 0;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+  line-height: 1.2;
+}

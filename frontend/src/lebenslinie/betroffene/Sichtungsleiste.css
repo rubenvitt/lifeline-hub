@@ -1,0 +1,11 @@
+/* Am Handy in zwei Zeilen: So stehen die drei Fragen auch bei 360 px und dreistelligen Zahlen in einer
+   Reihe, und die erste Person steht im ersten Bild. */
+@container (max-width: 559.98px) {
+  .ll-sichtungsleiste-ohne {
+    display: inline-block;
+    width: min-content;
+    overflow-wrap: normal;
+    line-height: 1.05; /* zwei Zeilen passen in ein Ziel von 48 px */
+    text-align: start;
+  }
+}

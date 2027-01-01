@@ -164,6 +164,13 @@ export const GERAETESPEICHER: readonly GeraeteSpeicherort[] = [
       'Gewählte Spalten einer Liste je Seite (LLH-1086): Geräte-Einstellung aus Spaltenschlüsseln, ohne Personenbezug und ohne Einsatzinhalt.',
   },
   {
+    ort: 'localStorage lfh:betroffene:gliederung',
+    datei: 'lebenslinie/betroffene/gliederungStore.ts',
+    entscheidung: 'bleibt',
+    grund:
+      'Wie die Betroffenen gegliedert sind (ohne, nach Sichtung, nach Ort): Geräte-Einstellung, ohne Personenbezug und ohne Einsatzinhalt. Filter und Suche merkt sich das Gerät nicht.',
+  },
+  {
     ort: 'localStorage startliste-ausgeblendet:<einsatz>',
     datei: 'pages/fuehrung/startlisteSpeicher.ts',
     entscheidung: 'jeder-ausgang',

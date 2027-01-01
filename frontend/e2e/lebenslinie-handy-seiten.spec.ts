@@ -59,7 +59,7 @@ const LISTEN: readonly Liste[] = [
   { seite: 'Verpflegung', eintrag: 'main article' },
   { seite: 'Nachforderungen', eintrag: 'main article' },
   { seite: 'Ablösung', eintrag: 'main article' },
-  { seite: 'Betroffene', eintrag: KARTE },
+  { seite: 'Betroffene', eintrag: '.ll-zeilen-zeile' },
   { seite: 'Evakuierung', eintrag: KARTE },
   { seite: 'Betreuung', eintrag: KARTE },
   { seite: 'Tiere', eintrag: KARTE },

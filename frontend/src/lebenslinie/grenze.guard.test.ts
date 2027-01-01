@@ -270,7 +270,8 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   {
     pfad: 'personen/PersonErfassungModal',
     namen: ['*'],
-    grund: 'Aus einer Meldung einen Patienten anlegen, bis die Betroffenen neu gebaut sind.',
+    grund:
+      'Die Maske „Person erfassen“, in der Liste der Betroffenen und aus einer Meldung, bis die Aufnahme neu gebaut ist.',
   },
 ];
 

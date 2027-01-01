@@ -38,7 +38,15 @@ test.beforeEach(async ({ page }) => {
 const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 
 /** Die neuen Seiten und die Lagekarte haben keinen Seitenkopf aus `EinsatzSeite`. */
-const OHNE_KOPF = ['Kräfte', 'Einheit', 'Meldungen', 'Lagemeldungen', 'Aufträge', 'Lagekarte'];
+const OHNE_KOPF = [
+  'Kräfte',
+  'Einheit',
+  'Meldungen',
+  'Lagemeldungen',
+  'Aufträge',
+  'Betroffene',
+  'Lagekarte',
+];
 
 /** Akten tragen ihren Namen im Kopf. Gibt es genau einen Raum oder eine Hilfsstelle, springt die Liste hin. */
 const isAkte = (s: Seite) =>
@@ -46,7 +54,7 @@ const isAkte = (s: Seite) =>
   ['Aufnahme', 'Bereitstellungsräume', 'Unfallhilfsstellen'].includes(s.name);
 
 /** Die Zahl weicht als Letztes; hier ist überall Platz für sie. */
-const MIT_META = ['Einsatztagebuch', 'Betroffene', 'Tiere', 'Schäden', 'Einsatzabschnitte'];
+const MIT_META = ['Einsatztagebuch', 'Tiere', 'Schäden', 'Einsatzabschnitte'];
 
 const SCHIRME = [
   { width: 390, height: 844, dichte: 'komfortabel' },
@@ -128,7 +136,7 @@ for (const { width, height, dichte } of SCHIRME)
     });
 
 /** Seiten mit viel im Kopf; ihre Zahlen kommen erst mit den Listen. */
-const SPAET = ['Fahrzeuge', 'Material', 'Betroffene', 'Schäden', 'Einsatztagebuch'];
+const SPAET = ['Fahrzeuge', 'Material', 'Schäden', 'Einsatztagebuch'];
 
 for (const dichte of ['komfortabel', 'handschuh'] as const)
   test(`trifft die Meta spät ein, rückt im Kopf nichts: 360×800, ${dichte}`, async ({ page }) => {

@@ -357,6 +357,19 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Die Zeile schreibt nur, was eindeutig ist:** eine einzige fehlende Quittung oder die Abnahme. Fehlen
     mehrere Quittungen oder braucht der Schritt Text, führt sie in die Akte.
   - **Rot und Gelb rechnet die Serveruhr**, ohne Frist Gelb nach 15 Minuten, bei „sofort“ nach 5.
+- **Die Liste der Betroffenen** (`betroffene/`) ersetzt nur die Liste: Aufnahme, Akte, Drucke, Karte und
+  Anmeldung sind die Seiten von heute (`personen/betroffeneWeiche.ts`), ebenso mit `?liste=bisher`, das nur
+  „Mehr“ setzt, für Abgleich, Export und Listenzugriffe.
+  - **Sie lädt nie eine einzelne Person, auch nicht vorab:** Jeder Abruf schreibt eine Zeile ins Protokoll
+    der Zugriffe. Was die Zeile zeigt, steht in der Liste (`zeilenText.ts`).
+  - **Kein Name und keine Suche in Adresse, Titel oder Browserspeicher.** Das Gerät merkt sich nur die
+    Gliederung (`gliederungStore.ts`).
+  - **Die Leiste zählt nur Angetroffene**, unabhängig von der Suche und davon, was ein Link eingrenzt; eine
+    Wahl in ihr hebt das auf. „offen“ heißt nur der Verbleib, ohne Sichtung heißt „nicht gesichtet“.
+  - **Ein leeres Feld behauptet nichts:** „nicht geladen“, wenn die Platte es nicht trägt; „fehlt oder
+    geschwärzt“, sobald im Einsatz etwas geschwärzt ist, denn wer, sagt der Server nicht.
+- **Eine Sichtung zeigt nur `Sichtung`**, immer mit Ziffer oder Wort. Ihre Farben sind in jedem Licht
+  dieselben und stehen in `theme/rollen.css`; `grund.css` verweist nur darauf.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt

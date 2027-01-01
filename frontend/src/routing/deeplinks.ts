@@ -538,6 +538,12 @@ export function personenPfad(
      */
     filter?: PersonenFilter;
     ansicht?: PersonenAnsicht;
+    /**
+     * Auch im neuen Rahmen die alte Seite, für Abgleich, Export und Listenzugriffe, die es nur dort
+     * gibt ({@link isBisherigeListe}). Ein eigener Parameter: Sie schreibt `ansicht` bei jeder Wahl
+     * neu, diesen lässt sie stehen. Geht mit ihr.
+     */
+    bisher?: boolean;
     /** „Abgeschlossene zeigen“ (LLH-1332). */
     abgeschlossen?: boolean;
     /**
@@ -553,11 +559,20 @@ export function personenPfad(
     neu: opts.neu ? 1 : undefined,
     filter: opts.filter,
     ansicht: opts.ansicht,
+    liste: opts.bisher ? 'bisher' : undefined,
     abgeschlossen: opts.abgeschlossen ? 1 : undefined,
     luecken: opts.verbleibOffen ? 1 : undefined,
     [`${FILTER_PRAEFIX}verbleib`]: opts.verbleibOffen ? 'offen' : undefined,
   });
 }
+
+/** Verlangt die Adresse die alte Seite der Betroffenen (`bisher` in {@link personenPfad})? */
+export const isBisherigeListe = (params: URLSearchParams): boolean =>
+  params.get('liste') === 'bisher';
+
+/** Nennt die Adresse genau die Angetroffenen ohne Verbleib (`verbleibOffen` in {@link personenPfad})? */
+export const isVerbleibOffen = (params: URLSearchParams): boolean =>
+  params.get(`${FILTER_PRAEFIX}verbleib`) === 'offen';
 
 /**
  * Erlaubte Werte der Personen-Sichtvorgabe — exhaustive Records wie {@link ETB_TYP_ERLAUBT}.
