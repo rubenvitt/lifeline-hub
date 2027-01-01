@@ -81,6 +81,11 @@ Gilt für `frontend/e2e/`, ergänzt `frontend/AGENTS.md`. Pfade relativ zu `fron
   zusätzlicher Wiederholversuch, keine Wartezeit, kein `test.skip`/`fixme`, um ihn grün zu
   bekommen. Ist die Ursache nicht zu finden, wird der Test gestrichen und der Grund steht im
   Commit, mit einer Aufgabe für die Lücke. `retries` in `playwright.config.ts` bleibt bei 1.
+- **Keine Grenze in Millisekunden:** Sie misst die Maschine, nicht die Seite. Soll etwas flüssig
+  bleiben, zählt der Test die Arbeit: neu gestaltete Elemente, gezeichnete Zeilen, Messungen je Bild
+  (`zaehleArbeit` in `lebenslinie-strom.spec.ts`). Läuft in der App eine Frist, die hier niemand
+  prüft, stellt der Test sie weit (`ROLL_FRIST_MS` in `lebenslinie-seite.spec.ts`) oder hält die Uhr
+  der Seite an (`rueckweg.spec.ts`).
 - **e2e wartet nie auf `networkidle`** (LFH-385): der SSE-Strom der Einsatzrouten lässt das Netz
   nie ruhen (parallel rot, `--workers=1` grün). Gewartet wird auf einen Inhaltsanker; Riegel
   `lfh/e2e-riegel` für `e2e/**` (`frontend/lint/riegel-plugin.js`).

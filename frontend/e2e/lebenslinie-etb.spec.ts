@@ -848,6 +848,9 @@ test('„Ansehen“ nach dem Filtern wartet auf die Liste, statt etwas zu behaup
   await open(page, RECHNER, 'etb', arbeit);
   await page.getByRole('radio', { name: /^Lage/ }).click();
   await expect(page).toHaveURL(/typ=lage/);
+  // Die Adresse gilt vor dem Zeichnen. Trüge jemand schon dazwischen ein, holte sich die Liste von vorher
+  // den Neuen, und hier gäbe es nichts zu warten (`EtbAusserSicht.test.tsx` prüft diese Lücke).
+  await expect(zeile(page, 30)).toHaveCount(0);
   await trageEin(page, RECHNER, inhalt);
   await expect(quittung(page)).toHaveText(/außerhalb des Filters$/);
   let weiter: () => void = () => {};
