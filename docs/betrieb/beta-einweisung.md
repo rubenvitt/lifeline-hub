@@ -13,6 +13,12 @@ Drei Rollen kommen vor. Eine Person kann mehrere davon haben.
 - **Jede Person, die die App bedient:** im Browser, in der Desktop-App, der iOS- oder der
   Android-App.
 
+**Wer von Beta 1 bis 3 kommt:** Dort hieß die App „Lifeline Hub“, ab Beta 4 heißt sie
+„Lageline“. Daten, Anmeldungen und gekoppelte Geräte bleiben, der Server wird aktualisiert wie
+bisher (gleicher Name der Datei und des Abbilds). Die Desktop-App löst die alte beim ersten Update ab
+([desktop-app.md, „Von ‚Lifeline Hub‘ zu ‚Lageline‘“](desktop-app.md#von-lifeline-hub-zu-lageline-llh-2804)).
+lifeline-hub.de leitet auf lageline.app weiter, die alten Mailadressen kommen weiter an.
+
 ## 1. Server einrichten (Betreiber)
 
 - [ ] **Beta-Stand installieren:** die Server-Datei vom Release `v1.0.0-beta.N` unter
@@ -69,9 +75,11 @@ Danach, in beliebiger Reihenfolge:
   wählen. Ortssuche und Ort-Vorschau fragen dann diesen Dienst statt des öffentlichen Nominatim.
   Die Adresse: **`https://geocoder.rubeen.dev`** (eigener Geocoder für die Beta, LLH-2626;
   Betrieb in [Geocoder](geocoder.md)).
-- [ ] **Keinen Einwurf für Alarmmeldungen:** Unter „Anbindungen“ keinen Einwurf-Zugang mit dem
-  Zweck „Alarmmeldungen einliefern“ anlegen. Alarmmeldungen landen dort in einer Ablage, die die
-  Oberfläche nicht zeigt; eine Alarmübernahme gibt es in der Beta 1 nicht.
+- [ ] **Alarmübernahme nur zusätzlich:** Wer Alarmmeldungen übernimmt (Einwurf-Zugang, Divera 24/7
+  oder Postfach), behält den bisherigen Alarmweg. Aus einer Meldung wird nur ein Einsatzvorschlag,
+  und das erst, wenn am Zugang die Freigabe des Aufgabenträgers vermerkt ist; ohne sie wird die
+  Meldung nur abgelegt. Nach dem Einrichten „Probealarm auslösen“
+  ([Anbindungen](../anwender/kapitel/anbindungen.md), Ablauf „Alarmübernahme einrichten“).
 - [ ] **Einwurf für Positionen nur per POST:** Wer einen Einwurf-Zugang mit dem Zweck „Positionen
   einliefern“ anlegt, lässt den Absender per POST einliefern, nicht per GET; bei GET steht alles
   in der URL. Fällt die Adresse in fremde Hände, im Menü der Zeile „Schlüssel wechseln …“
@@ -115,13 +123,14 @@ Je nach Gerät:
 
 | Bereich | Grenze |
 |---|---|
-| Alarmübernahme | gibt es nicht; Alarmmeldungen über einen Einwurf liest niemand. |
+| Alarmübernahme | ersetzt den bisherigen Alarmweg nicht; aus einer Meldung wird nur ein Einsatzvorschlag, und das erst mit vermerkter Freigabe. |
 | Instanzkopplung | nicht Teil der Beta 1. |
 | Archiv | Teil der Beta 1. Geschwärzt wird erst 30 Tage nach der Archivierung; ein Archiv, das sich nicht öffnen lässt, nur bis dahin wiederherstellen. |
 | Druck | Seitenzahlen druckt die App nur in Chrome und Edge; in Firefox und Safari über „Kopf- und Fußzeilen drucken“ des Browsers. |
 | Android-App | Meldung bei geschlossener App nur über den Dauerdienst, auf echten Geräten nicht belegt; erster Test auf echten Geräten. |
 | iOS-App | Start ohne Server nur aus der Ablage, siehe oben. |
 | Desktop-App Windows | Installer nicht signiert (SmartScreen). |
+| Desktop-App, Update von Beta 3 | „Lageline“ löst „Lifeline Hub“ ab; das Update aus der veröffentlichten Beta 3 ist noch nicht auf jedem System belegt. Auf dem Mac heißt die Datei danach weiter „Lifeline Hub.app“. |
 
 ## 5. Rückmeldung
 
@@ -138,4 +147,4 @@ mit dem Betreff „Sicherheit: …“.
   rueckmeldung@lageline.app mit dem Betreff „Beta-Einweisung“: Name der Organisation, Version
   des Servers, und dass die Punkte aus Abschnitt 1 und 2 erledigt sind, ausdrücklich die
   Datenträgerverschlüsselung, die Aufbewahrungs-Dauer, ob ein geprüfter Archiv-Schlüssel
-  eingetragen ist, und kein Einwurf für Alarmmeldungen.
+  eingetragen ist, und ob Alarmmeldungen übernommen werden.
