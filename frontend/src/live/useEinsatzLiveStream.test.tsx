@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spieleAlarmTon } from '../alarm/alarmTon';
 import { QueryClient, QueryClientProvider, QueryObserver, useQuery } from '@tanstack/react-query';
@@ -69,6 +69,9 @@ class FakeEventSource {
 }
 
 afterEach(() => {
+  // Dieser Haken läuft vor dem aus `test/setup.ts`: Steht die Seite noch, baut ihr Timer den Strom ohne
+  // `EventSource` neu auf.
+  cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
   ton.mockClear();
