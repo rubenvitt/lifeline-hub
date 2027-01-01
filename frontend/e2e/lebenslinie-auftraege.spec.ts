@@ -285,7 +285,7 @@ test('was ein Link eingrenzt, steht über der Liste und hebt sich mit einem Grif
         const checkMasse = () =>
           expect.poll(async () => (await sammle(page, umstaende)).befunde).toEqual([]);
         await checkMasse();
-        const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
+        const filter = page.getByRole('button', { name: 'Filter', exact: true });
         if (breite < 1440) {
           await filter.click();
           await expect(page.getByRole('button', { name: /^Abnahme fehlt/ })).toBeVisible();

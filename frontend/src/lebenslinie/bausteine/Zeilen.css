@@ -99,7 +99,15 @@
   .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
     flex: 1 0 100%;
     order: 1;
+    margin-block-start: var(--ll-a);
     margin-block-end: calc(var(--ll-b) * 0.4);
+  }
+
+  /* Quer zählt ihr Innenabstand zum Abstand der beiden Tasten. */
+  @media (max-height: 500px) {
+    .ll-zeilen-neben > .ll-rueckfrage > .ll-rueckfrage-frage {
+      margin-block-start: max(0px, var(--ll-a) - var(--ll-b) * 0.7);
+    }
   }
 
   .ll-zeilen-neben:not([data-nur-spalten]) {
