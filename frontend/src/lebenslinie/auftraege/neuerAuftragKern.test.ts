@@ -351,6 +351,10 @@ describe('sortHaeufige', () => {
 
 describe('buildVormerkung', () => {
   const zeit = (at: dayjs.Dayjs) => at.utc().add(1, 'hour').format('HHmm');
+  const dazu = {
+    meldung: undefined,
+    formatKoordinate: (lat: number, lon: number) => `${lat}, ${lon}`,
+  };
   it('schreibt alle Angaben in den Eintrag', () => {
     const v = buildVormerkung(
       eingaben({
@@ -363,6 +367,7 @@ describe('buildVormerkung', () => {
       ['San-Zug', 'RK 1'],
       lage,
       zeit,
+      dazu,
     );
     expect(v).toEqual({
       an: 'San-Zug, RK 1',
@@ -370,9 +375,24 @@ describe('buildVormerkung', () => {
         'Deich sichern\nErledigen bis: 1430\nDringlichkeit: Dringend\nZielort: Mühlbachweg\nMittel: Pumpe',
     });
   });
+  it.each([
+    ['mit Namen', 'Deich', 'Zielort: Deich\nPunkt auf der Karte: 53.5, 9.9'],
+    ['nur als Punkt', '53.5, 9.9', 'Zielort: 53.5, 9.9'],
+  ])('verliert den Punkt auf der Karte nicht: %s', (_, text, zeilen) => {
+    const ort = { text, koordinate: { lat: 53.5, lon: 9.9 } };
+    const v = buildVormerkung(eingaben({ text: 'Sandsäcke', ort }), ['RK 1'], lage, zeit, dazu);
+    expect(v.inhalt).toBe(`Sandsäcke\n${zeilen}`);
+  });
+  it('nennt die Meldung, aus der er kommt', () => {
+    const v = buildVormerkung(eingaben({ text: 'Retten' }), ['RK 1'], lage, zeit, {
+      ...dazu,
+      meldung: { lfd_nr: 166 },
+    });
+    expect(v.inhalt).toBe('Retten\nAus Meldung #166');
+  });
   it('nennt viele Stellen im Text, wenn sie neben „An“ nicht passen', () => {
     const namen = Array.from({ length: 50 }, (_, i) => `Bereitschaft Nummer ${i}`);
-    const v = buildVormerkung(eingaben(), namen, lage, zeit);
+    const v = buildVormerkung(eingaben(), namen, lage, zeit, dazu);
     expect(v.an).toBe('50 Stellen');
     expect(v.inhalt).toContain(`An: ${namen.join(', ')}`);
   });

@@ -22,6 +22,7 @@ import type {
 } from '../../api/types';
 import { alleEmpfaenger } from '../../auftraege/auftragFormularKern';
 import { istZuLang } from '../../components/zeichenGrenze';
+import { bezugKennung } from '../../erinnerung/bezugWort';
 import { empfaengerTag, EXTERN_KATEGORIE_LABEL } from '../../fuehrung/empfaengerKern';
 import type { FunktionsVorschlaege } from '../../fuehrung/funktionsOptionenKern';
 import { PRIO_META } from '../../kommunikation/phase';
@@ -349,22 +350,33 @@ export function sortHaeufige<T extends { wert: string }>(
   return [...stellen].sort((a, b) => (zahl.get(b.wert) ?? 0) - (zahl.get(a.wert) ?? 0));
 }
 
-/** Der Auftrag als Eintrag im Tagebuch, mit allem, was eingegeben ist. */
+/** Der Auftrag als Eintrag im Tagebuch, mit allem, was eingegeben ist, und der Meldung, aus der er kommt. */
 export function buildVormerkung(
   e: Eingaben,
   namen: readonly string[],
   lage: ZeitLage,
   zeit: (at: Dayjs) => string,
+  {
+    meldung,
+    formatKoordinate,
+  }: {
+    meldung: Pick<Meldung, 'lfd_nr'> | undefined;
+    formatKoordinate: (lat: number, lon: number) => string;
+  },
 ): { an: string; inhalt: string } {
   const { erteilt, erledigen, quittieren } = readZeiten(e, lage);
   const alle = namen.join(', ');
   const isZuViel = istZuLang(alle, ETB_PARTEI_MAX);
+  const { koordinate } = e.ort;
+  const punkt = koordinate && formatKoordinate(koordinate.lat, koordinate.lon);
   const zeilen: [string, string | undefined][] = [
     ['An', isZuViel ? alle : undefined],
     ['Erledigen bis', erledigen.at && zeit(erledigen.at)],
     [ANGABE_TEXT.quittieren, quittieren.at && zeit(quittieren.at)],
     [ANGABE_TEXT.prioritaet, e.prioritaet === 'normal' ? undefined : PRIO_META[e.prioritaet].label],
     [ANGABE_TEXT.ort, e.ort.text],
+    // Ohne eigenen Namen heißt der Ort schon nach dem Punkt.
+    ['Punkt auf der Karte', punkt && punkt !== e.ort.text.trim() ? punkt : undefined],
     ...TEXTFELDER.map((f): [string, string | undefined] => [ANGABE_TEXT[f], e.felder[f]]),
     [ANGABE_TEXT.extern, e.extern.bezeichnung.trim() && EXTERN_KATEGORIE_LABEL[e.extern.kategorie]],
     [ANGABE_TEXT.erteiltAm, erteilt.at && zeit(erteilt.at)],
@@ -374,6 +386,7 @@ export function buildVormerkung(
     inhalt: [
       e.text.trim(),
       ...zeilen.flatMap(([name, wert]) => (wert?.trim() ? [`${name}: ${wert.trim()}`] : [])),
+      ...(meldung ? [`Aus ${bezugKennung('meldung', meldung.lfd_nr)}`] : []),
     ].join('\n'),
   };
 }
