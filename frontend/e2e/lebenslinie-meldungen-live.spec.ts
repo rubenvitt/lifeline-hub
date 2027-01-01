@@ -181,12 +181,13 @@ for (const [hand, breite, hoehe, licht] of [
         '3 neue Meldungen',
       ]);
       const suche = page.getByRole('textbox', { name: 'Suche' });
-      expect(await obenVon(suche)).toBeGreaterThanOrEqual(
-        (await obenVon(neues(page))) + (await neues(page).boundingBox())!.height,
-      );
+      // Zwischen beiden steht die Suche, noch breit genug für ein Wort.
+      const [feld, taste] = [(await suche.boundingBox())!, (await neues(page).boundingBox())!];
+      expect(feld.x + feld.width).toBeLessThanOrEqual(taste.x);
+      expect(feld.width).toBeGreaterThanOrEqual(120);
       // Auch gerollt bleibt sie da.
       await page.mouse.wheel(0, 400);
-      await expect(suche).not.toBeInViewport();
+      await expect(zeilen(page).first()).not.toBeInViewport();
       await expect(neues(page)).toBeInViewport({ ratio: 0.99 });
       await page.mouse.wheel(0, -400);
     }
