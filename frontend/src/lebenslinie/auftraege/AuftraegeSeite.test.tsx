@@ -210,10 +210,19 @@ describe('Zustände', () => {
     renderSeite();
     await meldet('Aufträge: nicht geladen');
     expect(await steht('Störung am Server')).toBeInTheDocument();
-    await waitFor(() => expect(gruppen().join()).toContain('befehl-6'));
+    // Wie viele Quittungen fehlen, weiß ohne die Aufträge niemand.
+    await zeigt('Quittung fehlt —: befehl-6');
     stand.stoerung = {};
     await userEvent.click(await taste('Erneut laden'));
     await zeigt('Quittung fehlt 2: auftrag-1, befehl-6');
+  });
+
+  it('nennt auch unter der Frage keine Zahl, solange die Aufträge fehlen', async () => {
+    stand.stoerung = { offen: 500 };
+    stand.befehle = [befehl(6)];
+    renderSeite('auftraege?frage=quittung');
+    await meldet('Aufträge: nicht geladen');
+    await zeigt('Quittung fehlt —: befehl-6');
   });
 
   it('sagt „keine Freigabe“, wenn der Server ablehnt', async () => {
@@ -240,6 +249,30 @@ describe('Zustände', () => {
     expect(await steht('Hier steht nichts offen.')).toBeInTheDocument();
     await userEvent.click(await taste('Abgeschlossene zeigen'));
     await zeigt('Abgeschlossen 1: auftrag-4');
+  });
+
+  it.each([
+    ['ohne Suche', '', 'Noch nichts abgeschlossen.'],
+    ['mit Suche', '&q=text', /^Aufträge: /],
+  ])(
+    '%s: Ist in den geladenen keiner abgenommen, behauptet die Seite nicht, es gebe keinen',
+    async (_, q, sonst) => {
+      stand.auftraege = [
+        auftrag(1, { ...ABGENOMMEN, abgenommen_at: '2026-01-01 08:00:00' }),
+        ...Array.from({ length: 100 }, (_, i) => auftrag(i + 2, VOLLZOGEN)),
+      ];
+      renderSeite(`auftraege?frage=abgeschlossen${q}`);
+      expect(await steht('Unter den geladenen ist keiner abgenommen.')).toBeInTheDocument();
+      expect(screen.queryByText(sonst)).toBeNull();
+      await userEvent.click(await taste('Ältere laden'));
+      await waitFor(() => expect(gruppen().join()).toContain('auftrag-1'));
+      expect(screen.queryByText('Unter den geladenen ist keiner abgenommen.')).toBeNull();
+    },
+  );
+
+  it('sagt „Noch nichts abgeschlossen“ nur, wenn es keine weiteren gibt', async () => {
+    renderSeite('auftraege?frage=abgeschlossen');
+    expect(await steht('Noch nichts abgeschlossen.')).toBeInTheDocument();
   });
 
   it('lädt ältere nach und zeigt keinen doppelt', async () => {

@@ -88,6 +88,16 @@ const QUELLE_TEXT: Record<Quelle, string> = {
   meldungen: 'Sofortmeldungen',
 };
 
+/** Ohne eine davon weiß niemand, wie viele in der Gruppe stehen. Auch Befehle warten auf Quittungen. */
+const QUELLEN_DER_GRUPPE: Record<GruppenKey, readonly Quelle[]> = {
+  auftrag_fehlt: ['meldungen'],
+  quittung: ['auftraege', 'befehle'],
+  abnahme: ['vollzogene'],
+  laeuft: ['auftraege'],
+  entwurf: ['befehle'],
+  abgeschlossen: ['befehle'],
+};
+
 /** Wo ohne Frage steht, dass eine Quelle fehlt: in der Gruppe, die ohne sie leer bliebe. */
 const GRUPPE_DER_QUELLE: Record<Exclude<Quelle, 'auftraege'>, GruppenKey> = {
   vollzogene: 'abnahme',
@@ -399,8 +409,9 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     const eintraege = gruppen.find((g) => g.key === key)?.eintraege ?? [];
     const unten = untenVon.get(key);
     if (eintraege.length === 0 && !unten) return [];
-    // Auch Befehle warten auf Quittungen: Ohne sie weiß niemand, wie viele es sind.
-    const isUngewiss = !!unten || (key === 'quittung' && fehlende.includes('befehle'));
+    const isUngewiss = QUELLEN_DER_GRUPPE[key].some((q) =>
+      q === gebraucht[0] && !isSeiten ? zustand !== 'daten' : fehlende.includes(q),
+    );
     return [
       {
         key,
@@ -429,7 +440,11 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     );
   };
 
+  const hasWeitere =
+    isSeiten && (abgeschlossene.query.hasNextPage || abgeschlossene.showNeueste !== null);
   const renderLeer = (): ReactNode => {
+    // Der Server liefert auch die vollzogenen; eine ganze Seite davon heißt nicht, dass es keinen gibt.
+    if (hasWeitere) return <p>Unter den geladenen ist keiner abgenommen.</p>;
     if (isSuchend || hinweis) return <Zustandszeile zustand="gefiltertLeer" text="Aufträge" />;
     if (frage) return <p>{LEER[frage]}</p>;
     if (liste.zahlAbgeschlossen === 0 && liste.isVollstaendig)
