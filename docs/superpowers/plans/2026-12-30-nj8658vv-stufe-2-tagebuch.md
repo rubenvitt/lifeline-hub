@@ -121,21 +121,21 @@
 - Produces: `Strom<T>({ eintraege, keyVon, kopfVon, zeile, isOffen, onOeffnen, vorgemerkt, ungelesenAb, onAeltere, onNeuere })`: älteste oben, Start am Ende, Mitlaufen nur am Ende, Nachladen oben ohne Sprung, sonst „3 neue zeigen“.
 - Consumes: `components/useFunkprotokollLauf.ts`, `fensterBeideRichtungen.ts`, `listenFenster.ts`.
 
-- [ ] **Step 1:** Tests: eigener Eintrag erscheint sofort (`client_id`), fremder wartet, wenn hochgerollt, wenn der Fokus in einer Zeile steht oder ein Eintrag offen ist; Pfeiltasten; Zurück hält die Zeile.
-- [ ] **Step 2:** Bauen; der Lauf misst die feste Fläche unten samt Blatt. Browsertest für den Rollstand. Commit.
+- [x] **Step 1:** Tests: eigener Eintrag erscheint sofort (`client_id`), fremder wartet, wenn hochgerollt, wenn der Fokus in einer Zeile steht oder ein Eintrag offen ist; Pfeiltasten; Zurück hält die Zeile.
+- [x] **Step 2:** Bauen; der Lauf misst die feste Fläche unten samt Blatt. Browsertest für den Rollstand. Commit.
 
 ### Task 6: Tagebuchseite
 
 **Files:** Create: `pages/EtbWeiche.tsx`, `lebenslinie/etb/{EtbSeite,EtbGerippe,EtbZeile,EtbEintragOffen,EtbErinnerung}.tsx`, je mit Test; `frontend/e2e/lebenslinie-etb.spec.ts`. Modify: `App.tsx`, `rahmen/navigation.ts` (Ausnahme für `/etb/druck`), `rahmen/Rahmen.tsx` (`hasEintragen` auf der neuen Seite wahr, auf der alten falsch).
 
-- [ ] **Step 1:** Tests Zeile: Zeit, Nummer, Art, Von und An nie abgeschnitten, darunter der Text; Vorgemerktes ohne Nummer unten; Systemeinträge ab drei gebündelt; Tageskopf; „berichtigt durch Nr. 190“.
-- [ ] **Step 2:** Tests offener Eintrag: Verfasser, Zeit des Eintragens, Weg, Dateien, alle Verweise aus `vermerke.ts`; Berichtigen, Erinnerung, Auftrag nach Recht; abgelehnt: erneut senden, nur protokollieren, verwerfen mit Rückfrage.
-- [ ] **Step 3:** Tests Seite: alle Adressen aus `etbPfad` und `etbFilterPfad` samt `?eintrag=` außerhalb des Filters und `?neu=1`; Suche, Filter, Ordnung, Lesemarke; Nachtrag-Hinweis; leer, lädt, Fehler über dem Strom, ohne Netz nie „Noch keine Einträge“, kein Recht, abgeschlossen.
-- [ ] **Step 4:** Bauen, Weiche. Commit.
+- [x] **Step 1:** Tests Zeile: Zeit, Nummer, Art, Von und An nie abgeschnitten, darunter der Text; Vorgemerktes ohne Nummer unten; Systemeinträge ab drei gebündelt; Tageskopf; „berichtigt durch Nr. 190“.
+- [x] **Step 2:** Tests offener Eintrag: Verfasser, Zeit des Eintragens, Weg, Dateien, alle Verweise aus `vermerke.ts`; Berichtigen, Erinnerung, Auftrag nach Recht; abgelehnt: erneut senden, nur protokollieren, verwerfen mit Rückfrage.
+- [x] **Step 3:** Tests Seite: alle Adressen aus `etbPfad` und `etbFilterPfad` samt `?eintrag=` außerhalb des Filters und `?neu=1`; Suche, Filter, Ordnung, Lesemarke; Nachtrag-Hinweis; leer, lädt, Fehler über dem Strom, ohne Netz nie „Noch keine Einträge“, kein Recht, abgeschlossen.
+- [x] **Step 4:** Bauen, Weiche. Commit.
 
 ### Task 7: Nachweise Tagebuch
 
-- [ ] **Step 1:** Bestehende Browsertests umstellen (Karte, Abschnitt 7); `/etb` als Beispiel einer alten Seite durch eine andere ersetzen. Schwelle 300 px nicht heben.
-- [ ] **Step 2:** e2e: eintragen auf der Seite, zwei Fenster, ohne Netz, Rollstand, Sprung von außen, Druck; Handy, Tablet, Rechner, beide Hände, quer. Am Führungswagen mindestens 14 Einträge im Bild, am Tablet mit Handschuh sechs; verfehlt es das, im PR nennen.
-- [ ] **Step 3:** In der App ansehen, Bilder vorher und nachher, Griffe gegen die Tabelle der Karte, Regeln und Anwenderdoku.
-- [ ] **Step 4:** Gate, Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
+- [x] **Step 1:** Bestehende Browsertests umstellen (Karte, Abschnitt 7); `/etb` als Beispiel einer alten Seite durch eine andere ersetzen. Schwelle 300 px nicht heben.
+- [x] **Step 2:** e2e: eintragen auf der Seite, zwei Fenster, ohne Netz, Rollstand, Sprung von außen, Druck; Handy, Tablet, Rechner, beide Hände, quer. Am Führungswagen mindestens 14 Einträge im Bild, am Tablet mit Handschuh sechs; verfehlt es das, im PR nennen.
+- [x] **Step 3:** In der App ansehen, Bilder vorher und nachher, Griffe gegen die Tabelle der Karte, Regeln und Anwenderdoku.
+- [x] **Step 4:** Gate, Review durch einen Agenten, PR gegen `alpha` mit Label `voll`.
