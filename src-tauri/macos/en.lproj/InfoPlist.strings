@@ -1,0 +1,4 @@
+/* Name in Finder, Spotlight und Dock (LLH-2804). Nach einem Update heißt die Datei weiter
+   „Lifeline Hub.app“; macOS zeigt dann diesen Namen (`LSHasLocalizedDisplayName`). */
+"CFBundleDisplayName" = "Lageline";
+"CFBundleName" = "Lageline";
