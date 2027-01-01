@@ -186,6 +186,12 @@ test('zu zweit am selben Auftrag: Der Zweite sieht, was der Erste tat, und nicht
   await expect(quittieren).toHaveCount(0);
   await expect(akte.getByRole('alert')).toHaveCount(0);
   await expect(akte.getByRole('region', { name: 'Empfänger' })).toContainText(/quittiert/);
+  // Die Quittung ist vom Ersten: Der Zweite erfährt es und bekommt keinen Rückweg dafür.
+  const meldung = drueben.locator('.ll-quittung');
+  await expect(meldung).toContainText(/Auftrag 1, Bauhof inzwischen quittiert, \d+/);
+  await expect(meldung.getByRole('button', { name: 'Zurücknehmen' })).toHaveCount(0);
+  await expect(akte.locator('.ll-rueckweg')).toHaveCount(0);
+  await bild(drueben, 'zu-zweit-inzwischen-quittiert-1440');
   halten = false;
   gibFrei();
   const [danach] = await ladeAuftraege(page, zuZweit);

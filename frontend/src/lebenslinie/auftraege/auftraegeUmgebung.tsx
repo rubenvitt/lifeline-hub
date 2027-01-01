@@ -168,6 +168,9 @@ export const erteile = (neu: NeuerAuftrag): Auftrag => {
 const NAMEN: Record<number, string> = { 1: 'Trupp 1', 4: 'Trupp 4' };
 const nichtDa = () => HttpResponse.json({ error: 'nicht gefunden' }, { status: 404 });
 
+/** Wer und wann, wie es der Server bei einem Schritt der angemeldeten Person festhält. */
+export const vonMir = () => ({ at: alsBackendZeit(serverJetzt()), von: benutzerFixture().id });
+
 /** Ändert einen Auftrag am Server, auch wenn es jemand anders tut. */
 export const aendere = (id: number, teil: (a: Auftrag) => Partial<Auftrag>): Auftrag => {
   stand.auftraege = stand.auftraege.map((a) => (a.id === id ? { ...a, ...teil(a) } : a));
@@ -175,13 +178,13 @@ export const aendere = (id: number, teil: (a: Auftrag) => Partial<Auftrag>): Auf
 };
 const aendereEmpfaenger = (
   { id, e }: { id?: unknown; e?: unknown },
-  teil: Partial<AuftragEmpfaenger>,
+  teil: (e: AuftragEmpfaenger) => Partial<AuftragEmpfaenger>,
 ): object => {
   const [auftragId, empfaengerId] = [Number(id), Number(e)];
   const an = stand.auftraege.find((a) => a.id === auftragId)?.empfaenger;
   if (!an?.some((x) => x.id === empfaengerId)) return nichtDa();
   return aendere(auftragId, (a) => ({
-    empfaenger: a.empfaenger.map((x) => (x.id === empfaengerId ? { ...x, ...teil } : x)),
+    empfaenger: a.empfaenger.map((x) => (x.id === empfaengerId ? { ...x, ...teil(x) } : x)),
     berichtigbar: false,
   }));
 };
@@ -191,10 +194,18 @@ const toAnzeige = (b: BefehlKopf): BefehlAnzeige => ({
   aktualisiert_at: b.erstellt_at,
   abschnitte: stand.texte[b.id] ?? [],
 });
+type Quittung = Pick<AuftragEmpfaenger, 'quittiert_at' | 'quittiert_von_id'>;
+/** Schon quittiert: Es bleibt beim Ersten, und der Zweite bekommt trotzdem ein Ja. */
+const quittiere = (e: Quittung): Quittung => {
+  if (e.quittiert_at) return {};
+  const { at, von } = vonMir();
+  return { quittiert_at: at, quittiert_von_id: von };
+};
+const ohneQuittung = (): Quittung => ({ quittiert_at: null, quittiert_von_id: null });
 /** Setzt oder nimmt eine Quittung im Verteiler, mit den Ablehnungen des Servers. */
 const setQuittung = (
   { id, v }: { id?: unknown; v?: unknown },
-  quittiert_at: string | null,
+  teil: (e: Quittung) => Quittung,
 ): object => {
   const b = stand.befehle.find((x) => x.id === Number(id));
   if (!b?.verteiler.some((e) => e.id === Number(v))) return nichtDa();
@@ -205,7 +216,7 @@ const setQuittung = (
     );
   const neu = {
     ...b,
-    verteiler: b.verteiler.map((e) => (e.id === Number(v) ? { ...e, quittiert_at } : e)),
+    verteiler: b.verteiler.map((e) => (e.id === Number(v) ? { ...e, ...teil(e) } : e)),
   };
   stand.befehle = stand.befehle.map((x) => (x.id === b.id ? neu : x));
   return toAnzeige(neu);
@@ -264,13 +275,11 @@ export const resetStand = () => {
       });
     }),
     http.post(`${API}/tasks/:id/recipients/:e/acknowledge`, ({ params }) =>
-      schreibe('quittiere', `${params.id}/${params.e}`, () =>
-        aendereEmpfaenger(params, { quittiert_at: '2026-01-01 11:00:00' }),
-      ),
+      schreibe('quittiere', `${params.id}/${params.e}`, () => aendereEmpfaenger(params, quittiere)),
     ),
     http.post(`${API}/tasks/:id/recipients/:e/undo`, ({ params }) =>
       schreibe('undoQuittung', `${params.id}/${params.e}`, () =>
-        aendereEmpfaenger(params, { quittiert_at: null }),
+        aendereEmpfaenger(params, ohneQuittung),
       ),
     ),
     http.post(`${API}/tasks/:id/execution`, async ({ request, params }) => {
@@ -283,14 +292,15 @@ export const resetStand = () => {
         was[status],
         `${params.id}`,
         () =>
-          aendere(Number(params.id), () => ({
+          aendere(Number(params.id), (a) => ({
             bearbeitungsstatus: status,
             vollzug_status: status,
             berichtigbar: false,
             ...(status === 'offen' && { in_arbeit_at: null }),
-            ...(status === 'in_arbeit' && { in_arbeit_at: '2026-01-01 11:10:00' }),
+            ...(status === 'in_arbeit' && { in_arbeit_at: a.in_arbeit_at ?? vonMir().at }),
             ...(status === 'vollzogen' && {
-              vollzogen_at: '2026-01-01 11:20:00',
+              vollzogen_at: vonMir().at,
+              vollzogen_von_id: vonMir().von,
               vollzugsmeldung,
               fristen_aenderbar: false,
             }),
@@ -306,6 +316,7 @@ export const resetStand = () => {
             bearbeitungsstatus: status,
             vollzug_status: status,
             vollzogen_at: null,
+            vollzogen_von_id: null,
             vollzugsmeldung: null,
           };
         }),
@@ -313,9 +324,10 @@ export const resetStand = () => {
     ),
     http.post(`${API}/tasks/:id/accept`, ({ params }) =>
       schreibe('nimmAb', `${params.id}`, () =>
-        aendere(Number(params.id), () => ({
+        aendere(Number(params.id), (a) => ({
           bearbeitungsstatus: 'abgenommen',
-          abgenommen_at: '2026-01-01 11:30:00',
+          abgenommen_at: a.abgenommen_at ?? vonMir().at,
+          abgenommen_von_id: a.abgenommen_at ? a.abgenommen_von_id : vonMir().von,
         })),
       ),
     ),
@@ -324,6 +336,7 @@ export const resetStand = () => {
         aendere(Number(params.id), () => ({
           bearbeitungsstatus: 'vollzogen',
           abgenommen_at: null,
+          abgenommen_von_id: null,
         })),
       ),
     ),
@@ -378,12 +391,10 @@ export const resetStand = () => {
       });
     }),
     http.post(`${API}/orders/:id/distribution/:v/acknowledge`, ({ params }) =>
-      schreibe('quittiereBefehl', `${params.id}/${params.v}`, () =>
-        setQuittung(params, '2026-01-01 11:00:00'),
-      ),
+      schreibe('quittiereBefehl', `${params.id}/${params.v}`, () => setQuittung(params, quittiere)),
     ),
     http.post(`${API}/orders/:id/distribution/:v/undo`, ({ params }) =>
-      schreibe('undoBefehl', `${params.id}/${params.v}`, () => setQuittung(params, null)),
+      schreibe('undoBefehl', `${params.id}/${params.v}`, () => setQuittung(params, ohneQuittung)),
     ),
     http.get(`${API}/orders/:id`, ({ request, params }) => {
       const b = stand.befehle.find((x) => x.id === Number(params.id));

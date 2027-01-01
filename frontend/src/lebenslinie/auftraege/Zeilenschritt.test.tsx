@@ -7,7 +7,16 @@ import {
 } from '../../components/ungewoehnlichRiegel';
 import { LESEN } from '../../test/rechte';
 import { setzeOnline } from '../../test/utils';
-import { akte, gruppen, ort, quittung, renderSeite, resetStand, stand } from './auftraegeUmgebung';
+import {
+  aendere,
+  akte,
+  gruppen,
+  ort,
+  quittung,
+  renderSeite,
+  resetStand,
+  stand,
+} from './auftraegeUmgebung';
 import { auftrag, empfaenger, LAEUFT, VOLLZOGEN } from './auftragFixture';
 
 // Der eine Schritt neben der Zeile.
@@ -104,6 +113,28 @@ describe('Schritt an der Zeile', () => {
     await warteAufAufrufe();
     expect(stand.schritte).toEqual(['nimmAb 1']);
     expect(ort()).toBe('auftraege');
+  });
+
+  it('ruht kurz, wenn jemand anders den Schritt unter dem Finger wechselt, und nimmt danach an', async () => {
+    setzeUngewoehnlichSperre(600);
+    stand.auftraege = [auftrag(1), auftrag(2)];
+    renderSeite();
+    const z = await zeile(1);
+    const taste = await within(z).findByRole('button', { name: /^Quittung eintragen/ });
+    act(() => taste.focus());
+    aendere(1, () => VOLLZOGEN);
+    await act(() => stand.client.invalidateQueries());
+    await waitFor(() => expect(taste).toHaveAccessibleName('Abnehmen an Auftrag 1'));
+    expect(taste).toHaveAttribute('aria-disabled', 'true');
+    act(() => taste.click());
+    await warteAufAufrufe();
+    expect(stand.schritte).toEqual([]);
+    // Die Nachbarzeile hat sich nicht geändert.
+    const nachbar = within(await zeile(2)).getByRole('button', { name: /^Quittung eintragen/ });
+    expect(nachbar).not.toHaveAttribute('aria-disabled');
+    await waitFor(() => expect(taste).not.toHaveAttribute('aria-disabled'));
+    act(() => taste.click());
+    await waitFor(() => expect(stand.schritte).toEqual(['nimmAb 1']));
   });
 
   it('nennt eine Ablehnung im Rahmen und in der Akte, bis es gelingt', async () => {

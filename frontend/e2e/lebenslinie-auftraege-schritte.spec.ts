@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
 import {
   bereiteMessungVor,
@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   await anmeldenAlsAdmin(page, { startseite: false });
   const neu = await benutzerAnlegen(page, 'fuehrungskraft');
   await sende(page, `/api/users/${neu.id}`, { neue_oberflaeche: true }, 'PATCH');
-  for (let n = 1; n <= 10; n++) {
+  for (let n = 1; n <= 13; n++) {
     const { id } = await sende(page, '/api/incidents', {
       bezeichnung: `Übung Schritte ${n}`,
       einsatzart: 'uebung',
@@ -210,8 +210,90 @@ for (const [i, [breite, hand]] of (
     await expect(offene).toHaveCount(3);
   });
 
+/**
+ * Ein Doppeltipp, dessen zweiter Tipp in dem Bild kommt, in dem an der Stelle eine andere Taste liegt. So
+ * trifft er sie auf jedem Rechner gleich früh. Liefert, was er traf.
+ */
+async function tippeDoppelt(taste: Locator) {
+  await liesKurz(taste);
+  await taste.scrollIntoViewIfNeeded();
+  return taste.evaluate(
+    (erste: HTMLButtonElement) =>
+      new Promise<{ name: string; isRuhend: boolean }>((fertig) => {
+        const { x, y, width, height } = erste.getBoundingClientRect();
+        const schaue = () => {
+          const jetzt = document
+            .elementFromPoint(x + width / 2, y + height / 2)
+            ?.closest<HTMLButtonElement>('button');
+          if (!jetzt || jetzt === erste) return void requestAnimationFrame(schaue);
+          const isRuhend = jetzt.getAttribute('aria-disabled') === 'true';
+          jetzt.click();
+          fertig({ name: jetzt.textContent ?? '', isRuhend });
+        };
+        erste.click();
+        requestAnimationFrame(schaue);
+      }),
+  );
+}
+
+for (const [i, [breite, hand]] of (
+  [
+    [390, 'hand'],
+    [820, 'handschuh'],
+  ] as const
+).entries())
+  test(`ein Doppeltipp bei den Empfängern trifft nur einen: ${breite}, ${hand}`, async ({
+    page,
+  }) => {
+    const einsatz = einsaetze[9 + i];
+    const id = await erteile(page, einsatz, 30, TEXT, {
+      an: [1, 2, 3, 4].map((n) => `Trupp ${n}`),
+    });
+    await ladeInUmstaenden(page, seite(einsatz, `?auftrag=${id}`), { hand, licht: 'tag', breite });
+    const empfaenger = page
+      .getByRole('complementary', { name: 'Auftrag 1' })
+      .getByRole('region', { name: 'Empfänger' });
+    const taste = (n: number) =>
+      empfaenger.getByRole('button', { name: `Quittung eintragen für Trupp ${n}` });
+    const gesendet: string[] = [];
+    page.on('request', (r) => r.method() === 'POST' && gesendet.push(new URL(r.url()).pathname));
+
+    // Über der Liste kommt die Zeile mit „Zurücknehmen“ dazu: Der zweite rückt an die Stelle des dritten.
+    expect(await tippeDoppelt(taste(3))).toEqual({
+      name: 'Quittung eintragen für Trupp 2',
+      isRuhend: true,
+    });
+    await bild(page, `empfaenger-doppelt-${breite}-${hand}`);
+    await expect(empfaenger).toContainText('1 von 4 quittiert');
+    await expect(taste(2)).toBeEnabled();
+    expect(gesendet.filter((p) => p.endsWith('/acknowledge'))).toHaveLength(1);
+    // Ein gewollter Druck auf den nächsten geht nicht verloren.
+    await taste(2).click();
+    await expect(empfaenger).toContainText('2 von 4 quittiert');
+  });
+
+test('eine abgelaufene Erledigungsfrist wird auf der offenen Seite rot', async ({ page }) => {
+  const einsatz = einsaetze[11];
+  await erteile(page, einsatz, 30, TEXT, {
+    an: ['Bauhof'],
+    quittiert: 1,
+    erledigungsfrist_at: wireVor(-0.25),
+  });
+  // Was vor dem Live-Strom geschieht, käme nicht an.
+  const strom = page.waitForResponse(
+    (r) => r.url().endsWith(`/api/incidents/${einsatz}/live`) && r.status() === 200,
+  );
+  await ladeInUmstaenden(page, seite(einsatz), { hand: 'hand', licht: 'tag', breite: 390 });
+  await strom;
+  const zeile = page.locator('.ll-zeilen-zeile');
+  await expect(zeile).toContainText('erledigen bis');
+  await expect(zeile).not.toContainText('überfällig');
+  // Der Server sieht alle 30 s nach.
+  await expect(zeile).toContainText('Vollzug überfällig', { timeout: 60_000 });
+});
+
 test('der Vollzugstext hält einen Wechsel der Frage aus', async ({ page }) => {
-  const einsatz = einsaetze[9];
+  const einsatz = einsaetze[12];
   const id = await erteile(page, einsatz, 30, TEXT, { an: ['Bauhof'], quittiert: 1 });
   await erteile(page, einsatz, 20, 'Halle beheizen.', { an: ['Bauhof'] });
   await ladeInUmstaenden(page, seite(einsatz, `?auftrag=${id}`), {

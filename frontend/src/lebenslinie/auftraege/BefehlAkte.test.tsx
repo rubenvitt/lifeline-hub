@@ -191,6 +191,42 @@ describe('Befehl quittieren', () => {
     expect(stand.schritte).toEqual(['quittiereBefehl 6/1']);
   });
 
+  it('bietet nur die eigenen zum Zurücknehmen an und nennt, wer inzwischen quittiert ist', async () => {
+    const a = await open({ verteiler: verteiler(false, false, false) });
+    await waitFor(() => expect(fuss()).toContain('Alle quittieren'));
+    stand.befehle = [befehl(6, { verteiler: verteiler(false, true, false) })];
+    await druecke(a, 'Alle quittieren');
+    await waitFor(() =>
+      expect(quittung()).toMatch(
+        /Befehl „Befehl 6“, 2 Quittungen eingetragen\. Inzwischen quittiert: Süd \d{4,6}/,
+      ),
+    );
+    stand.schritte = [];
+    await userEvent.click(within(a).getAllByRole('button', { name: 'Zurücknehmen' })[0]);
+    await waitFor(() => expect(stand.schritte).toEqual(['undoBefehl 6/1', 'undoBefehl 6/3']));
+  });
+
+  it('war jemand anders schneller, steht da, wann, und kein Rückweg', async () => {
+    const a = await open({ verteiler: verteiler(false) });
+    await waitFor(() => expect(fuss()).toContain('Quittung eintragen'));
+    stand.befehle = [befehl(6, { verteiler: verteiler(true) })];
+    await druecke(a, 'Quittung eintragen');
+    await waitFor(() =>
+      expect(quittung()).toMatch(/Befehl „Befehl 6“, Nord inzwischen quittiert, \d{4,6}$/),
+    );
+    expect(a.querySelector('.ll-rueckweg')).toBeNull();
+  });
+
+  it('endet, wenn jemand anders sie zurücknahm und neu setzte', async () => {
+    const a = await open({ verteiler: verteiler(false) });
+    await druecke(a, 'Quittung eintragen');
+    await waitFor(() => expect(quittung()).toContain('Zurücknehmen'));
+    stand.befehle = [befehl(6, { verteiler: verteiler(true) })];
+    await act(() => stand.client.invalidateQueries());
+    await waitFor(() => expect(quittung()).not.toContain('Zurücknehmen'));
+    expect(a.querySelector('.ll-rueckweg')).toBeNull();
+  });
+
   it('ein Doppeldruck trägt nicht zweimal ein', async () => {
     setzeUngewoehnlichSperre(UNGEWOEHNLICH_SPERRE_MS);
     const a = await open({ verteiler: verteiler(false, false) });
@@ -201,6 +237,33 @@ describe('Befehl quittieren', () => {
     await waitFor(() => expect(stand.schritte).toHaveLength(2));
     await warteAufAufrufe();
     expect(stand.schritte).toEqual(['quittiereBefehl 6/1', 'quittiereBefehl 6/2']);
+  });
+
+  it('im Verteiler trifft der zweite Tipp nicht den Nachbarn', async () => {
+    setzeUngewoehnlichSperre(600);
+    const a = await open({ verteiler: verteiler(false, false) });
+    const nachbar = await within(a).findByRole('button', { name: 'Quittung eintragen für Nord' });
+    act(() => within(a).getByRole('button', { name: 'Quittung eintragen für Süd' }).click());
+    await waitFor(() => expect(a).toHaveTextContent('1 von 2 quittiert'));
+    expect(nachbar).toHaveAttribute('aria-disabled', 'true');
+    act(() => nachbar.click());
+    await warteAufAufrufe();
+    expect(stand.schritte).toEqual(['quittiereBefehl 6/2']);
+    await waitFor(() => expect(nachbar).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('im Verteiler ruhen die Tasten auch, wenn jemand anders quittiert', async () => {
+    setzeUngewoehnlichSperre(600);
+    // Zu dritt bleibt unten dieselbe Taste stehen.
+    const a = await open({ verteiler: verteiler(false, false, false) });
+    const sued = await within(a).findByRole('button', { name: 'Quittung eintragen für Süd' });
+    stand.befehle = stand.befehle.map((b) => ({
+      ...b,
+      verteiler: verteiler(true, false, false),
+    }));
+    await act(() => stand.client.invalidateQueries());
+    await waitFor(() => expect(a).toHaveTextContent('1 von 3 quittiert'));
+    expect(sued).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('ohne Schreibrecht steht der Grund da, keine Taste', async () => {

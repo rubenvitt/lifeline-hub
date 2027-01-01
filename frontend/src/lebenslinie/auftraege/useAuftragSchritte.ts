@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
+import { zeitKurz } from '../../anzeige/zeitDarstellung';
 import { alsBackendZeit } from '../../anzeige/zeitEingabe';
 import {
   hebeAuf,
@@ -11,13 +13,16 @@ import {
   undoQuittung,
   undoVollzug,
 } from '../../api/auftraege';
+import { ApiError } from '../../api/client';
 import { legeErinnerungAn } from '../../api/erinnerungen';
 import type { Auftrag, AuftragEmpfaenger, AuftragPatch } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
 import { bezugKennung } from '../../erinnerung/bezugWort';
 import { serverJetzt } from '../../offline/serveruhr';
 import { AngabeKonflikt, useQuittung } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { auftragWeg } from '../kraefte/useRueckwege';
+import { isEbenVon, isNochGesetzt, merkeBeginn, type Gesetzt } from '../liste/gesetzt';
 import { buildQuittungWeg, nenntQuittiert, sendQuittungen } from './quittungen';
 import { isQuittungZuruecknehmbar } from './regeln';
 import { useAuftragSpeicher } from './useAuftragSpeicher';
@@ -58,21 +63,41 @@ const hasStatus =
   (a: Auftrag | undefined): boolean =>
     a?.bearbeitungsstatus === status;
 
+/** Steht er noch da, wie ihn der Schritt hinterließ, von derselben Person und aus derselben Sekunde? */
+const isNoch =
+  (status: Auftrag['bearbeitungsstatus'], read: (a: Auftrag) => Gesetzt, davor: Gesetzt) =>
+  (a: Auftrag | undefined): boolean =>
+    a !== undefined && hasStatus(status)(a) && isNochGesetzt(read(a), davor);
+
+/** Wer und wann, wie es der Server nennt. Beim Beginnen nennt er nur die Zeit. */
+const gesetzt = {
+  begonnen: (a: Auftrag): Gesetzt => ({ at: a.in_arbeit_at }),
+  vollzogen: (a: Auftrag): Gesetzt => ({ at: a.vollzogen_at, von: a.vollzogen_von_id ?? null }),
+  abgenommen: (a: Auftrag): Gesetzt => ({ at: a.abgenommen_at, von: a.abgenommen_von_id ?? null }),
+};
+
 /**
  * Die Schritte an einem Auftrag. Jeder steht mit der Antwort sofort in der Liste, quittiert und hält, wo
  * es geht, seinen Rückweg; scheitert er, lehnt er mit dem Fehler ab. Geschrieben wird immer in diesen
  * Einsatz, auch wenn die Seite inzwischen einen anderen zeigt.
+ *
+ * Der Server sagt auch Ja, wenn jemand anders schneller war. Einen Rückweg gibt es deshalb nur für das,
+ * was die Antwort als eben selbst gesetzt ausweist, und nur, solange genau das dasteht.
  */
 export function useAuftragSchritte(einsatzId: number) {
   const { add, end } = useSchritte().wege;
   const melde = useQuittung();
   const { show, thenReload } = useAuftragSpeicher(einsatzId);
+  const person = useAuth().benutzer?.id;
+  const { konventionen } = useAnzeigeKonventionen();
 
   return useMemo(() => {
+    const zeit = (utc: string) => zeitKurz(utc, konventionen);
     const addWeg = (
       a: Auftrag,
       text: string,
       weg: {
+        dazu?: string;
         gilt: (jetzt: Auftrag | undefined) => boolean;
         davor: (jetzt: Auftrag | undefined) => boolean;
         zuruecknehmen: Parameters<typeof add>[1]['zuruecknehmen'];
@@ -81,6 +106,7 @@ export function useAuftragSchritte(einsatzId: number) {
       add(auftragWeg(a.id), {
         bereich: 'auftraege',
         text,
+        dazu: weg.dazu,
         gilt: ({ auftrag }) => weg.gilt(auftrag(a.id)),
         davor: ({ auftrag }) => weg.davor(auftrag(a.id)),
         zuruecknehmen: thenReload(weg.zuruecknehmen),
@@ -94,19 +120,21 @@ export function useAuftragSchritte(einsatzId: number) {
         sendQuittungen({
           name: auftragName(a),
           stellen: a.empfaenger.filter((e) => empfaengerIds.includes(e.id)),
-          send: async (id) => void show(await quittiereEmpfaenger(einsatzId, a.id, id)),
+          person,
+          send: async (id) => show(await quittiereEmpfaenger(einsatzId, a.id, id)).empfaenger,
           fehlt: 'steht nicht mehr am Auftrag',
-          onGelungen: (stellen) =>
-            addWeg(
-              a,
-              nenntQuittiert(auftragName(a), stellen),
-              buildQuittungWeg<Auftrag, AuftragEmpfaenger>({
+          zeit,
+          onGelungen: (stellen, dazu) =>
+            addWeg(a, nenntQuittiert(auftragName(a), stellen), {
+              dazu,
+              ...buildQuittungWeg<Auftrag, AuftragEmpfaenger>({
                 stellen,
                 getStellen: (jetzt) => jetzt.empfaenger,
                 isZuruecknehmbar: isQuittungZuruecknehmbar,
                 undo: async (id) => void show(await undoQuittung(einsatzId, a.id, id)),
               }),
-            ),
+            }),
+          onNurInzwischen: (text) => end(auftragWeg(a.id), text),
         }),
       ),
       undoQuittung: thenReload(async (a: Auftrag, e: AuftragEmpfaenger) => {
@@ -115,9 +143,15 @@ export function useAuftragSchritte(einsatzId: number) {
       }),
 
       beginne: thenReload(async (a: Auftrag) => {
-        show(await setzeVollzug(einsatzId, a.id, 'in_arbeit'));
+        const beginn = merkeBeginn();
+        const neu = gesetzt.begonnen(show(await setzeVollzug(einsatzId, a.id, 'in_arbeit')));
+        if (!isEbenVon(neu, person, beginn))
+          return end(
+            auftragWeg(a.id),
+            `${auftragName(a)} inzwischen in Arbeit, seit ${zeit(neu.at!)}`,
+          );
         addWeg(a, getan.begonnen(a), {
-          gilt: hasStatus('in_arbeit'),
+          gilt: isNoch('in_arbeit', gesetzt.begonnen, neu),
           davor: hasStatus('offen'),
           zuruecknehmen: async () => void show(await setzeVollzug(einsatzId, a.id, 'offen')),
         });
@@ -128,9 +162,10 @@ export function useAuftragSchritte(einsatzId: number) {
       }),
 
       vollziehe: thenReload(async (a: Auftrag, text: string) => {
-        show(await setzeVollzug(einsatzId, a.id, 'vollzogen', text.trim()));
+        // Einen schon gemeldeten Vollzug lehnt der Server ab: Ein Ja gilt immer dem eigenen.
+        const neu = show(await setzeVollzug(einsatzId, a.id, 'vollzogen', text.trim()));
         addWeg(a, getan.vollzogen(a), {
-          gilt: hasStatus('vollzogen'),
+          gilt: isNoch('vollzogen', gesetzt.vollzogen, gesetzt.vollzogen(neu)),
           davor: (jetzt) => hasStatus('offen')(jetzt) || hasStatus('in_arbeit')(jetzt),
           zuruecknehmen: async () => {
             show(await undoVollzug(einsatzId, a.id));
@@ -144,12 +179,34 @@ export function useAuftragSchritte(einsatzId: number) {
       }),
 
       nimmAb: thenReload(async (a: Auftrag) => {
-        show(await nimmAb(einsatzId, a.id));
+        const beginn = merkeBeginn();
+        const neu = gesetzt.abgenommen(show(await nimmAb(einsatzId, a.id)));
+        if (!isEbenVon(neu, person, beginn))
+          return end(auftragWeg(a.id), `${auftragName(a)} inzwischen abgenommen, ${zeit(neu.at!)}`);
+        const isNochEigene = isNoch('abgenommen', gesetzt.abgenommen, neu);
+        let isUeberholt = false;
         addWeg(a, getan.abgenommen(a), {
-          // Abgenommen steht er in keiner laufenden Liste mehr.
-          gilt: (jetzt) => jetzt === undefined || hasStatus('abgenommen')(jetzt),
+          // Abgenommen steht er in keiner laufenden Liste mehr: Ob es noch die eigene ist, sagt erst der
+          // Blick vor dem Zurücknehmen.
+          gilt: (jetzt) => !isUeberholt && (jetzt === undefined || isNochEigene(jetzt)),
           davor: hasStatus('vollzogen'),
-          zuruecknehmen: async () => void show(await undoAbnahme(einsatzId, a.id)),
+          zuruecknehmen: async () => {
+            const jetzt = await ladeAuftrag(einsatzId, a.id).catch(() => {
+              // Noch ging nichts hinaus: Ungewiss ist daran nichts.
+              throw new ApiError(0, 'Der Auftrag lädt nicht');
+            });
+            if (!isNochEigene(jetzt)) {
+              isUeberholt = true;
+              show(jetzt);
+              throw new ApiError(
+                409,
+                hasStatus('abgenommen')(jetzt) && jetzt.abgenommen_at
+                  ? `inzwischen neu abgenommen, ${zeit(jetzt.abgenommen_at)}`
+                  : 'inzwischen geändert',
+              );
+            }
+            show(await undoAbnahme(einsatzId, a.id));
+          },
         });
       }),
       undoAbnahme: thenReload(async (a: Auftrag) => {
@@ -178,18 +235,20 @@ export function useAuftragSchritte(einsatzId: number) {
         },
       ),
 
-      erinnere: thenReload(async (a: Auftrag, minuten: number, zeit: (utc: string) => string) => {
-        const faellig = alsBackendZeit(serverJetzt().add(minuten, 'minute'));
-        await legeErinnerungAn(einsatzId, {
-          titel: buildTitel(a),
-          faellig_at: faellig,
-          bezug_typ: 'auftrag',
-          bezug_id: a.id,
-        });
-        melde({ text: `Erinnerung an ${auftragName(a)} um ${zeit(faellig)}` });
-      }),
+      erinnere: thenReload(
+        async (a: Auftrag, minuten: number, nenntZeit: (utc: string) => string) => {
+          const faellig = alsBackendZeit(serverJetzt().add(minuten, 'minute'));
+          await legeErinnerungAn(einsatzId, {
+            titel: buildTitel(a),
+            faellig_at: faellig,
+            bezug_typ: 'auftrag',
+            bezug_id: a.id,
+          });
+          melde({ text: `Erinnerung an ${auftragName(a)} um ${nenntZeit(faellig)}` });
+        },
+      ),
     };
-  }, [einsatzId, show, thenReload, add, end, melde]);
+  }, [einsatzId, show, thenReload, add, end, melde, person, konventionen]);
 }
 
 export type AuftragSchritte = ReturnType<typeof useAuftragSchritte>;

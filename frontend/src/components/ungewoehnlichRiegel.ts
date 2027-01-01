@@ -19,6 +19,8 @@ let sperreMs = UNGEWOEHNLICH_SPERRE_MS;
 export function setzeUngewoehnlichSperre(ms: number): void {
   sperreMs = ms;
 }
+/** Für Anzeigen, die so lange zeigen, dass gerade kein Druck zählt. */
+export const getUngewoehnlichSperre = (): number => sperreMs;
 
 /**
  * Die letzte Eingabe war eine gehaltene Enter-Taste (`repeat`). Sie bestätigt nie, auf keinem

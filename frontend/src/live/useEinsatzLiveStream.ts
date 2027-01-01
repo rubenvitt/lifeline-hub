@@ -114,8 +114,8 @@ export function useEinsatzLiveStream(einsatzId: number): void {
     };
     listeners.push(['sofortmeldung', onSofort as EventListener]);
 
-    // Die fällige Quittierfrist eines Auftrags macht ihn überfällig: die Auftragsliste frischt mit
-    // auf. Nur der Scheduler setzt `erinnerung_id`; die CRUD-Route sendet dasselbe Ereignis ohne.
+    // Läuft die Quittier- oder Erledigungsfrist eines Auftrags ab, ist er überfällig: die
+    // Auftragsliste frischt mit auf. Nur der Scheduler setzt `erinnerung_id`; die CRUD-Route sendet dasselbe Ereignis ohne.
     // Erinnerung und Ablösung alarmieren seit LLH-1209 als Benachrichtigung.
     const onErinnerung = (ev: MessageEvent) => {
       let detail: { erinnerung_id?: number; bezug_typ?: string | null } = {};
@@ -124,7 +124,8 @@ export function useEinsatzLiveStream(einsatzId: number): void {
       } catch {
         /* Payload optional */
       }
-      if (detail.erinnerung_id != null && detail.bezug_typ === 'auftrag') {
+      const isFrist = detail.bezug_typ === 'auftrag' || detail.bezug_typ === 'auftrag_erledigung';
+      if (detail.erinnerung_id != null && isFrist) {
         inval(EINSATZ_KEYS.auftraege);
       }
     };
