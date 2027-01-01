@@ -1,0 +1,65 @@
+# WEGWERF (LLH-2754): Messlauf zur Linkphase der Integrationstests. Wird vor dem PR entfernt.
+name: Messlauf LLH-2754
+on:
+  push:
+    branches: [claude/project-thread-r032sz]
+permissions:
+  contents: read
+  statuses: write
+env:
+  CARGO_TERM_COLOR: always
+  TZ: Europe/Berlin
+  MISE_LOCKED: 1
+  VITEST_WORKERS: 2
+jobs:
+  messen:
+    name: Messen ${{ matrix.arm }} ${{ matrix.nr }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [ist]
+        nr: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./scripts/apt-pakete.sh nasm
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust-openssl-vendored
+          save-if: false
+      - name: Auslagerung wie in suiten.yml
+        run: |
+          sudo swapoff -a
+          sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 12G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile > /dev/null
+          sudo swapon /swapfile
+          uname -r; df -hT / /mnt; free -m; lsblk; cat /proc/swaps
+          sysctl vm.dirty_ratio vm.dirty_background_ratio vm.dirty_bytes vm.swappiness vm.watermark_scale_factor vm.min_free_kbytes vm.overcommit_memory kernel.hung_task_timeout_secs kernel.panic kernel.panic_on_oom vm.panic_on_oom kernel.hung_task_panic kernel.softlockup_panic || true
+          sudo sysctl -w kernel.hung_task_timeout_secs=20 || true
+      - name: Messer starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          KONTEXT: Mess ${{ matrix.arm }} ${{ matrix.nr }}
+        run: |
+          sudo --preserve-env=GH_TOKEN,REPO,SHA,KONTEXT setsid python3 .github/llh-2754/messen.py > /dev/null 2>&1 &
+          sleep 3
+          for pid in $(pgrep -f 'Runner\.(Listener|Worker)|provjobd|messen\.py' || true); do
+            echo -1000 | sudo tee "/proc/$pid/oom_score_adj" > /dev/null || true
+          done
+      - name: Zyklen
+        env:
+          ZEIT_SEK: 2100
+        run: ./.github/llh-2754/zyklen.sh
+      - name: Auswertung
+        if: always()
+        run: |
+          sudo dmesg --level=emerg,alert,crit,err,warn | tail -40 || true
+          cat /dev/shm/messung.tsv
