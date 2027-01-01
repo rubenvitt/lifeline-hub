@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { blattId, type BlattArt } from './Blatt';
+import { useBlattRiegel } from './useBlattRiegel';
 
 interface BlattKnopfProps {
   art: BlattArt;
@@ -27,7 +27,7 @@ export function BlattKnopf({
   zusatz,
   children,
 }: BlattKnopfProps) {
-  const riegel = useBestaetigungsRiegel();
+  const riegel = useBlattRiegel(isOffen);
   return (
     <button
       {...zusatz}
@@ -45,7 +45,7 @@ export function BlattKnopf({
       }}
       onClick={(e) => {
         if (riegel.gesperrt()) return;
-        riegel.angefragt();
+        riegel.angefragt(!isOffen);
         onUmschalten(e.currentTarget);
       }}
     >
