@@ -43,6 +43,11 @@ describe('Befehl entwerfen', () => {
     await waitFor(() => expect(ort()).toBe('auftraege'));
   });
 
+  it('mit der Maus steht der Fokus gleich im Titel', async () => {
+    const a = await open();
+    await waitFor(() => expect(within(a).getByRole('textbox', { name: /^Titel/ })).toHaveFocus());
+  });
+
   it('ohne Titel geht nichts hinaus, und das steht am Feld', async () => {
     const a = await open();
     await senden(a);
