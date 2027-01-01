@@ -5,9 +5,10 @@ Stand: 07.12.2026 (Rechtestufe „Einsatzverwaltung“, LLH-2281; Superpowers st
 Lageline ist eine Anwendung zur Führungsunterstützung in Einsatzlagen des
 Bevölkerungsschutzes. Sie bündelt Einsatztagebuch, Lagekarte, Kräfteübersicht, Betroffenen- und
 Schadenserfassung, Meldungen und Aufträge und arbeitet weiter, wenn das Netz ausfällt
-([`README.md`](../../README.md), Abschnitt „Warum überhaupt“). Das Projekt ist in früher Alpha:
-Schnittstellen, Datenmodell und Bedienung ändern sich, Migrationspfade zwischen Ständen sind
-nicht zugesichert (ebenda). Die Version steht einmal in `[workspace.package]` von
+([`README.md`](../../README.md), Abschnitt „Warum überhaupt“). Seit Dezember 2026 gibt es
+Beta-Releases für eingewiesene Tester. Bis zum stabilen Release können sich Schnittstellen,
+Datenmodell und Bedienung noch ändern, Migrationspfade zwischen Ständen sind nicht zugesichert
+(ebenda). Die Version steht einmal in `[workspace.package]` von
 [`Cargo.toml`](../../Cargo.toml) (zum Stand `1.0.0-alpha.150`).
 
 ## 1.1 Aufgabenstellung
