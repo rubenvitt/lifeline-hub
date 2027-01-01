@@ -86,6 +86,23 @@ export function listeEtb(einsatzId: number, params: EtbAbfrage = {}): Promise<Et
   return apiGet<EtbEintragAnzeige[]>(`/api/incidents/${einsatzId}/etb?${qs.toString()}`);
 }
 
+/**
+ * Ein einzelner Eintrag. Der Server hat dafür keine eigene Route: Die Seite bis zu ihm beginnt mit ihm,
+ * und einen Anker aus einem anderen Einsatz lehnt er ab.
+ */
+export async function ladeEtbEintrag(
+  einsatzId: number,
+  eintragId: number,
+): Promise<EtbEintragAnzeige> {
+  const [eintrag] = await listeEtb(einsatzId, {
+    ordnung: 'zeit',
+    bis_eintrag: eintragId,
+    limit: 1,
+  });
+  if (eintrag?.id !== eintragId) throw new Error('Diesen Eintrag gibt es nicht.');
+  return eintrag;
+}
+
 /** Exakte Zahl der Einträge gesamt und je Typ, über denselben Filter wie die Liste. */
 export function ladeEtbZaehler(
   einsatzId: number,

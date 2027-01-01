@@ -6,6 +6,7 @@ import { einsatzRechteGrund, modulSperre } from '../../components/nurAnsicht';
 import { modulName } from '../../einsatz/modulRegistry';
 import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import type { SprungSperreStand } from '../../einsatz/useSprungSperre';
+import { getErteilenEintrag } from '../../routing/deeplinks';
 import { useLinkAuftrag } from '../../routing/useLinkAuftrag';
 import { PLATZ_ANGABEN, type AuftraegeAdresse } from './useAuftraegeAdresse';
 
@@ -19,24 +20,27 @@ type Grund = string | null | undefined;
  */
 export function useErteilen(
   { data: einsatz, isLoading }: Pick<UseQueryResult<EinsatzAnzeige>, 'data' | 'isLoading'>,
-  meldungenStand: SprungSperreStand,
+  /** Ob sich die Module öffnen lassen, aus denen einer werden kann. */
+  sperre: Record<'meldungen' | 'etb', SprungSperreStand>,
   { erteilen, isEntwerfen }: Pick<AuftraegeAdresse, 'erteilen' | 'isEntwerfen'>,
 ) {
-  const getGrund = (module: readonly ('auftraege' | 'meldungen')[]): Grund => {
+  const getGrund = (module: readonly ('auftraege' | 'meldungen' | 'etb')[]): Grund => {
     if (isLoading) return undefined;
     if (!einsatz) return 'Einsatz nicht geladen';
     const verwehrt = module.find((m) => !darfImEinsatzSchreiben(einsatz, m));
     return verwehrt ? einsatzRechteGrund(einsatz, verwehrt) : null;
   };
   const grund = getGrund(['auftraege']);
-  /** Er geht über die Route der Meldung, und die gehört zu deren Modul. */
-  const grundAusMeldung: Grund =
-    meldungenStand === 'unbekannt'
-      ? undefined
-      : meldungenStand === 'gesperrt'
-        ? modulSperre([modulName('meldungen')])
-        : getGrund(['auftraege', 'meldungen']);
-  const grundOffen = erteilen === 'frei' ? grund : grundAusMeldung;
+  /** Er geht über die Route der Meldung oder des Eintrags, und die gehört zu deren Modul. */
+  const getGrundAus = (modul: 'meldungen' | 'etb'): Grund => {
+    if (sperre[modul] === 'unbekannt') return undefined;
+    if (sperre[modul] === 'gesperrt') return modulSperre([modulName(modul)]);
+    return getGrund(['auftraege', modul]);
+  };
+  const grundAusMeldung = getGrundAus('meldungen');
+  const isAusEintrag = getErteilenEintrag(erteilen) !== null;
+  const grundOffen =
+    erteilen === 'frei' ? grund : isAusEintrag ? getGrundAus('etb') : grundAusMeldung;
   const isVerwehrt = erteilen !== null && typeof grundOffen === 'string';
 
   const [suche] = useSearchParams();

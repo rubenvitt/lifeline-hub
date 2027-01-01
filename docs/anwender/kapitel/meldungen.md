@@ -256,11 +256,12 @@ Führungspersonal; die Mitarbeit liest hier alles und berichtigt eigene Meldunge
    zwischendurch geschlossen wird; „Verwerfen“ leert es.
 4. Unter „Weitergeben an“ die Stelle wählen, die sich kümmern soll, etwa „S4 – Versorgung“. Das gilt
    sofort.
-5. „Auftrag erteilen“, „Patient anlegen“ oder „Mit Auftrag verknüpfen“ wählen. Es öffnet sich
-   das Fenster der bisherigen Oberfläche, danach steht wieder die Meldung da. Nach
-   einem Auftrag steht sie unter „In Arbeit“, eine Sofortmeldung weiter unter „Zuerst“, und nennt, an wen
-   er ging. Ist er ausgeführt, dort
-   „Erledigt“ wählen. Wird er aufgehoben, steht sie wieder unter „Gelesen, ohne Bearbeiter“.
+5. „Auftrag erteilen“ führt zum Formular „Neuer Auftrag“ bei den Aufträgen, mit Absender und Text der
+   Meldung. „Schließen“, am Handy „zurück“, führt von dort und aus dem erteilten Auftrag wieder zur
+   Meldung. Sie steht danach unter „In Arbeit“, eine Sofortmeldung weiter unter „Zuerst“, und nennt, an
+   wen er ging. Ist er ausgeführt, dort „Erledigt“ wählen. Wird er aufgehoben, steht sie wieder unter
+   „Gelesen, ohne Bearbeiter“. „Patient anlegen“ und „Mit Auftrag verknüpfen“ öffnen das Fenster der
+   bisherigen Oberfläche, danach steht wieder die Meldung da.
 6. „Erinnern“ aufklappen und „in 15 Minuten“, „in 30 Minuten“ oder „in 60 Minuten“ wählen.
 7. „Berichtigen“ aufklappen und die falsche Angabe wählen. Eine Wahl gilt sofort, ein Text mit
    „Übernehmen“. „Auf Sofort hochstufen“ fragt vorher nach, denn es löst den Sofortalarm aus.

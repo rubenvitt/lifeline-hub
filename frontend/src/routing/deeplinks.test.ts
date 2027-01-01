@@ -113,6 +113,8 @@ import {
   erinnerungenPfad,
   kraefteuebersichtPfad,
   materialPfad,
+  getErteilenEintrag,
+  parseErteilen,
   parseRouteId,
   ueberblickPfad,
   parseMeldungInhalt,
@@ -1079,6 +1081,48 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     expect(auftraegePfad(E, { empf: 'abschnitt:2', reiter: 'befehle' })).toBe(
       '/einsaetze/5/auftraege?reiter=befehle',
     );
+  });
+  it('auftraegePfad mit ?erteilen= öffnet „Neuer Auftrag“, und der Leser versteht ihn wieder (LLH-2773)', () => {
+    expect(auftraegePfad(E, { erteilen: 'frei' })).toBe('/einsaetze/5/auftraege?erteilen=frei');
+    expect(auftraegePfad(E, { erteilen: 66 })).toBe('/einsaetze/5/auftraege?erteilen=66');
+    expect(auftraegePfad(E, { erteilen: 'etb-12' })).toBe('/einsaetze/5/auftraege?erteilen=etb-12');
+    for (const aus of ['frei', 66, 'etb-12'] as const)
+      expect(
+        parseErteilen(
+          new URL(auftraegePfad(E, { erteilen: aus }), 'http://x').searchParams.get('erteilen'),
+        ),
+      ).toBe(aus);
+  });
+  it.each([
+    null,
+    '',
+    'etb',
+    'etb-',
+    'etb-0',
+    'etb-012',
+    'etb--1',
+    'etb-1.5',
+    'etb-12x',
+    'ETB-12',
+    ' etb-12',
+    'etb-99999999999999999999',
+    '0',
+    '-1',
+    '1.5',
+    '0x42',
+    '1e2',
+    ' 66',
+    '66 ',
+    '66,67',
+    'meldung-66',
+  ])('parseErteilen(%o) ist unlesbar und öffnet kein Formular', (wert) => {
+    expect(parseErteilen(wert)).toBeNull();
+  });
+  it('getErteilenEintrag nennt den Eintrag, sonst nichts', () => {
+    expect(getErteilenEintrag('etb-12')).toBe(12);
+    expect(getErteilenEintrag(12)).toBeNull();
+    expect(getErteilenEintrag('frei')).toBeNull();
+    expect(getErteilenEintrag(null)).toBeNull();
   });
   it('auftraegePfad ohne Optionen', () => {
     expect(auftraegePfad(E)).toBe('/einsaetze/5/auftraege');
