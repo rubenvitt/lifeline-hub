@@ -355,7 +355,8 @@ function readBild(page: Page): Promise<Bild> {
         'a, button, input, select, textarea, summary, [role="radio"], [role="link"], [tabindex="0"]';
       // Beim Rollen weicht die Ortszeile am Handy unter den Kopf. Bis sie ganz dasteht, ist ihr Abstand
       // zu ihm so zufällig wie bei Rollendem; am Anfang der Seite steht sie immer ganz da. Nur zu ihm:
-      // Klebt sonst etwas über ihr, ist das ein Befund.
+      // Klebt sonst etwas über ihr, ist das ein Befund. Ein ganzer Pixel zählt schon: Der Rollstand ist
+      // ganzzahlig, weniger ist Rundung.
       const kopfUnten = document.querySelector('.ll-rahmen-oben')?.getBoundingClientRect().bottom;
       const isWeichend = (e: Element) => {
         const ort = e.closest(weichende);
@@ -363,7 +364,7 @@ function readBild(page: Page): Promise<Bild> {
           !isAmAnfang &&
           ort !== null &&
           kopfUnten !== undefined &&
-          ort.getBoundingClientRect().top < kopfUnten - 1
+          ort.getBoundingClientRect().top < kopfUnten - 0.5
         );
       };
       const ziele = [...document.querySelectorAll(bedienbar)]
