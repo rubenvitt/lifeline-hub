@@ -1,3 +1,14 @@
+## [1.0.0-alpha.284](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.283...v1.0.0-alpha.284) (2027-01-01)
+
+### Website
+
+- Die Projektwebsite enthält jetzt eine Einordnung, wie sich Lifeline Hub zu Bereitstand und den anderen Projekten verhält.
+- Die Suchlage wird auf der Website nicht mehr als „in Erprobung“ dargestellt.
+
+### Betrieb und Installation
+
+- In diesem Release gibt es keine Änderungen an der Bedienung oder am Funktionsumfang der Anwendung.
+
 ## [1.0.0-alpha.283](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.282...v1.0.0-alpha.283) (2026-12-31)
 
 ### Meldungen und Lagemeldungen

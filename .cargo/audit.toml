@@ -63,6 +63,8 @@ ignore = [
     # Am 29.12.2026 (RUSTSEC-2026-0740 zbus, -0741 zvariant, beide am selben Tag veröffentlicht)
     # gehoben auf zbus 5.19.2 und 6.10.0, zvariant 5.15.2: Sicherheits-Updates, Ausnahme von der
     # Karenzzeit wie oben. Ob 5.19.2 auch diese Advisory behebt, nennt sie nicht; der Eintrag bleibt.
+    # Am 01.01.2027 (RUSTSEC-2026-0752, veröffentlicht 31.12.2026) gehoben auf 5.19.3 und 6.12.0,
+    # wieder als Sicherheits-Update vor Ablauf der Karenzzeit.
     #
     # Kein Upgrade möglich: zbus 5.19.0 ← tauri-plugin-notification 2.8.1, tauri-plugin-opener
     # 2.7.3, tauri-plugin-single-instance 2.5.5 ← lifeline-desktop (`src-tauri`). Alle verlangen
