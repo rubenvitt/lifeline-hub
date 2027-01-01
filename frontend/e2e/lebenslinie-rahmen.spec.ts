@@ -222,6 +222,12 @@ for (const fall of FAELLE) {
         await bereiche(page).getByRole('link', { name: 'Kräfte' }).click();
         await expect(page).toHaveURL(/\/kraefteuebersicht/);
         await expect(page.locator('[data-ll-blatt]')).toHaveCount(0);
+        // Die Adresse wechselt, bevor die Leiste es zeigt: Ein Druck dazwischen ginge noch einmal nach
+        // „Kräfte“ und legte einen zweiten Schritt für „Zurück“ an.
+        await expect(bereiche(page).getByRole('link', { name: 'Kräfte' })).toHaveAttribute(
+          'aria-current',
+          'true',
+        );
         await expect(async () => {
           await bereiche(page).getByRole('link', { name: 'Kräfte' }).click();
           await expect(page.locator('[data-ll-blatt="module"]')).toBeVisible({ timeout: 500 });
