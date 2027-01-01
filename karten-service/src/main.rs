@@ -42,10 +42,21 @@ async fn main() -> anyhow::Result<()> {
     let signierer = signierer_aus(&cfg.manifest_schluessel, &cfg.manifest_schluessel_pq)?;
 
     let storage: Arc<dyn Storage> = Arc::new(S3Storage::neu(&cfg.storage_bucket, &cfg.base_url)?);
-    let runner: Arc<dyn build::BuildRunner> = Arc::new(build::make_runner::MakeRunner {
-        karten_build_dir: cfg.karten_build_dir.clone(),
-    });
-    let registry = Registry::neu(scheduler::offene_cap());
+    let runner: Arc<dyn build::BuildRunner> = Arc::new(build::make_runner::MakeRunner::new(
+        cfg.karten_build_dir.clone(),
+        match &cfg.command {
+            Command::Serve => "serve",
+            _ => "build",
+        },
+    ));
+    // Nur der Dienst merkt sich seine Aufträge (LLH-2769); `build` arbeitet seine Liste ab und endet.
+    let registry = match &cfg.command {
+        Command::Serve => Registry::open(
+            scheduler::offene_cap(),
+            &cfg.karten_build_dir.join("out/auftraege.json"),
+        ),
+        _ => Registry::neu(scheduler::offene_cap()),
+    };
     // Seed gilt für BEIDE Modi (serve UND build) — ein einzelner `build --slug` darf den
     // Vorbestand der übrigen Regionen im Manifest nicht durch einen leeren Bestand ersetzen.
     // Ein Storage-Lesefehler oder korruptes Manifest propagiert per `?` und bricht ab, statt
@@ -57,6 +68,7 @@ async fn main() -> anyhow::Result<()> {
     match cfg.command.clone() {
         Command::Serve => {
             let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
+            scheduler::catch_up(&registry, chrono::Utc::now());
             let ws = worker::WorkerState {
                 registry: registry.clone(),
                 runner: runner.clone(),
@@ -77,6 +89,11 @@ async fn main() -> anyhow::Result<()> {
                     .in_scope(|| scheduler::cron_lauf(&reg_for_cron));
             })
             .await?;
+            tokio::spawn(scheduler::track_next_run(
+                cron_scheduler.clone(),
+                cron_job,
+                registry.clone(),
+            ));
 
             let state = api::AppState {
                 token: cfg.token.clone(),

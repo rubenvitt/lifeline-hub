@@ -15,6 +15,7 @@ use karten_katalog::signatur::{
 use karten_katalog::{AdressindexEintrag, OfflineKatalogEintrag};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub struct BuildArtefakt {
     pub datei: PathBuf,
@@ -30,14 +31,30 @@ pub trait BuildRunner: Send + Sync {
     /// Räumt nach einem gescheiterten oder abgebrochenen Bau auf: Container stoppen,
     /// Teilartefakte löschen (LFH-927). Default: nichts zu tun.
     async fn raeume_ab(&self, _geofabrik_area: &str) {}
+    /// Hat ein früherer Dienst für diese Area einen Bau gestartet, der noch läuft oder fertig
+    /// daliegt (LLH-2769)? Dann dessen verbrauchte Zeit, sonst `None`: neu bauen.
+    async fn resumable(&self, _geofabrik_area: &str) -> Option<Duration> {
+        None
+    }
+    /// Führt den Bau zu Ende, den [`Self::resumable`] gemeldet hat.
+    async fn resume(&self, geofabrik_area: &str) -> anyhow::Result<BuildArtefakt> {
+        self.baue(geofabrik_area).await
+    }
+    /// Entfernt beim Start die eigenen Bau-Container, zu denen kein Auftrag mehr gehört; der von
+    /// `keep` bleibt. Dateien löscht das nicht.
+    async fn cleanup_orphans(&self, _keep: Option<&str>) {}
 }
 
 /// Baut, prüft und lädt die Datei einer Region hoch. Die lokale Ergebnisdatei samt Beilagen wird
 /// danach in jedem Fall gelöscht — nach dem Upload wird sie nicht mehr gebraucht, nach einem
 /// Fehlschlag ist sie unbrauchbar; sonst füllt `out/result/` Quartal für Quartal die Platte
 /// (LFH-927). Den Bestand ändert das nicht: der wird erst nach dem Manifest-Upload gesetzt.
+///
+/// Mit `interrupted` hat ein Neustart diesen Auftrag unterbrochen: Ist sein Bau noch brauchbar,
+/// wird er übernommen statt neu begonnen (LLH-2769).
 pub async fn build_region(
     reg: &Region,
+    interrupted: bool,
     heute: NaiveDate,
     runner: &dyn BuildRunner,
     storage: &dyn Storage,
@@ -48,15 +65,31 @@ pub async fn build_region(
     // `kill_on_drop`). Den Upload deckt sie bewusst nicht ab — ein mitten im Multipart-Upload
     // verworfener Future hinterließe einen unvollständigen Upload im Bucket; der Upload hat die
     // Zeitschranken des object_store-Clients.
+    // Ein übernommener Bau hat einen Teil der Frist schon verbraucht, sonst verlängerte jeder
+    // Neustart sie.
     let frist = reg.max_dauer();
-    let art = tokio::time::timeout(frist, runner.baue(reg.geofabrik_area))
-        .await
-        .map_err(|_| {
-            anyhow::anyhow!(
-                "Zeitüberschreitung: Bau länger als {} h",
-                frist.as_secs() / 3600
-            )
-        })??;
+    let verbraucht = if interrupted {
+        runner.resumable(reg.geofabrik_area).await
+    } else {
+        None
+    };
+    let bau = match verbraucht {
+        Some(v) => {
+            tracing::info!(
+                slug = reg.slug,
+                minuten = v.as_secs() / 60,
+                "Bau übernommen"
+            );
+            tokio::time::timeout(frist.saturating_sub(v), runner.resume(reg.geofabrik_area)).await
+        }
+        None => tokio::time::timeout(frist, runner.baue(reg.geofabrik_area)).await,
+    };
+    let art = bau.map_err(|_| {
+        anyhow::anyhow!(
+            "Zeitüberschreitung: Bau länger als {} h",
+            frist.as_secs() / 3600
+        )
+    })??;
     let ergebnis = lade_hoch(reg, heute, &art, storage, bestand).await;
     entferne_artefakt(&art.datei).await;
     if let Some(index) = &art.adressindex {
@@ -169,15 +202,19 @@ pub async fn fahre_build(
     bestand: Arc<Mutex<Vec<PublishedVersion>>>,
     signierer: Option<Arc<Signierer>>,
 ) {
+    let interrupted = registry.is_interrupted(job_id);
     registry.set_status(job_id, JobStatus::Building);
     let heute = chrono::Utc::now().date_naive();
     let snapshot = bestand.lock().unwrap().clone();
-    let gebaut = build_region(reg, heute, runner.as_ref(), storage.as_ref(), &snapshot).await;
-    // LFH-927: Nach einem Fehlschlag oder einer Zeitüberschreitung räumt der Runner Container und
-    // Teilartefakte ab; der Aufrufer gibt den Guard danach regulär frei.
-    if gebaut.is_err() {
-        runner.raeume_ab(reg.geofabrik_area).await;
-    }
+    let gebaut = build_region(
+        reg,
+        interrupted,
+        heute,
+        runner.as_ref(),
+        storage.as_ref(),
+        &snapshot,
+    )
+    .await;
     match gebaut {
         Ok(neu) => {
             registry.set_status(job_id, JobStatus::Publishing);
@@ -191,6 +228,11 @@ pub async fn fahre_build(
         }
         Err(e) => registry.set_status(job_id, JobStatus::Failed(e.to_string())),
     }
+    // Der Runner räumt Container und Teilartefakte ab, nach einem Fehlschlag oder einer
+    // Zeitüberschreitung (LFH-927) wie nach dem Veröffentlichen. Erst nach dem Status (LLH-2769):
+    // endet der Dienst dazwischen, ist der Container verwaist und geht beim nächsten Start weg;
+    // andersherum begänne ein fertiger Bau von vorn. Der Aufrufer gibt den Guard danach frei.
+    runner.raeume_ab(reg.geofabrik_area).await;
 }
 
 /// Beim Start: den aktuellen Manifest-Stand aus dem Storage laden, damit ein einzelner Rebuild
@@ -316,7 +358,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &OkRunner(f.path().into()), &s, &[])
+        let neu = build_region(by, false, d, &OkRunner(f.path().into()), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -363,7 +405,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        build_region(by, d, &runner, &s, &[]).await.unwrap();
+        build_region(by, false, d, &runner, &s, &[]).await.unwrap();
         assert!(s.inhalt("bayern.20260705.shortbread.mbtiles").is_some());
         assert_eq!(dateien(dir.path()), Vec::<String>::new());
     }
@@ -378,7 +420,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        assert!(build_region(by, d, &runner, &s, &[]).await.is_err());
+        assert!(build_region(by, false, d, &runner, &s, &[]).await.is_err());
         assert_eq!(dateien(dir.path()), Vec::<String>::new());
     }
     /// LLH-1119: Der Adressindex geht neben der Karte hoch und steht mit Größe und Prüfsumme im
@@ -405,7 +447,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &MitIndex(karte, index), &s, &[])
+        let neu = build_region(by, false, d, &MitIndex(karte, index), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -446,7 +488,7 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        let neu = build_region(by, d, &KaputterIndex(f.path().into()), &s, &[])
+        let neu = build_region(by, false, d, &KaputterIndex(f.path().into()), &s, &[])
             .await
             .unwrap();
         let v = neu.iter().find(|v| v.slug == "bayern").unwrap();
@@ -460,9 +502,11 @@ mod tests {
         let s = FakeStorage::neu("https://cdn.example/maps");
         let d = chrono::NaiveDate::from_ymd_opt(2026, 7, 5).unwrap();
         let by = regions::finde("bayern").unwrap();
-        assert!(build_region(by, d, &FalschRunner(f.path().into()), &s, &[])
-            .await
-            .is_err());
+        assert!(
+            build_region(by, false, d, &FalschRunner(f.path().into()), &s, &[])
+                .await
+                .is_err()
+        );
         assert!(s.inhalt("bayern.20260705.shortbread.mbtiles").is_none());
     }
 }

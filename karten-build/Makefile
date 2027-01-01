@@ -23,8 +23,27 @@ HOST_OUT ?= $(CURDIR)/$(OUT)
 # LLH-1119: Binary des karten-service (Subkommando `adressindex`); im Abbild liegt es im PATH.
 KARTEN_SERVICE ?= karten-service
 
-.PHONY: tiles validate adressen
-tiles:
+# LLH-2769: Docker-CLI (Tests setzen eine Attrappe ein) und Pause zwischen zwei Abrufen des Abbilds.
+DOCKER     ?= docker
+PULL_PAUSE ?= 20
+
+.PHONY: tiles tiles-start vorbereiten validate adressen
+# Bau von Hand: im Vordergrund, der Container verschwindet mit seinem Ende.
+tiles: vorbereiten
+	$(DOCKER) run --pull=never --name ks-$(AREA) --rm -v "$(HOST_OUT):/app/data" $(IMAGE) \
+	  --area $(AREA) --format $(FORMAT) --checksum
+	@echo "Fertig. Fertige Datei liegt in $(CURDIR)/$(OUT)/result/osm*.$(FORMAT) (+ .sha256; Abbild 2026-11-09: osm-vector.<area>.<datum>)."
+	@echo "Diese .mbtiles hosten und URL + Groesse + SHA256 in crates/lifeline-fachmodule/src/config.rs::default_offline_katalog() pinnen."
+	@echo "Rest von $(OUT)/ (Quelldaten/tmp, mehrere hundert MB) kann geloescht werden."
+
+# LLH-2769: Bau durch den karten-service. Der Container läuft abgekoppelt und ohne --rm, damit ein
+# Neustart des Dienstes ihn nicht verliert: der neue Dienst erkennt ihn am Label, wartet auf sein
+# Ende oder liest den Exit-Code. Der Dienst räumt ihn nach dem Veröffentlichen weg.
+tiles-start: vorbereiten
+	$(DOCKER) run --detach --pull=never --name ks-$(AREA) --label "$(LABEL)" \
+	  -v "$(HOST_OUT):/app/data" $(IMAGE) --area $(AREA) --format $(FORMAT) --checksum
+
+vorbereiten:
 	mkdir -p "$(CURDIR)/$(OUT)"
 	# LFH-200: Der geteilte sources-Cache (`out/sources/`) darf pro Build nur die AKTUELLE Region als
 	# *.osm.pbf enthalten. Der Renumber-Schritt im Image nimmt `find … ! -name renumbered.osm.pbf |
@@ -38,13 +57,12 @@ tiles:
 	# Das Image wird in einem eigenen Schritt gezogen: stirbt make während eines hängenden Pulls,
 	# startet danach kein Container mehr, den niemand beaufsichtigt (`run --pull=never`). Gezogen
 	# wird wie bisher nur, wenn das Image fehlt.
-	docker rm -f ks-$(AREA) >/dev/null 2>&1 || true
-	docker image inspect $(IMAGE) >/dev/null 2>&1 || docker pull $(IMAGE)
-	docker run --pull=never --name ks-$(AREA) --rm -v "$(HOST_OUT):/app/data" $(IMAGE) \
-	  --area $(AREA) --format $(FORMAT) --checksum
-	@echo "Fertig. Fertige Datei liegt in $(CURDIR)/$(OUT)/result/osm*.$(FORMAT) (+ .sha256; Abbild 2026-11-09: osm-vector.<area>.<datum>)."
-	@echo "Diese .mbtiles hosten und URL + Groesse + SHA256 in crates/lifeline-fachmodule/src/config.rs::default_offline_katalog() pinnen."
-	@echo "Rest von $(OUT)/ (Quelldaten/tmp, mehrere hundert MB) kann geloescht werden."
+	$(DOCKER) rm -f ks-$(AREA) >/dev/null 2>&1 || true
+	# LLH-2769: Ein einzelner Fehler beim Abruf soll keine Region kosten, also drei Versuche.
+	$(DOCKER) image inspect $(IMAGE) >/dev/null 2>&1 || { n=1; until $(DOCKER) pull $(IMAGE); do \
+	  if [ $$n -ge 3 ]; then echo "Abbild nach $$n Versuchen nicht abrufbar" >&2; exit 1; fi; \
+	  echo "Abruf des Abbilds gescheitert (Versuch $$n von 3), weiter in $(PULL_PAUSE) s" >&2; \
+	  sleep $(PULL_PAUSE); n=$$((n + 1)); done; }
 
 validate:
 	@f=$$(ls "$(CURDIR)/$(OUT)"/result/osm*.mbtiles 2>/dev/null | head -1); \

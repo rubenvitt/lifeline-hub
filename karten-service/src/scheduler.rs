@@ -1,4 +1,5 @@
 use crate::{jobs::Registry, regions};
+use chrono::{DateTime, Utc};
 use std::sync::{Arc, Mutex};
 use tokio_cron_scheduler::{Job, JobScheduler};
 
@@ -17,12 +18,38 @@ pub fn offene_cap() -> usize {
 pub fn cron_lauf(registry: &Registry) -> usize {
     let mut verworfen = 0;
     for r in regions::fuer_cron() {
-        if let Err(e) = registry.enqueue(r.slug) {
+        if let Err(e) = registry.enqueue_scheduled(r.slug) {
             tracing::warn!(slug = r.slug, fehler = ?e, "Cron-Lauf: Region nicht eingereiht");
             verworfen += 1;
         }
     }
+    // Der Termin ist abgearbeitet; den nächsten trägt `track_next_run` ein.
+    registry.set_next_run(None);
     verworfen
+}
+
+/// Holt einen Lauf nach, dessen Termin in die Ausfallzeit des Dienstes fiel (LLH-2769). `true`,
+/// wenn es einen gab.
+pub fn catch_up(registry: &Registry, now: DateTime<Utc>) -> bool {
+    let Some(termin) = registry.next_run().filter(|t| *t <= now) else {
+        return false;
+    };
+    tracing::info!(%termin, "Cron-Lauf fiel in die Ausfallzeit, wird nachgeholt");
+    cron_lauf(registry);
+    true
+}
+
+/// Hält den nächsten Termin in der Warteschlange fest, damit [`catch_up`] ihn nach einem Neustart
+/// vermissen kann. Ein Termin, der gerade auslöst, steht noch kurz als nächster da und zählt nicht.
+pub async fn track_next_run(mut sched: JobScheduler, id: uuid::Uuid, registry: Registry) {
+    loop {
+        match sched.next_tick_for_job(id).await {
+            Ok(Some(t)) if t > Utc::now() => registry.set_next_run(Some(t)),
+            Ok(_) => {}
+            Err(e) => tracing::warn!("Nächster Cron-Lauf nicht ermittelt: {e}"),
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+    }
 }
 
 /// Startet einen Cron-Scheduler, der `enqueue_all` nach dem `cron`-Ausdruck (6 Felder inkl.
@@ -69,6 +96,50 @@ mod tests {
         assert_eq!(jobs.len(), crate::regions::fuer_cron().count());
         // Nach einem vollen Cron-Lauf passt noch ein Auftrag von Hand hinein.
         assert!(r.enqueue("planet").is_ok());
+    }
+
+    /// LLH-2769: Fiel der Termin in die Ausfallzeit, startet der Lauf beim Hochfahren, einmal.
+    #[test]
+    fn verpasster_termin_wird_genau_einmal_nachgeholt() {
+        let dir = tempfile::tempdir().unwrap();
+        let datei = dir.path().join("auftraege.json");
+        let termin = chrono::Utc::now();
+        let vorher = termin - chrono::TimeDelta::minutes(1);
+        let nachher = termin + chrono::TimeDelta::minutes(1);
+        let oeffne = || Registry::open(super::offene_cap(), &datei);
+        assert!(!super::catch_up(&oeffne(), nachher), "erster Start");
+        oeffne().set_next_run(Some(termin));
+        assert!(!super::catch_up(&oeffne(), vorher), "liegt noch vor uns");
+        assert!(super::catch_up(&oeffne(), nachher));
+        let r = oeffne();
+        assert_eq!(r.alle().len(), crate::regions::fuer_cron().count());
+        assert!(!super::catch_up(&r, nachher), "schon nachgeholt");
+    }
+
+    /// Ein nachgeholter Lauf trifft auf einen halb abgearbeiteten: nichts doppelt, nichts verworfen.
+    #[test]
+    fn neuer_lauf_auf_voller_warteschlange_verwirft_nichts() {
+        let r = Registry::neu(super::offene_cap());
+        super::cron_lauf(&r);
+        assert_eq!(super::cron_lauf(&r), 0);
+        assert_eq!(r.alle().len(), crate::regions::fuer_cron().count());
+    }
+
+    #[tokio::test]
+    async fn naechster_termin_steht_in_der_warteschlange() {
+        let (mut sched, id) = super::starte("0 0 3 1 1,4,7,10 *", || {}).await.unwrap();
+        let r = Registry::neu(1);
+        let lauf = tokio::spawn(super::track_next_run(sched.clone(), id, r.clone()));
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while r.next_run().is_none() {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("Termin eingetragen");
+        assert!(r.next_run().unwrap() > chrono::Utc::now());
+        lauf.abort();
+        sched.shutdown().await.unwrap();
     }
 
     #[test]
