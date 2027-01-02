@@ -34,7 +34,7 @@ interface Liste {
   eintrag: string;
   /** Andere Ansicht derselben Seite, als Zusatz zum Pfad. */
   ansicht?: string;
-  /** Eine der zwei benannten Ausnahmen; mehr kommen nicht dazu. */
+  /** Die eine benannte Ausnahme; mehr kommen nicht dazu. */
   hoechstens?: number;
   /** Öffnet beim neuesten Eintrag unten, wie ein Chat; darüber stehen ältere. */
   beginntUnten?: true;
@@ -43,8 +43,7 @@ interface Liste {
 const KARTE = '[data-lfh="datensicht-karte"]';
 
 const LISTEN: readonly Liste[] = [
-  // „Einsatz starten“ steht nur in einem neuen Einsatz und trägt im Kopf eine Taste.
-  { seite: 'Überblick', eintrag: 'main li:has([data-lfh="startliste-punkt"])', hoechstens: 315 },
+  { seite: 'Überblick', eintrag: '.ll-zeilen-zeile' },
   { seite: 'Einsatztagebuch', eintrag: '[data-zeile]', beginntUnten: true },
   { seite: 'Einsatzabschnitte', eintrag: '[role="treeitem"]' },
   { seite: 'Aufträge', eintrag: '.ll-zeilen-zeile' },

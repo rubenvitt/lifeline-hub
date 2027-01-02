@@ -2,7 +2,7 @@
 titel: Überblick
 gruppen: [fuehrung]
 reihenfolge: 100
-quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/fuehrung/naechsteMarken.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, crates/lifeline-einsatz/src/einsatz/funktion.rs, crates/lifeline-fachmodule/src/einsatz/mod.rs]
+quellen: [frontend/src/pages/fuehrung/UeberblickPage.tsx, frontend/src/components/instrument/, frontend/src/lage/alarmZeile.ts, frontend/src/lage/useAlarmZeile.ts, frontend/src/lage/alarmZiel.ts, frontend/src/routing/deeplinks.ts, frontend/src/pages/fuehrung/OffeneVorgaengePaneel.tsx, frontend/src/pages/fuehrung/offeneVorgaenge.ts, frontend/src/pages/fuehrung/ueberblickDaten.ts, frontend/src/fuehrung/naechsteMarken.ts, frontend/src/pages/fuehrung/startliste.ts, frontend/src/pages/fuehrung/StartlistePaneel.tsx, frontend/src/pages/fuehrung/startlisteSpeicher.ts, frontend/src/pages/EinsatzdatenPage.tsx, frontend/src/kraefte/meldebildRaster.ts, frontend/src/meldungen/rueckmeldung.ts, frontend/src/erinnerung/erinnerungZustand.ts, frontend/src/pages/gefahren/beurteilung.ts, frontend/src/einsatz/schreibrecht.ts, frontend/src/wetter/unwetter.ts, frontend/src/pages/EtbPage.tsx, frontend/src/lebenslinie/ueberblick/UeberblickSeite.tsx, frontend/src/lebenslinie/ueberblick/sachen.ts, frontend/src/lebenslinie/ueberblick/useSachen.ts, frontend/src/lebenslinie/ueberblick/useSacheTasten.tsx, frontend/src/lebenslinie/ueberblick/LageSpalte.tsx, frontend/src/lebenslinie/ueberblick/ziel.ts, crates/lifeline-einsatz/src/einsatz/funktion.rs, crates/lifeline-fachmodule/src/einsatz/mod.rs]
 ---
 
 ## Überblick
@@ -91,6 +91,34 @@ Für die Einsatzverwaltung und das Führungspersonal:
 2. Zurück im Überblick „Lagebericht“ wählen: Die Liste der Lageberichte öffnet sich (Kapitel
    [Lageberichte](lageberichte.md)).
 3. „Lagebild“ im Seitenkopf wählen: Das Lagebild desselben Einsatzes öffnet sich.
+
+### Mit neuer Oberfläche
+
+In Übungen und nur, wo sie eingeschaltet ist (Kapitel
+[Einsatz auswählen und Oberfläche](einsatz-oberflaeche.md)). Der Überblick ist hier eine Liste: was
+jemand tun muss, und ob sich schon jemand kümmert.
+
+1. „Überblick“ öffnen. Unter „Offen“ steht jede Sache einmal, Rotes zuerst und immer ganz. Von den
+   gelben und farblosen stehen sieben da, die übrigen hinter „… weitere zeigen“.
+2. Den nächsten Schritt gleich an der Zeile tun: etwa „Empfang bestätigen“ (fragt an derselben Stelle
+   nach), „Ich übernehme das“, „Quittung eintragen“, „Erledigt“, an einem kritischen Abschnitt „Auftrag
+   erteilen“, bei einem Ausfall „Ersatz anfordern“. Ein Druck auf die Zeile selbst öffnet die Sache in
+   ihrem Modul, bei einer vermissten Person die Angaben neben der Liste, nicht die Akte.
+3. Was jemand übernommen hat, steht unter „In Arbeit“, mit der Stelle und seit wann. „Abgeben“ gibt das
+   Eigene zurück. Sind zwei zugleich dran, liest die zweite Person, wer es hat. Übernehmen lassen sich
+   Meldungen, Aufträge, Ablösungen und vermisste Personen.
+4. „Nächste Termine“ zeigt, was noch kommt. Was überfällig ist, steht schon unter „Offen“; nur eine
+   verstrichene Lagebesprechung bleibt bei den Terminen.
+5. Am Rechner daneben, sonst darunter: Warnstufe und Pegel, die Abschnitte mit Stärke und letzter Rückmeldung und die
+   letzten Entscheidungen.
+6. „Meine Stelle“ über der Liste zeigt nur, was an die eigene Stelle geht oder keiner Stelle gehört,
+   etwa ein kritischer Abschnitt.
+
+In einem neuen Einsatz steht „Einsatz starten“ zuoberst. „Lagebild“ und „Lagebericht“ stehen unter „Mehr“.
+
+„Nichts wartet“ steht nur, wenn alles geladen und aktuell ist. Fehlt etwas, nennt die Seite es mit „Erneut
+laden“. Module, die für die Person gesperrt sind, stehen am Ende unter „Nicht freigegeben“. Ohne Netz zeigt
+die Seite den letzten Stand mit Uhrzeit; die Schritte sind dann gesperrt. Ein Ausfall ist hier gelb, nicht rot.
 
 ## Hintergrund
 

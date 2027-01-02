@@ -32,7 +32,7 @@
 5. **Farbe:** Rot und Gelb wie `ALARM_ROLLE`, mit einer Abweichung: Ausfall ist gelb, wie auf der neuen Kräfteseite und in der Spec (Frage 2). Die Abweichung steht nur in `sachen.ts`. Eine überfällige Ablösung ist rot wie heute, eine bald fällige steht nur bei den Terminen.
 6. **Folge:** Rot vor Gelb vor Farblosem, darin `ALARM_FOLGE`, darin die älteste. Ab der achten gelben oder farblosen Zeile „n weitere zeigen“; Rot steht immer ganz da.
 7. **„Auftrag erteilen“ öffnet das vorhandene Formular** (`useErteilenSprung`, sonst `?erteilen=frei`), keine drei Felder in der Zeile: „Ein zweites Formular entsteht nirgends“ geht der Skizze vor. Am kritischen Abschnitt ist der Empfänger nicht vorbelegt; das kann die Adresse heute nicht.
-8. **Tasten je Art:** Sofort und dringend: erster Schritt aus `getNaechsterSchritt`; Auftrag überfällig: `getZeilenSchritt`, sonst „Auftrag öffnen“; vermisst: „Ansehen“, öffnet den Seitenblick, nie die Akte; Abschnitt: „Auftrag erteilen“; Rückmeldung: bei einer Einheit „Rückmeldung eintragen“, sonst „Einheiten ansehen“; Ausfall: „Ersatz anfordern“; Nachforderung: „Nachforderung öffnen“; Erinnerung: „Erledigt“; Dienstzeit, Ruhe, Ablösung, ohne Schicht: „Ablösung planen“. Die Bestätigung des Empfangs fragt wie heute an derselben Stelle nach.
+8. **Tasten je Art:** Sofort und dringend: erster Schritt aus `getNaechsterSchritt`; Auftrag überfällig: `getZeilenSchritt`, sonst „Auftrag öffnen“; vermisst: „Ansehen“, öffnet den Seitenblick, nie die Akte; Abschnitt: „Auftrag erteilen“; Rückmeldung: bei einer Einheit „Rückmeldung eintragen“, sonst „Einheiten ansehen“; Ausfall: „Ersatz anfordern“; Nachforderung: „Nachforderung öffnen“; Erinnerung: „Erledigt“; Dienstzeit, Ruhe, Ablösung, ohne Schicht: „Ablösung planen“. Die Bestätigung des Empfangs fragt wie heute an derselben Stelle nach. **Beim Bauen geändert:** Eine Taste, die nur täte, was der Druck auf die Zeile tut („Auftrag öffnen“, „Ansehen“, „Nachforderung öffnen“, „Einheiten ansehen“, ohne Schicht), entfällt.
 9. **„30 min später“ kommt nicht.** Das gibt es heute nicht und bräuchte eine eigene Erinnerung.
 10. **„Ich übernehme das“ nur für Meldung, Auftrag, Ablösung und Person:** Mehr kennt der Server nicht (Nachzug LLH-2814). Übernommen steht unter „In Arbeit“ mit Stelle und Uhrzeit, Rot umrandet, und lässt sich abgeben. Läuft sie ab, steht die Sache wieder unter „Offen“. Sind die Übernahmen nicht aktuell, gilt alles als offen.
 11. **„Nichts wartet, Stand 2212“** steht nur, wenn jede erlaubte Quelle geladen und aktuell ist. Sonst nennt die Seite, was fehlt. Gesperrtes steht als letzte Zeile: „Nicht für dich freigegeben: …“.
@@ -85,25 +85,25 @@
 
 ### Task 2: Daten `useSachen.ts`
 
-**Files:** Create: `lebenslinie/ueberblick/useSachen.ts`, `useSachen.test.tsx`
+**Files:** Create: `lebenslinie/ueberblick/useSachen.ts` (geprüft über die Seite in `UeberblickSeite.test.tsx`)
 
 **Interfaces:**
 - Produces: `useSachen(einsatzId, sicht)` mit `offen`, `inArbeit`, `ruhe`, `gesperrt`, `termine`, `abschnitte`, `entscheidungen`, `warnung`, `startPunkte`, `stand` und `erneut()`.
 
-- [ ] **Step 1:** Test: nur vorhandene Query-Keys, gesperrte Module werden nicht gefragt, kein Abruf einer einzelnen Person.
-- [ ] **Step 2:** Test: Scheitert eine Quelle, stehen die übrigen Zeilen, und die Seite nennt die fehlende.
-- [ ] **Step 3:** Bauen mit `useAlarmZeile`, `useNaechsteMarken`, `useUhr`, `loadUebernahmen`. Modulfreigaben und Aufträge kommen aus je einem Fach. Commit.
+- [x] **Step 1:** Test: nur vorhandene Query-Keys, gesperrte Module werden nicht gefragt, kein Abruf einer einzelnen Person.
+- [x] **Step 2:** Test: Scheitert eine Quelle, stehen die übrigen Zeilen, und die Seite nennt die fehlende.
+- [x] **Step 3:** Bauen mit `useAlarmZeile`, `useNaechsteMarken`, `useUhr`, `loadUebernahmen`. Modulfreigaben und Aufträge kommen aus je einem Fach. Commit.
 
 ### Task 3: Seite, Zeile, Schritte
 
 **Files:**
-- Create: `lebenslinie/ueberblick/{UeberblickSeite,UeberblickGerippe,SacheZeile,SacheTasten,LageSpalte}.tsx`, `Ueberblick.css`, `useSacheSchritte.ts`, je mit Test; `pages/UeberblickWeiche.tsx`
+- Create: `lebenslinie/ueberblick/{UeberblickSeite,UeberblickGerippe,useSacheTasten,LageSpalte}.tsx`, `Ueberblick.css`, `ziel.ts`, geprüft in `UeberblickSeite.test.tsx`; `pages/UeberblickWeiche.tsx`
 - Modify: `App.tsx`, `lebenslinie/rahmen/navigation.ts` (`NEUE_MODULE`), die Stelle, die das Gerippe je Modul wählt
 
-- [ ] **Step 1:** Tests je Art: Wortlaut der Taste und Ziel nach „Entschieden“ 8, auch ohne Recht, ohne Netz und bei gesperrtem Zielmodul (Zeile ohne Taste, mit Grund).
-- [ ] **Step 2:** Tests zum Review Focus: 409 nennt den anderen, Doppeltipp trifft die nachrückende Zeile nicht, „wird vermisst“ führt auf `?blick=`.
-- [ ] **Step 3:** Bauen. Schritte laufen über `useMeldungSchritte`, `useAuftragSchritte`, `useZeilenSchritte` und `useSchritte().wege`; Ablösung und Person übernimmt `startUebernahme`, zurück mit `returnUebernahme`. Liste über `GehalteneZeilen`, `sofort` ist „Offen“.
-- [ ] **Step 4:** Zustände: lädt, leer, neuer Einsatz, ohne Netz, kein Recht, nur lesen, viele. Commit.
+- [x] **Step 1:** Tests je Art: Wortlaut der Taste und Ziel nach „Entschieden“ 8, auch ohne Recht, ohne Netz und bei gesperrtem Zielmodul (Zeile ohne Taste, mit Grund).
+- [x] **Step 2:** Tests zum Review Focus: 409 nennt den anderen, Doppeltipp trifft die nachrückende Zeile nicht, „wird vermisst“ führt auf `?blick=`.
+- [x] **Step 3:** Bauen. Schritte laufen über `useMeldungSchritte`, `useAuftragSchritte`, `useZeilenSchritte` und `useSchritte().wege`; Ablösung und Person übernimmt `startUebernahme`, zurück mit `returnUebernahme`. Liste über `GehalteneZeilen`, `sofort` ist „Offen“.
+- [x] **Step 4:** Zustände: lädt, leer, neuer Einsatz, ohne Netz, kein Recht, nur lesen, viele. Commit.
 
 ### Task 4: Browsertests
 

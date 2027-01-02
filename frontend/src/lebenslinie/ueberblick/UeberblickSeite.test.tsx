@@ -283,3 +283,82 @@ describe('der Schritt an der Zeile', () => {
     expect(uebernehmen).toHaveAttribute('aria-disabled', 'true');
   });
 });
+
+describe('je Art die Taste und der Weg', () => {
+  const LANGE_HER = '2026-01-01 10:00:00';
+  const RUECKMELDUNGEN = (ids: number[]) => ({
+    frist_min: 60,
+    abschnitte: [],
+    einheiten: ids.map((id) => ({
+      bezug_id: id,
+      meldung_id: id,
+      lfd_nr: id,
+      ereigniszeit: LANGE_HER,
+      faellig_at: LANGE_HER,
+      inhalt: 'ok',
+      meldeweg: 'funk',
+    })),
+  });
+  const erinnerung = {
+    id: 5,
+    einsatz_id: 7,
+    titel: 'Wasser nachfüllen',
+    faellig_at: LANGE_HER,
+    status: 'offen',
+    bezug_typ: null,
+    bezug_id: null,
+  };
+  it.each([
+    {
+      art: 'dringend, ungelesen',
+      daten: { '/reports': [meldung(1, { meldungsart: 'lagemeldung', prioritaet: 'dringend' })] },
+      text: /^Wortlaut 1/,
+      tasten: ['Gelesen'],
+      ziel: 'meldungen?meldung=1',
+    },
+    {
+      art: 'Erinnerung',
+      daten: { '/reminders': [erinnerung] },
+      text: /Wasser nachfüllen/,
+      tasten: ['Erledigt'],
+      ziel: 'erinnerungen?erinnerung=5',
+    },
+    {
+      art: 'kritischer Abschnitt',
+      daten: { '/sectors': [KRITISCH] },
+      text: /^Nord ist kritisch$/,
+      tasten: ['Auftrag erteilen'],
+      ziel: 'einsatzabschnitte?abschnitt=3',
+    },
+    {
+      art: 'vermisst',
+      daten: { '/persons': [person(9, { status: 'vermisst' })] },
+      text: /wird vermisst$/,
+      tasten: ['Ich übernehme das'],
+      ziel: 'personen?blick=109',
+    },
+  ])('$art: $tasten', async ({ daten, text, tasten, ziel }) => {
+    Object.assign(stand, daten);
+    rendere();
+    const da = await zeile(text);
+    const li = da.closest('li')!;
+    expect(
+      [...li.querySelectorAll('.ll-zeilen-neben button')].map((b) => b.firstChild!.textContent),
+    ).toEqual(tasten);
+    await userEvent.click(da);
+    expect(ort()).toBe(ziel);
+  });
+
+  it('eine überfällige Rückmeldung wird bei einer Einheit eingetragen, bei mehreren angesehen', async () => {
+    const einheit = (id: number) => ({ id, name: `Trupp ${id}`, aufgeloest_at: null });
+    stand['/units'] = [einheit(1), einheit(2)];
+    stand['/reports/check-ins'] = RUECKMELDUNGEN([1]);
+    const { unmount } = rendere();
+    expect(await taste(/^Rückmeldung eintragen/)).toBeVisible();
+    unmount();
+    stand['/reports/check-ins'] = RUECKMELDUNGEN([1, 2]);
+    rendere();
+    await zeile(/Trupp 1.*Trupp 2/);
+    expect(screen.queryByRole('button', { name: /^Rückmeldung eintragen/ })).toBeNull();
+  });
+});

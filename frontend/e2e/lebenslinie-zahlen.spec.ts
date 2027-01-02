@@ -148,15 +148,12 @@ for (const { width, height } of [
       [pfad('Betroffene'), 300, '.ll-zeilen-zeile'],
       [pfad('Betreuung'), 300, '[data-lfh="datensicht-karte"]'],
       [pfad('Evakuierung'), 300, '[data-lfh="datensicht-karte"]'],
-      [pfad('Überblick'), 300, '[data-lfh="ueberblick-paneele"] li'],
+      [pfad('Überblick'), 300, '.ll-zeilen-zeile'],
       [pfad('Material'), 300, '[data-lfh="datensicht-karte"]'],
       [`${pfad('Kräfte')}?ansicht=personen`, 345, '[data-lfh="datensicht-karte"]'],
     ] as const)
       await test.step(ziel, async () => {
         await ladeInDichte(page, ziel, 'komfortabel');
-        // „Einsatz starten“ steht nur in einem neuen Einsatz und trägt im Kopf eine Taste (313 px).
-        if (ziel.endsWith('ueberblick'))
-          await page.getByRole('button', { name: 'Ausblenden', exact: true }).click();
         const erster = page.locator(eintrag).first();
         await expect(erster).toBeVisible();
         await expect
