@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Lifeline Hub Einarbeitung</title>
-<meta name="claude:search" content="Einarbeitungs-Leitfaden für Lifeline Hub, eine Anwendung zur Führungsunterstützung im Bevölkerungsschutz. Führt in zwölf Etappen durch die Anwendung: Kapitel mit Kernsatz, Übungen auf Übungslagen, Fragen, Architektur und Betrieb. Man hakt Gelesenes und Geübtes ab und schreibt Notizen. Aufgebaut wie die App: dunkle Kopfleiste, Etappen-Rail links, Paneele mit Haarlinien.">
+<title>Lageline Einarbeitung</title>
+<meta name="claude:search" content="Einarbeitungs-Leitfaden für Lageline, eine Anwendung zur Führungsunterstützung im Bevölkerungsschutz. Führt in zwölf Etappen durch die Anwendung: Kapitel mit Kernsatz, Übungen auf Übungslagen, Fragen, Architektur und Betrieb. Man hakt Gelesenes und Geübtes ab und schreibt Notizen. Aufgebaut wie die App: dunkle Kopfleiste, Etappen-Rail links, Paneele mit Haarlinien.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
@@ -284,7 +284,7 @@ dialog#bildgross form { display: flex; justify-content: space-between; align-ite
 <a class="sprung" href="#inhalt">Zum Inhalt</a>
 <header class="kopf">
   <div class="kopf-innen">
-    <a class="wortmarke" href="#start">lifeline-hub</a>
+    <a class="wortmarke" href="#start">Lageline</a>
     <span class="kopf-titel">Einarbeitung</span>
     <span class="kopf-fuell"></span>
     <div class="kopf-stand" title="Erledigte Punkte über alle Etappen">
@@ -329,7 +329,7 @@ dialog#bildgross form { display: flex; justify-content: space-between; align-ite
     <section class="ansicht" id="ansicht-start" tabindex="-1">
       <div class="seitenkopf">
         <span class="auge">Einarbeitung für den Besitzer · Stand <span class="zahl" data-wert="version">—</span> · <span class="zahl" data-wert="datum">—</span></span>
-        <h1>Lifeline Hub von innen kennen</h1>
+        <h1>Lageline von innen kennen</h1>
         <p class="lede">Die Anwendung ist fast vollständig von Agenten gebaut worden. Dieser Leitfaden führt dich in <span data-wert="etappen-wort">zwölf</span> Etappen einmal durch alles, was sie kann: erst bedienen, dann verstehen, dann erklären können. Er stützt sich auf die Anwender- und die Architekturdokumentation im Repo, die beide am Code belegt sind.</p>
       </div>
 
@@ -382,7 +382,7 @@ dialog#bildgross form { display: flex; justify-content: space-between; align-ite
             <pre id="befehl-start">docker run -d --name llh-uebung -p 8080:8080 -v llh-uebung:/data \
   -e LIFELINE_LIZENZ_AKZEPTIERT=true \
   -e LIFELINE_DEMO_DATEN=true \
-  ghcr.io/rubenvitt/lifeline-hub:1.0.0-alpha.204</pre>
+  ghcr.io/rubenvitt/lifeline-hub:<span data-wert="version">1.0.0-alpha.289</span></pre>
             <button type="button" data-kopiere="befehl-start">Kopieren</button>
           </div>
           <ol class="folge">
@@ -464,7 +464,7 @@ dialog#bildgross form { display: flex; justify-content: space-between; align-ite
         </ol>
       </div>
 
-      <p class="leise">Quelle aller Inhalte: <code>docs/anwender/</code>, <code>docs/architektur/</code> und <code>docs/betrieb/</code> zum Stand <span class="zahl" data-wert="commit">—</span>. Wo diese Seite und die Dokumentation einander widersprechen, gilt die Dokumentation; dieselben Kapitel stehen in der App unter „Hilfe“ und auf <a href="https://lifeline-hub.de/doku/" target="_blank" rel="noopener">lifeline-hub.de/doku</a>.</p>
+      <p class="leise">Quelle aller Inhalte: <code>docs/anwender/</code>, <code>docs/architektur/</code> und <code>docs/betrieb/</code> zum Stand <span class="zahl" data-wert="commit">—</span>. Wo diese Seite und die Dokumentation einander widersprechen, gilt die Dokumentation; dieselben Kapitel stehen in der App unter „Hilfe“ und auf <a href="https://lageline.app/doku/" target="_blank" rel="noopener">lageline.app/doku</a>.</p>
     </section>
 
     <section class="ansicht" id="ansicht" tabindex="-1" hidden></section>
@@ -486,8 +486,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const fmt = (s) => esc(s)
   .replace(/„([^“”„]{1,90})[“”]/g, '„<span class="ui">$1</span>“')
   .replace(/`([^`]{1,140})`/g, '<code>$1</code>');
-const DOKU = 'https://lifeline-hub.de/doku/';
-const ARCH = 'https://lifeline-hub.de/architektur/';
+const DOKU = 'https://lageline.app/doku/';
+const ARCH = 'https://lageline.app/architektur/';
 const GH = 'https://github.com/rubenvitt/lifeline-hub/blob/alpha/';
 const aussen = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
 const GRUPPEN = { alle: 'Alle', fuehrung: 'Führung', administration: 'Administration', geraete: 'Gekoppelte Geräte' };
@@ -876,7 +876,7 @@ function ansichtEntscheidungen() {
   const papiere = (A.konzeptpapiere || []).map((p) => `<div class="eintrag"><div class="eintrag-kopf"><h3>${aussen(GH + p.datei, esc(p.titel))}</h3></div><p>${fmt(p.in_kurz)}</p></div>`).join('');
   return `
     ${kopf('Werkzeug', 'Entscheidungen', 'Warum die Anwendung so ist, wie sie ist. Jede Entscheidung steht als eigene Datei im Repo, mit Regeln und einer maschinellen Prüfung.')}
-    ${paneel('Wie Entscheidungen entstehen', `<div class="paneel-inhalt">${absatz(A.entscheidungsweg)}<div class="meta"><span><span class="zahl">${esc(z.gesamt || '—')}</span> Entscheidungen</span><span><span class="zahl">${esc(z.akzeptiert || '—')}</span> akzeptiert</span><span><span class="zahl">${esc(z.ersetzt || '—')}</span> ersetzt</span><span><span class="zahl">${esc(z.vorgeschlagen || '—')}</span> vorgeschlagen</span></div><p class="leise">Hier steht eine Auswahl nach Themen. Alle Entscheidungen: ${aussen(ARCH, 'lifeline-hub.de/architektur')}.</p></div>`)}
+    ${paneel('Wie Entscheidungen entstehen', `<div class="paneel-inhalt">${absatz(A.entscheidungsweg)}<div class="meta"><span><span class="zahl">${esc(z.gesamt || '—')}</span> Entscheidungen</span><span><span class="zahl">${esc(z.akzeptiert || '—')}</span> akzeptiert</span><span><span class="zahl">${esc(z.ersetzt || '—')}</span> ersetzt</span><span><span class="zahl">${esc(z.vorgeschlagen || '—')}</span> vorgeschlagen</span></div><p class="leise">Hier steht eine Auswahl nach Themen. Alle Entscheidungen: ${aussen(ARCH, 'lageline.app/architektur')}.</p></div>`)}
     ${themen}
     ${papiere ? `<h2>Konzeptpapiere</h2><div class="paneel">${papiere}</div>` : ''}`;
 }

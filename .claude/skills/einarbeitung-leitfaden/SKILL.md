@@ -6,7 +6,7 @@ description: Use to regenerate the owner's onboarding guide (Einarbeitungs-Leitf
 # Einarbeitungs-Leitfaden neu erzeugen (LLH-2318)
 
 Der Leitfaden ist eine HTML-Seite am Artefakt https://claude.ai/artifact/27LkUnfQiaxMK7VwNjEuKC
-(Slug `08fbc5bd-d3b2-4d80-9b2a-8cd5a15417b7`, Titel „Lifeline Hub Einarbeitung“). Er liegt im Konto
+(Slug `08fbc5bd-d3b2-4d80-9b2a-8cd5a15417b7`, Titel „Lageline Einarbeitung“). Er liegt im Konto
 dieses Projekts und ist aus Projekt-Threads über den MCP-Server `claude-artifacts` erreichbar.
 Das frühere Artefakt `SG6XSbfSCXammoXhafW5Gh` gehört einem anderen Konto und wird nicht mehr
 gepflegt (LLH-2571, Neuaufbau am 10.12.2026).

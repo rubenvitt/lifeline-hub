@@ -21,7 +21,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(alsBlatt ? "Server hinzufügen" : "Kein Server eingerichtet")
                         .font(.title2.weight(.semibold))
-                    Text("Lifeline zeigt die Oberfläche deines Einsatzservers. Gib seine Adresse ein oder scanne einen QR-Code mit der Adresse.")
+                    Text("Lageline zeigt die Oberfläche deines Einsatzservers. Gib seine Adresse ein oder scanne einen QR-Code mit der Adresse.")
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
@@ -50,7 +50,7 @@ struct OnboardingView: View {
             }
         }
         .accessibilityIdentifier("onboarding")
-        .navigationTitle(alsBlatt ? "Server hinzufügen" : "Lifeline")
+        .navigationTitle(alsBlatt ? "Server hinzufügen" : "Lageline")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if alsBlatt && mitAbbrechen {
@@ -146,7 +146,7 @@ struct OnboardingView: View {
             scanHinweis = nil
             scannt = true
         } else {
-            scanHinweis = "Die Kamera ist für Lifeline nicht freigegeben (Einstellungen → Lifeline → Kamera)."
+            scanHinweis = "Die Kamera ist für Lageline nicht freigegeben (Einstellungen → Lageline → Kamera)."
         }
     }
 }

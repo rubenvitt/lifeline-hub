@@ -51,7 +51,7 @@ export function writeGpx(
   const name = `${meta.einsatzName} – Stand ${iso.replace('T', ' ')} UTC`;
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
-    `<gpx xmlns="${GPX_NS}" version="1.1" creator="Lifeline Hub">` +
+    `<gpx xmlns="${GPX_NS}" version="1.1" creator="Lageline">` +
     `<metadata><name>${esc(name)}</name><desc>${esc(EXPORT_OHNE)}</desc><time>${iso}Z</time></metadata>` +
     objekte.map(wpt).join('') +
     objekte.map(trk).join('') +

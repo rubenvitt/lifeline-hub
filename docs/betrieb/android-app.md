@@ -1,12 +1,15 @@
 # Betrieb: Android-App (Handy, Tablet)
 
-Die Android-App „Lifeline“ ist eine **Hülle** um die Webanwendung (LLH-1989,
+Die Android-App „Lageline“ ist eine **Hülle** um die Webanwendung (LLH-1989,
 [ADR-0084](../architektur/entscheidungen/ADR-0084-die-android-huelle-ist-eine-eigene-kotlin-app-ohne-anwendungslogik-und-kommt-als-apk-die-sich-selbst-aktualisiert.md)).
 Sie verhält sich wie die [iOS-App](ios-app.md): Sie lädt die https-Adresse des Einsatzservers in
 einen WebView; Anwendung, Daten und Anmeldung liegen auf dem Server. Die Hülle bringt das
 Onboarding mit QR-Code, eine Serverliste mit einem eigenen WebView-Profil je Server, native
 Status-Seiten, die Anmeldung im Browser, Downloads mit dem Teilen-Blatt, Drucken, die Meldung bei
 offener App, Haptik und einen eigenen Updater mit.
+
+Bis zum Januar 2027 hieß die App „Lifeline“. Paketname, Links (`lifeline://`) und Dateinamen der APK
+behalten den alten Namen, damit Android sie als dieselbe App aktualisiert.
 
 Quellcode und Regeln: `android/` ([`android/AGENTS.md`](../../android/AGENTS.md)). Herleitung:
 `docs/superpowers/specs/2026-11-22-y1dsr5i9-android-huelle-design.md`.
@@ -166,7 +169,7 @@ Link von außen bewirkt nichts. Wer den Tab schließt, landet wieder auf der Anm
   im Browser. Android fragt beim ersten Mal, nur für die Nutzung der App; „Ungefähr“ ist erlaubt,
   der Kreis auf der Karte zeigt dann, wie grob die Position ist. Den Standort bekommt nur die Seite
   des aktiven Servers, nie eine fremde Seite; die App ortet nicht im Hintergrund und speichert oder
-  sendet den Standort nicht selbst. Entziehen: Einstellungen → Apps → Lifeline → Berechtigungen →
+  sendet den Standort nicht selbst. Entziehen: Einstellungen → Apps → Lageline → Berechtigungen →
   Standort.
 - **Freigaben je Server** (LLH-2207, [ADR-0129](../architektur/entscheidungen/ADR-0129-die-apps-geben-kamera-standort-und-mitteilungen-je-server-frei.md)): Mit mehreren
   Servern in der App fragt jeder weitere Server einmal, bevor eine seiner Seiten Kamera oder
@@ -177,9 +180,9 @@ Link von außen bewirkt nichts. Wer den Tab schließt, landet wieder auf der Anm
   Servers mit „Freigaben zurücksetzen“ zurücknimmt; Entfernen des Servers löscht sie.
 - **Drucken** öffnet den Druckdialog von Android (auch „Als PDF speichern“).
 - **Rückfragen der Seite** erscheinen als Dialog von Android; der Titel nennt, wer fragt.
-- **Meldungen:** Bei laufender App zeigt sie eine Benachrichtigung im Kanal „Lifeline“. Ab
+- **Meldungen:** Bei laufender App zeigt sie eine Benachrichtigung im Kanal „Lageline“. Ab
   Android 13 fragt sie beim ersten Mal nach der Erlaubnis; ändern unter Einstellungen → Apps →
-  Lifeline → Benachrichtigungen. Eine Zahl am Symbol setzt die App nicht; Samsung zählt die
+  Lageline → Benachrichtigungen. Eine Zahl am Symbol setzt die App nicht; Samsung zählt die
   Meldungen selbst.
 - **Haptik:** beim Speichern einer Erfassung, bei einem eingehenden Alarm und beim Wechsel eines
   Segments, nur mit eingeschaltetem Schalter und Vibrationsmotor.
@@ -194,15 +197,15 @@ Helfer-App hält ein **Dauerdienst** je Server eine Verbindung zum Server.
   App“, je Server und je Person. Android fragt dabei nach der Erlaubnis für Mitteilungen.
   „Mit Absender und Wortlaut“ gilt wie bei iOS; ohne zeigt die Mitteilung nur Art und Titel.
 - **Was kommt:** dasselbe wie in der offenen App: Stilles nie, eine unter „Stumm auf diesem
-  Gerät“ gewählte Art nie, ein Alarm immer (Kanal „Lifeline Alarme“, sonst „Lifeline Meldungen“).
+  Gerät“ gewählte Art nie, ein Alarm immer (Kanal „Lageline Alarme“, sonst „Lageline Meldungen“).
   Quittiert jemand, verschwindet die Mitteilung. Ein Tipp öffnet den Server an der Meldung. Ist
   die App mit diesem Server im Vordergrund, meldet nur die Oberfläche.
-- **Daueranzeige:** Solange der Dienst läuft, steht eine ruhige Mitteilung „Lifeline empfängt
-  Meldungen“ (Kanal „Lifeline Dienst“, ohne Ton). Android verlangt sie für den Dienst.
+- **Daueranzeige:** Solange der Dienst läuft, steht eine ruhige Mitteilung „Lageline empfängt
+  Meldungen“ (Kanal „Lageline Dienst“, ohne Ton). Android verlangt sie für den Dienst.
 - **Nach Neustart oder Update** startet der Dienst von selbst, wenn der Schalter an ist.
 - **Akku-Optimierung:** Manche Hersteller beenden Apps trotzdem. Ist die App optimiert, zeigt der
   Schalter „Akku-Optimierung kann Meldungen verzögern“ mit dem Knopf „Akku-Einstellungen“; dort
-  Lifeline auf „Nicht optimiert“ (Samsung: „Nicht eingeschränkt“) stellen.
+  Lageline auf „Nicht optimiert“ (Samsung: „Nicht eingeschränkt“) stellen.
 - **Ausschalten** mit dem Schalter; Logout, Abmelden aller Sitzungen, Deaktivieren des Kontos und
   Entfernen des Servers aus der App beenden die Anmeldung ebenso.
 - **Ohne Netz** verbindet der Dienst neu (nach 1, 3, 10, 30, 60, dann alle 120 Sekunden, sofort
@@ -224,7 +227,7 @@ die App sie als `server.defekt.json` beiseite und beginnt leer. Schalter, Kanal 
 den Einstellungen der App. Die App nimmt an keiner Cloud-Sicherung teil (`allowBackup="false"` in
 `android/app/src/main/AndroidManifest.xml`); nach einer Neuinstallation sind Server und
 Anmeldungen weg. Ab Android 13 zeigt „Letzte Apps“ statt eines Bildes der Oberfläche eine leere
-Karte, in der Lifeline-App wie in der Helfer-App (LLH-2208); auf Android 10 bis 12 bleibt das Bild,
+Karte, in der Lageline-App wie in der Helfer-App (LLH-2208); auf Android 10 bis 12 bleibt das Bild,
 weil es dort nur mit gesperrten Bildschirmfotos ginge. Vorgaben für Bildschirmsperre,
 Gemeinschaftsgeräte und Verlust: [endgeraete.md](endgeraete.md).
 
@@ -232,7 +235,7 @@ Gemeinschaftsgeräte und Verlust: [endgeraete.md](endgeraete.md).
 
 Die App aktualisiert sich selbst, ohne Google Play und ohne MDM
 (gemeinsames Modul `android/aktualisierung`, das auch die [Helfer-App](helfer-app.md#updates-android)
-nutzt; Ausstattung der Lifeline-App in `android/app/…/update/Lifelineupdate.kt`, Entscheidungen in
+nutzt; Ausstattung der Lageline-App in `android/app/…/update/Lifelineupdate.kt`, Entscheidungen in
 `android/kern/src/main/kotlin/dev/rubeen/lifeline/kern/Update.kt`):
 
 - **Prüfen:** beim Start, bei der Rückkehr in den Vordergrund und im Hintergrund, höchstens alle
@@ -244,8 +247,8 @@ nutzt; Ausstattung der Lifeline-App in `android/app/…/update/Lifelineupdate.kt
 - **Laden:** im Hintergrund, nur von `github.com` und GitHubs Download-Hosts, mit Prüfung der
   `sha256`; die Signatur prüft Android.
 - **Installieren, nie mitten in der Arbeit:** von selbst nur (a) beim Start, bevor die Oberfläche
-  lädt: die App zeigt „Lifeline wird aktualisiert“, schließt sich, und nach dem Update meldet sie
-  sich mit „Lifeline aktualisiert – zum Öffnen tippen“ (sofern Meldungen erlaubt sind; sonst die
+  lädt: die App zeigt „Lageline wird aktualisiert“, schließt sich, und nach dem Update meldet sie
+  sich mit „Lageline aktualisiert – zum Öffnen tippen“ (sofern Meldungen erlaubt sind; sonst die
   App von Hand öffnen); oder (b) wenn sie mindestens 15 Minuten im Hintergrund liegt und Android
   keine Rückfrage braucht. Sonst zeigt sie einen Punkt am Knopf zur Serverliste und „Update“ an
   den Einstellungen; dort installiert „Jetzt installieren“ sofort.
@@ -309,7 +312,7 @@ keytool -genkeypair -v -keystore lifeline-android.jks -alias lifeline -keyalg RS
 ```
 
 `keytool` fragt Passwort des Keystores, Passwort des Schlüssels (Enter übernimmt das des
-Keystores) und den Namen; als Name genügt „Lifeline Hub“. Dann die vier Geheimnisse im
+Keystores) und den Namen; als Name genügt „Lageline“. Dann die vier Geheimnisse im
 Environment `signatur` setzen, ohne dass ein Wert im Terminal erscheint. Die Signier-Secrets liegen seit LLH-2211 nur im
 Environment `signatur` (Deployment-Refs nur Tags `v*`), nie als Repository-Secret; signiert wird
 nur ein Tag der Release-App auf seinem Kanal
@@ -409,9 +412,9 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
 
 - [ ] Schalter „Auch bei geschlossener App“ an: Android fragt nach Mitteilungen; abgelehnt zeigt
   der Schalter „In den Android-Einstellungen verweigert“, erlaubt steht die Daueranzeige
-  „Lifeline empfängt Meldungen“.
+  „Lageline empfängt Meldungen“.
 - [ ] App wegwischen, zehn Minuten warten, von einem anderen Gerät eine Meldung und eine
-  Sofortmeldung an diese Person: beide kommen, die Sofortmeldung im Kanal „Lifeline Alarme“.
+  Sofortmeldung an diese Person: beide kommen, die Sofortmeldung im Kanal „Lageline Alarme“.
 - [ ] Bildschirm aus, Gerät eine Stunde liegen lassen (Doze): kommt die Meldung, wie spät?
 - [ ] Quittieren an einem anderen Gerät: die Mitteilung verschwindet.
 - [ ] Tipp auf die Mitteilung öffnet den richtigen Server an der Meldung, auch bei zwei Servern.
@@ -437,7 +440,7 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
   über die Linkweiche im selben WebView oder im System; eine Dateiroute im neuen Fenster wird
   nur einmal geladen (Server-Log: kein doppelter GET).
 - [ ] Erste Meldung fragt nach der Erlaubnis (Android 13+); abgelehnt kommt keine, erlaubt
-  erscheint sie im Kanal „Lifeline“.
+  erscheint sie im Kanal „Lageline“.
 - [ ] CSV-Export und Anhang vom Server: Download mit Sitzung (keine Anmeldeseite in der Datei),
   Dateiname stimmt, Teilen-Blatt bietet „Eigene Dateien“, Mail usw.; ein `blob:`-Download
   ebenso. Mit Nutzer-CA (mkcert): Vertragsabruf und Downloads folgen ihr wie der WebView.
@@ -464,8 +467,8 @@ Jeder Punkt mit Ergebnis an die Aufgabe LLH-1989.
 
 **Updates** (braucht zwei aufeinanderfolgende Alphas)
 
-- [ ] Erstes Update: Hinweis „Update bereit“ am Knopf, beim nächsten Start „Lifeline wird
-  aktualisiert“ mit Rückfrage des Systems; danach die Meldung „Lifeline aktualisiert – zum Öffnen
+- [ ] Erstes Update: Hinweis „Update bereit“ am Knopf, beim nächsten Start „Lageline wird
+  aktualisiert“ mit Rückfrage des Systems; danach die Meldung „Lageline aktualisiert – zum Öffnen
   tippen“. Rückfrage ablehnen: die Oberfläche lädt nach höchstens wenigen Sekunden.
   Gibt die App nach 3 bzw. 60 Sekunden ohne Ergebnis auf, verwirft sie die Sitzung beim System
   (`PackageInstaller.abandonSession`); das Update bleibt bereit.

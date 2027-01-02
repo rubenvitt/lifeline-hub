@@ -1,6 +1,6 @@
 # Vorlage: Datenschutz-Folgenabschätzung (DSFA) zur Ortung im Einsatz
 
-Stand: 17.12.2026. Gemeinsame Vorlage für die Ortung in Lifeline Hub: Positionen von Einheiten
+Stand: 17.12.2026. Gemeinsame Vorlage für die Ortung in Lageline: Positionen von Einheiten
 und Fahrzeugen über die Helfer-App und, wenn die Organisation es freigibt, von Personen. Dazu die
 Selbstanmeldung mit dem eigenen Handy (Profil, Helfergerät, Vermittlung über den Hub; LLH-2391 bis
 LLH-2396), auch wenn dabei nicht geortet wird. Die
@@ -12,7 +12,7 @@ eine spätere Vorlage dort bezieht sich auf sie. Herleitung:
 ([ADR-0153](../architektur/entscheidungen/ADR-0153-ein-freigeschaltetes-helfergeraet-sieht-die-laufenden-einsaetze-seiner-organisation-und-meldet-sich-an-seiner-heimat-an.md));
 Regeln der App: [ADR-0101](../architektur/entscheidungen/ADR-0101-die-helfer-app-ist-eine-eigene-native-app-und-ortet-im-hintergrund-nur-fuer-eine-aktive-helfer-kopplung.md).
 
-Die Vorlage beschreibt, was Lifeline Hub tut. **Ob eine DSFA nötig ist und wie sie ausfällt,
+Die Vorlage beschreibt, was Lageline tut. **Ob eine DSFA nötig ist und wie sie ausfällt,
 entscheidet die verantwortliche Organisation** mit ihrer oder ihrem Datenschutzbeauftragten.
 Bitte alle Felder in `<…>` ausfüllen und das Ergebnis bei der Organisation aufbewahren; es ist
 keine Rechtsberatung.

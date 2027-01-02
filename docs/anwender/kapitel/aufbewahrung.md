@@ -118,7 +118,7 @@ Für System-Admins:
 
 Jeder Abruf steht im Zugangsprotokoll unter „Archiv heruntergeladen“.
 
-Zum Ansehen in Lifeline Hub wird der Block wieder eingespielt, in der Verwaltung (übernächster
+Zum Ansehen in Lageline wird der Block wieder eingespielt, in der Verwaltung (übernächster
 Ablauf) oder durch den Betrieb per Befehl (Handbuch Betrieb, „Archiv eines Einsatzes
 einspielen“).
 

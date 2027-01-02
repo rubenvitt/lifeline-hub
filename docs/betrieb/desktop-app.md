@@ -1,6 +1,6 @@
 # Betrieb: Desktop-App (macOS, Windows)
 
-Die Desktop-App „Lifeline Hub“ ist eine **Hülle** um die Webanwendung (LFH-721, Variante A
+Die Desktop-App „Lageline“ ist eine **Hülle** um die Webanwendung (LFH-721, Variante A
 aus LFH-720). Sie lädt die https-Adresse des Einsatzservers, genau wie ein Browser. Die
 Anwendung selbst, die Daten und die Anmeldung liegen weiter auf dem Server. Die Hülle bringt
 eigene Fenster, die Serverauswahl beim ersten Start, die Anzeige „Server nicht erreichbar“, den
@@ -32,7 +32,7 @@ Neben jeder Datei liegt eine `.sha256`.
 Das macOS-Paket ist mit Developer ID signiert und von Apple notarisiert (LFH-722). Der
 Windows-Installer ist **noch nicht signiert** (LFH-875).
 
-- **macOS:** `.dmg` öffnen und „Lifeline Hub“ nach „Programme“ ziehen. Beim ersten Start
+- **macOS:** `.dmg` öffnen und „Lageline“ nach „Programme“ ziehen. Beim ersten Start
   fragt macOS einmal sinngemäß, ob die aus dem Internet geladene App geöffnet werden soll, und
   nennt sie dabei von Apple auf Schadsoftware geprüft. „Öffnen“ bestätigen, mehr ist nicht
   nötig. Das
@@ -57,7 +57,7 @@ Adresse schon gespeichert, zeigt die App beim Start die Maske; die übrigen beka
 zur Auswahl. Das Zertifikat des Servers
 muss der Rechner kennen, so wie bei einem Browser (mkcert-CA oder ein öffentliches Zertifikat,
 siehe [betrieb-tls.md](../betrieb-tls.md)). Sonst kommt keine Seite an (siehe „Server nicht
-erreichbar“). Nach einem Netzausfall fordert Menü „Lifeline Hub“ → „Neu laden“ (macOS: Menü
+erreichbar“). Nach einem Netzausfall fordert Menü „Lageline“ → „Neu laden“ (macOS: Menü
 „Fenster“) die Seite neu an.
 
 Vor dem Speichern fragt die App `GET /api/shell` des Servers ab (LLH-1982, siehe „Server nicht
@@ -69,7 +69,7 @@ sie läuft, zeigt das Fenster „Verbinde…“:
 - macOS: `~/Library/Application Support/dev.rubeen.lifeline.desktop/verbindung.json`
 - Windows: `%APPDATA%\dev.rubeen.lifeline.desktop\verbindung.json`
 
-**Server wechseln:** Menü „Lifeline Hub“ → „Server wechseln…“. Seit LLH-1282 merkt sich die App
+**Server wechseln:** Menü „Lageline“ → „Server wechseln…“. Seit LLH-1282 merkt sich die App
 die zuletzt verbundenen Server (bis zu acht, in `verbindung.json` unter `bekannt`). Die Maske
 zeigt sie zur Auswahl, ein Klick verbindet; der verbundene trägt „verbunden“. Mit „×“ verschwindet
 ein anderer Server aus der Liste. Darunter lässt sich eine neue Adresse eingeben. „Abbrechen“
@@ -142,7 +142,7 @@ erste Fenster nach vorn, ist es geschlossen, ein anderes.
 
 ## Mehrere Fenster (LLH-1281)
 
-**Menü „Fenster“ → „Neues Fenster“** (Windows: Menü „Lifeline Hub“), auch mit ⌘N bzw. Strg+N,
+**Menü „Fenster“ → „Neues Fenster“** (Windows: Menü „Lageline“), auch mit ⌘N bzw. Strg+N,
 öffnet ein weiteres Fenster, etwa für einen zweiten Bildschirm. Es beginnt auf der Seite des
 Fensters, das vorn ist, liegt leicht versetzt darüber und hat dessen Größe. Ohne verbundenen
 Server öffnet sich stattdessen die Maske.
@@ -167,7 +167,7 @@ beim Schließen eines Fensters und beim Beenden in `fenster.json` neben `verbind
   öffnen: …“** und öffnet sie auf Wunsch, auf ihrem Schirm, wenn er inzwischen da ist, sonst
   versetzt zum vorderen Fenster. Einen Schirm erkennt die App an seinem Namen (bei zwei gleichen
   Modellen zusätzlich an seiner Lage); ohne Namen nur an Lage und Auflösung.
-- **„Wand öffnen“** (Menü „Fenster“, Windows: „Lifeline Hub“) öffnet die Wand des Einsatzes, in
+- **„Wand öffnen“** (Menü „Fenster“, Windows: „Lageline“) öffnet die Wand des Einsatzes, in
   dem das vordere Fenster steht, oder holt die offene nach vorn. Eine neue Wand kommt auf einen
   Schirm, auf dem noch kein Fenster der App steht (der Fernseher), dort maximiert; gibt es keinen,
   versetzt wie jedes neue Fenster. Ebenso, wenn die Seite selbst „Wand öffnen“ anbietet. Es gibt
@@ -212,17 +212,17 @@ Mitteilung zeigt, erfährt die App nicht. Ob das System Mitteilungen der App dur
 sichtbarem Fenster; bleibt sie trotz „gesendet“ aus, hält das System sie zurück.
 
 Ob und wie Mitteilungen erscheinen, regelt das Betriebssystem je App:
-- **macOS:** Systemeinstellungen → Mitteilungen → „Lifeline Hub“: „Mitteilungen erlauben“ an.
+- **macOS:** Systemeinstellungen → Mitteilungen → „Lageline“: „Mitteilungen erlauben“ an.
   Als Stil empfiehlt sich „Hinweise“: sie bleiben stehen, bis jemand sie wegklickt, ein Banner
   verschwindet nach wenigen Sekunden. Ein Fokus („Nicht stören“) unterdrückt sie.
 - **Windows:** Einstellungen → System → Benachrichtigungen: „Benachrichtigungen“ und der
-  Eintrag „Lifeline Hub“ an. „Nicht stören“ bzw. der Fokus-Assistent unterdrückt sie. Mitteilungen
+  Eintrag „Lageline“ an. „Nicht stören“ bzw. der Fokus-Assistent unterdrückt sie. Mitteilungen
   gibt es nur von der installierten App, nicht von einem Entwicklungsbau aus `target/`.
 
 **Zahl am App-Symbol (LLH-1423):** Unter macOS trägt das Symbol im Dock die Zahl der ungelesenen
 Eingänge, dieselbe wie am Knopf „Eingänge“ und im Fenstertitel; ohne ungelesene Eingänge entfällt
 sie. Zeigen mehrere Fenster Einsätze, steht dort die größte ihrer Zahlen. Die Zahl erscheint nur,
-wenn unter Systemeinstellungen → Mitteilungen → „Lifeline Hub“ „Kennzeichen für App-Symbol“ an ist.
+wenn unter Systemeinstellungen → Mitteilungen → „Lageline“ „Kennzeichen für App-Symbol“ an ist.
 Windows kennt keine Zahl am Symbol in der Taskleiste; dort bleibt es bei der Zahl im Fenstertitel.
 
 Herleitung: `openspec/changes/archive/2026-10-15-kcjecn9e-benachrichtigungskonzept/design.md`, D7.
@@ -258,12 +258,26 @@ der installierten Version (LLH-1280, LLH-1545):
   was zwischen den Fragen getippt wird, geht also nicht verloren. „Später“ im zweiten Dialog
   verwirft den Download, beim nächsten Start kommt das Angebot wieder. Unter Windows beendet der
   Installer die App zum Neustart selbst.
-- **Auf Wunsch prüfen:** Menü „Lifeline Hub“ → „Nach Updates suchen…“. Das meldet auch „Sie
+- **Auf Wunsch prüfen:** Menü „Lageline“ → „Nach Updates suchen…“. Das meldet auch „Sie
   verwenden die aktuelle Version“.
 - Jedes Update ist signiert. Passt die Signatur nicht zum öffentlichen Schlüssel in der App
   (`src-tauri/updater-schluessel.pub`, solange die leer ist `src-tauri/tauri.conf.json`,
   `plugins.updater.pubkey`), meldet sie das nach dem Laden,
   installiert nichts und läuft in der alten Version weiter.
+
+### Von „Lifeline Hub“ zu „Lageline“ (LLH-2804)
+
+Bis Beta 3 hieß die App „Lifeline Hub“. Das erste Update mit dem neuen Namen löst sie ab.
+Anmeldung, Server und Einstellungen bleiben, denn sie liegen unter der unveränderten Kennung
+`dev.rubeen.lifeline.desktop`. Auch `lifeline://` und die Namen der Pakete bleiben.
+
+- **Windows:** Der Installer entfernt das alte Programm und stellt Verknüpfungen in Startmenü,
+  Desktop, Autostart und Taskleiste um. Lageline liegt danach in `%LOCALAPPDATA%\Lageline`, auch wenn
+  Lifeline Hub in einem selbst gewählten Ordner lag. Ist das neue Programm nicht angekommen (etwa
+  durch einen Virenschutz), bleibt das alte stehen.
+- **macOS:** Nach einem Update aus der App zeigen Menü, Finder und Dock „Lageline“; die Datei heißt
+  weiter `Lifeline Hub.app`. Wer Lageline aus dem `.dmg` daneben legt, findet die alte App nach dem
+  ersten Start im Papierkorb.
 
 ## Signaturschlüssel des Updaters
 

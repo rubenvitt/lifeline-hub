@@ -485,7 +485,7 @@ Kompilierlauf; Schritt 3, 4 und 15 übersetzen dasselbe und testen es.
   Stand einer Bibliothek im Binary heißt: Liste nachziehen (Herleitung
   `frontend/src/heic/LIESMICH.md`).
 - **Rückmeldungen** (LLH-1549, LLH-2285, LLH-2517): App und Kapitel `rueckmeldung` nennen nur die
-  E-Mail an rueckmeldung@lifeline-hub.de (`frontend/src/rueckmeldung/adresse.ts`). Beide Wege
+  E-Mail an rueckmeldung@lageline.app (`frontend/src/rueckmeldung/adresse.ts`). Beide Wege
   werfen über den Zunder-Eingang (`POST /intake/v1/tasks`, gemeinsamer Aufruf mit Frist und
   Wiederholung in `scripts/rueckmeldung/zunder.mjs`) in das Projekt „Lifeline Hub Eingang“ ein,
   idempotent über `external_id`, ohne `type`, fremder Text nur als JSON, nie Token in Ausgaben.

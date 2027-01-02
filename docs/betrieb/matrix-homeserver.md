@@ -1,9 +1,9 @@
 # Matrix-Homeserver für den Versand
 
-Lifeline Hub sendet Lageberichte, Befehle und Nachforderungen auf Wunsch in Matrix-Räume
+Lageline sendet Lageberichte, Befehle und Nachforderungen auf Wunsch in Matrix-Räume
 (Anwenderdoku, Kapitel „Anbindungen“, Abschnitte „Matrix-Konto für den Versand einrichten“ und
 „Versand in Matrix-Räume“). Dafür meldet er sich mit einem Bot-Konto an einem Homeserver an. Einen
-Homeserver bringt Lifeline Hub **nicht** mit, und das Projekt betreibt auch keinen für
+Homeserver bringt Lageline **nicht** mit, und das Projekt betreibt auch keinen für
 Organisationen (ADR-0195, Begründung in `docs/konzepte/2026-12-23-eigener-matrix-homeserver.md`).
 
 ## Was der Hub vom Homeserver braucht
@@ -79,7 +79,7 @@ freigegebener Lagebericht kam verschlüsselt im Raum an.
    read -rs PASSWORT
    jq -n --arg p "$PASSWORT" '{type: "m.login.password",
      identifier: {type: "m.id.user", user: "lifeline-versand"},
-     password: $p, initial_device_display_name: "Lifeline Hub"}' \
+     password: $p, initial_device_display_name: "Lageline"}' \
    | curl -s -X POST -H 'Content-Type: application/json' -d @- \
        https://matrix.beispiel.de/_matrix/client/v3/login | jq -r .access_token
    ```

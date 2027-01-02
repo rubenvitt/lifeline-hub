@@ -158,7 +158,7 @@ describe('SchichtplanEinlesen', () => {
         personen: [
           {
             ...person,
-            herkunft: 'Lifeline Hub',
+            herkunft: 'Lageline',
             kennung: 'einsatzkraft-12',
             ziel: { art: 'neu' },
             treffer: 'unsicher',

@@ -1,4 +1,4 @@
-# Design System „Lifeline Hub“ — Adresse
+# Design System „Lageline“ — Adresse
 
 - **Artifact:** https://claude.ai/artifact/DKJZJmJyX8CkE4dBJAPyF5
 - **Typ:** „Design System“ (https://claude.ai/artifact/5M7UeXXcx16TP3vzVFNDzd)

@@ -53,7 +53,7 @@ pub enum Zweck {
     WebPush,
     /// Versand an das Push-Relais für iOS (APNs).
     IosPush,
-    /// Koppeln und Melden zwischen Lifeline-Hub-Instanzen.
+    /// Koppeln und Melden zwischen Lageline-Instanzen.
     Instanzkopplung,
     /// Kommando `lifeline-hub zugang …`: ein Fremdsystem bindet sich an einen Hub an (LLH-1652).
     Anbindung,

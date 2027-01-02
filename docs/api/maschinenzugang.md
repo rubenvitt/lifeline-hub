@@ -1,4 +1,4 @@
-# Maschinenzugang: Fremdsysteme an Lifeline Hub anbinden
+# Maschinenzugang: Fremdsysteme an Lageline anbinden
 
 Stand: 23.12.2026 · LLH-1652, LLH-1638, LLH-1524, LLH-2112, LLH-2654 · Regeln: [ADR-0193](../architektur/entscheidungen/ADR-0193-fremdsysteme-signieren-hybrid-mit-ed25519-und-ml-dsa-65.md),
 Spec `maschinenzugang`, Vertrag der API: [`public-v1.json`](public-v1.json).

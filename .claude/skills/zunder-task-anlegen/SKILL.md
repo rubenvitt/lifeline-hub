@@ -3,7 +3,7 @@ name: zunder-task-anlegen
 description: Use when a task, follow-up, bug, tech-debt item, deferred work ("später"/"machen wir nachher"), open question, or feature idea surfaces while working on this Lifeline-Hub project and should be captured on the Zunder Entwicklungsboard instead of being done now or forgotten.
 ---
 
-# Zunder-Aufgabe anlegen (Lifeline Hub)
+# Zunder-Aufgabe anlegen (Lageline)
 
 ## Überblick
 

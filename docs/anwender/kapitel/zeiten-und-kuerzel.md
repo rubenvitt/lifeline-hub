@@ -7,10 +7,10 @@ quellen: [frontend/src/anzeige/zeitDarstellung.ts, frontend/src/anzeige/dauer.ts
 
 ## Überblick
 
-Lifeline Hub schreibt Zeiten, Dauern und die Stärke überall gleich. Dieses Kapitel ist das
+Lageline schreibt Zeiten, Dauern und die Stärke überall gleich. Dieses Kapitel ist das
 Glossar der App und das Nachschlagewerk dafür: welche Form eine Uhrzeit, ein Zeitpunkt, eine Dauer und der Datenstand
 haben, wie die Stärke zu lesen ist und welche Kürzel die App ohne Erklärung verwendet. Es richtet
-sich an alle, die Lifeline Hub lesen oder bedienen.
+sich an alle, die Lageline lesen oder bedienen.
 
 ## Abläufe
 
@@ -83,7 +83,7 @@ einem Abschnitt führt, etwa im Überblick, erklärt sie sich einmal über der L
 ### Kurzbezeichnungen der Organisation
 
 Organisationen vergeben für ihre Einsatzabschnitte eigene Kurzbezeichnungen wie „EA 1“ oder
-„EA 1.1“. Das sind Angaben der Organisation, keine Kürzel der App: Lifeline Hub zeigt sie so, wie
+„EA 1.1“. Das sind Angaben der Organisation, keine Kürzel der App: Lageline zeigt sie so, wie
 sie beim Abschnitt erfasst sind, und erklärt sie nicht. Der Name des Abschnitts steht immer dabei,
 im Überblick etwa „Nord“ und darunter die Kurzbezeichnung und die Abschnittsleitung.
 

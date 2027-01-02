@@ -152,7 +152,7 @@ describe('useEigenposition (LFH-712)', () => {
       act(() => result.current.umschalten());
       stub.scheitere(1);
       expect(onFehler).toHaveBeenCalledWith(
-        'Standortzugriff verweigert – in den Einstellungen des Geräts für Lifeline freigeben, dann erneut einschalten.',
+        'Standortzugriff verweigert – in den Einstellungen des Geräts für Lageline freigeben, dann erneut einschalten.',
       );
     } finally {
       beendeHuelle();

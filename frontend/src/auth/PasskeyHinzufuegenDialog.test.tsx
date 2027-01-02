@@ -19,7 +19,7 @@ vi.mock('@simplewebauthn/browser', () => ({
 
 const challenge = {
   publicKey: {
-    rp: { name: 'lifeline-hub', id: 'localhost' },
+    rp: { name: 'Lageline', id: 'localhost' },
     user: { id: 'dXNlci1oYW5kbGU', name: 'admin', displayName: 'Admin' },
     challenge: 'Y2hhbGxlbmdl',
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }],

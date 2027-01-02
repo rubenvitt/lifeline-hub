@@ -1708,12 +1708,33 @@ export function parseNachforderungVorbelegung(
  */
 export type AuftraegeReiter = 'auftraege' | 'befehle';
 
+/**
+ * Woraus „Neuer Auftrag“ wird (`?erteilen=`, LLH-2773): frei, aus der Meldung mit dieser Kennung oder
+ * aus dem Tagebucheintrag `etb-<id>`. Die Meldung steht ohne Wort davor, wie in älteren Links.
+ */
+export type Erteilen = 'frei' | number | `etb-${number}`;
+
+/** Liest `?erteilen=`. Unlesbares ist `null`: Ein Formular mit falschem Bezug wäre schlimmer als keins. */
+export function parseErteilen(wert: string | null): Erteilen | null {
+  if (wert === 'frei') return 'frei';
+  const [, etb, ziffern] = /^(etb-)?([1-9]\d*)$/.exec(wert ?? '') ?? [];
+  const id = Number(ziffern);
+  if (!Number.isSafeInteger(id)) return null;
+  return etb ? `etb-${id}` : id;
+}
+
+/** Die Kennung des Tagebucheintrags; `null`, wenn er nicht aus einem wird. */
+export const getErteilenEintrag = (aus: Erteilen | null): number | null =>
+  typeof aus === 'string' && aus !== 'frei' ? Number(aus.slice('etb-'.length)) : null;
+
 export function auftraegePfad(
   einsatzId: number,
   /** `neu` öffnet „Auftrag erteilen“ (Schnellaktion, Leser `AuftraegePage`). */
   opts: {
     auftrag?: number;
     befehl?: number;
+    /** Öffnet das Formular „Neuer Auftrag“ der neuen Seite (Leser {@link parseErteilen}). */
+    erteilen?: Erteilen;
     reiter?: AuftraegeReiter;
     neu?: boolean;
     nur?: AuftraegeNur;
@@ -1727,6 +1748,7 @@ export function auftraegePfad(
   // `?befehl=` wählt einen Befehl in der Liste (oxgob5gk D6) und meint immer den Reiter Befehle.
   const befehl = opts.auftrag === undefined ? opts.befehl : undefined;
   return mitQuery(einsatzModulPfad(einsatzId, 'auftraege'), {
+    erteilen: opts.erteilen,
     auftrag: opts.auftrag,
     befehl,
     // Ein `?auftrag=`-Sprung meint immer den Reiter Aufträge: im Reiter Befehle hinge die
@@ -2196,7 +2218,7 @@ export function helferAdresse(origin: string, code: string): string {
 }
 
 /**
- * Deeplink in die App „Lifeline Helfer“: `lifeline-helfer://anmelden?server=<origin>#<CODE>`. Der
+ * Deeplink in die App „Lageline Helfer“: `lifeline-helfer://anmelden?server=<origin>#<CODE>`. Der
  * Server steht als Abfrage, der Code wieder nur im Fragment. Ein Origin trägt weder `?` noch `#`
  * noch `&`, `:` und `/` sind in der Abfrage erlaubt (RFC 3986): er steht unkodiert, so wie die
  * App ihn als Serveradresse prüft.
@@ -2206,7 +2228,7 @@ export function helferAppLink(origin: string, code: string): string {
 }
 
 /**
- * Deeplink des Org-QR in die App „Lifeline Helfer“ (LLH-2456):
+ * Deeplink des Org-QR in die App „Lageline Helfer“ (LLH-2456):
  * `lifeline-helfer://heimat?server=<origin>#<CODE>`. Aufbau wie {@link helferAppLink}; die App
  * liest ihn wie den Org-QR `https://<server>/helfer-org#<CODE>` (Heimat und Antrag auf Freischaltung).
  */

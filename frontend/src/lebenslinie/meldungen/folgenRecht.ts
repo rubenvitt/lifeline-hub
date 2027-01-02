@@ -54,7 +54,7 @@ export function buildFolgenRecht(
     darf: darfImEinsatzSchreiben(einsatz, 'meldungen'),
     darfBerichtigen: darfMeldungKorrigieren(einsatz, m, benutzerId),
     isOhneLagemeldung: nurErfassen(einsatz, 'meldungen'),
-    erteilen: grund(darfZielmodulSchreiben(einsatz, 'auftraege', freigaben)),
+    erteilen: grund(darfFremdeModule && darfZielmodulSchreiben(einsatz, 'auftraege', freigaben)),
     zuordnen: grund(!istSprungGesperrt('auftraege', freigaben)),
     patient: grund(darfZielmodulSchreiben(einsatz, 'personen', freigaben)),
     darfErinnern:

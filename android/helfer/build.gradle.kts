@@ -1,4 +1,4 @@
-// Helfer-App „Lifeline Helfer“ (ADR-0101, Regeln android/helfer/AGENTS.md): eigene native App mit
+// Helfer-App „Lageline Helfer“ (ADR-0101, Regeln android/helfer/AGENTS.md): eigene native App mit
 // Compose, eigene Application-ID, derselbe Signierschlüssel wie `:app`. Was ohne Android geht,
 // entscheidet der Kern `dev.rubeen.lifeline:helferkern`; hier stehen Oberfläche, Dienst und
 // Systemdienste. Plugins und Versionen wie `:app` (android/app/build.gradle.kts).
@@ -23,7 +23,7 @@ val helferVersionCode: Int = providers.environmentVariable("HELFER_VERSION_CODE"
 // `tag`) setzt es; lokale, Debug- und PR-Bauten haben keins und suchen keine Updates.
 val helferRelease: String = providers.environmentVariable("HELFER_RELEASE").orElse("").get()
 
-// Signatur der Release-APK: derselbe Schlüssel wie die Lifeline-App (android/AGENTS.md,
+// Signatur der Release-APK: derselbe Schlüssel wie die Lageline-App (android/AGENTS.md,
 // „Signierschlüssel wechselt nie“; Spec „Ablage im Repo, Bauen, Verteilen“). android-helfer.yml legt
 // den Keystore aus ANDROID_KEYSTORE_BASE64 ab und setzt die vier Variablen; fehlt eine, entsteht eine
 // unsignierte APK (lokal und in android-pruefung.yml).
@@ -142,7 +142,7 @@ roborazzi {
 
 dependencies {
     implementation("dev.rubeen.lifeline:helferkern")
-    // Updater mit der Lifeline-App gemeinsam (LLH-2373, ADR-0150).
+    // Updater mit der Lageline-App gemeinsam (LLH-2373, ADR-0150).
     implementation(project(":aktualisierung"))
     // `ServerAdresse` steht in der API des Helfer-Kerns (`HelferZiel.server`).
     implementation("dev.rubeen.lifeline:kern")

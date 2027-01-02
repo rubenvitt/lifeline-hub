@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "macos/de.lproj/InfoPlist.strings": "de.lproj/InfoPlist.strings",
+      "macos/en.lproj/InfoPlist.strings": "en.lproj/InfoPlist.strings"
+    }
+  }
+}

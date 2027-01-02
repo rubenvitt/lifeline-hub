@@ -261,7 +261,7 @@ pub const MAX_BACKUP_INTERVALL_MINUTEN: u64 = 365 * 24 * 60;
 #[derive(Parser, Debug, Clone)]
 #[command(
     version,
-    about = "lifeline-hub Server",
+    about = "Lageline, Server",
     after_help = crate::lizenz::hinweis_kurz()
 )]
 pub struct Config {
@@ -753,7 +753,7 @@ pub struct Config {
 
     /// Name dieser Instanz, wie gekoppelte Instanzen sie anzeigen (LLH-1490, Spec
     /// `instanz-kopplung`), z. B. „ELW 1 DRK Nord“ oder „Hub DRK Landesverband“. Ohne Angabe die
-    /// WebAuthn-RP-ID, sonst „Lifeline Hub“.
+    /// WebAuthn-RP-ID, sonst „Lageline“.
     #[arg(long, env = "LIFELINE_INSTANZ_NAME")]
     pub instanz_name: Option<String>,
 
@@ -1122,14 +1122,14 @@ impl clap::builder::TypedValueParser for BackupEmpfaengerParser {
 
 impl Config {
     /// Name dieser Instanz für gekoppelte Instanzen (LLH-1490): `--instanz-name`, sonst die
-    /// WebAuthn-RP-ID, sonst „Lifeline Hub“.
+    /// WebAuthn-RP-ID, sonst „Lageline“.
     pub fn instanz_anzeigename(&self) -> String {
         [self.instanz_name.as_deref(), self.webauthn_rp_id.as_deref()]
             .into_iter()
             .flatten()
             .map(str::trim)
             .find(|n| !n.is_empty())
-            .unwrap_or("Lifeline Hub")
+            .unwrap_or("Lageline")
             .chars()
             .take(120)
             .collect()
@@ -1384,7 +1384,7 @@ pub enum Command {
         #[command(subcommand)]
         befehl: ArchivBefehl,
     },
-    /// Ein Fremdsystem an einen Lifeline Hub anbinden (Maschinenzugang, LLH-1652). Für
+    /// Ein Fremdsystem an einen Hub von Lageline anbinden (Maschinenzugang, LLH-1652). Für
     /// Betreiber eines Fremdsystems; der Hub selbst braucht dieses Kommando nicht.
     #[command(subcommand)]
     Zugang(ZugangCommand),
@@ -1673,7 +1673,7 @@ mod tests {
         let c = parse_hermetisch(["lifeline-hub"]);
         assert_eq!(c.instanz_melden_sekunden, 60);
         assert_eq!(c.instanz_name, None);
-        assert_eq!(c.instanz_anzeigename(), "Lifeline Hub");
+        assert_eq!(c.instanz_anzeigename(), "Lageline");
         let c = parse_hermetisch(["lifeline-hub", "--webauthn-rp-id", "hub.example.org"]);
         assert_eq!(c.instanz_anzeigename(), "hub.example.org");
         let c = parse_hermetisch(["lifeline-hub", "--instanz-name", "  ELW 1  "]);

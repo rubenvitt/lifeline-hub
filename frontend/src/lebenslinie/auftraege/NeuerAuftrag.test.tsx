@@ -435,7 +435,9 @@ describe('Aus einer Sofortmeldung', () => {
     await waehle('Trupp 4');
     await druecke('An Trupp 4 erteilen');
     await akte('Auftrag 2');
-    expect(stand.schritte).toEqual(['erteileAusMeldung 66']);
+    await waitFor(() =>
+      expect(stand.schritte).toEqual(['erteileAusMeldung 66', 'status 66 in_bearbeitung']),
+    );
     expect(quittung()).toContain('Auftrag 2 an Trupp 4 erteilt');
   });
 
@@ -466,7 +468,7 @@ describe('Aus einer Sofortmeldung', () => {
     stand.antwortVerloren = 'erteileAusMeldung';
     await druecke('An Trupp 1 erteilen');
     await akte('Auftrag 2');
-    expect(stand.schritte).toHaveLength(1);
+    expect(gesendet()).toHaveLength(1);
   });
 
   it('bietet die Taste nur, wer auch Meldungen schreibt', async () => {

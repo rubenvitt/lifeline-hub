@@ -8,7 +8,7 @@ quellen: [frontend/src/zugangsprotokoll/ZugangsprotokollPage.tsx, frontend/src/z
 ## Überblick
 
 Das Zugangsprotokoll in der Verwaltung beantwortet zwei Fragen: wer hat wann den Zugang zu
-Lifeline Hub verändert, und wer hat sich wann angemeldet oder es vergeblich versucht. Dafür hat
+Lageline verändert, und wer hat sich wann angemeldet oder es vergeblich versucht. Dafür hat
 die Seite zwei Spuren, „Zugangsänderungen“ und „Anmeldungen“, jede mit den neuesten Einträgen
 zuerst. Die Einträge schreibt der Server selbst; ändern oder löschen lässt sich keiner.
 
@@ -180,7 +180,7 @@ in dieser Spur, und eine Anmeldung, die nur abläuft, endet still.
 - **„Konto“**: der angemeldete Name, beim Fehlversuch der versuchte. Gekoppelte Geräte stehen mit
   ihrem Gerätekonto „geraet-…“. Namen über 64 Zeichen stehen gekürzt mit „…“.
 - **„Anmeldeweg“**: „Passwort“, „SSO“, „Passkey“, „Zweiter Faktor“ (Passwort und Code), „Gerätecode“
-  (gekoppelte Geräte) oder „Lifeline-App“ (Anmeldung der Mac- oder iOS-App über den Browser). Bei
+  (gekoppelte Geräte) oder „Lageline-App“ (Anmeldung der Mac- oder iOS-App über den Browser). Bei
   „Abmeldung“ und „Sitzung beendet“ steht der Weg, auf dem die beendete Anmeldung entstand. Ist er
   nicht bekannt, steht „—“: so bei Anmeldungen, die schon vor dem Update mit diesem Klartext
   bestanden. Ältere Abmeldungen zeigen noch „Passwort“, auch wenn die Anmeldung anders entstand.

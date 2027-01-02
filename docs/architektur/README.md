@@ -2,12 +2,16 @@
 
 Stand: 23.10.2026 (alpha dcc500f5).
 
-Diese Dokumentation beschreibt den Aufbau von Lifeline Hub nach [arc42](https://arc42.org):
+Diese Dokumentation beschreibt den Aufbau von Lageline nach [arc42](https://arc42.org):
 welche Bausteine es gibt, wie sie zusammenspielen, wo sie laufen, welche Entscheidungen sie
 tragen und welche Risiken offen sind. Sie richtet sich an Menschen und Agenten, die das System
 ändern, und soll die Frage beantworten, *warum* der Code so aussieht, bevor jemand ihn anfasst.
 Geschrieben und fortgeführt wird sie von Agenten (Zunder LLH-1435); jede Aussage ist an einer
 Datei im Repo belegt.
+
+Bis Januar 2027 hieß das Produkt „Lifeline Hub“. Repository, Programm, Crates, Schalter,
+`LIFELINE_*`, Protokollköpfe und Bundle-Kennungen behalten den alten Namen (LLH-2801); ADRs und
+Entwürfe aus der Zeit davor bleiben, wie sie geschrieben wurden.
 
 ## Kapitel
 

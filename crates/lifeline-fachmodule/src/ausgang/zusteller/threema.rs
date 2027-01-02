@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn fuss_steht_im_letzten_teil() {
         let inhalt = format!(
-            "{}\n\n{}\n-- \nGesendet mit Lifeline Hub",
+            "{}\n\n{}\n-- \nGesendet mit Lageline",
             "x".repeat(3000),
             "y".repeat(3000)
         );

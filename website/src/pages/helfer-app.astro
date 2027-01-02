@@ -1,6 +1,6 @@
 ---
 /**
- * Seite „Helfer-App“ (LLH-2385): beide Bezugswege der App „Lifeline Helfer“ als QR-Code, Knopf
+ * Seite „Helfer-App“ (LLH-2385): beide Bezugswege der App „Lageline Helfer“ als QR-Code, Knopf
  * und Schritte, ohne laufende Einladung. Eine Organisation gibt Helfenden diese Adresse oder das
  * gedruckte Blatt vorab; angemeldet wird erst im Einsatz mit dem QR der Einladung.
  *
@@ -42,19 +42,20 @@ const stuecke = (url: string) =>
 ---
 
 <Grundriss
-  titel="Helfer-App installieren · Lifeline Hub"
-  beschreibung={`Die App „Lifeline Helfer“ auf iPhone und Android installieren: ${
+  titel="Helfer-App installieren · Lageline"
+  beschreibung={`Die App „Lageline Helfer“ auf iPhone und Android installieren: ${
     appstore ? 'App Store, TestFlight' : 'TestFlight-Link'
   } und APK je Kanal, als QR-Code und in wenigen Schritten.`}
 >
   <section class="abschnitt helfer-kopf" aria-labelledby="helfer-titel">
     <div class="abschnitt-kopf">
       <Augenbraue ton="marke">Helfer-App</Augenbraue>
-      <h1 class="ueberschrift" id="helfer-titel">Lifeline Helfer installieren</h1>
+      <h1 class="ueberschrift" id="helfer-titel">Lageline Helfer installieren</h1>
       <p class="lauftext">
-        Mit der App „Lifeline Helfer“ melden Helfende ihre Position an die Einsatzleitung und
+        Mit der App „Lageline Helfer“ melden Helfende ihre Position an die Einsatzleitung und
         empfangen Aufträge. Installieren geht jederzeit; angemeldet wird erst im Einsatz, mit dem
-        QR-Code der Einsatzleitung.
+        QR-Code der Einsatzleitung. Bis zur nächsten Version heißt die App im App Store, in
+        TestFlight und auf dem Handy noch „Lifeline Helfer“.
       </p>
       <button class="druckknopf" type="button" data-drucken hidden>Drucken</button>
     </div>
@@ -83,7 +84,7 @@ const stuecke = (url: string) =>
                 </Augenbraue>
                 <ol class="schritte">
                   <li>Den QR-Code mit der Kamera scannen oder „Im App Store öffnen“ wählen.</li>
-                  <li>„Lifeline Helfer“ laden.</li>
+                  <li>„Lageline Helfer“ laden.</li>
                 </ol>
                 <p class="hinweis">
                   Die App ist im App Store nicht über die Suche zu finden, nur über diesen Link.
@@ -121,7 +122,7 @@ const stuecke = (url: string) =>
             <ol class="schritte">
               <li>„TestFlight“ aus dem App Store laden.</li>
               <li>Den QR-Code mit der Kamera scannen oder „In TestFlight öffnen“ wählen.</li>
-              <li>„Lifeline Helfer“ installieren.</li>
+              <li>„Lageline Helfer“ installieren.</li>
             </ol>
             <p class="hinweis">Neue Stände bietet TestFlight an. Ein Stand läuft dort nach 90 Tagen ab.</p>
             <div class="weg__knopf">
@@ -155,7 +156,7 @@ const stuecke = (url: string) =>
                     Die geladene Datei öffnen und „Unbekannte Apps installieren“ für den Browser
                     zulassen.
                   </li>
-                  <li>„Lifeline Helfer“ installieren.</li>
+                  <li>„Lageline Helfer“ installieren.</li>
                 </ol>
                 <p class="hinweis">
                   Neue Stände holt die App selbst; während einer Anmeldung erst nach

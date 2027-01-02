@@ -7,7 +7,7 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { ladeVersorgendeEinheiten, registrierAnzeige } from '../../api/einsatzPerson';
 import { einsatzKeys } from '../../api/queryKeys';
-import type { Einheit, Einsatzabschnitt, Meldung, NeuerAuftrag } from '../../api/types';
+import type { Meldung } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { erfassePersonOfflineFaehig } from '../../offline/schreiben';
 import { vorgemerktText } from '../../offline/vorgemerktText';
@@ -15,14 +15,13 @@ import { useQuittung } from '../bausteine';
 import type { TeilLage } from './teilLage';
 import type { MeldungFolgen } from './useMeldungFolgen';
 
-// Die Fenster von heute, bis Aufträge und Betroffene neu gebaut sind. Sie laden erst beim Öffnen.
-const AuftragErteilenModal = lazy(() => import('../../meldungen/AuftragErteilenModal'));
+// Die Fenster von heute, bis das Verknüpfen und die Betroffenen neu gebaut sind. Sie laden erst beim Öffnen.
 const AuftragVerknuepfenModal = lazy(() => import('../../meldungen/AuftragVerknuepfenModal'));
 const PersonErfassungModal = lazy(() => import('../../personen/PersonErfassungModal'));
 
 /** Die Meldung, wie sie beim Öffnen war: Kommt inzwischen ein neuer Stand, bleibt das Fenster stehen. */
 export interface OffenerDialog {
-  art: 'erteilen' | 'verknuepfen' | 'patient';
+  art: 'verknuepfen' | 'patient';
   meldung: Meldung;
 }
 
@@ -31,8 +30,6 @@ interface MeldungDialogeProps {
   dialog: OffenerDialog | null;
   onZu: () => void;
   folgen: MeldungFolgen;
-  einheiten: readonly Einheit[] | undefined;
-  abschnitte: readonly Einsatzabschnitt[] | undefined;
 }
 
 const toSpeicherung = <A, B>({ error, isPending, reset }: UseMutationResult<A, Error, B>) => ({
@@ -40,10 +37,8 @@ const toSpeicherung = <A, B>({ error, isPending, reset }: UseMutationResult<A, E
   isPending,
   reset,
 });
-const toZiele = (alle: readonly { id: number; name: string }[] | undefined) =>
-  (alle ?? []).map(({ id, name }) => ({ id, name }));
 
-/** Auftrag erteilen, mit Auftrag verknüpfen und Patient anlegen, je im Fenster von heute. */
+/** Mit Auftrag verknüpfen und Patient anlegen, je im Fenster von heute. */
 export function MeldungDialoge({ dialog, ...rest }: MeldungDialogeProps) {
   return dialog ? <Offen dialog={dialog} {...rest} /> : null;
 }
@@ -53,17 +48,11 @@ function Offen({
   dialog: { art, meldung: m },
   onZu,
   folgen,
-  einheiten,
-  abschnitte,
 }: MeldungDialogeProps & { dialog: OffenerDialog }) {
   const { benutzer } = useAuth();
   const queryClient = useQueryClient();
   const melde = useQuittung();
 
-  const erteilen = useMutation({
-    mutationFn: (daten: NeuerAuftrag) => folgen.erteileAuftrag(m, daten),
-    onSuccess: onZu,
-  });
   const verknuepfen = useMutation({
     mutationFn: (auftragId: number) => folgen.verknuepfe(m, auftragId),
     onSuccess: onZu,
@@ -119,18 +108,6 @@ function Offen({
 
   return (
     <Suspense fallback={null}>
-      {art === 'erteilen' && (
-        <AuftragErteilenModal
-          einsatzId={einsatzId}
-          meldung={m}
-          abschnitte={toZiele(abschnitte)}
-          einheiten={toZiele(einheiten)}
-          senden={erteilen.isPending}
-          onAbbrechen={onZu}
-          onAnlegen={erteilen.mutateAsync}
-          speicherung={toSpeicherung(erteilen)}
-        />
-      )}
       {art === 'verknuepfen' && (
         <AuftragVerknuepfenModal
           offen

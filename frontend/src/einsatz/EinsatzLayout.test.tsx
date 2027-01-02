@@ -507,7 +507,7 @@ describe('EinsatzLayout', () => {
     setzeViewportBreite(px);
     setup();
     await waitFor(() => expect(screen.getByText('ETB-Inhalt')).toBeInTheDocument());
-    const marke = within(screen.getByRole('banner')).queryByRole('link', { name: 'lifeline-hub' });
+    const marke = within(screen.getByRole('banner')).queryByRole('link', { name: 'Lageline' });
     if (da) expect(marke).toHaveAttribute('href', '/einsaetze');
     else expect(marke).toBeNull();
   });
@@ -912,7 +912,7 @@ describe('EinsatzLayout', () => {
       setup();
       await waitFor(() => expect(screen.getByText('ETB-Inhalt')).toBeInTheDocument());
       const kopf = screen.getByRole('banner');
-      expect(within(kopf).queryByRole('link', { name: 'lifeline-hub' })).toBeNull();
+      expect(within(kopf).queryByRole('link', { name: 'Lageline' })).toBeNull();
       expect(within(kopf).getByRole('button', { name: 'Suchen' })).not.toHaveTextContent(
         'Modul, Einheit',
       );
@@ -1617,17 +1617,17 @@ describe('EinsatzLayout · Orientierung (LFH-954)', () => {
   beforeEach(() => {
     localStorage.clear();
     setzeViewportBreite(XL);
-    document.title = 'lifeline-hub';
+    document.title = 'Lageline';
   });
 
   it('setzt den Tab-Titel aus dem Modulnamen der Registry und dem Einsatz', async () => {
     setup();
-    await waitFor(() => expect(document.title).toBe('ETB · Hochwasser Nord · lifeline-hub'));
+    await waitFor(() => expect(document.title).toBe('ETB · Hochwasser Nord · Lageline'));
   });
 
   it('folgt dem Modul der Route', async () => {
     setup(freigabenFixture(), {}, admin, '/einsaetze/7/lagekarte');
-    await waitFor(() => expect(document.title).toBe('Lagekarte · Hochwasser Nord · lifeline-hub'));
+    await waitFor(() => expect(document.title).toBe('Lagekarte · Hochwasser Nord · Lageline'));
   });
 
   it('stellt die Zahl der ungelesenen Eingänge voran, dieselbe wie am Knopf (LLH-1143)', async () => {
@@ -1637,9 +1637,7 @@ describe('EinsatzLayout · Orientierung (LFH-954)', () => {
       ),
     );
     setup(freigabenFixture(), {}, admin, '/einsaetze/7/lagekarte');
-    await waitFor(() =>
-      expect(document.title).toBe('(3) Lagekarte · Hochwasser Nord · lifeline-hub'),
-    );
+    await waitFor(() => expect(document.title).toBe('(3) Lagekarte · Hochwasser Nord · Lageline'));
     expect(
       await screen.findByRole('button', { name: 'Eingänge, 3 ungelesen' }),
     ).toBeInTheDocument();
@@ -1703,7 +1701,7 @@ describe('EinsatzLayout · Übung (LLH-1725)', () => {
   beforeEach(() => {
     localStorage.clear();
     setzeViewportBreite(XL);
-    document.title = 'lifeline-hub';
+    document.title = 'Lageline';
   });
 
   it('zeigt bei einer Übung das Band unter dem Kopf und die Marke vor dem Namen', async () => {
@@ -1744,9 +1742,7 @@ describe('EinsatzLayout · Übung (LLH-1725)', () => {
 
   it('der Tab-Titel einer Übung beginnt mit „ÜBUNG ·“', async () => {
     setupUebung();
-    await waitFor(() =>
-      expect(document.title).toBe('ÜBUNG · ETB · Hochwasser Nord · lifeline-hub'),
-    );
+    await waitFor(() => expect(document.title).toBe('ÜBUNG · ETB · Hochwasser Nord · Lageline'));
   });
 });
 

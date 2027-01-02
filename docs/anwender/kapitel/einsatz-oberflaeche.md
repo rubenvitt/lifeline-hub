@@ -7,7 +7,7 @@ quellen: [frontend/src/einsatz/EinsatzRahmenWahl.tsx, frontend/src/lebenslinie/r
 
 ## Überblick
 
-Nach der Anmeldung zeigt Lifeline Hub die **Einsatzliste**. Von dort öffnet jede Person die
+Nach der Anmeldung zeigt Lageline die **Einsatzliste**. Von dort öffnet jede Person die
 Einsätze, in denen sie mitarbeitet. Im Einsatz gliedert sich die Oberfläche in die
 **Kopfzeile** oben, die **Kategorien** am linken Rand, die **Module** der gewählten Kategorie
 daneben und die Seite des Moduls. Die **Sprungpalette** erreicht jedes Modul, jeden Einsatz und
@@ -15,14 +15,14 @@ viele Datensätze über die Tastatur.
 
 Wie die App aussieht, stellt jedes Gerät selbst ein, die **Umstände**: Licht (Tag oder Dämmerung),
 Hand (Maus, Finger, Handschuh) und Helligkeit. Das Kapitel richtet sich an alle,
-die Lifeline Hub bedienen.
+die Lageline bedienen.
 
 ## Abläufe
 
 ### Einen Einsatz öffnen
 
 1. Die Einsatzliste öffnen: Sie erscheint nach der Anmeldung. Aus einem Einsatz führt „Alle
-   Einsätze …“ im Menü am Einsatznamen dorthin, auf großen Monitoren auch „lifeline-hub“ links
+   Einsätze …“ im Menü am Einsatznamen dorthin, auf großen Monitoren auch „Lageline“ links
    oben in der Kopfzeile.
 2. Die Kachel des Einsatzes wählen. Sie nennt Status, Einsatzart, die eigene Rolle („Eigene
    Rolle: …“), den Einsatzleiter („EL …“, sonst „EL nicht erfasst“) und, soweit erfasst, Ort,
@@ -379,7 +379,7 @@ der Tasche:
 1. Oben rechts das „Benutzermenü“ öffnen und „Benachrichtigungen“ wählen.
 2. Unter „Dieses Gerät“ den Schalter „Auch bei geschlossener App“ einschalten.
 3. Fragt der Browser, ob die Seite Benachrichtigungen zeigen darf, in der iOS-App das iPhone, ob
-   „Lifeline“ Mitteilungen senden darf, oder in der Android-App Android, ob Lifeline
+   „Lageline“ Mitteilungen senden darf, oder in der Android-App Android, ob Lageline
    Benachrichtigungen senden darf, „Erlauben“ wählen.
 
 Der Schalter gilt für diesen Browser auf diesem Gerät, nicht für die Person; auf jedem Gerät, das
@@ -407,18 +407,18 @@ Administration alle Anmeldungen der Person beendet, sie deaktiviert, ihren zweit
 zurücksetzt oder ein Einmalpasswort vergibt (siehe [Gerät verloren](geraet-verloren.md)), und dem
 Entfernen des Servers aus der Serverliste der App;
 ohne Netz holt die App die Abmeldung beim nächsten Start nach. Alarme kommen
-auch durch einen Fokus, sofern das in den iOS-Einstellungen für „Lifeline“ nicht abgeschaltet ist;
+auch durch einen Fokus, sofern das in den iOS-Einstellungen für „Lageline“ nicht abgeschaltet ist;
 bei stummgeschaltetem iPhone bleiben sie leise.
 
 In der Android-App gilt der Schalter wie in der iOS-App für den Server, der gerade offen ist, und
 wirkt nach dem Ablauf der Anmeldung weiter; er endet in denselben Fällen. Solange er auf einem
-Server an ist, steht in der Leiste von Android die ruhige Mitteilung „Lifeline empfängt
+Server an ist, steht in der Leiste von Android die ruhige Mitteilung „Lageline empfängt
 Meldungen“: Die App hält dafür im Hintergrund eine Verbindung zu jedem dieser Server, auch nach
-einem Neustart des Geräts. Alarme erscheinen unter „Lifeline Alarme“, alles andere unter
-„Lifeline Meldungen“; beides lässt sich unter Einstellungen → Apps → Lifeline →
+einem Neustart des Geräts. Alarme erscheinen unter „Lageline Alarme“, alles andere unter
+„Lageline Meldungen“; beides lässt sich unter Einstellungen → Apps → Lageline →
 Benachrichtigungen einzeln anpassen. Steht unter dem Schalter „Akku-Optimierung kann Meldungen
 verzögern“, darf Android die App zum Stromsparen beenden; dann kommt bis zum nächsten Öffnen
-nichts an. „Akku-Einstellungen“ führt in die Liste, dort „Lifeline“ auf „Nicht optimiert“ (Samsung:
+nichts an. „Akku-Einstellungen“ führt in die Liste, dort „Lageline“ auf „Nicht optimiert“ (Samsung:
 „Nicht eingeschränkt“) stellen. Einen Hub-Weg gibt es in der Android-App nicht: Jeder Server mit
 eingeschaltetem Schalter meldet selbst. Wer am Hub und am ELW eingeschaltet hat, sieht eine
 Meldung zu einem Einsatz des ELW deshalb unter Umständen zweimal.
@@ -439,8 +439,8 @@ meldet. Auf dem iPhone und iPad erscheint er in der iOS-App und in der installie
 Home-Bildschirm“ in Safari), nicht im Browser-Tab. Steht „Vom Browser blockiert“ daneben, hat der
 Browser die Erlaubnis verweigert; sie lässt sich nur in den Einstellungen des Browsers für diese
 Seite wieder geben. In der iOS-App steht dann „In den iOS-Einstellungen verweigert“; erlauben lässt
-es sich wieder unter Einstellungen → Mitteilungen → „Lifeline“. In der Android-App steht „In den
-Android-Einstellungen verweigert“; erlauben unter Einstellungen → Apps → Lifeline →
+es sich wieder unter Einstellungen → Mitteilungen → „Lageline“. In der Android-App steht „In den
+Android-Einstellungen verweigert“; erlauben unter Einstellungen → Apps → Lageline →
 Benachrichtigungen. Steht statt des Schalters „Der
 Push-Dienst nimmt diesen Server nicht an. Bitte den Betreiber informieren.“, stellt der Dienst für
 die iOS-App von diesem Server nichts zu; die Verwaltung zeigt das auf der Seite „Instanzkopplung“.

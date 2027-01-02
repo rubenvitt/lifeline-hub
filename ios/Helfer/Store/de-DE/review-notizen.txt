@@ -1,4 +1,4 @@
-Unlisted app distribution: This app is intended for unlisted distribution. It is used only by volunteers of relief organisations (fire brigades, medical and civil protection services) that run their own Lifeline Hub server; it is useless without an invitation from such an organisation.
+Unlisted app distribution: This app is intended for unlisted distribution. It is used only by volunteers of relief organisations (fire brigades, medical and civil protection services) that run their own Lageline server; it is useless without an invitation from such an organisation.
 
 Purpose: Volunteers sign in to a running operation, receive tasks and, if they choose "Mich orten lassen", share their position with their incident command. The app works only with the organisation's server: its organisation QR code (approved by the organisation's admin) or an operation invitation (QR code or server address plus code).
 

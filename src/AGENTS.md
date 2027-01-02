@@ -430,7 +430,7 @@ Spec `webhook-zustellung`, Herleitung
 
 ## Backend — Adapter (LLH-2017)
 
-Anbindungen, die Lifeline Hub selbst abruft (Divera, HiOrg, Postfach …): `crates/lifeline-fachmodule/src/adapter/`
+Anbindungen, die Lageline selbst abruft (Divera, HiOrg, Postfach …): `crates/lifeline-fachmodule/src/adapter/`
 ([ADR-0077](../docs/architektur/entscheidungen/ADR-0077-geheimnisse-der-adapter-liegen-nur-verschluesselt-und-adapter-rufen-nur-ueber-den-rahmen-ab.md),
 Design-Doc `docs/superpowers/specs/2026-11-21-r19tuh60-adapter-rahmen-design.md`):
 - **Eine neue Anbindung ist eine Art** (`adapter::art::AdapterArt`) im Verzeichnis

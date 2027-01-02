@@ -235,6 +235,15 @@ const FAELLE: Record<string, [Seite, RegExp[]]> = {
     { hand: 'handschuh', davor: akteKopf(' data-handy=""') },
     [],
   ],
+  // Die Taste steht 4 px tief in ihrem Kopf.
+  'Handschuh: Am Ende der Seite sitzt die Akte einen Bruchteil zu hoch': [
+    { hand: 'handschuh', davor: akteKopf(' data-handy=""', 'margin-top:-4.45px') },
+    [],
+  ],
+  'Handschuh: Ein ganzes Pixel unter dem Kopf ist keine Rundung': [
+    { hand: 'handschuh', davor: akteKopf(' data-handy=""', 'margin-top:-5px') },
+    [/^Abstand .*„Kopf A“ neben .*„zurück“: -1 statt 16$/],
+  ],
   'Handschuh: Anderswo hält der Kopf der Akte Abstand': [
     { hand: 'handschuh', davor: akteKopf('') },
     [/^Abstand .*„Kopf A“ neben .*„zurück“: \d+ statt 16$/],

@@ -128,7 +128,7 @@ async fn pruefen(app: AppHandle, auf_wunsch: bool) {
                     MessageDialogKind::Warning,
                     format!(
                         "Die Update-Prüfung war nicht möglich ({fehler}). Ohne Internetverbindung \
-                         ist das im Einsatz normal; Lifeline Hub läuft unverändert weiter."
+                         ist das im Einsatz normal; Lageline läuft unverändert weiter."
                     ),
                 );
             }
@@ -138,7 +138,7 @@ async fn pruefen(app: AppHandle, auf_wunsch: bool) {
 
 fn anbieten(app: AppHandle, update: Update, sperre: Sperre) {
     let text = format!(
-        "Lifeline Hub {} ist verfügbar (installiert: {}).\n\nDas Update wird im Hintergrund \
+        "Lageline {} ist verfügbar (installiert: {}).\n\nDas Update wird im Hintergrund \
          geladen; vor dem Neustart fragt die App noch einmal.",
         update.version, update.current_version
     );
@@ -168,7 +168,7 @@ async fn laden(app: AppHandle, update: Update, sperre: Sperre) {
 
 fn neustart_anbieten(app: AppHandle, update: Update, paket: Vec<u8>, sperre: Sperre) {
     let text = format!(
-        "Lifeline Hub {} ist geladen.\n\nJetzt neu starten? Nicht gespeicherte Eingaben gehen \
+        "Lageline {} ist geladen.\n\nJetzt neu starten? Nicht gespeicherte Eingaben gehen \
          dabei verloren. Mit „Später“ wird das Update verworfen und beim nächsten Start wieder \
          angeboten.",
         update.version
@@ -199,7 +199,7 @@ fn gescheitert(app: &AppHandle, update: &Update, fehler: &str) {
         app,
         MessageDialogKind::Error,
         format!(
-            "Das Update auf {} ließ sich nicht installieren ({fehler}). Lifeline Hub läuft in \
+            "Das Update auf {} ließ sich nicht installieren ({fehler}). Lageline läuft in \
              Version {} weiter.",
             update.version, update.current_version
         ),
@@ -209,7 +209,7 @@ fn gescheitert(app: &AppHandle, update: &Update, fehler: &str) {
 fn melden(app: &AppHandle, art: MessageDialogKind, text: String) {
     app.dialog()
         .message(text)
-        .title("Lifeline Hub")
+        .title("Lageline")
         .kind(art)
         .buttons(MessageDialogButtons::Ok)
         .show(|_| {});

@@ -7,7 +7,7 @@ quellen: [frontend/src/pages/LoginPage.tsx, crates/lifeline-einsatz/src/auth/oid
 
 ## Überblick
 
-Lifeline Hub arbeitet mit persönlichen Konten: Jeder Eintrag trägt den Namen der Person, die
+Lageline arbeitet mit persönlichen Konten: Jeder Eintrag trägt den Namen der Person, die
 angemeldet ist. Welche Wege die Anmeldeseite anbietet, legt der Betrieb der Instanz fest:
 Benutzername und Passwort, Passkey oder die Anmeldung über die eigene Organisation (SSO).
 
@@ -56,7 +56,7 @@ folgt auf „Anmelden“ (und gegebenenfalls den Code) noch ein Schritt:
 1. In der Mac-App „Im Browser anmelden (Passkey, SSO)“ wählen. Der Browser des Systems öffnet
    sich.
 2. Im Browser auf einem der angebotenen Wege anmelden.
-3. Die Seite „In der Lifeline-App anmelden als …“ nennt die Person und ihr Konto. Stimmt beides, „In
+3. Die Seite „In der Lageline-App anmelden als …“ nennt die Person und ihr Konto. Stimmt beides, „In
    der App anmelden“ wählen, sonst „Mit anderem Konto“.
 
 ### Abmelden

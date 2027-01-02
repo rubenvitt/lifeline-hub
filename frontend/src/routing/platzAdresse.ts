@@ -20,6 +20,8 @@ interface PlatzStand {
   platzHerkunft?: string;
   /** Wie viele Schritte die Liste zurückliegt; fehlt, wenn sie nicht dahinter liegt (Link, Filter). */
   platzTiefe?: number;
+  /** Eine andere Seite hat ihn geöffnet: `platzTiefe` führt zu ihr zurück, nicht zur Liste. */
+  isPlatzVonAussen?: true;
 }
 
 /**
@@ -48,6 +50,17 @@ export const platzStand = (
   platzVon: adresse(resolvePath(grund)),
   platzHerkunft: herkunft && adresse(resolvePath(herkunft)),
   platzTiefe: tiefe,
+});
+
+/**
+ * `state` für einen Sprung, der von einer anderen Seite aus einen Platz auf `grund` öffnet („Auftrag
+ * erteilen“ am Tagebucheintrag): „Schließen“ führt dorthin zurück, auch aus dem, was an seine Stelle
+ * tritt. Was jemand danach aus der Liste öffnet, schließt zur Liste. Ohne Herkunft, denn der Sprung ist
+ * eine neue Seite und beginnt oben.
+ */
+export const platzStandVonAussen = (grund: string): PlatzStand => ({
+  ...platzStand(grund, { tiefe: 1 }),
+  isPlatzVonAussen: true,
 });
 
 const standVon = (location: Location): PlatzStand | null =>
@@ -290,12 +303,14 @@ export function usePlatzAdresse(grund: string): PlatzAdresse {
     const grundadresse = adresse(seite);
     const stand = standVon(hier);
     const vorige = stand?.platzVon === grundadresse ? stand.platzTiefe : undefined;
+    const isVonAussen = vorige !== undefined && stand?.isPlatzVonAussen === true;
     if (ersetzt) {
       const neu = platzStand(grundadresse, { herkunft: stand?.platzHerkunft, tiefe: vorige });
-      navigate(ziel, { state: neu, replace: true });
+      const state = isVonAussen ? { ...neu, isPlatzVonAussen: true } : neu;
+      navigate(ziel, { state, replace: true });
       return;
     }
-    const tiefe = herkunft === grundadresse ? 1 : vorige && vorige + 1;
+    const tiefe = herkunft === grundadresse ? 1 : isVonAussen ? undefined : vorige && vorige + 1;
     navigate(ziel, { state: platzStand(grundadresse, { herkunft, tiefe }) });
   };
 

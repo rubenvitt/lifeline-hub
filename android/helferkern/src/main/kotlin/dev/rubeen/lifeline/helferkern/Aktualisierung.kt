@@ -4,7 +4,7 @@ import dev.rubeen.lifeline.kern.Updatestand
 
 /**
  * Hinweis der Android-Helfer-App auf ein Update (LLH-2373, ADR-0150). Den Updater teilt sie mit der
- * Lifeline-App (`android/aktualisierung`); von selbst installiert er nur ohne Kopplung, sonst
+ * Lageline-App (`android/aktualisierung`); von selbst installiert er nur ohne Kopplung, sonst
  * entscheidet die Person über diesen Hinweis. Die iPhone-App aktualisiert sich über TestFlight und
  * hat ihn nicht.
  */

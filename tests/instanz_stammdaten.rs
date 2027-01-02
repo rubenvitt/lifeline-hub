@@ -120,7 +120,7 @@ async fn uebernommene_zeile_ist_nur_lesbar_lokale_ergaenzung_nicht() {
     )
     .await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v["quelle"], "Lifeline Hub");
+    assert_eq!(v["quelle"], "Lageline");
     assert!(v["vom_hub"]["fahrzeug"]
         .as_array()
         .unwrap()

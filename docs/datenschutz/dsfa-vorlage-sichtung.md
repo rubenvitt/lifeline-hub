@@ -1,15 +1,15 @@
 # Vorlage: Datenschutz-Folgenabschätzung (DSFA) zur Sichtung mit der Helfer-App
 
-Stand: 08.12.2026. Vorlage für die Sichtung in der App „Lifeline Helfer“: Ersteintreffende
+Stand: 08.12.2026. Vorlage für die Sichtung in der App „Lageline Helfer“: Ersteintreffende
 sichten Patienten am Handy, auch ohne Server und ohne Einsatz, und senden die Sichtungen später an
-einen Einsatz in Lifeline Hub (Zunder LLH-2443 bis LLH-2448). Herleitung und Regeln:
+einen Einsatz in Lageline (Zunder LLH-2443 bis LLH-2448). Herleitung und Regeln:
 [ADR-0156](../architektur/entscheidungen/ADR-0156-ein-helfergeraet-sendet-sichtungen-an-einen-einsatz-seiner-organisation.md),
 `ios/Helfer/AGENTS.md` und `android/helfer/AGENTS.md` (Abschnitte „Sichtung am Handy“ und
 „Sichtung an den Hub senden“), Betrieb: `docs/betrieb/helfer-app.md`, Abschnitt „Sichtung am
 Handy“. Für die Helfenden selbst (Anmeldung, Profil, Helfergerät, Ortung) gilt die Vorlage
 [dsfa-vorlage-ortung.md](dsfa-vorlage-ortung.md); diese hier ergänzt sie um die Patienten.
 
-Die Vorlage beschreibt, was Lifeline Hub tut. **Ob eine DSFA nötig ist und wie sie ausfällt,
+Die Vorlage beschreibt, was Lageline tut. **Ob eine DSFA nötig ist und wie sie ausfällt,
 entscheidet die verantwortliche Organisation** mit ihrer oder ihrem Datenschutzbeauftragten.
 Bitte alle Felder in `<…>` ausfüllen und das Ergebnis bei der Organisation aufbewahren; es ist
 keine Rechtsberatung.
@@ -29,7 +29,7 @@ keine Rechtsberatung.
 Sichtung bei einer Lage mit vielen Verletzten: Wer zuerst eintrifft, hält je Patient die Nummer
 der Patientenanhängetasche, die Sichtungskategorie und die Uhrzeit fest, sieht die Zähler je
 Kategorie für die Rückmeldung an die Leitstelle und übergibt die Liste an die Einsatzleitung, als
-PDF oder durch Senden an den Einsatz in Lifeline Hub. Dort wird jeder Patient eine betroffene
+PDF oder durch Senden an den Einsatz in Lageline. Dort wird jeder Patient eine betroffene
 Person mit Registriernummer.
 
 Nicht der Zweck: Dokumentation der Behandlung, Personalien, Auswertung über die Helfenden. Die App

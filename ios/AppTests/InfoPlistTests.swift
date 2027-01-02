@@ -35,7 +35,7 @@ final class InfoPlistTests: XCTestCase {
     func testDerStandortIstBegruendetUndNurImVordergrund() {
         XCTAssertEqual(
             info["NSLocationWhenInUseUsageDescription"] as? String,
-            "Lifeline zeigt deinen Standort auf der Lagekarte und übernimmt ihn auf Wunsch in "
+            "Lageline zeigt deinen Standort auf der Lagekarte und übernimmt ihn auf Wunsch in "
                 + "Ortsfelder. Er bleibt auf dem Gerät, bis du ihn selbst speicherst.")
         XCTAssertNil(info["NSLocationAlwaysAndWhenInUseUsageDescription"])
         XCTAssertNil(info["NSLocationTemporaryUsageDescriptionDictionary"])

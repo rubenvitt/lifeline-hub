@@ -7,11 +7,11 @@
 # - `pr`: an PRs, sobald ein PR das Label `apk-helfer` bekommt, und danach bei jedem Push auf den
 #   PR, solange das Label hängt (ein anderes Label startet keinen Bau). Baut `:helfer:assemblePr`
 #   mit dem eingecheckten Debug-Schlüssel `android/helfer/pr-debug.keystore` (kein Geheimnis):
-#   Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lifeline Helfer PR“, neben der echten App
+#   Paket `dev.rubeen.lifeline.helfer.pr`, Name „Lageline Helfer PR“, neben der echten App
 #   installierbar, nie ein Update für sie. PR-Code sieht keinen Produktionsschlüssel.
 # - `tag`: `workflow_dispatch` am Release-Tag, ausgelöst von artefakte.yml (Job `helfer`) nach der
 #   Freigabe jedes Tags (`--ref <tag>`) oder von Hand mit dem Tag als Ref. Baut
-#   `:helfer:assembleRelease` mit demselben Schlüssel wie die Lifeline-App (android/AGENTS.md,
+#   `:helfer:assembleRelease` mit demselben Schlüssel wie die Lageline-App (android/AGENTS.md,
 #   „Signierschlüssel wechselt nie“; Geheimnisse wie android.yml), der nur im Environment
 #   `signatur` liegt (Deployment-Refs nur Tags `v*`). Vorher prüft `herkunft` Ref und Tag
 #   (`scripts/release/tag-herkunft.sh`); ein Handstart an einem Branch endet dort. Der Bau trägt
@@ -231,7 +231,7 @@ jobs:
           [ -f "$apk" ] || { echo "FEHLER: $apk fehlt (ohne Signatur hieße sie helfer-release-unsigned.apk)." >&2; exit 1; }
           "$werkzeuge/apksigner" verify --verbose --print-certs "$apk" > "$geheim/verify.txt" \
             || { cat "$geheim/verify.txt" >&2; echo "FEHLER: apksigner verify lehnt die APK ab." >&2; exit 1; }
-          # Derselbe Fingerabdruck wie die Lifeline-App (android.yml loggt ihn ebenso).
+          # Derselbe Fingerabdruck wie die Lageline-App (android.yml loggt ihn ebenso).
           grep -E '^Verified using|^Signer #1 certificate (DN|SHA-256)' "$geheim/verify.txt" || true
           badging="$("$werkzeuge/aapt2" dump badging "$apk" | sed -n '1p')"
           [[ "$badging" == *"name='dev.rubeen.lifeline.helfer'"* ]] \

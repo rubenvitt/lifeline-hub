@@ -9,7 +9,7 @@ use std::path::Path;
 /// nächste Serverstart weg (`backup::raeume_download_reste`).
 pub const ENTSCHLUESSELT_PRAEFIX: &str = ".restore-entschluesselt-";
 
-/// Prüft, ob `quelle` eine gültige lifeline-hub-Sicherung ist (öffnet die Datei
+/// Prüft, ob `quelle` eine gültige Sicherung von Lageline ist (öffnet die Datei
 /// und liest den `app_meta`-Initialisierungsmarker).
 async fn ist_gueltige_sicherung(quelle: &Path) -> Result<bool, AppError> {
     let options = SqliteConnectOptions::new().filename(quelle).read_only(true);
@@ -128,7 +128,7 @@ pub async fn restore_aus_datei_mit(
 
     if !ist_gueltige_sicherung(quelle).await? {
         return Err(AppError::Validation(
-            "Datei ist keine gültige lifeline-hub-Sicherung".into(),
+            "Datei ist keine gültige Sicherung von Lageline".into(),
         ));
     }
 

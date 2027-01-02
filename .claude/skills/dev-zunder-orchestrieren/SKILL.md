@@ -3,7 +3,7 @@ name: dev-zunder-orchestrieren
 description: Use as the primary entry point whenever the user wants to implement, pick up, "umsetzen", or work through a task from the Lifeline-Hub Zunder Entwicklungsboard (project "Dev: Lifeline-Hub") — including epics/parent tasks with subtasks, and any request phrased "mit subagents", "ultracode", "als Workflow", "automode", or "mach alle Subtasks". This skill orchestrates the whole task (and its subtasks) with fan-out via Workflow or subagents, started at its own discretion without opt-in (scope scan, design-option judging, review), Superpowers design docs and plans per task in the main loop, and human checkpoints in between. It supersedes and internally invokes dev-zunder-ausfuehren for per-(sub)task execution. NOT for capturing/creating new tasks — that's zunder-task-anlegen.
 ---
 
-# Zunder-Aufgabe umsetzen — Orchestrierung (Lifeline Hub)
+# Zunder-Aufgabe umsetzen — Orchestrierung (Lageline)
 
 ## Überblick
 

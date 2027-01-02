@@ -74,7 +74,7 @@ class Installation(private val context: Context) {
 
     /**
      * Verwirft die Sitzungen der App, die das System noch nicht installiert (Review W7): gibt die
-     * Lifeline-App die Seite „Lifeline wird aktualisiert“ auf, darf eine übergebene Sitzung nicht später unter der
+     * Lageline-App die Seite „Lageline wird aktualisiert“ auf, darf eine übergebene Sitzung nicht später unter der
      * laufenden Oberfläche installieren. Eine wartende Rückfrage des Systems endet damit
      * (`STATUS_FAILURE_ABORTED`, das Update bleibt bereit). Eine Sitzung, die das System schon
      * installiert, lässt sich nicht mehr zurückholen; das System übergeht den Aufruf dann.

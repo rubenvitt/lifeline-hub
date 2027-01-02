@@ -6,8 +6,8 @@ contact_links:
     url: https://github.com/rubenvitt/lifeline-hub/security/advisories/new
     about: Nicht öffentlich, nur für die Entwicklung sichtbar.
   - name: Ohne GitHub-Konto
-    url: mailto:rueckmeldung@lifeline-hub.de
-    about: rueckmeldung@lifeline-hub.de
+    url: mailto:rueckmeldung@lageline.app
+    about: rueckmeldung@lageline.app
   - name: Anwenderdokumentation
-    url: https://lifeline-hub.pages.dev/doku/rueckmeldung/
+    url: https://lageline.app/doku/rueckmeldung/
     about: Wie und wo Rückmeldungen ankommen.

@@ -18,7 +18,7 @@ vi.mock('./rundgang/RundgangProvider', () => ({
   useRundgang: () => ({ ort: 'liste', starte: rundgang.starte }),
 }));
 
-const TITEL = 'Willkommen bei Lifeline Hub';
+const TITEL = 'Willkommen bei Lageline';
 
 function zeige(client = neuerQueryClient()) {
   return render(

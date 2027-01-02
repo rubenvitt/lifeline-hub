@@ -24,10 +24,10 @@ import dev.rubeen.lifeline.helferkern.Testzustand
 import kotlinx.coroutines.launch
 
 /**
- * Einzige Activity von Lifeline Helfer (ADR-0101): von Rand zu Rand, die Systemleisten folgen dem
+ * Einzige Activity von Lageline Helfer (ADR-0101): von Rand zu Rand, die Systemleisten folgen dem
  * Systemmodus, Zurück mit vorausschauender Geste (`enableOnBackInvokedCallback` im Manifest,
  * `BackHandler` in den Seiten). `singleTask`: ein Deeplink `lifeline-helfer://anmelden` oder ein
- * geteiltes Bild („Teilen → Lifeline Helfer“, LLH-2531) kommt als neues Intent in dieselbe Activity. Ein Testzustand im Intent ([Testzustand.EXTRA]) zeigt nur in
+ * geteiltes Bild („Teilen → Lageline Helfer“, LLH-2531) kommt als neues Intent in dieselbe Activity. Ein Testzustand im Intent ([Testzustand.EXTRA]) zeigt nur in
  * einem Debug-Bau seine Seite mit Beispieldaten, ohne Netz, Ablage und Ortung.
  */
 class MainActivity : ComponentActivity() {
@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * „Teilen → Lifeline Helfer“ (LLH-2531, ADR-0187): liest die QR-Codes des einen geteilten Bilds
+     * „Teilen → Lageline Helfer“ (LLH-2531, ADR-0187): liest die QR-Codes des einen geteilten Bilds
      * wie „Bild wählen“ (auf dem Handy, nichts gespeichert) und gibt sie dem Modell. Das Leserecht
      * gibt das teilende Programm für genau dieses Bild mit. Ein Neubau der Activity liest nicht noch
      * einmal (`savedInstanceState` in [onCreate]).

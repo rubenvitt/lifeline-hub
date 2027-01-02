@@ -11,6 +11,7 @@ import {
   type AbrufZustand,
 } from '../../api/abrufZustand';
 import { ladeEinsatz } from '../../api/einsaetze';
+import { ladeEtbEintrag } from '../../api/etb';
 import { ladeMeldung } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import { useServerStand } from '../../api/serverStand';
@@ -22,7 +23,7 @@ import { useModulFreigaben, useSprungSperreStand } from '../../einsatz/useSprung
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import { datenstandAufServeruhr } from '../../offline/serveruhr';
 import { useOhneVerbindung } from '../../offline/verbindung';
-import { befehlDetailPfad, meldungenPfad } from '../../routing/deeplinks';
+import { befehlDetailPfad, getErteilenEintrag, meldungenPfad } from '../../routing/deeplinks';
 import { Akte, Fragenleiste, Seite, Taste, Zustandszeile } from '../bausteine';
 import { useSchritte } from '../kraefte/SchritteContext';
 import { auftragWeg, befehlWeg } from '../kraefte/useRueckwege';
@@ -49,7 +50,7 @@ import {
   type GruppenKey,
   type Ziel,
 } from './gruppen';
-import type { Eingaben } from './neuerAuftragKern';
+import type { Eingaben, Herkunft } from './neuerAuftragKern';
 import { NeuerAuftrag } from './NeuerAuftrag';
 import { useAuftraege, useOffenerAuftrag } from './useAuftraege';
 import { useAuftraegeAdresse } from './useAuftraegeAdresse';
@@ -176,7 +177,11 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
   const befehlSchritte = useBefehlSchritte(einsatzId);
   const zeilenSchritte = useZeilenSchritte();
 
-  const erteilen = useErteilen(einsatzQuery, meldungenStand, adresse);
+  const erteilen = useErteilen(
+    einsatzQuery,
+    { meldungen: meldungenStand, etb: darfFremdeModule ? sperreStand('etb') : 'gesperrt' },
+    adresse,
+  );
   const meldungId = typeof erteilen.offen === 'number' ? erteilen.offen : null;
   const meldungQuery = useQuery({
     queryKey: einsatzKeys.meldungEinzeln(einsatzId, meldungId ?? 0),
@@ -189,6 +194,16 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     [...daten.sofortmeldungen.ohneAuftrag, ...daten.sofortmeldungen.mitAuftrag].find(
       (m) => m.id === meldungId,
     );
+  const eintragId = getErteilenEintrag(erteilen.offen);
+  const eintragQuery = useQuery({
+    queryKey: einsatzKeys.etbEinzeln(einsatzId, eintragId ?? 0),
+    queryFn: () => ladeEtbEintrag(einsatzId, eintragId!),
+    enabled: eintragId !== null,
+  });
+  const quelleintrag = eintragId === null ? undefined : geladeneDaten(eintragQuery);
+  const herkunft: Herkunft | undefined = quellmeldung
+    ? { art: 'meldung', aus: quellmeldung }
+    : quelleintrag && { art: 'eintrag', aus: quelleintrag };
   /** Jede Runde beginnt das Formular neu, mit dem, was „Werte behalten“ hielt. Es gilt, bis es zugeht. */
   const [start, setStart] = useState<{ runde: number; werte: Eingaben | null }>({
     runde: 0,
@@ -568,17 +583,28 @@ function Auftraege({ einsatzId }: { einsatzId: number }) {
     if (erteilen.isEntwerfen)
       return <BefehlEntwerfen key="entwerfen" einsatzId={einsatzId} isOhneNetz={ohneNetz} />;
     if (erteilen.offen === null) return null;
-    if (meldungId !== null && !quellmeldung)
+    if (erteilen.offen !== 'frei' && !herkunft) {
+      const query = eintragId === null ? meldungQuery : eintragQuery;
       return (
-        <Akte key={`laedt-${meldungId}`} titel="Neuer Auftrag" kopf={null} fuss={null} ersetztHaupt>
-          <Zustandszeile zustand={meldungQuery.isError ? 'nichtGeladen' : 'laedt'} text="Meldung" />
+        <Akte
+          key={`laedt-${erteilen.offen}`}
+          titel="Neuer Auftrag"
+          kopf={null}
+          fuss={null}
+          ersetztHaupt
+        >
+          <Zustandszeile
+            zustand={query.isError ? 'nichtGeladen' : 'laedt'}
+            text={eintragId === null ? 'Meldung' : 'Eintrag'}
+          />
         </Akte>
       );
+    }
     return (
       <NeuerAuftrag
         key={`erteilen-${erteilen.offen}-${start.runde}`}
         einsatzId={einsatzId}
-        meldung={quellmeldung}
+        herkunft={herkunft}
         behalten={start.werte}
         onNeu={beginRunde}
         auftraege={quellen.auftraege === 'laden' ? undefined : laufende}

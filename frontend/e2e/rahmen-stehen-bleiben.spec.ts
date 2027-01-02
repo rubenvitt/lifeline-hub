@@ -800,7 +800,7 @@ for (const dichte of ['kompakt', 'komfortabel'] as const) {
     const uhr = (await kopf.locator('[data-lfh="kopf-uhr"]').boundingBox())!;
     expect(k.height, 'eine Zeile hoch').toBeLessThanOrEqual(uhr.height + 2);
     // Die Bildmarke führt zur Einsatzliste, wo die Wortmarke der Uhr weicht (D5).
-    await expect(kopf.getByRole('link', { name: 'lifeline-hub' })).toHaveAttribute(
+    await expect(kopf.getByRole('link', { name: 'Lageline' })).toHaveAttribute(
       'href',
       '/einsaetze',
     );

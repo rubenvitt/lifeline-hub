@@ -284,8 +284,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Der Server prüft beim Berichtigen und bei „In die Lage“ keinen gesehenen Stand:** Vor jedem
     solchen Schreiben liest `useMeldungFolgen.ts` die Meldung frisch und hält an, wenn dieselbe Angabe
     inzwischen anders ist (`AngabeKonflikt`, `LageKonflikt`, `LageGeaendert`). Neue Schreibwege gehen denselben Weg.
-  - **Nach „Auftrag erteilen“ geht der Status nur vorwärts:** auf `in_bearbeitung`, wenn die Antwort des
-    Servers weder `in_bearbeitung` noch `erledigt` nennt.
+  - **Nach „Auftrag erteilen“ geht der Status nur vorwärts** (`useInArbeit.ts`, gesetzt vom Formular der
+    Aufträge): auf `in_bearbeitung`, wenn die Antwort des Servers weder `in_bearbeitung` noch `erledigt`
+    nennt. Scheitert das, ist der Auftrag erteilt, und die Ablehnung im Rahmen sagt, was fehlt.
   - **Was auf Sofort hochstuft, steht nie in einer Wahl**, die mit dem Antippen gilt, sondern als
     `Rueckfrage`, die den Alarm nennt.
   - **Eine ruhende Abfrage ist keine Quelle** (`useMeldungen.ts`, `useLage.ts`): Sie hält ihre Daten,
@@ -295,7 +296,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `lageAendernZiel` in `teilLage.ts`): In der Adresse stehen Frage und Eingrenzung, und ein Wechsel
     schlösse die Akte über dem Getippten. Auch die Adresse einer Ablehnung (`adresseVon`) trägt keine
     Filter.
-  - **Auftrag, Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
+  - **Patient und Verknüpfen öffnen die Fenster von heute** (`MeldungDialoge.tsx`, erst beim
     Öffnen geladen); danach steht der Fokus wieder in der Akte.
 - **Einträge von alt nach neu sind ein `Strom`** (`bausteine/Strom.tsx`, Bildlauf in
   `useStromLauf.ts`): Er beginnt am Ende und läuft nur dort mit.
@@ -338,7 +339,7 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     die Marke, einen Versuch lang: Käme sie danach, rückte alles. Sie rückt höchstens bis vor das Erste,
     das noch hinter „3 neue zeigen“ wartet; ist sonst nichts neu, fehlt die Taste (`findMerkbarBis`).
   - **Was offen ist, merkt sich die Seite je Verlaufseintrag:** Zurück aus einem Auftrag steht dieselbe
-    Zeile an derselben Stelle offen, auch gefiltert und nach Zeit, ebenso nach „Zur Stelle“ und „Ansehen“
+    Zeile an derselben Stelle offen, auch gefiltert, nach Zeit und in einer Folge von Systemeinträgen, ebenso nach „Zur Stelle“ und „Ansehen“
     auf der Seite selbst. Dort beginnt der Strom dafür neu (`besuch` in `useOffen.ts`).
     Ein geöffneter Systemeintrag geht danach in keinem Bündel auf (`useOffen.ts`); was nach ihm kommt,
     bündelt weiter.
@@ -425,6 +426,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   - **Rot und Gelb rechnet die Serveruhr**, ohne Frist Gelb nach 15 Minuten, bei „sofort“ nach 5.
   - **Rücken Tasten nach oder heißen anders, ruhen sie kurz und zeigen es** (`liste/useRuhe.ts`): im Fuß,
     bei Empfängern und Verteiler, im Verlauf und an der Zeile. Was sie verschiebt, gehört in `stelle`.
+  - **„Auftrag erteilen“ an Tagebucheintrag und Meldung ist ein Sprung** ins Formular dieser Seite
+    (`useErteilenSprung.ts`; `?erteilen=<Meldung>` oder `?erteilen=etb-<Eintrag>`, gelesen nur über
+    `parseErteilen`). Was dort gilt, hängt an der Herkunft: Route, Status, Entwurf und die Suche nach
+    einem Auftrag, dessen Antwort verloren ging. Ein zweites Formular entsteht nirgends.
 - **Die Liste der Betroffenen** (`betroffene/`) ersetzt nur die Liste: Aufnahme, Akte, Drucke, Karte und
   Anmeldung sind die Seiten von heute (`personen/betroffeneWeiche.ts`), ebenso mit `?liste=bisher`, das nur
   „Mehr“ setzt, für Abgleich, Export und Listenzugriffe.
@@ -622,6 +627,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   `setSearchParams`, das nähme dem Eintrag den `state`. Liegt die Akte an einer eigenen Route, muss
   sie zum selben Modul gehören wie die Liste, sonst hängt `ModulWechselGerippe` die Seite aus, mit
   Rollstand und Eingaben.
+- **Öffnet eine andere Seite den Platz, schließt er zu ihr zurück:** Der Sprung trägt
+  `platzStandVonAussen` als `state`. Was `open` mit `ersetzt` an die Stelle setzt, behält den Rückweg,
+  was jemand danach aus der Liste öffnet, nicht.
 - **Der Rahmen belegt denselben Platz mit `RahmenPlatz`** (Alarme und Eingänge). Es gehört ins `main`
   des Rahmens: Auf einer neuen Seite geht es in deren Platz, die Akte bleibt dahinter; auf einer alten
   liegt es an derselben Stelle über dem Inhalt. Öffnet jemand daneben eine Akte (`open`), weicht es;

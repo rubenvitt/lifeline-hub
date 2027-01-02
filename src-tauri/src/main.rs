@@ -1,4 +1,4 @@
-//! Desktop-Hülle von Lifeline Hub (LFH-721, Variante A aus LFH-720): der Webview lädt die
+//! Desktop-Hülle von Lageline (LFH-721, Variante A aus LFH-720): der Webview lädt die
 //! https-Adresse des Einsatzservers. Die Hülle bringt Fenster, Erststart, Deeplink, Druck,
 //! Update — keine zweite Anwendungslogik. Anforderungen: `openspec/specs/desktop-huelle/` und
 //! `openspec/specs/desktop-auslieferung/`; Entscheidungen im Design des Changes LFH-721.
@@ -12,6 +12,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adresse;
+#[cfg(any(target_os = "macos", test))]
+mod alter_name;
 mod anmeldung;
 #[cfg(target_os = "macos")]
 mod aswas;
@@ -742,7 +744,7 @@ fn baue_fenster(
     let (fuer_fenster, fuer_navigation) = (app.clone(), app.clone());
     let (label_fenster, label_navigation) = (label.to_string(), label.to_string());
     let builder = WebviewWindowBuilder::new(app, label, start)
-        .title("Lifeline Hub")
+        .title("Lageline")
         .min_inner_size(800.0, 560.0)
         .on_page_load(|fenster, seite| {
             // Jede nicht-lokale Seite beendet die Wache (LLH-1283): auch eine aus dem Service
@@ -1964,6 +1966,9 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
 
+            #[cfg(target_os = "macos")]
+            alter_name::aufraeumen(&app.config().identifier);
+
             // Nur im Entwicklungslauf das Schema selbst registrieren; installiert trägt es der
             // Installer ein — ein Release-Build soll den Eintrag nicht auf sich umbiegen.
             #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
@@ -2467,6 +2472,70 @@ mod tests {
         assert!(nebenfenster_label(1).starts_with(praefix));
         assert!(nebenfenster_label(42).starts_with(praefix));
         assert!(!FENSTER.starts_with(praefix));
+    }
+
+    /// Der Produktname ist „Lageline“ (LLH-2804). Was Installationen, Daten und Links
+    /// zusammenhält, trägt weiter den alten Namen: wer es ändert, trennt jede installierte Hülle
+    /// von ihren Daten, ihren Links oder ihrem Updater.
+    #[test]
+    fn der_name_ist_ueberall_lageline() {
+        let konfig: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        assert_eq!(konfig["productName"], "Lageline");
+        assert_eq!(konfig["identifier"], "dev.rubeen.lifeline.desktop");
+        assert_eq!(
+            konfig["plugins"]["deep-link"]["desktop"]["schemes"],
+            serde_json::json!(["lifeline"])
+        );
+        assert!(include_str!("../Cargo.toml").contains("name = \"lifeline-desktop\""));
+
+        // Der Updater behält auf macOS den Dateinamen „Lifeline Hub.app“, auf Windows räumt der
+        // Installer die alte Installation weg (src-tauri/AGENTS.md, „Programmname“).
+        let plist = include_str!("../Info.plist");
+        assert!(plist.contains(
+            "<key>CFBundleDisplayName</key>\n  <string>Lifeline Hub</string>\n  \
+             <key>LSHasLocalizedDisplayName</key>\n  <true/>"
+        ));
+        assert_eq!(plist.matches("<string>Lifeline Hub").count(), 1);
+        let mac: serde_json::Value = serde_json::from_str(include_str!("../tauri.macos.conf.json"))
+            .expect("tauri.macos.conf.json");
+        for (sprache, namen) in [
+            ("de", include_str!("../macos/de.lproj/InfoPlist.strings")),
+            ("en", include_str!("../macos/en.lproj/InfoPlist.strings")),
+        ] {
+            let ziel = format!("{sprache}.lproj/InfoPlist.strings");
+            assert_eq!(mac["bundle"]["resources"][format!("macos/{ziel}")], ziel);
+            for schluessel in ["CFBundleDisplayName", "CFBundleName"] {
+                assert!(namen.contains(&format!("\"{schluessel}\" = \"Lageline\";")));
+            }
+        }
+        assert_eq!(
+            konfig["bundle"]["windows"]["nsis"]["installerHooks"],
+            "nsis/umbenennung.nsh"
+        );
+
+        for (datei, inhalt) in [
+            ("ui/index.html", include_str!("../ui/index.html")),
+            ("ui/verbinde.html", include_str!("../ui/verbinde.html")),
+            (
+                "ui/nicht-erreichbar.html",
+                include_str!("../ui/nicht-erreichbar.html"),
+            ),
+            (
+                "ui/nicht-vertraeglich.html",
+                include_str!("../ui/nicht-vertraeglich.html"),
+            ),
+            (
+                "ui/nicht-vertraeglich.js",
+                include_str!("../ui/nicht-vertraeglich.js"),
+            ),
+            ("src/menue.rs", include_str!("menue.rs")),
+            ("src/update.rs", include_str!("update.rs")),
+        ] {
+            for alt in ["Lifeline Hub", "Lifeline-Hub"] {
+                assert!(!inhalt.contains(alt), "{datei} nennt noch „{alt}“");
+            }
+        }
     }
 
     /// Die Hülle trägt die Anwendungsversion; ihr Updater vergleicht sie mit `latest.json`. Beide

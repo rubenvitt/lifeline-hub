@@ -140,7 +140,7 @@ class Systemdienste(
         val webView = webView() ?: throw IllegalStateException("Keine Seite zum Drucken.")
         val drucker = activity.getSystemService(PrintManager::class.java)
             ?: throw IllegalStateException("Drucken ist auf diesem Gerät nicht möglich.")
-        val name = webView.title?.takeIf { it.isNotBlank() } ?: "Lifeline"
+        val name = webView.title?.takeIf { it.isNotBlank() } ?: "Lageline"
         return suspendCancellableCoroutine { fortsetzung ->
             var auftrag: PrintJob? = null
             val adapter = Druckadapter(webView.createPrintDocumentAdapter(name)) {
@@ -191,9 +191,9 @@ class Systemdienste(
     companion object {
         /** Kanal der Meldungen der Oberfläche. */
         const val KANAL = "lifeline"
-        const val KANAL_NAME = "Lifeline"
+        const val KANAL_NAME = "Lageline"
 
-        /** Legt den Kanal „Lifeline“ an (auch für die Meldung nach einem Update); mehrfach unschädlich. */
+        /** Legt den Kanal „Lageline“ an (auch für die Meldung nach einem Update); mehrfach unschädlich. */
         fun meldungskanal(context: Context) {
             NotificationManagerCompat.from(context).createNotificationChannel(
                 NotificationChannelCompat.Builder(KANAL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(KANAL_NAME).build(),

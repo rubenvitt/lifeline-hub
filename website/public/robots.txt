@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://lifeline-hub.de/sitemap.xml
+Sitemap: https://lageline.app/sitemap.xml

@@ -70,7 +70,7 @@ test.describe('Orientierung (LFH-954)', () => {
       // Erst am Ziel prüfen: vor der Weiterleitung stünde kurz der Name des Moduls im Tab.
       if (ziel) await expect(page, route).toHaveURL(new RegExp(`/einsaetze/${id}/${ziel.route}`));
       const erwartet = ziel?.label ?? label;
-      await expect(page, route).toHaveTitle(`${erwartet} · ${name} · lifeline-hub`);
+      await expect(page, route).toHaveTitle(`${erwartet} · ${name} · Lageline`);
       // Ein Name je Modul: das h1 ist der Menüname (LFH-965, Spec `modul-benennung`).
       if (!DIREKTEINSTIEG.has(route)) {
         await expect
@@ -82,7 +82,7 @@ test.describe('Orientierung (LFH-954)', () => {
       }
     }
     await page.goto('/einsaetze');
-    await expect(page).toHaveTitle('Einsätze · lifeline-hub');
+    await expect(page).toHaveTitle('Einsätze · Lageline');
   });
 
   test('Einsatzdaten heißt so, der Pfad nennt den Einsatz', async ({ page }) => {
@@ -175,11 +175,11 @@ test.describe('Orientierung (LFH-954)', () => {
     const id = await einsatzAnlegen(page, name);
     await wechsleZuRolle(page, 'beobachter', id);
     await page.goto(`/einsaetze/${id}/etb`);
-    await expect(page).toHaveTitle(`ETB · ${name} · lifeline-hub`);
+    await expect(page).toHaveTitle(`ETB · ${name} · Lageline`);
     await (await benutzermenueAusloeser(page)).click();
     await page.getByRole('menuitem', { name: 'Profil' }).click();
     await expect(page).toHaveURL(/\/profil$/);
-    await expect(page).toHaveTitle('Profil · lifeline-hub');
+    await expect(page).toHaveTitle('Profil · Lageline');
     await expect(
       page.locator('.lfh-seitenkopf__pfad').getByRole('link', { name: 'Einsätze', exact: true }),
     ).toBeVisible();
@@ -189,13 +189,13 @@ test.describe('Orientierung (LFH-954)', () => {
 
   test('Anmeldung trägt ihren eigenen Tab-Titel', async ({ page }) => {
     await page.goto('/login');
-    await expect(page).toHaveTitle('Anmelden · lifeline-hub');
+    await expect(page).toHaveTitle('Anmelden · Lageline');
   });
 
   test('Verwaltung: Tab-Titel der Sektion, „Verwaltung“ als aktueller Ort', async ({ page }) => {
     await anmeldenAlsAdmin(page, { startseite: false });
     await page.goto('/admin/stammdaten/fahrzeuge');
-    await expect(page).toHaveTitle('Fahrzeuge · Verwaltung · lifeline-hub');
+    await expect(page).toHaveTitle('Fahrzeuge · Verwaltung · Lageline');
     await expect(page.getByRole('link', { name: 'Verwaltung', exact: true })).toHaveAttribute(
       'aria-current',
       'page',

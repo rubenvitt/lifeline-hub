@@ -39,7 +39,7 @@ test.describe(KAPITEL, () => {
     await page.goto('/einsaetze');
     // Die Willkommenskarte (LLH-1824) steht beim ersten Besuch über dem Raster; das Bild zeigt die
     // Liste. „Verstanden“ schließt sie für das Konto.
-    const willkommen = page.getByRole('alert').filter({ hasText: 'Willkommen bei Lifeline Hub' });
+    const willkommen = page.getByRole('alert').filter({ hasText: 'Willkommen bei Lageline' });
     await expect(willkommen).toBeVisible();
     await willkommen.getByRole('button', { name: 'Verstanden' }).click();
     await expect(willkommen).toBeHidden();

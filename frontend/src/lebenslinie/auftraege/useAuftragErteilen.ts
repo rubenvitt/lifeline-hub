@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { legeAuftragAn, ladeAuftrag, listeAuftraege } from '../../api/auftraege';
 import { ApiError, fehlerText, NetzFehler } from '../../api/client';
+import { erteileAuftragAusEtb } from '../../api/etb';
 import { erteileAuftragAusMeldung, ladeMeldung } from '../../api/meldungen';
 import { einsatzKeys } from '../../api/queryKeys';
 import type { Auftrag, Meldung, NeuerAuftrag } from '../../api/types';
@@ -10,7 +11,8 @@ import { hasGeltendenAuftrag } from '../../meldungen/meldungKennzahlen';
 import { serverJetzt } from '../../offline/serveruhr';
 import { isUngewiss, OhneAntwort } from '../bausteine';
 import { readFrisch } from '../kraefte/readFrisch';
-import { findErteilten, type Ungewiss } from './neuerAuftragKern';
+import { useInArbeit } from '../meldungen/useInArbeit';
+import { findErteilten, type Herkunft, type Ungewiss } from './neuerAuftragKern';
 import { useAuftragSpeicher } from './useAuftragSpeicher';
 import { auftragName } from './zeilenText';
 
@@ -49,14 +51,16 @@ function findIds(daten: unknown): number[] {
 }
 
 /**
- * Erteilt einen Auftrag, frei oder aus einer Meldung. Der Server kennt keine Kennung für den zweiten Versuch
- * und nähme denselben zweimal an. Deshalb sieht nach einer verlorenen Antwort ein frisch geladener Stand
- * nach, ob es ihn gibt, gleich und noch einmal, bevor wieder etwas hinausgeht.
+ * Erteilt einen Auftrag, frei, aus einer Meldung oder aus einem Tagebucheintrag. Der Server kennt keine
+ * Kennung für den zweiten Versuch und nähme denselben zweimal an. Deshalb sieht nach einer verlorenen
+ * Antwort ein frisch geladener Stand nach, ob es ihn gibt, gleich und noch einmal, bevor wieder etwas
+ * hinausgeht.
  */
-export function useAuftragErteilen(einsatzId: number, meldung: Meldung | undefined) {
+export function useAuftragErteilen(einsatzId: number, herkunft: Herkunft | undefined) {
   const queryClient = useQueryClient();
   const person = useAuth().benutzer?.id;
   const { show, thenReload } = useAuftragSpeicher(einsatzId);
+  const setInArbeit = useInArbeit(einsatzId);
 
   const loadAlle = (e: unknown) =>
     readFrisch(
@@ -81,23 +85,38 @@ export function useAuftragErteilen(einsatzId: number, meldung: Meldung | undefin
   };
   /** Gibt es ihn? Lehnt mit `e` ab, wenn es niemand sagen kann. */
   const findAngekommenen = async (u: Ungewiss, e: unknown): Promise<Auftrag | undefined> => {
-    if (!meldung) return findErteilten(await loadAlle(e), u, person);
+    if (herkunft?.art !== 'meldung') {
+      const alle = await loadAlle(e);
+      const eintragId = herkunft?.aus.id;
+      // Derselbe Wortlaut kann auch frei oder aus einem anderen Eintrag erteilt sein.
+      return findErteilten(
+        eintragId === undefined ? alle : alle.filter((a) => a.quell_etb_eintrag_id === eintragId),
+        u,
+        person,
+      );
+    }
+    const { id } = herkunft.aus;
     const frisch = await readFrisch(
       queryClient,
       {
-        queryKey: einsatzKeys.meldungEinzeln(einsatzId, meldung.id),
-        queryFn: () => ladeMeldung(einsatzId, meldung.id),
+        queryKey: einsatzKeys.meldungEinzeln(einsatzId, id),
+        queryFn: () => ladeMeldung(einsatzId, id),
       },
       e,
     );
     // Hat ihn jemand anders erteilt, sagt es der Server beim nächsten Senden.
     const a = await loadAuftragDer(frisch, e);
-    return a && findErteilten([a], u, person);
+    const da = a && findErteilten([a], u, person);
+    if (da) void setInArbeit(frisch);
+    return da;
   };
 
   const send = async (daten: NeuerAuftrag): Promise<Auftrag> => {
-    if (!meldung) return legeAuftragAn(einsatzId, daten);
-    const danach = await erteileAuftragAusMeldung(einsatzId, meldung.id, daten);
+    if (!herkunft) return legeAuftragAn(einsatzId, daten);
+    if (herkunft.art === 'eintrag') return erteileAuftragAusEtb(einsatzId, herkunft.aus.id, daten);
+    const danach = await erteileAuftragAusMeldung(einsatzId, herkunft.aus.id, daten);
+    // Niemand wartet darauf: Der Auftrag steht, gleich was daraus wird.
+    void setInArbeit(danach);
     // Ab hier gibt es ihn: Lädt er nicht, ist das keine Ablehnung.
     return ladeAuftrag(einsatzId, danach.auftrag_id!).catch(() => {
       throw new OhneAntwort();

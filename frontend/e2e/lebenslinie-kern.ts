@@ -272,7 +272,7 @@ interface Bild {
  */
 function readBild(page: Page): Promise<Bild> {
   return page.evaluate(
-    ({ alteTeile, querErlaubt, gruppenTeile, schwebend }) => {
+    ({ alteTeile, querErlaubt, gruppenTeile, schwebend, subpixel }) => {
       type F = [number, number, number, number];
       const isDa = (e: Element) => {
         const r = e.getBoundingClientRect();
@@ -422,8 +422,10 @@ function readBild(page: Page): Promise<Bild> {
           const hoch = Math.max(ga.oben, gb.oben) - Math.min(ga.unten, gb.unten);
           if (quer >= 0 && hoch >= 0) continue; // schräg gegenüber
           // Die Streifen des Rahmens liegen übereinander, jeder so hoch wie sein Ziel: Mit Abstand
-          // dazwischen hielte Festes sein Viertel nicht (Regel 25).
-          if (hoch >= 0 && isUebereinander(a.streifen, b.streifen)) continue;
+          // dazwischen hielte Festes sein Viertel nicht (Regel 25). Ganz ans Ende gerollt sitzt der Kopf
+          // der Akte bis zu ein halbes Pixel zu hoch: Der Browser rundet die Höhe der Seite auf, und
+          // der Platz klebt nur bis an ihr Ende.
+          if (hoch >= -subpixel && isUebereinander(a.streifen, b.streifen)) continue;
           // Aus einer rollenden Fläche zählt oben der Anfang, unten das Ende: Sonst ist es Zufall,
           // wo der Rand ein Ziel anschneidet.
           const [drueber, drunter] = ga.oben <= gb.oben ? [nurA, nurB] : [nurB, nurA];
@@ -564,6 +566,7 @@ function readBild(page: Page): Promise<Bild> {
       alteTeile: ALTE_TEILE,
       querErlaubt: QUER_ERLAUBT,
       gruppenTeile: GRUPPEN_TEILE,
+      subpixel: SUBPIXEL,
       schwebend: SCHWEBEND,
     },
   );

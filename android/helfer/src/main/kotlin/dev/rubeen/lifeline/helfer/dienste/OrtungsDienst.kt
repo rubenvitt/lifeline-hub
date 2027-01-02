@@ -716,7 +716,7 @@ class OrtungsDienst : Service() {
     private fun legeKanalAn() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val kanal = NotificationChannel(KANAL, "Ortung und Empfang", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Zeigt, solange Lifeline Helfer Aufträge empfängt und deine Position an die Einsatzleitung sendet."
+            description = "Zeigt, solange Lageline Helfer Aufträge empfängt und deine Position an die Einsatzleitung sendet."
             setShowBadge(false)
         }
         manager.createNotificationChannel(kanal)
@@ -739,10 +739,10 @@ class OrtungsDienst : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val titel = when {
-            ortet && einsatz.isNotEmpty() -> "Lifeline ortet dich für Einsatz $einsatz"
-            ortet -> "Lifeline ortet dich"
-            einsatz.isNotEmpty() -> "Lifeline Helfer für Einsatz $einsatz"
-            else -> "Lifeline Helfer"
+            ortet && einsatz.isNotEmpty() -> "Lageline ortet dich für Einsatz $einsatz"
+            ortet -> "Lageline ortet dich"
+            einsatz.isNotEmpty() -> "Lageline Helfer für Einsatz $einsatz"
+            else -> "Lageline Helfer"
         }
         val zeile = if (!gekoppelt) Dienstanzeige.zeileAlarm(Alarmstand.verbunden.value) else buildList {
             add(Dienstanzeige.zeile(lage, Auftragsstand.verbunden.value, bestaetigt))

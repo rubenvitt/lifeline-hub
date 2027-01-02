@@ -120,7 +120,7 @@ class AppModell(
     var zeigtEinstellungen by mutableStateOf(false)
     var zeigtOnboarding by mutableStateOf(false)
 
-    /** „Lifeline wird aktualisiert“ vor einer Installation beim Start (Entwurf D9). */
+    /** „Lageline wird aktualisiert“ vor einer Installation beim Start (Entwurf D9). */
     var zeigtUpdate by mutableStateOf(false)
         private set
 
@@ -167,7 +167,7 @@ class AppModell(
     /** `Ablauf.Event.Start` ist gesendet; ein Update beim Start schiebt ihn auf. */
     private var ablaufGestartet = false
 
-    /** Läuft eine Installation mit der Seite „Lifeline wird aktualisiert“: ihre Fristen. */
+    /** Läuft eine Installation mit der Seite „Lageline wird aktualisiert“: ihre Fristen. */
     private var startinstallation: Startinstallation.State? = null
     private var startinstallationFrist: Job? = null
 
@@ -229,7 +229,7 @@ class AppModell(
             return
         }
         // Ein bereites Update installiert die App vor der Oberfläche (Entwurf D9, Fall a), sichtbar
-        // als „Lifeline wird aktualisiert“; ob, entscheidet `Installzeitpunkt` im Updater.
+        // als „Lageline wird aktualisiert“; ob, entscheidet `Installzeitpunkt` im Updater.
         val lage = Installzeitpunkt.lageBeimAufbau(neubau)
         if (updater != null && updater.stand.value == Updatestand.BEREIT && lage == Installzeitpunkt.Lage.START_VOR_OBERFLAECHE) {
             zeigeUpdateSeite()
@@ -243,7 +243,7 @@ class AppModell(
         starteAblauf()
     }
 
-    /** „Lifeline wird aktualisiert“ mit den Fristen aus `Startinstallation`. */
+    /** „Lageline wird aktualisiert“ mit den Fristen aus `Startinstallation`. */
     private fun zeigeUpdateSeite() {
         zeigtUpdate = true
         startinstallation = Startinstallation.begin(SystemClock.elapsedRealtime())
@@ -646,7 +646,7 @@ class AppModell(
     }
 
     /**
-     * „Jetzt installieren“ (der Hinweis): die Person entscheidet, die App zeigt „Lifeline wird
+     * „Jetzt installieren“ (der Hinweis): die Person entscheidet, die App zeigt „Lageline wird
      * aktualisiert“. Fehlt die Erlaubnis, führt der Hinweis in die Systemeinstellung.
      */
     fun installiereUpdate() {

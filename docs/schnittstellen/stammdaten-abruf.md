@@ -1,7 +1,7 @@
 # Vertrag „Stammdaten-Abruf“
 
-Stand 25.11.2026 (LLH-1194). Das JSON-Gegenstück zum Vertrag „Stammdaten-Datei“ (LLH-1633). Lifeline
-Hub ruft eine Adresse mit dem Adapter **Stammdaten-Abruf** ab (Anbindungen → Adapter) und legt das
+Stand 25.11.2026 (LLH-1194). Das JSON-Gegenstück zum Vertrag „Stammdaten-Datei“ (LLH-1633). Lageline
+ ruft eine Adresse mit dem Adapter **Stammdaten-Abruf** ab (Anbindungen → Adapter) und legt das
 Ergebnis einem Admin als Schnappschuss zur Bestätigung vor. Übernommen wird nie ohne Bestätigung.
 
 ## Anfrage
@@ -12,8 +12,8 @@ Authorization: Bearer <zugangsschlüssel>
 Accept: application/json
 ```
 
-Nur `https`. Weiterleitungen folgt Lifeline nicht: Eine 3xx-Antwort gilt als Fehler. Das gilt auch für
-304, deshalb gibt es kein `ETag`. Ob sich etwas geändert hat, erkennt Lifeline an einem eigenen
+Nur `https`. Weiterleitungen folgt Lageline nicht: Eine 3xx-Antwort gilt als Fehler. Das gilt auch für
+304, deshalb gibt es kein `ETag`. Ob sich etwas geändert hat, erkennt Lageline an einem eigenen
 Fingerabdruck des Inhalts.
 
 ## Antwort

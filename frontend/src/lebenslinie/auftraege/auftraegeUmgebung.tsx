@@ -12,6 +12,7 @@ import type {
   BefehlAnzeige,
   BefehlKopf,
   EinsatzAnzeige,
+  EtbEintragAnzeige,
   Meldung,
   NeuerAuftrag,
   NeueErinnerung,
@@ -30,6 +31,7 @@ import { AblehnungPlatz, QuittungPlatz, QuittungProvider, Taste } from '../baust
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { SeiteProvider, useAngemeldeteSeite } from '../rahmen/SeiteContext';
 import AuftraegeSeite from './AuftraegeSeite';
+import { useErteilenSprung } from './useErteilenSprung';
 import { AUFGEHOBEN, auftrag, befehl, empfaenger, ENTWURF } from './auftragFixture';
 
 /**
@@ -44,6 +46,8 @@ interface Stand {
   texte: Record<number, BefehlAbschnitt[]>;
   /** Die offenen Meldungen. */
   meldungen: Meldung[];
+  /** Das Tagebuch. */
+  buch: EtbEintragAnzeige[];
   uebernahmen: UebernahmeAnzeige[];
   freigaben: Parameters<typeof freigabenFixture>[0];
   /** Antwortet statt des Stands, je Abruf; `'nie'` lässt ihn hängen. */
@@ -66,6 +70,8 @@ interface Stand {
   halt?: Promise<void>;
   client: QueryClient;
   geh: (ziel: string | number) => void;
+  /** „Auftrag erteilen“ auf einer anderen Seite. */
+  jump: ReturnType<typeof useErteilenSprung>;
 }
 type Abruf =
   | 'alle'
@@ -76,7 +82,8 @@ type Abruf =
   | 'einzeln'
   | 'befehle'
   | 'befehl'
-  | 'meldungen';
+  | 'meldungen'
+  | 'eintrag';
 type Schritt =
   | 'quittiere'
   | 'undoQuittung'
@@ -91,6 +98,8 @@ type Schritt =
   | 'erinnere'
   | 'erteile'
   | 'erteileAusMeldung'
+  | 'erteileAusEintrag'
+  | 'status'
   | 'quittiereBefehl'
   | 'undoBefehl'
   | 'entwirf';
@@ -238,6 +247,7 @@ export const resetStand = () => {
   stand.befehle = [];
   stand.texte = {};
   stand.meldungen = [];
+  stand.buch = [];
   stand.uebernahmen = [];
   stand.freigaben = {};
   stand.stoerung = {};
@@ -272,6 +282,39 @@ export const resetStand = () => {
           m.id === Number(params.id) ? { ...m, auftrag_id: id } : m,
         );
         return stand.meldungen.find((m) => m.id === Number(params.id))!;
+      });
+    }),
+    http.post(`${API}/reports/:id/status`, async ({ request, params }) => {
+      const { status } = (await request.json()) as Pick<Meldung, 'status'>;
+      return schreibe(
+        'status',
+        `${params.id}`,
+        () => {
+          stand.meldungen = stand.meldungen.map((m) =>
+            m.id === Number(params.id) ? { ...m, status } : m,
+          );
+          return stand.meldungen.find((m) => m.id === Number(params.id))!;
+        },
+        status,
+      );
+    }),
+    http.get(`${API}/etb`, ({ request }) => {
+      const suche = new URL(request.url).searchParams;
+      const ab = stand.buch.findIndex((e) => e.id === Number(suche.get('bis_eintrag')));
+      // Wie am Server: Der Anker muss im Einsatz liegen; die Seite beginnt mit ihm.
+      if (ab < 0) return HttpResponse.json({ error: 'nicht in diesem Einsatz' }, { status: 422 });
+      return antworte('eintrag', request.url, () =>
+        stand.buch
+          .slice(0, ab + 1)
+          .reverse()
+          .slice(0, Number(suche.get('limit'))),
+      );
+    }),
+    http.post(`${API}/etb/:id/task`, async ({ request, params }) => {
+      const neu = (await request.json()) as NeuerAuftrag;
+      return schreibe('erteileAusEintrag', `${params.id}`, () => {
+        const { id } = erteile(neu);
+        return aendere(id, () => ({ quell_etb_eintrag_id: Number(params.id) }));
       });
     }),
     http.post(`${API}/tasks/:id/recipients/:e/acknowledge`, ({ params }) =>
@@ -449,6 +492,7 @@ function Umgebung() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const seite = useAngemeldeteSeite();
+  stand.jump = useErteilenSprung(7);
   stand.geh = (ziel) => void (typeof ziel === 'number' ? navigate(ziel) : navigate(ziel));
   return (
     <>

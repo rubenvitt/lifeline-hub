@@ -114,6 +114,17 @@ und `…/desktop-auslieferung/`, Betrieb `docs/betrieb/desktop-app.md`.
   (`version.workspace = true`), `tauri.conf.json` trägt keine; `prepareCmd` setzt sie über
   `-p lifeline-hub`. Kein eigenes Versionsfeld in `src-tauri` (driftet beim alpha-Merge; Test
   `version_kommt_aus_dem_workspace`).
+- **Programmname: Lageline** (früher „Lifeline Hub“, bis Beta 3, LLH-2804). Bundle-ID, Schema
+  `lifeline://`, Programmdatei `lifeline-desktop` und Release-Dateinamen tragen den alten Namen und
+  bleiben: an ihnen hängen Daten, Links und Updater. Wer `productName` ändert, muss die alte
+  Installation ablösen, sonst steht die App doppelt da. Windows: `nsis/umbenennung.nsh` stellt
+  Verknüpfungen um und entfernt Programm, Ordner und Registry-Einträge des alten Namens (die
+  Vorlage leitet sie vom Produktnamen ab und legt im Update-Modus keine Verknüpfungen an). macOS:
+  Der Updater behält den Dateinamen `Lifeline Hub.app`; den neuen Namen zeigt macOS nur, solange
+  `CFBundleDisplayName` in `Info.plist` dem alten Dateinamen gleicht und
+  `macos/<sprache>.lproj/InfoPlist.strings` den neuen nennt. `alter_name.rs` legt eine daneben
+  liegende alte App in den Papierkorb. Das Bündel selbst nicht umbenennen: ein festes Dock-Symbol
+  führte danach ins Leere (gemessen 01.01.2027).
 - Pakete + `latest.json` an jedem Tag (`desktop.yml`, aus `artefakte.yml`): stabil vor der
   Freigabe, ein roter Bau hält sie auf (Job `freigeben`, LFH-1054); Alpha danach (`desktop-alpha`,
   LLH-1280), Alpha-Hüllen lesen den Kanal `desktop-alpha` und merken ihn sich (`kanal.rs`, `update.rs`,

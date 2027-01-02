@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   // Öffentliche Adresse; daraus baut `src/pages/sitemap.xml.ts` absolute URLs.
-  site: 'https://lifeline-hub.de',
+  site: 'https://lageline.app',
   output: 'static',
   trailingSlash: 'ignore',
   build: { format: 'directory' },

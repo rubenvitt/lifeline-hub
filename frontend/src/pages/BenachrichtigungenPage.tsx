@@ -261,7 +261,7 @@ function PushSchalter({ zeile }: { zeile: CSSProperties }) {
 
 /** Titel und Text der Testbenachrichtigung (LLH-1284): kurz, ohne Bedienerklärung. */
 export const TEST_TITEL = 'Testbenachrichtigung';
-export const TEST_TEXT = 'Lifeline Hub';
+export const TEST_TEXT = 'Lageline';
 
 /**
  * Ausgang der Testbenachrichtigung. Die Wörter ohne „gesendet“ sind die der Kopfleiste

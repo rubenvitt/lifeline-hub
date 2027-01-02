@@ -11,7 +11,7 @@ import { HelferAppLaden, codeAusFragment, type HelferBezugswege } from './Helfer
  * Weiche des Org-QR im Browser (`/helfer-org#<CODE>`, LLH-2456): Scannt jemand den Org-QR
  * (LLH-2393, ADR-0153) mit der Kamera des Systems statt mit der Helfer-App, landet er hier.
  *
- * Die Seite bietet „In Lifeline Helfer öffnen“ (`lifeline-helfer://heimat?server=…#CODE`), zeigt
+ * Die Seite bietet „In Lageline Helfer öffnen“ (`lifeline-helfer://heimat?server=…#CODE`), zeigt
  * „Adresse“ und „Org-Code“ wie unter dem Org-QR in der Verwaltung (für „Adresse eingeben“ in der
  * App, LLH-2530) und die Download-Wege (`HelferAppLaden`). Sie beantragt nichts und fragt den
  * Server nichts. Der Code bleibt im Fragment (der Browser schickt es nie an den Server); die
@@ -23,7 +23,7 @@ export default function HelferOrgWeichePage(bezug: HelferBezugswege = {}) {
   const host = window.location.host;
 
   return (
-    <GeraeteKarte untertitel="Lifeline Helfer">
+    <GeraeteKarte untertitel="Lageline Helfer">
       <Stapel abstand="md">
         {code ? (
           <>
@@ -53,7 +53,7 @@ export default function HelferOrgWeichePage(bezug: HelferBezugswege = {}) {
               block
               href={helferOrgAppLink(window.location.origin, code)}
             >
-              In Lifeline Helfer öffnen
+              In Lageline Helfer öffnen
             </Button>
           </>
         ) : (

@@ -35,72 +35,21 @@ const punkte = async () => {
   return (await screen.findAllByRole('menuitem')).map((e) => e.textContent);
 };
 const quittung = () => document.querySelector('.ll-quittung')?.textContent ?? '';
-const oeffneAuftrag = async () => {
-  await druecke('Auftrag erteilen');
-  const dialog = await screen.findByRole('dialog', { name: 'Aus Meldung Auftrag erteilen' });
-  await userEvent.type(within(dialog).getByLabelText('Empfänger'), 'S3{Enter}');
-  return within(dialog);
-};
-const erteile = async () => {
-  const dialog = await oeffneAuftrag();
-  await userEvent.click(dialog.getByRole('button', { name: 'Auftrag erteilen' }));
-};
 
 describe('Auftrag erteilen', () => {
-  it('legt ihn an, setzt eine gelesene in Arbeit und führt zur Akte zurück', async () => {
-    renderSeite('meldungen?meldung=1');
-    await erteile();
-    await waitFor(() => expect(stand.schritte).toEqual(['erteile 1', 'status 1 in_bearbeitung']));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const offen = await akte('Trupp 1');
-    expect(within(offen).getByRole('link', { name: 'ein Auftrag' })).toHaveAttribute(
-      'href',
-      '/einsaetze/7/auftraege?auftrag=40',
-    );
-    expect(ort()).toBe('meldungen?meldung=1');
-    await waitFor(() => expect(offen).toContainElement(document.activeElement as HTMLElement));
-    await waitFor(() => expect(gruppen()).toEqual(['In Arbeit 1: Trupp 1']));
-    // Was daraus wurde, geht nicht noch einmal.
-    expect(within(offen).queryByRole('button', { name: 'Auftrag erteilen' })).toBeNull();
-  });
-
   it.each([
-    ['in Bearbeitung', { status: 'in_bearbeitung' } as const],
-    ['erledigt', erledigt('11:00')],
-  ])('lässt eine Meldung, die schon %s ist, wie sie ist', async (_, teil) => {
-    stand.meldungen = [meldung(1, { ...GELESEN, ...teil })];
-    renderSeite('meldungen?meldung=1');
-    await erteile();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(quittung()).toContain('Auftrag aus Nr. 101 erteilt'));
-    expect(stand.schritte).toEqual(['erteile 1']);
-  });
-
-  it('erledigt sie jemand, während das Fenster offen ist, bleibt sie erledigt', async () => {
-    renderSeite('meldungen?meldung=1');
-    const dialog = await oeffneAuftrag();
-    stand.meldungen = [meldung(1, { ...GELESEN, ...erledigt('11:00') })];
-    await userEvent.click(dialog.getByRole('button', { name: 'Auftrag erteilen' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(stand.schritte).toEqual(['erteile 1']);
-  });
-
-  it('scheitert nur der Status, geht das Fenster zu und der Satz sagt es', async () => {
-    stand.ablehnung = { status: 'Störung am Server' };
-    renderSeite('meldungen?meldung=1');
-    await erteile();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(quittung()).toContain(
-      'Auftrag aus Nr. 101 erteilt, aber nicht als in Arbeit eingetragen: Störung am Server',
-    );
-  });
-
-  it('lehnt der Server ab, bleibt das Fenster mit dem Grund stehen', async () => {
-    stand.ablehnung = { erteile: 'Störung am Server' };
-    renderSeite('meldungen?meldung=1');
-    await erteile();
-    expect(await screen.findByText(/Störung am Server/)).toBeInTheDocument();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    ['gelesen', GELESEN],
+    ['erledigt', { ...GELESEN, ...erledigt('11:00') }],
+  ])('führt ins Formular der Aufträge, und zurück steht ihre Akte offen: %s', async (_, teil) => {
+    stand.meldungen = [meldung(1, teil)];
+    renderSeite('meldungen?richtung=intern&meldung=1');
+    await druecke('Auftrag erteilen');
+    await screen.findByText('woanders');
+    expect(ort()).toBe('auftraege?erteilen=1');
+    act(() => stand.geh(-1));
+    await akte('Trupp 1');
+    expect(ort()).toBe('meldungen?richtung=intern&meldung=1');
+    expect(stand.schritte).toEqual([]);
   });
 
   it('ist ohne Schreibrecht in den Aufträgen gesperrt und sagt warum', async () => {

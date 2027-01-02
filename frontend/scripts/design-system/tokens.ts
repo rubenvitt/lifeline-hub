@@ -1,5 +1,5 @@
 /**
- * Tokens des Design Systems „Lifeline Hub“ (Change `uzfj5f43-design-system-aus-code`, design.md
+ * Tokens des Design Systems „Lageline“ (Change `uzfj5f43-design-system-aus-code`, design.md
  * D2): setzt Werte aus `src/theme/tokens.ts` in das Format des Artifact-Typs „Design System“ um.
  *
  * Das Format liest jede Familie (außer `type`) als LISTE `{ tokens: [{ name, value, usage }] }`,
