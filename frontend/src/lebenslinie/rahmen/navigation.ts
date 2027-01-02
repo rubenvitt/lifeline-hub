@@ -40,6 +40,7 @@ export const NEUE_MODULE: ReadonlySet<string> = new Set<ModulKey>([
   'lagemeldungen',
   'auftraege',
   'personen',
+  'ueberblick',
 ]);
 
 /** Führt diese Adresse zu einer neuen Seite? Ein Modul kann daneben noch alte Ansichten haben. */

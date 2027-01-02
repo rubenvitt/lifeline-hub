@@ -130,7 +130,13 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
   },
   {
     pfad: 'components/nurAnsicht',
-    namen: ['einsatzRechteGrund', 'modulSperre', 'spiegelGrund', 'zielmodulGrund'],
+    namen: [
+      'einsatzRechteGrund',
+      'modulSperre',
+      'spiegelGrund',
+      'zielmodulGrund',
+      'fehlendesRechtGrund',
+    ],
     grund: 'Ein Wortlaut für jede Sperre in beiden Rahmen, ohne Oberfläche. Bleibt.',
   },
   {
@@ -299,6 +305,54 @@ const UEBERGANG: readonly { pfad: string; namen: readonly string[]; grund: strin
     pfad: 'personen/AbgleichVorschlagModal',
     namen: ['*'],
     grund: 'Der Dialog „Abgleich vorschlagen“, bis die vermissten Personen neu gebaut sind.',
+  },
+  {
+    pfad: 'pages/fuehrung/offeneVorgaenge',
+    namen: [
+      'auftragFuerMich',
+      'erinnerungFuerMich',
+      'meineStelle',
+      'MeineStelle',
+      'meldungFuerMich',
+      'nachforderungFuerMich',
+      'sichtAusUrl',
+      'VORGANGS_SICHT_PARAM',
+      'VorgangsSicht',
+    ],
+    grund:
+      'Was zur eigenen Stelle gehört, entscheidet auf beiden Seiten derselbe Kern ohne Oberfläche.',
+  },
+  {
+    pfad: 'pages/fuehrung/startliste',
+    namen: ['startliste', 'startlisteOffen', 'StartPunkt', 'startQuelle'],
+    grund: 'Was einem neuen Einsatz fehlt, zählt auf beiden Seiten derselbe Kern ohne Oberfläche.',
+  },
+  {
+    pfad: 'pages/fuehrung/startlisteSpeicher',
+    namen: ['isStartlisteAusgeblendet', 'saveStartlisteAusgeblendet'],
+    grund: 'Ausgeblendet gilt auf beiden Seiten; Abmelden räumt denselben Eintrag.',
+  },
+  {
+    pfad: 'pages/fuehrung/ueberblickDaten',
+    namen: [
+      'abschnittGruende',
+      'abschnittZeilen',
+      'entscheidungenAuswahl',
+      'folgeText',
+      'ueberblickRechteText',
+      'warnstufeKennzahlVon',
+    ],
+    grund: 'Stärke, Gründe und Warnstufe sind auf beiden Seiten dieselben Zahlen, ohne Oberfläche.',
+  },
+  {
+    pfad: 'pages/gefahren/beurteilung',
+    namen: ['UNBESTAETIGT'],
+    grund: 'Ein Wort für ein Gebiet, das niemand beurteilt hat.',
+  },
+  {
+    pfad: 'pages/lage-dashboard/fuehrungsZahlen',
+    namen: ['auftragsStand', 'erinnerungsStand', 'meldungsStand', 'nachforderungsStand'],
+    grund: 'Die Zähler des Servers haben eine Heimat je Zahl.',
   },
   {
     pfad: 'pages/uhs/uhsLage',

@@ -8,7 +8,7 @@ export const DRUCK: Record<
   {
     text: string;
     /** `null`: ein Schritt an der Lage, nicht an der Meldung. */
-    tu: keyof Omit<MeldungSchritte, 'uebernimmVon'> | null;
+    tu: keyof Omit<MeldungSchritte, 'uebernimmVon' | 'gibAb'> | null;
     scheitert: string;
   }
 > = {

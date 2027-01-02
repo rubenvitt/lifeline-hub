@@ -79,6 +79,11 @@ export function useMeldungSchritte(einsatzId: number) {
         show(frisch);
         return end(meldungWeg(m.id), `Nr. ${m.lfd_nr} inzwischen ${text}`);
       }
+      // Sonst öffnete „Gelesen“ sie wieder.
+      if (m.ist_offen && !frisch.ist_offen) {
+        show(frisch);
+        return end(meldungWeg(m.id), `Nr. ${m.lfd_nr} inzwischen erledigt`);
+      }
       const neu = await setStatus(m, status);
       addWeg(m, neu, text, async () => void (await setStatus(m, m.status)));
     };
@@ -93,6 +98,16 @@ export function useMeldungSchritte(einsatzId: number) {
     };
     const start = (m: Meldung) =>
       startUebernahme(einsatzId, { reference_type: 'meldung', reference_id: m.id });
+    const giveBack = async (m: Meldung, uebernahmeId: number, status: Meldung['status']) => {
+      // Zuerst: Hat sie inzwischen jemand anders, lehnt der Server ab, und dessen Stand bleibt.
+      await returnUebernahme(einsatzId, uebernahmeId);
+      try {
+        await setStatus(m, status);
+      } catch {
+        // Ohne Bearbeiter steht sie wieder unter „Gelesen“; nur der Status hängt nach.
+        return { text: `Nr. ${m.lfd_nr} abgegeben, ihr Status blieb „in Bearbeitung“` };
+      }
+    };
 
     return {
       /** Hält Person und Zeit fest. Endgültig. */
@@ -105,16 +120,11 @@ export function useMeldungSchritte(einsatzId: number) {
       uebernimm: thenReload(async (m: Meldung) => {
         const { id } = await start(m);
         const neu = await setInArbeit(m);
-        addWeg(m, neu, 'übernommen', async () => {
-          // Zuerst: Hat sie inzwischen jemand anders, lehnt der Server ab, und dessen Stand bleibt.
-          await returnUebernahme(einsatzId, id);
-          try {
-            await setStatus(m, m.status);
-          } catch {
-            // Ohne Bearbeiter steht sie wieder unter „Gelesen“; nur der Status hängt nach.
-            return { text: `Nr. ${m.lfd_nr} abgegeben, ihr Status blieb „in Bearbeitung“` };
-          }
-        });
+        addWeg(m, neu, 'übernommen', () => giveBack(m, id, m.status));
+      }),
+      gibAb: thenReload(async (m: Meldung, uebernahmeId: number) => {
+        const rest = await giveBack(m, uebernahmeId, 'gesichtet');
+        end(meldungWeg(m.id), rest?.text ?? `Nr. ${m.lfd_nr} abgegeben`);
       }),
       /** Nimmt sie jemandem ab. Endgültig: Der andere wüsste sonst nicht, dass er sie wieder hat. */
       uebernimmVon: thenReload(async (m: Meldung, wer: string) => {

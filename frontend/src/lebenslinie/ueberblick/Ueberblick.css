@@ -1,0 +1,41 @@
+.ll-ueberblick {
+  container-type: inline-size;
+}
+
+.ll-ueberblick-spalten {
+  display: grid;
+  gap: calc(var(--ll-b) * 1.2);
+  align-items: start;
+}
+
+.ll-ueberblick-spalten > * {
+  min-width: 0;
+}
+
+/* Die Liste bleibt schmaler als die Breite, ab der ihre Zeilen Spalten erwarten (`AuftragZeile.css`). */
+@container (min-width: 64em) {
+  .ll-ueberblick-spalten {
+    grid-template-columns: minmax(0, 72em) minmax(20em, 30em);
+  }
+}
+
+/* Der Name steht neben der Wahl: So beginnt die Liste höher. */
+.ll-ueberblick-sicht > .ll-wahl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 calc(var(--ll-b) * 0.5);
+}
+
+.ll-ueberblick-text {
+  margin: 0;
+  color: var(--ll-neben);
+  font-size: var(--ll-t1);
+}
+
+/* Viele Zeilen haben hier nur eine Textzeile: Ohne das stieße ihre Taste an die Linien. */
+@container (min-width: 32em) {
+  .ll-ueberblick .ll-zeilen-liste > li:has(> .ll-zeilen-neben) {
+    padding-block: calc(var(--ll-a) / 2);
+  }
+}

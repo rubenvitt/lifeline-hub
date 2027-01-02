@@ -430,6 +430,22 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`useErteilenSprung.ts`; `?erteilen=<Meldung>` oder `?erteilen=etb-<Eintrag>`, gelesen nur über
     `parseErteilen`). Was dort gilt, hängt an der Herkunft: Route, Status, Entwurf und die Suche nach
     einem Auftrag, dessen Antwort verloren ging. Ein zweites Formular entsteht nirgends.
+- **Der Überblick** (`ueberblick/`) sagt, was jetzt jemand tun muss, und ob sich schon jemand kümmert:
+  - **Jede Sache steht einmal** (`sachen.ts`, rein). Was den Alarm trägt, entscheidet `buildAlarmZeile`;
+    Farben wie `ALARM_ROLLE`, nur ein Ausfall ist gelb. Nennt der Zähler mehr als die Liste, steht der
+    Rest als Zeile da: Kein Alarm fehlt, weil eine Liste fehlt. In „Meine Stelle“ bleibt Rotes stehen, das
+    an keine Stelle geht. Eine gelesene Meldung bleibt, bis sich jemand kümmert.
+  - **Rot steht immer ganz da.** Eingeklappt wird nur Gelbes und Farbloses, ab der achten Zeile.
+  - **Beim Laden rückt nichts nach:** Die Seite wartet höchstens eine Sekunde auf alles. Danach steht
+    Rotes allein da, später Kommendes darunter; der Rest kommt zusammen. Die bloße Zahl einer Liste, die
+    noch lädt, fehlt so lange (sie steht an der Glocke).
+  - **„Nichts wartet“ nur mit `ruhe.isRuhig`:** jede erlaubte Quelle geladen und aktuell, auch die
+    Übernahmen. Sonst nennt die Seite, was fehlt; Gesperrtes wird nie gefragt und am Ende genannt.
+  - **Eine Taste steht nur da, wenn sie mehr tut als der Druck auf die Zeile** (`useSacheTasten.tsx`). Sie
+    läuft über die Schritte der Modulseiten; eigene gibt es nur für Übernahmen und Erinnerungen. Was
+    jemand anders hat, nimmt ihm von hier niemand ab.
+  - **Er lädt nie eine einzelne Person** und nennt von Betroffenen nur die Registriernummer. Der Weg führt
+    in den Seitenblick, nie in die Akte (`ziel.ts`).
 - **Die Liste der Betroffenen** (`betroffene/`) ersetzt nur die Liste: Aufnahme, Akte, Drucke, Karte und
   Anmeldung sind die Seiten von heute (`personen/betroffeneWeiche.ts`), ebenso mit `?liste=bisher`, das nur
   „Mehr“ setzt, für Abgleich, Export und Listenzugriffe.
@@ -934,8 +950,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Am Handy** (`isAmHandy`: unter 768 px Breite oder 500 px Höhe) erfahren alte Seiten vom neuen Rahmen nur
   über `useHandyRahmen` (`einsatz/neuerRahmen.ts`):
   - **Der erste Eintrag einer Liste steht höchstens 300 px unter dem oberen Rand** (390 × 844 und
-    360 × 800, Hand „hand“, ohne Alarm). Zwei benannte Ausnahmen: Kräfte als Personen 345, Überblick mit
-    „Einsatz starten“ 315. Eine Grenze wird nicht gehoben, die Seite wird kürzer. Wächter:
+    360 × 800, Hand „hand“, ohne Alarm). Eine benannte Ausnahme: Kräfte als Personen 345.
+    Eine Grenze wird nicht gehoben, die Seite wird kürzer. Wächter:
     `e2e/lebenslinie-handy-seiten.spec.ts`; eine neue Listenseite kommt dort dazu.
   - **Die eine Primäraktion steht unten beim Daumen:** `haupt` der `EinsatzSeite`, oder `HauptPlatz`, wo
     die Taste nicht im Kopf steht. `isHauptImKopf` nur, wenn sie mangels Recht oder Modul auf Dauer

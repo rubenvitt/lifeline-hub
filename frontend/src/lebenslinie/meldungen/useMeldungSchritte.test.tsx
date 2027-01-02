@@ -89,6 +89,8 @@ describe('useMeldungSchritte', () => {
   it.each([
     ['gelesen', meldung(1), GELESEN, 'lies'],
     ['erledigt', meldung(1, GELESEN), erledigt('10:30'), 'erledige'],
+    // „Gelesen“ öffnete sie sonst wieder.
+    ['erledigt', meldung(1), erledigt('10:30'), 'lies'],
     [
       'wieder geöffnet',
       meldung(1, erledigt('10:30')),

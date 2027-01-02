@@ -39,6 +39,7 @@ const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 
 /** Die neuen Seiten und die Lagekarte haben keinen Seitenkopf aus `EinsatzSeite`. */
 const OHNE_KOPF = [
+  'Überblick',
   'Einsatztagebuch',
   'Kräfte',
   'Einheit',
