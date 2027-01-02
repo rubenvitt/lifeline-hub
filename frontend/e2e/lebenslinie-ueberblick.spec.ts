@@ -209,6 +209,7 @@ for (const [spaet, da] of [
     const alarm = zeile(page, da);
     await expect(alarm).toBeVisible();
     // Was sonst noch kommt, soll da sein: Gemessen wird nur, was die späte Quelle verschiebt.
+    // oxlint-disable-next-line lfh/e2e-wartezeit -- geprüft wird, dass der Alarm stehen bleibt
     await page.waitForTimeout(1000);
     await expect(inhalt(page)).toHaveAttribute('aria-busy', 'true');
     await expect(inhalt(page).getByRole('heading', { level: 2 })).toHaveText([/^Offen/]);
@@ -250,6 +251,16 @@ test('Überblick und der Tipp auf eine vermisste Person stehen nicht im Protokol
   await expect(page.getByRole('button', { name: 'Akte öffnen' })).toBeVisible();
   expect(await count()).toBe(vorher);
   await leitung.close();
+});
+
+test('die Sofortmeldung steht oben, gleich welche Antwort zuerst kommt', async ({ page }) => {
+  await page.route(`**/api/incidents/${voll}/reports*`, async (route) => {
+    await new Promise((r) => setTimeout(r, 300));
+    await route.continue();
+  });
+  await ladeInUmstaenden(page, seite(), HAND);
+  await steht(page);
+  await expect(inhalt(page).getByRole('listitem').first()).toContainText('Sofort');
 });
 
 test('eine Sofortmeldung wird bestätigt, ohne die Seite zu verlassen', async ({ page }) => {

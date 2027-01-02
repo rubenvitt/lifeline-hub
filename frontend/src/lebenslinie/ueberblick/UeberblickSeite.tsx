@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useUhr } from '../../abloesung/useUhr';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
@@ -39,6 +39,8 @@ import './Ueberblick.css';
 /** So viele gelbe und farblose Zeilen stehen gleich da. Rot steht immer ganz da. */
 const OFFEN_MAX = 7;
 const TERMINE_MAX = 4;
+/** So lange wartet Rotes auf den Rest. Meist ist dann alles da, und die Folge stimmt von Anfang an. */
+const GEDULD_MS = 1000;
 /** Das Wort zum Zeichen, wo der Satz den Zustand schon sagt. */
 const WORT = { handeln: 'jetzt handeln', beachten: 'beachten', ruhig: '' } as const;
 const TON = { alarm: 'handeln', achtung: 'beachten', neutral: 'ruhig' } as const;
@@ -107,9 +109,16 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
   const sicher = isGanz ? daten.offen : daten.offen.filter((s) => !s.isVorlaeufig);
   const rote = sicher.filter((s) => s.stand === 'handeln').map((s) => s.key);
   const rot = rote.length;
+  const [isGeduldVorbei, setIsGeduldVorbei] = useState(false);
+  useEffect(() => {
+    const uhr = setTimeout(() => setIsGeduldVorbei(true), GEDULD_MS);
+    return () => clearTimeout(uhr);
+  }, []);
+  // Danach steht Rotes allein da: Gelbes und Termine rückten sonst nach.
+  const isBereit = isGanz || (isGeduldVorbei && rot > 0);
   /** Rotes in der Folge, in der es beim Laden kam: Späteres steht darunter und schiebt nichts weg. */
   const [vorab, setVorab] = useState<readonly string[]>([]);
-  const spaetere = isGanz ? [] : rote.filter((key) => !vorab.includes(key));
+  const spaetere = isGanz || !isBereit ? [] : rote.filter((key) => !vorab.includes(key));
   if (spaetere.length > 0) setVorab([...vorab, ...spaetere]);
   // Kommt danach ein neuer Alarm, gilt wieder die Folge nach Dringlichkeit.
   const isVorab = vorab.length > 0 && (!erste || rote.every((key) => erste.includes(key)));
@@ -178,8 +187,6 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
       { zeit: zeit(m.zeit), text: m.text, dazu: '', staende: [{ art: TON[m.ton], text: m.wort }] },
     );
 
-  // Ein Alarm wartet auf nichts. Bis alles da ist, steht nur Rotes: Gelbes und Termine rückten sonst nach.
-  const isBereit = isGanz || rot > 0;
   const gezeigt = isOffenGanz ? offen : offen.slice(0, rot + (isGanz ? OFFEN_MAX : 0));
   const verdeckt = isGanz ? offen.slice(gezeigt.length) : [];
   const termineGezeigt = isTermineGanz ? termine : termine.slice(0, TERMINE_MAX);

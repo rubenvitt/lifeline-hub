@@ -103,7 +103,9 @@ const rendere = (ziel = 'ueberblick') =>
   );
 const gruppe = (name: string | RegExp) => screen.findByRole('region', { name });
 /** Die Zeile, nicht ihre Taste, die sie beim Vorlesen auch nennt. */
-const zeile = (text: RegExp) => screen.findByText(text, { selector: '.ll-auftrag-text' });
+const zeile = (text: RegExp) =>
+  // Länger als die Seite auf den Rest wartet.
+  screen.findByText(text, { selector: '.ll-auftrag-text' }, { timeout: 3000 });
 const taste = (name: RegExp) => screen.findByRole('button', { name });
 const uebernommen = (teil: Partial<UebernahmeAnzeige> = {}): UebernahmeAnzeige =>
   ({

@@ -36,7 +36,7 @@
 9. **„30 min später“ kommt nicht.** Das gibt es heute nicht und bräuchte eine eigene Erinnerung.
 10. **„Ich übernehme das“ nur für Meldung, Auftrag, Ablösung und Person:** Mehr kennt der Server nicht (Nachzug LLH-2814). Übernommen steht unter „In Arbeit“ mit Stelle und Uhrzeit, Rot umrandet, und lässt sich abgeben. Läuft sie ab, steht die Sache wieder unter „Offen“. Sind die Übernahmen nicht aktuell, gilt alles als offen.
 11. **„Nichts wartet, Stand 2212“** steht nur, wenn jede erlaubte Quelle geladen und aktuell ist. Sonst nennt die Seite, was fehlt. Gesperrtes steht als letzte Zeile: „Nicht für dich freigegeben: …“.
-12. **Startliste:** In einem neuen Einsatz stehen ihre offenen Punkte als erste Gruppe „Einsatz starten“, je mit ihrer Taste, „Ausblenden“ unter der Gruppe statt im Kopf. Erledigte Punkte stehen in einer Zeile. Abweichung: Wartet etwas unter „Offen“, steht „Einsatz starten“ erst darunter. Beim Laden steht nur Rotes, der Rest kommt zusammen.
+12. **Startliste:** In einem neuen Einsatz stehen ihre offenen Punkte als erste Gruppe „Einsatz starten“, je mit ihrer Taste, „Ausblenden“ unter der Gruppe statt im Kopf. Erledigte Punkte stehen in einer Zeile. Abweichung: Wartet etwas unter „Offen“, steht „Einsatz starten“ erst darunter. Fehlt nach einer Sekunde noch eine Quelle, steht erst nur Rotes da, der Rest kommt zusammen; späteres Rotes steht darunter.
 13. **Daneben:** Abschnitte mit Lagezustand, Stärke, letzter Rückmeldung und Gründen; „Zuletzt entschieden“; Warnstufe mit unbestätigten Gebieten und Pegel als ein Satz. Die Demo-Zahlen des Prototyps (Plätze, Evakuierte) kommen nicht.
 14. **„Alle, Meine Stelle“** bleibt als `?vorgaenge=meine` und filtert nur, was einen Stellenbezug hat. Rot ohne Stellenbezug bleibt stehen. Das gilt auch für den roten Rest aus dem Zähler, dessen Zeilen fehlen.
 15. **Lagebild und Lagebericht** stehen unter „Mehr“, „Alle Termine“ unter den Terminen. Die Haupttaste entfällt: Die Schreibzeile ist „Eintrag“, am Handy „Eintragen“.
@@ -116,6 +116,6 @@
 ### Task 5: Nachweise
 
 - [x] **Step 1:** Regeln in `lebenslinie/AGENTS.md` (Überblick, Ausnahme 315 streichen), Kapitel `docs/anwender/kapitel/ueberblick.md` nach `docs/anwender/AGENTS.md` prüfen und nachziehen.
-- [ ] **Step 2:** Skill `verify`: Bilder vorher und nachher, Handy und Rechner, Tag und Nacht.
-- [ ] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e`, dazu die Specs `lebenslinie-*`. Review nach `references/review-pruefliste.md`.
-- [ ] **Step 4:** PR gegen `alpha` mit Label `voll`, Bilder und Griffe im Text; `pr_urls` an LLH-2690 ergänzen.
+- [x] **Step 2:** Skill `verify`: Bilder vorher und nachher, Handy und Rechner, Tag und Nacht.
+- [x] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e`, dazu die Specs `lebenslinie-*`. Review nach `references/review-pruefliste.md`.
+- [x] **Step 4:** PR gegen `alpha` mit Label `voll`, Bilder und Griffe im Text; `pr_urls` an LLH-2690 ergänzen.

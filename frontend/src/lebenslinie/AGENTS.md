@@ -436,6 +436,9 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     Rest als Zeile da: Kein Alarm fehlt, weil eine Liste fehlt. In „Meine Stelle“ bleibt Rotes stehen, das
     an keine Stelle geht. Eine gelesene Meldung bleibt, bis sich jemand kümmert.
   - **Rot steht immer ganz da.** Eingeklappt wird nur Gelbes und Farbloses, ab der achten Zeile.
+  - **Beim Laden rückt nichts nach:** Die Seite wartet höchstens eine Sekunde auf alles. Danach steht
+    Rotes allein da, später Kommendes darunter; der Rest kommt zusammen. Die bloße Zahl einer Liste, die
+    noch lädt, fehlt so lange (sie steht an der Glocke).
   - **„Nichts wartet“ nur mit `ruhe.isRuhig`:** jede erlaubte Quelle geladen und aktuell, auch die
     Übernahmen. Sonst nennt die Seite, was fehlt; Gesperrtes wird nie gefragt und am Ende genannt.
   - **Eine Taste steht nur da, wenn sie mehr tut als der Druck auf die Zeile** (`useSacheTasten.tsx`). Sie
