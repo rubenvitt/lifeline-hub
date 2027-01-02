@@ -60,7 +60,7 @@
   max-width: 100%;
   min-height: var(--ll-ziel);
   margin: 0;
-  padding: 0.2em calc(var(--ll-b) * 0.7);
+  padding: 0.2em var(--ll-fragen-polster, calc(var(--ll-b) * 0.7));
   border: 1px solid var(--ll-rand);
   border-radius: 0;
   background: transparent;
@@ -86,7 +86,7 @@
 
 /* Lädt: schon mit Rand und in der späteren Größe, damit die Reihe nicht umbricht. */
 .ll-fragen-platz:not([data-gesperrt]) > .ll-fragen-frage[aria-disabled='true'] {
-  padding-inline: calc(var(--ll-b) * 0.7);
+  padding-inline: var(--ll-fragen-polster, calc(var(--ll-b) * 0.7));
   border-color: var(--ll-fuge);
   color: var(--ll-neben);
 }

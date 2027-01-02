@@ -1,6 +1,7 @@
 /* Am Handy in zwei Zeilen: So stehen die drei Fragen auch bei 360 px und dreistelligen Zahlen in einer
-   Reihe, und die erste Person steht im ersten Bild. */
-@container (max-width: 559.98px) {
+   Reihe, und die erste Person steht im ersten Bild. Am Tablet passen so alle sieben in eine, auch mit
+   Handschuh und in der breiteren Ersatzschrift, bis DINish da ist: Sonst rückte die Liste beim Laden. */
+@container (max-width: 839.98px) {
   .ll-sichtungsleiste-ohne {
     display: inline-block;
     width: min-content;
@@ -9,7 +10,7 @@
     text-align: start;
   }
 
-  .ll-fragen:has(.ll-sichtungsleiste-ohne) .ll-fragen-frage {
-    padding-inline: calc(var(--ll-b) * 0.35);
+  .ll-fragen-gruppe:has(.ll-sichtungsleiste-ohne) {
+    --ll-fragen-polster: calc(var(--ll-b) * 0.35);
   }
 }

@@ -107,6 +107,7 @@ for (const { hand, licht, breite } of [
   { hand: 'handschuh', licht: 'daemmerung', breite: 390 },
   { hand: 'handschuh', licht: 'tag', breite: 844 },
   { hand: 'hand', licht: 'tag', breite: 820 },
+  { hand: 'handschuh', licht: 'tag', breite: 820 },
   { hand: 'maus', licht: 'tag', breite: 1440 },
   { hand: 'maus', licht: 'nacht', breite: 1440 },
 ] satisfies Umstaende[])
@@ -211,28 +212,29 @@ test('nichts lädt eine einzelne Person, bis jemand ihre Akte öffnet', async ({
   await expect.poll(() => einzeln.length).toBeGreaterThan(0);
 });
 
-test('nach Ort gegliedert, leer, geschwärzt und ohne Netz passt alles ins Bild', async ({
-  page,
-  context,
-}) => {
-  const messe = async (name: string, umstaende: Umstaende = HAND) => {
-    await bild(page, name);
-    await messeSeite(page, umstaende, name);
-  };
+const messeStill = async (page: Page, name: string) => {
+  await bild(page, name);
+  await messeSeite(page, HAND, name);
+};
+
+test('nach Ort gegliedert passt alles ins Bild', async ({ page }) => {
   await ladeInUmstaenden(page, seite(), HAND);
   await page.getByRole('button', { name: 'Mehr' }).click();
   const nachOrt = page.getByRole('menuitem', { name: 'Nach Ort gliedern' });
   await liesKurz(nachOrt);
   await nachOrt.click();
   await expect(page.getByRole('heading', { name: /^Verbleib offen/ })).toBeVisible();
-  await messe('ort-390');
-  await page.evaluate(() => localStorage.removeItem('lfh:betroffene:gliederung'));
+  await messeStill(page, 'ort-390');
+});
 
+test('noch ohne Betroffene passt alles ins Bild', async ({ page }) => {
   await ladeInUmstaenden(page, seite('', leer), HAND);
   const erfassen = page.locator('.ll-listenseite').getByRole('button', { name: 'Vermisst melden' });
   await expectGanzImBild(erfassen);
-  await messe('leer-390');
+  await messeStill(page, 'leer-390');
+});
 
+test('geschwärzt passt alles ins Bild', async ({ page }) => {
   await page.route(/\/api\/incidents\/\d+$/, async (route) => {
     const antwort = await route.fetch();
     await route.fulfill({
@@ -251,9 +253,10 @@ test('nach Ort gegliedert, leer, geschwärzt und ohne Netz passt alles ins Bild'
   });
   await ladeInUmstaenden(page, seite(), HAND);
   await expect(page.getByText('Unbekannt oder geschwärzt').first()).toBeVisible();
-  await messe('geschwaerzt-390');
-  await page.unrouteAll();
+  await messeStill(page, 'geschwaerzt-390');
+});
 
+test('ohne Netz passt alles ins Bild', async ({ page, context }) => {
   await ladeInUmstaenden(page, seite(), HAND);
   await expect(zeilen(page)).toHaveCount(PERSONEN.length);
   await context.setOffline(true);
