@@ -696,12 +696,22 @@ describe('deeplinks — Listen mit Query-Selektion / Schnellerfassung', () => {
     });
     it('parseZurueck zählt nur genau „1“ — ein Pfad oder eine Adresse ist kein Rückweg', () => {
       expect(parseZurueck('1')).toBe(true);
+      expect(parseZurueck('blick')).toBe('blick');
+      expect(parseZurueck('Blick')).toBe(false);
       expect(parseZurueck(null)).toBe(false);
       expect(parseZurueck('')).toBe(false);
       expect(parseZurueck('0')).toBe(false);
       expect(parseZurueck('true')).toBe(false);
       expect(parseZurueck('/einsaetze/5/personen/42')).toBe(false);
       expect(parseZurueck('https://example.org')).toBe(false);
+    });
+    it('aus dem Seitenblick führt der Rückweg dorthin, nie auf die protokollierte Akte', () => {
+      const params = new URLSearchParams(
+        lagekartePfad(E, { platzieren: { typ: 'person', id: 42, zurueck: 'blick' } }).split('?')[1],
+      );
+      expect(params.get('zurueck')).toBe('blick');
+      expect(rueckwegPfad(E, 'person', 42, 'blick')).toBe(personenPfad(E, { blick: 42 }));
+      expect(rueckwegPfad(E, 'schaden', 7, 'blick')).toBeNull();
     });
     it('rueckwegPfad leitet das Ziel allein aus Typ und Kennung ab', () => {
       expect(rueckwegPfad(E, 'person', 42)).toBe(personDetailPfad(E, 42));

@@ -4,7 +4,11 @@
  * `frontend/src/pages/lagekarte/AGENTS.md`, „Verortungsauftrag“.
  */
 import { registrierAnzeige } from '../../api/einsatzPerson';
-import { rueckwegPfad, type PlatzierenZielTyp } from '../../routing/deeplinks';
+import {
+  rueckwegPfad,
+  type PlatzierenZielTyp,
+  type VerortungHerkunft,
+} from '../../routing/deeplinks';
 import type { LayerSichtbar, PlatzierenPunktTyp } from './Sidebar';
 
 /** Die Ebene, die ein Auftrag dieses Typs zeichnet. Exhaustiv: ein neuer Typ bricht den Typcheck. */
@@ -72,13 +76,13 @@ function isAuftragsTyp(typ: string): typ is PlatzierenZielTyp {
 }
 
 /**
- * Ziel von „Zurück zu …“: nur, wenn der Auftrag von der Seite des Datensatzes kam, und allein aus
- * Typ und Kennung (`rueckwegPfad`) — nie ein Pfad aus der URL.
+ * Ziel von „Zurück zu …“: nur, wenn der Auftrag von der Seite des Datensatzes oder aus dem
+ * Seitenblick kam, und allein aus Typ, Kennung und diesem Merker (`rueckwegPfad`) — nie ein Pfad aus der URL.
  */
 export function rueckwegZiel(
   einsatzId: number,
-  ziel: VerortetObjekt & { zurueck: boolean },
+  ziel: VerortetObjekt & { zurueck: VerortungHerkunft },
 ): string | null {
   if (!ziel.zurueck || !isAuftragsTyp(ziel.typ)) return null;
-  return rueckwegPfad(einsatzId, ziel.typ, ziel.id);
+  return rueckwegPfad(einsatzId, ziel.typ, ziel.id, ziel.zurueck);
 }

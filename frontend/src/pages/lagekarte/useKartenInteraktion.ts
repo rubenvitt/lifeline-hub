@@ -75,7 +75,7 @@ import { merkeZuletztVerwendet } from './zuletztVerwendet';
 import { stempelName, stempelQuittung, type StempelBenennung } from './stempelName';
 import { useOrgWortkatalog } from '../../zeichen/useOrgWortkatalog';
 import type { BeginneKartenHandlung } from './useKartenFehler';
-import type { PlatzierenZielTyp } from '../../routing/deeplinks';
+import type { PlatzierenZielTyp, VerortungHerkunft } from '../../routing/deeplinks';
 import { einsatzAblage, type ZeichnungsAblage } from './zeichnungsAblage';
 
 /** Zwei Tipps auf dieselbe Stelle binnen dieser Zeit sind ein Doppelklick, kein zweites Zeichen. */
@@ -147,7 +147,7 @@ type PlatzierZiel = { typ: PlatzierenPunktTyp | 'einsatzort'; id: number };
  * „<Kennung> verortet“. `zurueck` = der Auftrag kam von der Seite des Datensatzes, die Rückmeldung
  * trägt dann „Zurück zu …“.
  */
-export type VerortetZiel = PlatzierZiel & { zurueck: boolean };
+export type VerortetZiel = PlatzierZiel & { zurueck: VerortungHerkunft };
 type ZoneBestaetigung = ZoneEntwurf & { geometrie: GeoJsonGeometry };
 
 /**
@@ -167,7 +167,7 @@ type KartenModus =
   | {
       art: 'platzieren';
       ziel: PlatzierZiel;
-      auftrag: { zurueck: boolean } | null;
+      auftrag: { zurueck: VerortungHerkunft } | null;
       /**
        * Gespeicherter Stand des Ziels zu Beginn (LLH-1945), Altwert des Feld-CAS; `undefined`, wenn
        * der Cache ihn beim Start nicht kannte.
@@ -210,7 +210,7 @@ type ModusAktion =
   | {
       t: 'platzieren';
       ziel: PlatzierZiel;
-      auftrag?: { zurueck: boolean };
+      auftrag?: { zurueck: VerortungHerkunft };
       beginn: LageWerte | undefined;
     }
   /**
@@ -1322,11 +1322,11 @@ export function useKartenInteraktion({
     [mitEinsatz, setAuswahl, standImCache],
   );
   /**
-   * Verortungsauftrag von außen (`?platzieren=…[&zurueck=1]`, LLH-1125): wie `onPlatzierenStart`,
+   * Verortungsauftrag von außen (`?platzieren=…[&zurueck=1|blick]`, LLH-1125): wie `onPlatzierenStart`,
    * dazu Herkunft und Ebenen-Vorrang. Stabil aus demselben Grund (Deps des Auftrags-Effekts).
    */
   const onVerortungsauftragStart = useCallback(
-    (auftrag: { typ: PlatzierenZielTyp; id: number; zurueck: boolean }) => {
+    (auftrag: { typ: PlatzierenZielTyp; id: number; zurueck: VerortungHerkunft }) => {
       if (!mitEinsatz) return;
       dispatch({
         t: 'platzieren',

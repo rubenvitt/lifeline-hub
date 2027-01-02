@@ -86,6 +86,9 @@ describe('Rückmeldung nach dem Verorten (LLH-1125)', () => {
     expect(rueckwegZiel(1, { typ: 'person', id: 11, zurueck: true })).toBe(
       '/einsaetze/1/personen/11',
     );
+    expect(rueckwegZiel(1, { typ: 'person', id: 11, zurueck: 'blick' })).toBe(
+      '/einsaetze/1/personen?blick=11',
+    );
     expect(rueckwegZiel(1, { typ: 'schaden', id: 7, zurueck: true })).toBe(
       '/einsaetze/1/schaeden/7',
     );

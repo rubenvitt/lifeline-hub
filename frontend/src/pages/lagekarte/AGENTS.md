@@ -222,7 +222,7 @@ diese Zusage.
   Handlung, auch wenn die Ansicht wechselt. Eingabeentwürfe leben im Band, das je Ziel neu
   eingehängt wird (`key`).
 - **Verortungsauftrag von außen** (LLH-1125, Spec `lagekarte-verortungsauftrag`,
-  `openspec/changes/archive/2026-10-18-pao1s6uw-verorten-rueckweg/design.md`): `?platzieren=<typ>:<id>[&zurueck=1]`
+  `openspec/changes/archive/2026-10-18-pao1s6uw-verorten-rueckweg/design.md`): `?platzieren=<typ>:<id>[&zurueck=1|blick]`
   startet über `onVerortungsauftragStart`. Der **Ebenen-Vorrang** ist abgeleitet, nie gespeichert:
   `verortungsTyp` im Hook (bis zum Unmount), gezeichnet wird `layerMitVorrang`
   (`lagekarte/verortungsauftrag.ts`), Schalter, Schmutzig-Erkennung und Speichern lesen weiter
@@ -230,8 +230,10 @@ diese Zusage.
   Nach Erfolg wird der Modus zu `verortet` (kein exklusiver Modus, kein Toast): Marker gewählt und
   angeflogen, Rückmeldung „<Kennung> verortet“ mit „Zurück zu …“ (nur mit `zurueck`) und „Auf der
   Karte bleiben“, unter `lg` im Fuß-Band, ab `lg` im Modus-Band der Leiste — je Breite genau ein
-  Knopf je Handlung. Der **Rückweg** folgt allein aus Typ und Kennung (`rueckwegPfad`, exhaustiver
-  `Record`; UHS ohne äußeren Einstieg `null`), nie aus der URL (kein offener Weiterleiter). Ein
+  Knopf je Handlung. Der **Rückweg** folgt allein aus Typ, Kennung und diesem Merker (`rueckwegPfad`,
+  exhaustiver `Record`; UHS ohne äußeren Einstieg `null`), nie aus einem Pfad der URL (kein offener
+  Weiterleiter). `blick` gilt nur für Personen und führt neben die neue Liste statt in die Akte, deren
+  Aufruf protokolliert wird. Ein
   Start in der Karte selbst (Objektliste, Einsatzort) endet wie bisher mit Toast und
   Modusende (LFH-765). Nachweis `e2e/lagekarte-betroffene.spec.ts`, `e2e/lagekarte-touch.spec.ts`.
 - **Die Kartenleiste hat drei Ansichten** (LLH-1028, LLH-1033, Spec `lagekarte-kartenleiste`):
