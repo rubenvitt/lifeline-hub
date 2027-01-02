@@ -60,13 +60,17 @@ export const stand = {} as Stand;
 
 const API = '/api/incidents/7';
 
-/** Schreibt den Schritt mit; liefert die Ablehnung, wenn er nicht geht. */
+/** Schreibt den Schritt mit; liefert die Ablehnung oder am Spiegel den Antrag. */
 const tu = async (schritt: Schritt, was: string) => {
   stand.schritte.push(`${schritt} ${was}`.trim());
   await stand.halt;
   const nein = stand.ablehnung[schritt];
   if (nein === 'netz') return HttpResponse.error();
-  return nein && HttpResponse.json({ error: nein[1] }, { status: nein[0] });
+  if (nein) return HttpResponse.json({ error: nein[1] }, { status: nein[0] });
+  // Der Spiegel legt für die führende Instanz einen Antrag ab, hier ändert sich nichts.
+  return stand.einsatz.spiegel
+    ? HttpResponse.json({ antrag: { id: 1, zustand: 'ausstehend' } }, { status: 202 })
+    : undefined;
 };
 /** Wo die Person vor ihrer letzten Belegung war. */
 let vorAustritt: Person | undefined;
