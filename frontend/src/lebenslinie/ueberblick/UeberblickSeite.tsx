@@ -154,8 +154,11 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
     );
 
   const rot = offen.filter((s) => s.stand === 'handeln').length;
-  const gezeigt = isOffenGanz ? offen : offen.slice(0, rot + OFFEN_MAX);
-  const verdeckt = offen.slice(gezeigt.length);
+  const isGanz = !daten.isLadend && (!ruhe.laedt || erste !== null);
+  // Ein Alarm wartet auf nichts. Bis alles da ist, steht nur Rotes: Gelbes und Termine rückten sonst nach.
+  const isBereit = isGanz || rot > 0;
+  const gezeigt = isOffenGanz ? offen : offen.slice(0, rot + (isGanz ? OFFEN_MAX : 0));
+  const verdeckt = isGanz ? offen.slice(gezeigt.length) : [];
   const termineGezeigt = isTermineGanz ? termine : termine.slice(0, TERMINE_MAX);
 
   const standText = daten.standAt
@@ -282,10 +285,6 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
     onWahl: () => waehle(pfad),
     gesperrt: istSprungGesperrt(modul, freigaben) ? KEINE_BERECHTIGUNG : undefined,
   });
-  const isGanz = !daten.isLadend && (!ruhe.laedt || erste !== null);
-  // Ein Alarm wartet auf nichts. Bis alles da ist, steht er allein: Sonst rückte darunter alles nach.
-  const isBereit = isGanz || rot > 0;
-
   return (
     <Seite
       {...ueberblickAngaben(

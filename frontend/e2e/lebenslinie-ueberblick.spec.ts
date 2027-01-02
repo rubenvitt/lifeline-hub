@@ -188,6 +188,64 @@ test('zwei Fenster: Was eine Person übernimmt, zeigt das andere, bis sie es abg
   expect(einzeln).toEqual([]);
 });
 
+for (const spaet of ['reminders', 'etb*'])
+  test(`kommt eine Quelle spät, steht der Alarm schon da und bleibt an seiner Stelle: ${spaet}`, async ({
+    page,
+  }) => {
+    let release = () => {};
+    const warten = new Promise<void>((r) => (release = r));
+    await page.route(`**/api/incidents/${voll}/${spaet}`, async (route) => {
+      await warten;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(seite());
+    const alarm = zeile(page, 'Trupp im Keller meldet sich nicht');
+    await expect(alarm).toBeVisible();
+    // Alle anderen Quellen sind da: Erst dann steht fest, was beim Warten zu sehen ist.
+    await expect(inhalt(page).getByText('wird vermisst').first()).toBeVisible();
+    await expect(inhalt(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(inhalt(page).getByRole('heading', { level: 2 })).toHaveText([/^Offen/]);
+    await expect(inhalt(page).getByText('Abschnitt Süd')).toHaveCount(0);
+    const readOben = () => alarm.evaluate((e) => e.getBoundingClientRect().top);
+    const vorher = await readOben();
+    release();
+    await steht(page);
+    await expect(inhalt(page).getByRole('heading', { name: /^Nächste Termine/ })).toBeVisible();
+    expect(await readOben()).toBe(vorher);
+  });
+
+test('Überblick und der Tipp auf eine vermisste Person stehen nicht im Protokoll der Zugriffe', async ({
+  page,
+  browser,
+}) => {
+  const leitung = await browser.newPage();
+  await anmeldenAlsAdmin(leitung, { startseite: false });
+  const api = `/api/incidents/${voll}/persons`;
+  const personen = (await (await leitung.request.get(api)).json()) as { id: number }[];
+  expect(personen.length).toBeGreaterThan(0);
+  const count = async () => {
+    let summe = 0;
+    for (const { id } of personen) {
+      const r = await leitung.request.get(`${api}/${id}/audit`);
+      expect(r.ok()).toBe(true);
+      summe += ((await r.json()) as unknown[]).length;
+    }
+    return summe;
+  };
+  const vorher = await count();
+  await ladeInUmstaenden(page, seite(), HAND);
+  await steht(page);
+  await zeile(page, 'wird vermisst')
+    .first()
+    .getByRole('button', { name: /wird vermisst Vermisst$/ })
+    .click();
+  await expect(page).toHaveURL(/blick=\d+$/);
+  await expect(page.getByRole('button', { name: 'Akte öffnen' })).toBeVisible();
+  expect(await count()).toBe(vorher);
+  await leitung.close();
+});
+
 test('eine Sofortmeldung wird bestätigt, ohne die Seite zu verlassen', async ({ page }) => {
   const text = `Brücke gesperrt ${Date.now()}`;
   const api = `/api/incidents/${voll}`;

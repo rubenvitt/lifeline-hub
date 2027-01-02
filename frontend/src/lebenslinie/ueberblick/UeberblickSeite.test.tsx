@@ -205,11 +205,13 @@ describe('was dasteht', () => {
 describe('der Schritt an der Zeile', () => {
   it('ein Alarm steht da, auch wenn die Startliste noch lädt', async () => {
     localStorage.clear();
-    stand['/reports'] = [meldung(1, PFLICHT_OFFEN)];
+    stand['/reports'] = [meldung(1, PFLICHT_OFFEN), meldung(2, { prioritaet: 'dringend' })];
     server.use(http.get(`${API}/personnel`, () => new Promise<never>(() => undefined)));
     rendere();
     expect(await zeile(/Wortlaut 1/)).toBeVisible();
     // Der Rest kommt erst, wenn er ganz da ist: Sonst rückte alles nach.
+    expect(screen.queryByText(/Wortlaut 2/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /weitere zeigen/ })).toBeNull();
     expect(gruppenNamen()).toEqual(['Offen']);
   });
 
