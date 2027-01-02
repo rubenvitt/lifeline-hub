@@ -160,6 +160,8 @@ export function useVerbleib({
   const werte = useHasEntwurf(ziel) ? entwurf.werte : start;
   const change = (neu: Partial<VerbleibFormWerte>) => entwurf.change({ ...werte, ...neu });
   const { art } = werte;
+  /** Welche Stelle ein Ziel von Hand gelöst hat: Der Verbleib nennte sonst die eine und belegte die andere. */
+  const [geloest, setGeloest] = useState<string | null>(null);
 
   const vorschlaege = useTransportVorschlaege(einsatzId, p, isOffen && art === 'transport');
   const { stellen, isNichtDa, grund } = useStellen(einsatzId, isOffen && art === 'notunterkunft');
@@ -169,6 +171,7 @@ export function useVerbleib({
   const laeuft = laeuftAn(sachen);
   const chooseArt = (neu: VerbleibArt) => {
     if (riegel.gesperrt()) return;
+    setGeloest(null);
     const isOhneStelle = neu !== 'notunterkunft' && werte.betreuungsstelle_id != null;
     const bisher = isOhneStelle
       ? zielNachArtwechsel({
@@ -183,7 +186,13 @@ export function useVerbleib({
       ...(isOhneStelle && { betreuungsstelle_id: null }),
     });
   };
-  const chooseStelle = (id: number | null) =>
+  const changeZiel = (neu: string) => {
+    const isStelle = werte.betreuungsstelle_id != null;
+    if (isStelle) setGeloest(findStelle(werte.betreuungsstelle_id)?.bezeichnung ?? 'Die Stelle');
+    change({ ziel: neu, ...(isStelle && { betreuungsstelle_id: null }) });
+  };
+  const chooseStelle = (id: number | null) => {
+    setGeloest(null);
     change({
       betreuungsstelle_id: id,
       ziel: zielNachStellenwahl({
@@ -192,6 +201,7 @@ export function useVerbleib({
         neu: findStelle(id),
       }),
     });
+  };
 
   const angaben = sichtbareVerbleibAngaben(art, werte);
   const nummerFehler = angaben.einsatznummer
@@ -200,6 +210,7 @@ export function useVerbleib({
   const findLuecke = (): string | undefined => {
     if (!art) return 'Art wählen';
     if (art === 'transport' && !werte.transportmittel?.trim()) return 'Rettungsmittel fehlt';
+    if (art === 'notunterkunft' && werte.betreuungsstelle_id != null && grund) return grund;
     return nummerFehler && 'Einsatznummer zu lang';
   };
   const send = async () => {
@@ -271,7 +282,7 @@ export function useVerbleib({
             )}
           </>
         )}
-        {art === 'notunterkunft' && stellen.length > 0 && (
+        {art === 'notunterkunft' && (stellen.length > 0 || werte.betreuungsstelle_id != null) && (
           <Wahl
             name="Betreuungsstelle, freiwillig"
             wert={werte.betreuungsstelle_id ?? null}
@@ -285,6 +296,16 @@ export function useVerbleib({
                   gesperrt: grund,
                 };
               }),
+              // Ihr Name ist mit dem Recht an der Betreuung weg, die Wahl nicht.
+              ...(werte.betreuungsstelle_id != null && !findStelle(werte.betreuungsstelle_id)
+                ? [
+                    {
+                      wert: werte.betreuungsstelle_id as number | null,
+                      text: 'gewählte Stelle',
+                      gesperrt: grund,
+                    },
+                  ]
+                : []),
               { wert: null, text: 'ohne Stelle' },
             ]}
             onWahl={chooseStelle}
@@ -301,11 +322,16 @@ export function useVerbleib({
           <VorschlagFeld
             name="Ziel"
             wert={werte.ziel ?? ''}
-            onWert={(neu) => change({ ziel: neu })}
+            onWert={changeZiel}
             onWahl={(o) => change({ ziel: o.wert })}
             optionen={art === 'transport' ? vorschlaege.haeuser : []}
             laeuft={laeuft}
           />
+        )}
+        {art === 'notunterkunft' && geloest && (
+          <p role="status" className="ll-akte-satz ll-akte-neben">
+            {geloest} ist nicht mehr gewählt.
+          </p>
         )}
         {angaben.entlassenAn && (
           <Wahl

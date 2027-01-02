@@ -1,11 +1,11 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { modulRecht } from '../../einsatz/rechte';
 import { rechteFuer } from '../../test/rechte';
 import { armRiegel } from '../../test/riegel';
 import { setzeOnline } from '../../test/utils';
-import { renderSeite, stand } from './betroffeneUmgebung';
+import { ort, renderSeite, stand } from './betroffeneUmgebung';
 import {
   blick,
   feld,
@@ -14,6 +14,7 @@ import {
   inBlick,
   openBlick,
   quittung,
+  reload,
   resetBlick,
   sichten,
   taste,
@@ -140,6 +141,39 @@ describe('Verbleib', () => {
     expect(feld('Ziel')).toHaveValue('');
   });
 
+  it('ein Ziel von Hand löst die Stelle, und es steht da', async () => {
+    renderSeite();
+    await openVerbleib();
+    await waehle('Notunterkunft');
+    await userEvent.click(await inBlick().findByRole('radio', { name: 'Turnhalle' }));
+    await userEvent.clear(feld('Ziel'));
+    await userEvent.type(feld('Ziel'), 'Schule B');
+    expect(flaeche('ohne Stelle')).toBeChecked();
+    expect(inBlick().getByText('Turnhalle ist nicht mehr gewählt.')).toBeVisible();
+    await tippe('R-001 in Notunterkunft melden');
+    await quittung('R-001 in Notunterkunft gemeldet');
+    expect(stand.verbleibe[0]).toMatchObject({ ziel: 'Schule B' });
+    expect(stand.verbleibe[0]).not.toHaveProperty('betreuungsstelle_id');
+  });
+
+  it('geht das Recht an der Betreuung weg, geht die gewählte Stelle nicht still verloren', async () => {
+    renderSeite();
+    await openVerbleib();
+    await waehle('Notunterkunft');
+    await userEvent.click(await inBlick().findByRole('radio', { name: 'Turnhalle' }));
+    stand.freigaben = { betreuung: { zugriff: false } };
+    await reload();
+    await waitFor(() =>
+      expect(taste('R-001 in Notunterkunft melden')).toHaveAccessibleDescription(/Betreuung/),
+    );
+    await tippe('R-001 in Notunterkunft melden');
+    expect(stand.schritte).toEqual([]);
+    await waehle('ohne Stelle');
+    await tippe('R-001 in Notunterkunft melden');
+    await quittung('R-001 in Notunterkunft gemeldet');
+    expect(stand.verbleibe[0]).not.toHaveProperty('betreuungsstelle_id');
+  });
+
   it('wer die Betreuung nur lesen darf, sieht die Stelle gesperrt', async () => {
     stand.einsatz = {
       ...stand.einsatz,
@@ -236,6 +270,22 @@ describe('Verbleib', () => {
     await userEvent.keyboard('1');
     await tippe('Zurück zum Sichten');
     expect(flaeche('SK I, akut')).not.toBeChecked();
+  });
+
+  it('solange eine Handlung offen ist, führt keine Taste aus ihr heraus', async () => {
+    renderSeite();
+    await openVerbleib();
+    await waehle('Transport');
+    // Danach steht der Fokus auf der Gruppe, auf keiner Taste.
+    await userEvent.click(await inBlick().findByRole('button', { name: /^Ahlen 1\/83-1/ }));
+    await userEvent.keyboard('{Enter}{ArrowDown}');
+    expect(ort()).toBe('personen?blick=101');
+    expect(feld('Rettungsmittel')).toHaveValue('Ahlen 1/83-1');
+    // „Weitere Angaben“ klappt der Browser mit der Eingabetaste selbst auf: Niemand nimmt sie ihm weg.
+    const klappe = inBlick().getByText('Weitere Angaben').closest('summary')!;
+    klappe.focus();
+    expect(fireEvent.keyDown(klappe, { key: 'Enter' })).toBe(true);
+    expect(ort()).toBe('personen?blick=101');
   });
 
   it('ohne Schreibrecht steht keine Handlung da', async () => {
