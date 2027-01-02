@@ -1,3 +1,33 @@
+## [1.0.0-alpha.291](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.290...v1.0.0-alpha.291) (2027-01-02)
+
+### Betroffene
+
+- **Neue Liste der Betroffenen** in der neuen Oberfläche: Wer noch nicht gesichtet ist, steht zuerst. Die Liste lässt sich nach Sichtung oder nach Ort gliedern oder ungegliedert anzeigen. Name und Suchbegriff erscheinen weder in der Adresse noch im Seitentitel.
+- Aufnahme, Akte, Drucke, Karte und Anmeldung bleiben unverändert. Die bisherige Liste für Abgleich und Export steht weiter unter „Mehr“ bereit.
+- **Seitenblick neben der Liste:** Ein Tipp auf eine Zeile zeigt die Person direkt neben der Liste. Dabei wird nichts ins Zugriffsprotokoll geschrieben. Erst „Akte öffnen“ erzeugt einen Eintrag.
+- **Sichten mit Fläche und Taste:** Gesichtet wird mit einer der sechs Flächen und der Taste, die Nummer und Kategorie nennt. Bei „tot“ lässt sich auf Wunsch auch der Status setzen. Die Sichtungskategorien haben feste, einheitliche Farben.
+- **Weitere Handlungen im Seitenblick:** Zustand, Notiz, Verbleib, Übergabe und Hilfsstelle lassen sich direkt dort erledigen, ohne die Akte zu laden.
+  - Entwürfe bleiben je Person und Handlung erhalten.
+  - Das Austragen lässt sich zurücknehmen.
+  - Ohne Netzverbindung geht nur, was sich vormerken lässt.
+  - Maßnahme, Verletzung und Transport öffnen vorerst noch die bisherige Akte.
+- **Verorten** steht als Taste direkt an der Person. Bei der Übergabe bleibt das geltende Ziel sichtbar. Wird das Ziel geleert, nennt die Anzeige das bisherige Ziel, das dann gilt.
+- Ein von Hand gesetztes Ziel löst eine zuvor gewählte Betreuungsstelle. Verbleib und Belegung nennen damit nie unterschiedliche Stellen.
+- Die Darstellung in der Liste ist überarbeitet:
+  - „kontaminiert“ steht in der Zeile.
+  - Dreistellige Zahlen brechen nicht mehr um.
+  - Bei 820 px Breite springt die Liste beim Laden nicht mehr.
+  - „Verbleib offen“ sitzt am Rechner auf der Zeile des Fundorts.
+
+### Lagekarte
+
+- Wer von der Karte zu einer Person kommt, gelangt über den Rückweg wieder in den Seitenblick der Betroffenen. Die bisherige Liste und die Akte behalten ihren Rückweg.
+
+### Bedienung der neuen Oberfläche
+
+- Nach einer Aktion erscheint eine Quittung. In den ersten 400 Millisekunden nimmt sie keinen Druck an, auch keinen auf ihre Tasten. Ein Doppeltipp schiebt sie damit nicht mehr ungelesen weg. Er löst auch nicht versehentlich „Berichtigen“, „Öffnen“ oder „Zurücknehmen“ aus.
+- Auf „Weitere Angaben“ klappt die Eingabetaste den Bereich jetzt auf. Bisher öffnete sie die Akte und schrieb eine Zeile ins Zugriffsprotokoll.
+
 ## [1.0.0-alpha.290](https://github.com/rubenvitt/lifeline-hub/compare/v1.0.0-alpha.289...v1.0.0-alpha.290) (2027-01-01)
 
 ### Wichtige Änderungen

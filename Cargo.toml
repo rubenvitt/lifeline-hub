@@ -496,7 +496,7 @@ clamav = ["dep:clamav-client", "lifeline-fachmodule/clamav"]
 # `cargo set-version -p lifeline-hub` (release.config.mjs), beide Pakete erben sie. Zwei eigene
 # Versionsfelder drifteten beim Einmergen eines alpha-Releases auseinander.
 [workspace.package]
-version = "1.0.0-alpha.290"
+version = "1.0.0-alpha.291"
 
 [workspace]
 members = [".", "crates/karten-katalog", "crates/lifeline-einsatz", "crates/lifeline-fachmodule", "crates/lifeline-fuehrung", "crates/lifeline-kern", "crates/lifeline-machine-client", "crates/lifeline-telemetry", "crates/updater-signatur", "karten-service", "push-relais", "src-tauri"]
