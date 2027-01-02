@@ -345,6 +345,8 @@ describe('Eine Entlassung zurückgenommen', () => {
       expect(quittung()).toHaveTextContent('San-Zug entlassen');
     });
     await waitFor(async () => expect(await akte()).toHaveTextContent('aufgelöst'));
+    // Ab hier ist die Zeit des Doppeltipps um, auch an der Quittung.
+    setzeUngewoehnlichSperre(0);
   };
   const block = async () =>
     (await within(spalte('Sanitätsdienst')).findByRole('button', { name: 'San-Zug' })).closest(

@@ -153,6 +153,14 @@ describe('isNeueSeite', () => {
     ['/einsaetze/7/auftraege', '?reiter=befehle', true],
     ['/einsaetze/7/auftraege/befehle/4', '', false],
     ['/einsaetze/7/auftraege/4/druck', '', false],
+    ['/einsaetze/7/personen', '', true],
+    ['/einsaetze/7/personen', '?ansicht=raster&filter=alle', true],
+    ['/einsaetze/7/personen', '?filter=vermisst', true],
+    ['/einsaetze/7/personen', '?ansicht=karte', false],
+    ['/einsaetze/7/personen', '?ansicht=anmeldung', false],
+    ['/einsaetze/7/personen/aufnahme', '', false],
+    ['/einsaetze/7/personen/4', '', false],
+    ['/einsaetze/7/personen/druck', '', false],
     ['/einsaetze', '', false],
   ])('%s%s: %s', (pathname, search, isNeu) => {
     expect(isNeueSeite({ pathname, search })).toBe(isNeu);

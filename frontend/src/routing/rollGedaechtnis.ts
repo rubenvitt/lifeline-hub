@@ -41,6 +41,7 @@ export const ZIEL_PARAMETER = [
   'material',
   'nachforderung',
   'person',
+  'blick',
   'uhs',
   'kopplung',
   'dokument',

@@ -529,7 +529,10 @@ export const ERINNERUNGEN_NUR_ERLAUBT: Record<ErinnerungenNur, true> = { faellig
 export function personenPfad(
   einsatzId: number,
   opts: {
+    /** Öffnet ihre Akte: Der Server hält jeden Aufruf fest. */
     person?: number;
+    /** Der Seitenblick neben der neuen Liste, aus deren Stand: Er lädt nichts und schreibt nichts ins Protokoll. */
+    blick?: number;
     neu?: boolean;
     /**
      * Die Sicht ist Zustand der Adresse (LLH-1826, `personen/usePersonenSicht.ts`): sie bleibt
@@ -538,6 +541,12 @@ export function personenPfad(
      */
     filter?: PersonenFilter;
     ansicht?: PersonenAnsicht;
+    /**
+     * Auch im neuen Rahmen die alte Seite, für Abgleich, Export und Listenzugriffe, die es nur dort
+     * gibt ({@link isBisherigeListe}). Ein eigener Parameter: Sie schreibt `ansicht` bei jeder Wahl
+     * neu, diesen lässt sie stehen. Geht mit ihr.
+     */
+    bisher?: boolean;
     /** „Abgeschlossene zeigen“ (LLH-1332). */
     abgeschlossen?: boolean;
     /**
@@ -550,14 +559,24 @@ export function personenPfad(
 ): string {
   return mitQuery(einsatzModulPfad(einsatzId, 'personen'), {
     person: opts.person,
+    blick: opts.blick,
     neu: opts.neu ? 1 : undefined,
     filter: opts.filter,
     ansicht: opts.ansicht,
+    liste: opts.bisher ? 'bisher' : undefined,
     abgeschlossen: opts.abgeschlossen ? 1 : undefined,
     luecken: opts.verbleibOffen ? 1 : undefined,
     [`${FILTER_PRAEFIX}verbleib`]: opts.verbleibOffen ? 'offen' : undefined,
   });
 }
+
+/** Verlangt die Adresse die alte Seite der Betroffenen (`bisher` in {@link personenPfad})? */
+export const isBisherigeListe = (params: URLSearchParams): boolean =>
+  params.get('liste') === 'bisher';
+
+/** Nennt die Adresse genau die Angetroffenen ohne Verbleib (`verbleibOffen` in {@link personenPfad})? */
+export const isVerbleibOffen = (params: URLSearchParams): boolean =>
+  params.get(`${FILTER_PRAEFIX}verbleib`) === 'offen';
 
 /**
  * Erlaubte Werte der Personen-Sichtvorgabe — exhaustive Records wie {@link ETB_TYP_ERLAUBT}.
@@ -1778,10 +1797,11 @@ export function lagekartePfad(
     ansicht?: number;
     snapshot?: number;
     /**
-     * `zurueck`: der Auftrag kommt von der Seite des Datensatzes, die Karte bietet danach „Zurück
-     * zu …“ an (LLH-1125). Das Ziel leitet `rueckwegPfad` aus Typ und Kennung ab.
+     * `zurueck`: der Auftrag kommt von der Seite des Datensatzes oder aus dem Seitenblick der
+     * Betroffenen, die Karte bietet danach „Zurück zu …“ an (LLH-1125). Das Ziel leitet
+     * `rueckwegPfad` aus Typ, Kennung und diesem Merker ab.
      */
-    platzieren?: { typ: PlatzierenZielTyp; id: number; zurueck?: boolean };
+    platzieren?: { typ: PlatzierenZielTyp; id: number; zurueck?: VerortungHerkunft };
     zeichnen?: ZeichnenAuftrag;
     zentrum?: Kartenzentrum;
     /** Adresssuche (LFH-638): die Karte übernimmt den Text ins Suchfeld und sucht ihn. */
@@ -1801,7 +1821,8 @@ export function lagekartePfad(
     // Platzier-Auftrag: der nächste Klick auf die Karte setzt die Koordinate dieses Objekts.
     platzieren: opts.platzieren ? `${opts.platzieren.typ}:${opts.platzieren.id}` : undefined,
     // Herkunft des Auftrags (LLH-1125): nur ein Merker, nie ein Pfad — kein offener Weiterleiter.
-    zurueck: opts.platzieren?.zurueck ? 1 : undefined,
+    zurueck:
+      opts.platzieren?.zurueck === 'blick' ? 'blick' : opts.platzieren?.zurueck ? 1 : undefined,
     // Zeichnen-Auftrag (LFH-825): die Karte betritt den Zonen-Zeichenmodus dieses Typs und räumt.
     zeichnen: opts.zeichnen
       ? opts.zeichnen.form
@@ -1901,11 +1922,18 @@ export function parsePlatzierenAuftrag(
 }
 
 /**
- * Liest den Merker `?zurueck=1` eines Verortungsauftrags (LLH-1125). Nur genau `1` zählt: der Wert
- * ist nie ein Pfad oder eine Adresse, sonst wäre die Karte ein offener Weiterleiter.
+ * Woher ein Verortungsauftrag kam: `true` von der Seite des Datensatzes, `'blick'` aus dem
+ * Seitenblick neben der Liste der Betroffenen, `false` ohne Rückweg.
  */
-export function parseZurueck(wert: string | null | undefined): boolean {
-  return wert === '1';
+export type VerortungHerkunft = boolean | 'blick';
+
+/**
+ * Liest den Merker `?zurueck=1` oder `?zurueck=blick` eines Verortungsauftrags (LLH-1125). Nur
+ * genau diese beiden zählen: der Wert ist nie ein Pfad oder eine Adresse, sonst wäre die Karte ein
+ * offener Weiterleiter.
+ */
+export function parseZurueck(wert: string | null | undefined): VerortungHerkunft {
+  return wert === 'blick' ? 'blick' : wert === '1';
 }
 
 /**
@@ -1925,7 +1953,14 @@ const RUECKWEG: Record<PlatzierenZielTyp, ((einsatzId: number, id: number) => st
   uhs: null,
 };
 
-export function rueckwegPfad(einsatzId: number, typ: PlatzierenZielTyp, id: number): string | null {
+/** `blick`: neben die Liste statt auf die Seite, denn deren Aufruf wird protokolliert. Nur Personen. */
+export function rueckwegPfad(
+  einsatzId: number,
+  typ: PlatzierenZielTyp,
+  id: number,
+  herkunft: VerortungHerkunft = true,
+): string | null {
+  if (herkunft === 'blick') return typ === 'person' ? personenPfad(einsatzId, { blick: id }) : null;
   if (!Object.prototype.hasOwnProperty.call(RUECKWEG, typ)) return null;
   const ziel = RUECKWEG[typ];
   return ziel ? ziel(einsatzId, id) : null;

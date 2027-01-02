@@ -29,10 +29,12 @@ import {
   rahmenFarben,
   SCHRIFT_BODEN,
   schriftskala,
+  sichtungsPalette,
   warnstufeFarbenDunkel,
   warnstufeFarbenHell,
   type EtbTypTon,
   type Schriftstufenname,
+  type SichtungsFarbe,
   type WarnstufeBalken,
 } from './tokens';
 
@@ -197,6 +199,16 @@ const MODUS_PROPERTIES = [
 ];
 
 describe('Gestaltungssprache E — CSS und TS tragen dieselben Werte', () => {
+  it.each(Object.keys(sichtungsPalette) as SichtungsFarbe[])(
+    'Sichtung %s: Fläche und Schrift stehen fest, auch nachts',
+    (farbe) => {
+      const { flaeche, schrift } = sichtungsPalette[farbe];
+      expect(hell[`--lfh-sk-${farbe}`]).toBe(flaeche);
+      expect(hell[`--lfh-sk-${farbe}-schrift`]).toBe(schrift);
+      expect(Object.keys(dunkel).filter((name) => name.startsWith('--lfh-sk-'))).toEqual([]);
+    },
+  );
+
   it.each(Object.keys(FARB_ABBILDUNG) as (keyof Farbrollen)[])(
     'Tagmodus: %s stimmt überein',
     (rolle) => {

@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useBestaetigungsRiegel } from '../../components/ungewoehnlichRiegel';
 import { useOhneVerbindung } from '../../offline/verbindung';
 import { AblehnungProvider } from './Ablehnung';
 import { WIRD_GESPEICHERT } from './akteEntwurf';
@@ -55,7 +56,10 @@ const StandContext = createContext<{
   isGehalten: boolean;
   ort: RefObject<HTMLDivElement | null>;
   close: () => void;
+  tap: () => void;
   retract: () => void;
+  /** Der nächste Schritt an der Quittung: Sie geht, er beginnt. */
+  proceed: () => void;
 } | null>(null);
 
 /**
@@ -71,6 +75,9 @@ const isAufSeite = (ort: HTMLElement | null): boolean => {
 const buildIsBelegt = (laufende: RefObject<readonly (readonly string[])[]>) => (sache: string) =>
   laufende.current.some((sachen) => sachen.includes(sache));
 
+/** Ein laufendes Zurücknehmen und sein Scheitern bleiben stehen. */
+const isVergaenglich = (s: Stand | null) => s?.phase === 'steht' || s?.phase === 'zurueckgenommen';
+
 /** Hält die eine Quittung und, davon getrennt, die Ablehnungen. Gezeigt wird sie am {@link QuittungPlatz}. */
 export function QuittungProvider({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<Stand | null>(null);
@@ -80,20 +87,25 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Ein laufendes Zurücknehmen und sein Scheitern verschwinden nicht von selbst (Regel 17).
-    if (stand?.phase !== 'steht' && stand?.phase !== 'zurueckgenommen') return;
+    if (!isVergaenglich(stand)) return;
     const timer = setTimeout(() => setStand(null), QUITTUNG_MS);
     return () => clearTimeout(timer);
   }, [stand]);
 
   const ort = useRef<HTMLDivElement>(null);
+  /** Schließt die Taste ihr Blatt, liegt die Quittung an deren Stelle: Der zweite Tipp träfe sie. */
+  const riegel = useBestaetigungsRiegel();
   const meldung = useMemo(
     () => ({
-      melde: ({ statt, ...quittung }: QuittungAngaben) =>
+      melde: ({ statt, ...quittung }: QuittungAngaben) => {
+        // Eine Ergänzung ist kein neuer Schritt.
+        if (statt === undefined) riegel.angefragt();
         setStand((s) =>
           statt === undefined || (s?.phase === 'steht' && s.text === statt)
             ? { ...quittung, phase: 'steht' }
             : s,
-        ),
+        );
+      },
       end: () => {
         const isVerdeckend = isAufSeite(ort.current);
         setStand((s) => {
@@ -116,11 +128,11 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
         return () => change(laufende.current.filter((s) => s !== sachen));
       },
     }),
-    [],
+    [riegel],
   );
 
   const retract = async () => {
-    if (!stand?.zuruecknehmen || stand.phase === 'laeuft') return;
+    if (!stand?.zuruecknehmen || stand.phase === 'laeuft' || riegel.gesperrt()) return;
     const { text, zuruecknehmen, sache } = stand;
     const laufend: Stand = { text, zuruecknehmen, sache, phase: 'laeuft' };
     setStand(laufend);
@@ -141,7 +153,15 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
           isGehalten: [stand?.sache ?? []].flat().some(isBelegt),
           ort,
           close: () => setStand(null),
+          tap: () => {
+            if (!riegel.gesperrt()) setStand((s) => (isVergaenglich(s) ? null : s));
+          },
           retract: () => void retract(),
+          proceed: () => {
+            if (riegel.gesperrt()) return;
+            setStand(null);
+            stand?.handlung?.onClick();
+          },
         }}
       >
         <BelegtContext value={isBelegt}>
@@ -210,8 +230,15 @@ export function useDismissQuittung(): (() => void) | null {
   const kontext = useContext(StandContext);
   if (!kontext)
     throw new Error('useDismissQuittung muss innerhalb von <QuittungProvider> verwendet werden');
-  const phase = kontext.stand?.phase;
-  return phase === 'steht' || phase === 'zurueckgenommen' ? kontext.close : null;
+  return isVergaenglich(kontext.stand) ? kontext.close : null;
+}
+
+/** Für den Druck auf die Quittung selbst: Er gibt frei, was unter ihr liegt, der Rest eines Doppeltipps nicht. */
+export function useTapQuittung(): () => void {
+  const kontext = useContext(StandContext);
+  if (!kontext)
+    throw new Error('useTapQuittung muss innerhalb von <QuittungProvider> verwendet werden');
+  return kontext.tap;
 }
 
 /**
@@ -221,7 +248,7 @@ export function useDismissQuittung(): (() => void) | null {
 export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean }) {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
-  const { stand, isGehalten, ort, close, retract } = kontext;
+  const { stand, isGehalten, ort, close, retract, proceed } = kontext;
   const fokus = useFokusZurueck(stand);
   const isOhneNetz = useOhneVerbindung();
   const laeuft = stand?.phase === 'laeuft' || isGehalten;
@@ -257,16 +284,7 @@ export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean
           Zurücknehmen
         </Taste>
       )}
-      {stand?.handlung && !ohneHandlung && (
-        <Taste
-          onClick={() => {
-            close();
-            stand.handlung!.onClick();
-          }}
-        >
-          {stand.handlung.text}
-        </Taste>
-      )}
+      {stand?.handlung && !ohneHandlung && <Taste onClick={proceed}>{stand.handlung.text}</Taste>}
       {stand?.phase === 'gescheitert' && <Taste onClick={close}>Schließen</Taste>}
     </div>
   );

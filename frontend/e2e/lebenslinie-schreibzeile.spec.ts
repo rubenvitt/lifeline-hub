@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { ohneDevtoolsKnopf } from './fokus-kern';
 import { E2E_STANDARD_RUFNAME } from './globale-vorbereitung';
-import { expectGanzImBild, measureFestes } from './lebenslinie-kern';
+import { drueckeBis, expectGanzImBild, measureFestes } from './lebenslinie-kern';
 import {
   anmeldenAls,
   anmeldenAlsAdmin,
@@ -428,8 +428,10 @@ for (const fall of FAELLE)
       .soft(await measureFestes(page), 'Festes mit Quittung')
       .toBe(ruhig + (isEigen ? ZIEL[fall.dichte] : 0));
     await expectBereicheFrei(page);
-    await quittung(page).click();
-    await expect(quittung(page)).toHaveText('');
+    // Im ersten Augenblick nimmt sie keinen Druck an: Er wäre der Rest eines Doppeltipps.
+    await drueckeBis(quittung(page), () =>
+      expect(quittung(page)).toHaveText('', { timeout: 1000 }),
+    );
     expect.soft(await measureFestes(page), 'Festes danach').toBe(ruhig);
 
     await open(page, 'etb', fall);
@@ -1026,7 +1028,9 @@ for (const fall of [
     await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
     const nr = (await quittung(page).textContent())!.match(/Nr\. (\d+)/)![1];
     await checkZiel(taste('Berichtigen'));
-    await taste('Berichtigen').click();
+    await drueckeBis(taste('Berichtigen'), () =>
+      expect(quittung(page)).toHaveText('', { timeout: 1000 }),
+    );
 
     await expect(page.getByText(`Berichtigt Nr. ${nr}`).first()).toBeVisible();
     await expect(text(page)).toHaveValue(`Pegel falsch ${wert}`);
@@ -1087,7 +1091,9 @@ test('zwei Fenster am selben Entwurf: Was das eine umschrieb, nimmt das andere n
   await text(page).fill('Damm zwei Fenster');
   await senden(page).click();
   await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen/);
-  await taste(page, 'Berichtigen').click();
+  await drueckeBis(taste(page, 'Berichtigen'), () =>
+    expect(quittung(page)).toHaveText('', { timeout: 1000 }),
+  );
   await expect(text(page)).toHaveValue('Damm zwei Fenster');
 
   // Das zweite zeigt die Berichtigung noch unverändert, das erste schreibt sie um.

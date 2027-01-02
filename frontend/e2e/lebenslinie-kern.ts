@@ -140,6 +140,19 @@ export async function liesKurz(ziel: Locator) {
 }
 
 /**
+ * Was eben erst dasteht, nimmt 400 ms nichts an, damit der zweite Klick eines Doppelklicks nichts
+ * auslöst (`ungewoehnlichRiegel.ts`), auch die Quittung: Gedrückt wird, bis es gilt. `gilt` wartet
+ * selbst nur kurz, sonst kommt kein zweiter Druck.
+ */
+export async function drueckeBis(ziel: Locator, gilt: () => Promise<void>) {
+  await expect(ziel).toBeVisible();
+  await expect(async () => {
+    if (await ziel.count()) await ziel.click({ timeout: 1000 });
+    await gilt();
+  }).toPass();
+}
+
+/**
  * Das Ziel steht ganz im Bild. Was am unteren Rand klebt, sitzt ab Chromium 161 bis zu ein halbes
  * Pixel tiefer, weil der Bruchteil der Seitenhöhe bleibt; ein ganzes fehlendes Pixel ist ein Fehler.
  * In einer Fläche, die rollt, darf `spiel` bis 1 gehen: Der Browser rollt nur ganze Pixel.

@@ -44,6 +44,7 @@ import '../grund.css';
 import { EtbGerippe } from '../etb/EtbGerippe';
 import { KraefteGerippe } from '../kraefte/KraefteGerippe';
 import { AuftraegeGerippe } from '../auftraege/AuftraegeGerippe';
+import { BetroffeneGerippe } from '../betroffene/BetroffeneGerippe';
 import { MeldungenGerippe } from '../meldungen/MeldungenGerippe';
 import { SchritteProvider } from '../kraefte/SchritteContext';
 import { AlarmeProvider } from './AlarmeContext';
@@ -91,6 +92,7 @@ const buildGerippe: NeuerRahmen['gerippe'] = (ort) => {
   if (modul === 'etb') return <EtbGerippe />;
   if (modul === 'lagemeldungen') return <MeldungenGerippe sicht="lage" />;
   if (modul === 'auftraege') return <AuftraegeGerippe />;
+  if (modul === 'personen') return <BetroffeneGerippe />;
   return <KraefteGerippe />;
 };
 

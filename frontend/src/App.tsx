@@ -109,6 +109,7 @@ import EinheitAusVorlagePage from './pages/EinheitAusVorlagePage';
 import EinsatzkraftPage from './pages/EinsatzkraftPage';
 import EinsatzabschnittePage from './pages/EinsatzabschnittePage';
 import GefahrenPage from './pages/gefahren/GefahrenPage';
+import BetroffeneWeiche from './pages/BetroffeneWeiche';
 import PersonenPage from './pages/PersonenPage';
 import LageDashboardPage from './pages/lage-dashboard/LageDashboardPage';
 import UeberblickPage from './pages/fuehrung/UeberblickPage';
@@ -252,7 +253,7 @@ const MODUL_ELEMENTE: Record<string, ReactElement> = {
   dokumente: <DokumentePage />,
   abloesung: <AbloesungPage />,
   'wetter-pegel': <WetterPegelPage />,
-  personen: <PersonenPage />,
+  personen: <BetroffeneWeiche alt={<PersonenPage />} />,
   unfallhilfsstellen: <UnfallhilfsstellenDefault />,
   evakuierung: <EvakuierungPage />,
   betreuung: <BetreuungPage />,

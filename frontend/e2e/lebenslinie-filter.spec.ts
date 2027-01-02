@@ -42,7 +42,8 @@ const seite = (name: string): Seite => SEITEN.find((s) => s.name === name)!;
 const LISTEN = ['Betroffene', 'Tiere', 'Schäden'].map(seite);
 /** Mit Wahlen, damit auch ihre Tasten zum Aufheben gemessen werden. */
 const WAHL: Record<string, string> = {
-  Betroffene: 'filter=erfasst&luecken=1',
+  // Die alte Liste, im neuen Rahmen für Abgleich und Export noch da.
+  Betroffene: 'liste=bisher&filter=erfasst&luecken=1',
   Schäden: 'q=e&f.verortet=ja',
 };
 

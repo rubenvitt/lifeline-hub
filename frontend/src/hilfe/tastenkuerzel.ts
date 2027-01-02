@@ -76,6 +76,19 @@ const MELDUNGEN: KuerzelGruppe = {
   ],
 };
 
+/** Gelten im Seitenblick des neuen Rahmens (`lebenslinie/betroffene/Seitenblick.tsx`), außerhalb von Feldern. */
+const SEITENBLICK: KuerzelGruppe = {
+  titel: 'Person neben der Liste, neue Oberfläche',
+  modulKey: 'personen',
+  eintraege: [
+    { tasten: ['1', '2', '3', '4'], wirkung: 'SK I bis SK IV wählen' },
+    { tasten: ['T'], wirkung: 'tot wählen' },
+    { tasten: ['U'], wirkung: 'unverletzt wählen' },
+    { tasten: ['↑ ↓'], wirkung: 'Vorige oder nächste Person' },
+    { tasten: ['↵'], wirkung: 'Akte öffnen, wird protokolliert' },
+  ],
+};
+
 function module(apple: boolean): KuerzelGruppe[] {
   return [
     {
@@ -88,6 +101,7 @@ function module(apple: boolean): KuerzelGruppe[] {
         { tasten: ['@'], wirkung: 'Funkrufname für Von oder An' },
       ],
     },
+    SEITENBLICK,
     MELDUNGEN,
     { ...MELDUNGEN, titel: 'Lagemeldungen, neue Oberfläche', modulKey: 'lagemeldungen' },
     {

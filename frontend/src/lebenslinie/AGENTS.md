@@ -400,9 +400,10 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     `toFormWerte`. Was noch nicht abgeschickt ist, hält nur die Seite.
   - **`begin()` hängt an `onInput` und `onClick`, nie am Einfangen** (`…Capture`): Der Browser zeichnet
     zwischen Einfangen und Feld neu, und der erste Buchstabe wäre weg. jsdom zeigt das nicht.
-- **Kürzel ohne Zusatztaste** (`useKuerzel.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
-  Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Vor „Empfang bestätigen“ führen
-  sie nur zu dieser Taste. Jedes steht in `hilfe/tastenkuerzel.ts`.
+- **Kürzel ohne Zusatztaste** (`liste/useTasten.ts`) gelten nur mit Fokus in Liste oder Akte, nie in Feldern,
+  Menüs und Fenstern, und nicht, solange dort eine Rückfrage offen ist. Die Eingabetaste gehört dem, was
+  sie selbst drückt oder aufklappt. Vor „Empfang bestätigen“ führen sie nur zu dieser Taste. Jedes steht in
+  `hilfe/tastenkuerzel.ts`.
 - **Die Sicht „Lage“** (`/lagemeldungen`, dieselbe Seite; `lageSicht.ts`, `LageListe.tsx`):
   - **„Eingearbeitet“ ist nicht „gelesen“:** Es hängt an der Lagemeldung und am Recht in den
     Lagemeldungen, „Gelesen“ an der Meldung und am Recht dort. Keins setzt das andere. In dieser Sicht
@@ -429,6 +430,42 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
     (`useErteilenSprung.ts`; `?erteilen=<Meldung>` oder `?erteilen=etb-<Eintrag>`, gelesen nur über
     `parseErteilen`). Was dort gilt, hängt an der Herkunft: Route, Status, Entwurf und die Suche nach
     einem Auftrag, dessen Antwort verloren ging. Ein zweites Formular entsteht nirgends.
+- **Die Liste der Betroffenen** (`betroffene/`) ersetzt nur die Liste: Aufnahme, Akte, Drucke, Karte und
+  Anmeldung sind die Seiten von heute (`personen/betroffeneWeiche.ts`), ebenso mit `?liste=bisher`, das nur
+  „Mehr“ setzt, für Abgleich, Export und Listenzugriffe.
+  - **Sie lädt nie eine einzelne Person, auch nicht vorab:** Jeder Abruf schreibt eine Zeile ins Protokoll
+    der Zugriffe. Was die Zeile zeigt, steht in der Liste (`zeilenText.ts`).
+  - **Kein Name und keine Suche in Adresse, Titel oder Browserspeicher.** Das Gerät merkt sich nur die
+    Gliederung (`gliederungStore.ts`).
+  - **Die Leiste zählt nur Angetroffene**, unabhängig von der Suche und davon, was ein Link eingrenzt; eine
+    Wahl in ihr hebt das auf. „offen“ heißt nur der Verbleib, ohne Sichtung heißt „nicht gesichtet“.
+  - **Ein leeres Feld behauptet nichts:** „nicht geladen“, wenn die Platte es nicht trägt; „fehlt oder
+    geschwärzt“, sobald im Einsatz etwas geschwärzt ist, denn wer, sagt der Server nicht.
+  - **Ein Tipp öffnet den Seitenblick** (`?blick=`, `Seitenblick.tsx`), ganz aus der Liste. Auch er lädt die
+    Person nie, nicht nach 409 und nicht nach dem Schreiben (`usePersonSchritte.ts`). In die Akte führt er
+    nur über eine Taste, an der „wird protokolliert“ steht, und mit der Eingabetaste, solange keine
+    Handlung offen ist; von der Karte geht es in ihn zurück (`?zurueck=blick`).
+  - **Ihren letzten Stand hält er nur neben einer geladenen Liste**, in der sie fehlt (storniert). Nach 403
+    zeigt er nichts von ihr und sagt, warum.
+  - **Gesichtet wird mit Fläche und Taste** (`Sichten.tsx`), nichts ist vorgewählt. Die Wahl gilt für diese
+    eine Person bis zum Schließen und kommt nicht wieder; nur die Begründung bleibt an ihr. Einen Rückweg
+    gibt es nicht, nur eine neue Sichtung. Trägt „verstorben“ auch aus einer Hilfsstelle oder
+    Betreuungsstelle aus, steht das an der Taste, wie beim Verbleib.
+  - **Eine Handlung (Verbleib, Übergabe, Hilfsstelle) tritt an die Stelle der Sichtung** und bekommt den
+    Fuß; „Zurück zum Sichten“ führt zurück, die Wahl dort bleibt. Der Zustand ändert sich am Wort, die
+    Notiz hat ihr Feld gleich da. Jede sagt, ob sie ins Tagebuch kommt (`blickHandlung.ts`).
+  - **Entwürfe liegen je Einsatz, Person und Handlung** (`handlungZiel`), nie an Filter oder Adresse, und
+    stehen an der Zeile („Verbleib angefangen“). Nur ein begonnener Zustand hält den Seitenblick über das
+    Schließen hinaus; er beginnt dann trotzdem mit der Sichtung, ohne Wahl.
+  - **Ablehnungen aller Handlungen stehen in dem einen Fuß**, auch nach „Zurück zum Sichten“ und wenn der
+    Dialog des Abgleichs inzwischen weg ist.
+  - **Ohne Netz gehen nur die Arten aus `PERSON_EINTRAG_ARTEN`.** Zustand, Hilfsstelle, Karte und Abgleich
+    sperrt `direktSperre` mit ihrem Grund; die Hilfsstelle braucht dazu ihr eigenes Modul (`uhsSperre`).
+  - **Zurücknehmen lässt sich nur das Austragen**, und nur, bis jemand die Person wieder aufnimmt.
+  - **Nach jedem Schritt öffnet ein Tipp auf die Liste kurz niemanden:** Die Person wechselt die Gruppe, und
+    an ihrer Stelle steht eine andere.
+- **Eine Sichtung zeigt nur `Sichtung`**, immer mit Ziffer oder Wort. Ihre Farben sind in jedem Licht
+  dieselben und stehen in `theme/rollen.css`; `grund.css` verweist nur darauf.
 - **Ungeprüfte Eingänge** (`meldungen/`, am Server „Vorschläge“, am Schirm „Eingänge“):
   - **Sie sehen nie aus wie eine Meldung:** eigene Gruppe „Nicht geprüft“, jede Zeile sagt es selbst, nie
     fett, ohne Nummer, der fremde Name als Zitat und gekürzt. Keine Zahl und keine Frage der Seite zählt
@@ -760,6 +797,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
   Zeitlinie, so rückt nichts. Wer weiterschreibt oder auf sie drückt, schiebt sie weg. Am Tagebuch gibt
   es kein „Zurücknehmen“, nur „Berichtigen“ (`handlung`), solange sie steht. Es fehlt ohne Nummer
   (vorgemerkt, beantragt) und auf Seiten, auf denen `useEintragen()` nichts öffnet.
+  - **In den ersten 400 ms schiebt sie kein Druck weg, und keine ihrer Tasten gilt:** Schließt eine
+    Taste ihr Blatt, liegt die Quittung an deren Stelle, und der zweite Tipp träfe sie.
   - Am Handy wächst sie mit ihrem Text nach oben. Steht dort eine Ablehnung, liegt sie über ihr auf der
     Seite, bei offener Akte in eigener Höhe darunter: Deren Tasten deckt sie nie zu.
   - **Wo weder Zeile noch Zeitlinie steht, bekommt sie zehn Sekunden eine eigene Reihe über den

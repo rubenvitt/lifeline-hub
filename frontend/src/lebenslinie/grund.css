@@ -117,8 +117,22 @@
 }
 
 /* 3 Fünf Schriftgrößen, eine Schrift. Kennungen stehen in fester Breite, damit 0 und O nicht
-   verwechselt werden. Lädt DINish nicht, gilt die Schrift der alten Seiten. */
+   verwechselt werden. Lädt DINish nicht, gilt die Schrift der alten Seiten.
+
+   Die Sichtungsfarben stehen hier und nicht beim Licht: Sie sind fest (BBK), auch nachts. Ihre
+   Werte trägt `theme/rollen.css` für beide Rahmen, `auf…` ist die Schrift darauf. Eine Farbe steht
+   nie allein, `bausteine/Sichtung.tsx` schreibt Ziffer und Wort hinein. */
 .ll {
+  --ll-sk1: var(--lfh-sk-rot);
+  --ll-aufsk1: var(--lfh-sk-rot-schrift);
+  --ll-sk2: var(--lfh-sk-gelb);
+  --ll-aufsk2: var(--lfh-sk-gelb-schrift);
+  --ll-sk3: var(--lfh-sk-gruen);
+  --ll-aufsk3: var(--lfh-sk-gruen-schrift);
+  --ll-sk4: var(--lfh-sk-blau);
+  --ll-aufsk4: var(--lfh-sk-blau-schrift);
+  --ll-tot: var(--lfh-sk-schwarz);
+  --ll-auftot: var(--lfh-sk-schwarz-schrift);
   --ll-schrift: DINish, var(--lfh-schrift-text);
   --ll-schrift-kennung: var(--lfh-schrift-zahl);
   --ll-t1: calc(var(--ll-b) * 0.875);

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
 import {
   bereiteMessungVor,
+  drueckeBis,
   ladeInUmstaenden,
   liesKurz,
   sammle,
@@ -244,8 +245,10 @@ for (const [i, [breite, hand]] of (
     await expect(page).toHaveURL(/\/auftraege$/);
     await bild(page, `zeile-quittiert-${breite}-${hand}`);
     // Und mit einem Griff zurück.
-    await page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }).click();
-    await expect(offene).toHaveCount(3);
+    await drueckeBis(
+      page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }),
+      () => expect(offene).toHaveCount(3, { timeout: 1000 }),
+    );
   });
 
 /**

@@ -30,10 +30,12 @@ export {
   useHoldQuittung,
   useIsBelegt,
   useQuittung,
+  useTapQuittung,
   useWithdrawQuittung,
 } from './Quittung';
 export { Rueckfrage } from './Rueckfrage';
 export { Seite } from './Seite';
+export { Sichtung } from './Sichtung';
 export { Stand } from './Stand';
 export { Strom, type StromLage } from './Strom';
 export { Tafel, TafelZielName } from './Tafel';

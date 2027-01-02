@@ -3,6 +3,7 @@ import { dialogSteht, eingeblendet } from './dialog-kern';
 import { etbMitSystem } from './etb-kern';
 import {
   bereiteMessungVor,
+  drueckeBis,
   expectGanzImBild,
   ladeInUmstaenden,
   trageEin,
@@ -147,16 +148,6 @@ async function expectFrei(ziel: Locator) {
   expect(darueber, 'Nichts liegt darauf').toEqual([]);
 }
 
-/**
- * Was eben erst dasteht, nimmt 400 ms nichts an, damit der zweite Klick eines Doppelklicks nichts
- * auslöst (`ungewoehnlichRiegel.ts`): Gedrückt wird, bis es gilt.
- */
-const drueckeBis = (taste: Locator, gilt: () => Promise<void>) =>
-  expect(async () => {
-    if (await taste.count()) await taste.click({ timeout: 1000 });
-    await gilt();
-  }).toPass();
-
 for (const u of [RECHNER, HANDY])
   test.describe(`${u.breite}, ${u.hand}`, () => {
     test('Umgliedern: eine Person in eine andere Einheit, zurück, wieder hin; die Einheit in einen anderen Abschnitt', async ({
@@ -235,8 +226,10 @@ for (const u of [RECHNER, HANDY])
         );
       };
       await entlasse(await openEinheit(page, 'Trupp Logistik'));
-      await page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }).click();
-      await expect(quittung(page)).toContainText('Zurückgenommen');
+      await drueckeBis(
+        page.locator('.ll-quittung').getByRole('button', { name: 'Zurücknehmen' }),
+        () => expect(quittung(page)).toContainText('Zurückgenommen', { timeout: 1000 }),
+      );
       const wieder = await reloadEinheit(page, 'Trupp Logistik');
       await expect(wieder).toContainText(PERSON);
       await expect(wieder).toContainText('Musterstadt 83-1');
@@ -572,7 +565,7 @@ test.describe('Alte Seiten im neuen Rahmen', () => {
       page,
       context,
     }) => {
-      for (const pfad of ['nachforderungen', 'personen']) {
+      for (const pfad of ['nachforderungen', 'personen?liste=bisher']) {
         await ladeInUmstaenden(page, seite(pfad), { ...HANDY, hand });
         const kopf = page.locator('[data-lfh="seitenkopf"]').first();
         const stand = kopf.getByText(/^Stand \d{4}/);

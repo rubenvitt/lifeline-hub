@@ -1,0 +1,112 @@
+/* Der Seitenblick: zuerst die Flächen, darunter, was die Liste zur Person weiß. */
+.ll-seitenblick,
+.ll-sichten {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.6);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-seitenblick-lage {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6em;
+}
+
+/* Die Zeile steht immer da: Kommt „inzwischen“ dazu, rutscht keine Fläche unter dem Finger weg. */
+.ll-sichten-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.8em;
+  margin: 0;
+}
+
+.ll-sichten-titel,
+.ll-sichten-kopf > [role='status'] {
+  font-weight: 600;
+}
+
+/* Was „Akte öffnen“ auslöst, steht neben der Taste. */
+.ll-seitenblick-akte {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  column-gap: 0.8em;
+  color: var(--ll-neben);
+}
+
+.ll-akte[data-handy] > .ll-akte-fuss > .ll-seitenblick-akte .ll-taste-platz > .ll-taste {
+  flex: none;
+}
+
+/* Am queren Handy mit Handschuh stehen nur so beide Tasten ganz im Fuß. Der Satz ist kein Ziel. */
+@media (max-height: 500px) {
+  .ll-akte-folge.ll-blick-folge {
+    margin-block: calc(var(--ll-a) * -0.5);
+    line-height: 1.2;
+  }
+
+  /* „Mehr“ im Kopf reicht bis an den Fuß. Unten grenzt dort nichts Tippbares an. */
+  .ll[data-hand='handschuh'] .ll-akte[data-handy] > .ll-akte-fuss:has(> .ll-seitenblick-akte) {
+    --ll-fuss-unten: 1px;
+
+    padding-block-start: var(--ll-a);
+  }
+
+  /* Solange die Taste gesperrt ist, braucht ihr Grund die Zeile. */
+  .ll-taste-platz[data-zustand='gesperrt'] + .ll-blick-folge {
+    display: none;
+  }
+}
+
+/* Eine offene Handlung: dieselben Abstände wie die Sichtung, deren Platz sie nimmt. */
+.ll-blick-handlung,
+.ll-blick-vorschlag,
+.ll-blick-weitere,
+.ll-blick-notiz {
+  display: grid;
+  gap: calc(var(--ll-b) * 0.6);
+  align-content: start;
+  min-width: 0;
+}
+
+.ll-blick-vorschlag,
+.ll-blick-notiz {
+  gap: var(--ll-a);
+}
+
+.ll-blick-vorschlag:focus {
+  outline: none;
+}
+
+.ll-blick-vorschlag:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 4px;
+}
+
+/* Tasten an der Angabe, die sie ändern. */
+.ll-blick-tasten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+.ll-blick-angabe {
+  display: grid;
+  gap: var(--ll-a);
+  min-width: 0;
+}
+
+/* Fehlt die Notiz darunter, trennt schon die Linie des nächsten Teils (`EinheitAkte.css`). */
+.ll-blick-angabe:last-child > .ll-akte-wert {
+  border-block-end: 0;
+}
+
+/* Wer eine Notiz tippt, braucht Feld und Taste über der Bildschirmtastatur; der Fuß gehört der Sichtung. */
+[data-tastatur]
+  .ll-akte:has(.ll-blick-notiz:focus-within)
+  > .ll-akte-fuss:not(:has([role='alert'])) {
+  display: none;
+}

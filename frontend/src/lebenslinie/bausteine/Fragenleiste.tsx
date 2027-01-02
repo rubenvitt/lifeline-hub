@@ -15,6 +15,10 @@ interface FragenleisteProps {
   fragen: readonly {
     key: string;
     text: string;
+    /** Steht statt `text` da und sagt dasselbe, etwa die Marke einer Sichtung. */
+    marke?: ReactNode;
+    /** Steht auch in einer schmalen Fläche da, wo die übrigen hinter „Filter“ liegen. */
+    isImmer?: boolean;
     /** Wie viele sie trifft; `null`, wenn die Daten dafür fehlen. Dann ist die Frage gesperrt. */
     zahl: number | null;
     /** Der Grund, wenn sie sich nicht stellen lässt. Vorgabe ohne Zahl: „nicht geladen“. */
@@ -93,7 +97,7 @@ export function Fragenleiste({
 
   const renderFrage = (frage: (typeof fragen)[number]) => {
     const i = fragen.indexOf(frage);
-    const { key, text, zahl, unvollstaendig, laedt } = frage;
+    const { key, text, marke, isImmer, zahl, unvollstaendig, laedt } = frage;
     const grund = readGrund(frage);
     const mindest = grund === undefined && zahl !== null ? unvollstaendig : undefined;
     const isAktiv = key === aktiv;
@@ -104,7 +108,9 @@ export function Fragenleiste({
         key={key}
         className="ll-fragen-platz"
         data-gesperrt={isGesperrt && !laedt ? '' : undefined}
-        data-weitere={fragen.length > 3 && !isAktiv && !alle ? '' : undefined}
+        data-weitere={
+          fragen.length > 3 && !isAktiv && !alle && !(isImmer && !isImKopf) ? '' : undefined
+        }
       >
         <button
           type="button"
@@ -119,7 +125,7 @@ export function Fragenleiste({
         >
           {isGesperrt && !laedt && <IconSchloss />}
           <span>
-            {text}
+            {marke ?? text}
             {(laedt || (grund === undefined && zahl !== null)) && (
               <>
                 {mindest ? ' mind. ' : ' '}
@@ -148,11 +154,11 @@ export function Fragenleiste({
   // sie zu, das Feld zurück, und sie ginge wieder auf.
   const [isFest, setIsFest] = useState(false);
   const kopf = isFest ? null : imKopf;
+  const isImKopf = kopf !== null;
   const viewport = useViewport();
   const gestellte = fragen.find((f) => f.key === aktiv);
-  const isFrageImKopf = kopf !== null && viewport.abBreite('md') && fragen.length > 3 && !alle;
+  const isFrageImKopf = isImKopf && viewport.abBreite('md') && fragen.length > 3 && !alle;
 
-  const isImKopf = kopf !== null;
   useShowFlaeche(id, alle && isImKopf);
 
   return (

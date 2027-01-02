@@ -506,6 +506,8 @@ test('3000 Einträge: Rollen, Neues und Öffnen fassen nur an, was sich ändert'
     Element.prototype.getBoundingClientRect = roh;
     return je;
   });
+  // Ruht das Rollen, zieht der Halt der Tabulatortaste nach (`useStromLauf.ts`): Das gehört noch dazu.
+  await expect(page.locator('.ll-strom-zeile[tabindex="0"]')).toBeInViewport();
   const alle = await page.locator('*').count();
   const arbeit = {
     wartet: await zaehleArbeit(page, () => tu(page, { art: 'fremd', zahl: 1 })),

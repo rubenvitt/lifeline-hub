@@ -53,7 +53,8 @@ const ALLE: readonly Zahlen[] = [
   ...BAENDER,
   {
     name: 'Betroffene',
-    pfad: () => pfad('Betroffene'),
+    // Die neue Liste hat Fragen statt des Zahlenbands.
+    pfad: () => `${pfad('Betroffene')}?liste=bisher`,
     zeile: (page) => page.getByRole('list', { name: 'Sichtungszahlen' }),
   },
   {
@@ -144,7 +145,7 @@ for (const { width, height } of [
     // nicht unter 300, solange zwei davon Ziele sind.
     for (const [ziel, hoechstens, eintrag] of [
       [pfad('Meldungen'), 300, '.ll-zeilen-zeile'],
-      [pfad('Betroffene'), 300, '[data-lfh="datensicht-karte"]'],
+      [pfad('Betroffene'), 300, '.ll-zeilen-zeile'],
       [pfad('Betreuung'), 300, '[data-lfh="datensicht-karte"]'],
       [pfad('Evakuierung'), 300, '[data-lfh="datensicht-karte"]'],
       [pfad('Überblick'), 300, '[data-lfh="ueberblick-paneele"] li'],

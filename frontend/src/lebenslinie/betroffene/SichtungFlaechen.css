@@ -1,0 +1,86 @@
+/* Sechs Flächen in zwei Reihen, in der gesprochenen Folge. Jede trägt Ziffer und Wort, nie nur die Farbe. */
+.ll-sichtung-flaechen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ll-a);
+  max-width: 34em;
+}
+
+.ll-sichtung-flaechen:focus {
+  outline: none;
+}
+
+[data-mit-tasten] .ll-sichtung-flaechen:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 3px;
+}
+
+.ll-sichtung-flaeche {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: max(72px, var(--ll-ziel));
+  margin: 0;
+  padding: 0.2em;
+  border: 1px solid var(--ll-text);
+  border-radius: 0;
+  background: var(--ll-hoch);
+  color: var(--ll-text);
+  font: inherit;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ll-sichtung-kurz {
+  font-weight: 700;
+}
+
+.ll-sichtung-flaeche[data-sk='sk1'] {
+  background: var(--ll-sk1);
+  color: var(--ll-aufsk1);
+}
+
+.ll-sichtung-flaeche[data-sk='sk2'] {
+  background: var(--ll-sk2);
+  color: var(--ll-aufsk2);
+}
+
+.ll-sichtung-flaeche[data-sk='sk3'] {
+  background: var(--ll-sk3);
+  color: var(--ll-aufsk3);
+}
+
+.ll-sichtung-flaeche[data-sk='sk4'] {
+  background: var(--ll-sk4);
+  color: var(--ll-aufsk4);
+}
+
+.ll-sichtung-flaeche[data-sk='tot'] {
+  background: var(--ll-tot);
+  color: var(--ll-auftot);
+}
+
+/* Gewählt: ein Ring in der Schriftfarbe der Fläche und der Haken. Die Farbe bleibt, was sie heißt. */
+.ll-sichtung-flaeche[aria-checked='true'] {
+  box-shadow: inset 0 0 0 4px currentColor;
+}
+
+.ll-sichtung-gewaehlt {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: inline-flex;
+}
+
+.ll-sichtung-flaeche:focus-visible {
+  outline: 2px solid var(--ll-bedien);
+  outline-offset: 2px;
+}
+
+.ll-sichtung-flaeche[aria-disabled='true'] {
+  cursor: not-allowed;
+}

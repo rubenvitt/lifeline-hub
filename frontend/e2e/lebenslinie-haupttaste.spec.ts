@@ -35,7 +35,7 @@ const HAUPT = [
   ['Einsatzabschnitte', 'Abschnitt anlegen'],
   ['Aufträge', 'Auftrag erteilen'],
   ['Fahrzeuge', 'Fahrzeuge disponieren'],
-  ['Betroffene', 'Betroffene erfassen'],
+  ['Betroffene', 'Person erfassen'],
   ['Schäden', 'Schaden erfassen'],
   ['Unfallhilfsstelle', 'In Betrieb nehmen'],
 ] as const;
@@ -357,7 +357,7 @@ test('schreibt jemand hochkant über der Bildschirmtastatur, weicht die Taste', 
   await page
     .getByRole('main')
     .getByRole('searchbox')
-    .or(page.getByPlaceholder(/^R-Nr/))
+    .or(page.getByRole('textbox', { name: 'Suche' }))
     .first()
     .focus();
   await expect(platz(page)).toBeVisible();
