@@ -118,7 +118,31 @@ const uebernommen = (teil: Partial<UebernahmeAnzeige> = {}): UebernahmeAnzeige =
     ...teil,
   }) as UebernahmeAnzeige;
 
+const gruppenNamen = () =>
+  screen.getAllByRole('heading', { level: 2 }).map((h) => h.firstChild!.textContent);
+
 describe('was dasteht', () => {
+  it('eine Sofortmeldung steht vor „Einsatz starten“, mit ihrer Frist und nicht noch einmal als Termin', async () => {
+    localStorage.clear();
+    stand['/reports'] = [meldung(1, PFLICHT_OFFEN)];
+    stand['/reminders'] = [
+      {
+        id: 5,
+        einsatz_id: 7,
+        titel: 'Sofortmeldung #1 unbestätigt',
+        faellig_at: PFLICHT_OFFEN.bestaetigung_frist_at,
+        status: 'offen',
+        quelle: 'auto_frist',
+        bezug_typ: 'meldung',
+        bezug_id: 1,
+      },
+    ];
+    rendere();
+    expect(await screen.findByText(/bestätigen bis /)).toBeVisible();
+    expect(gruppenNamen().slice(0, 2)).toEqual(['Offen', 'Einsatz starten']);
+    expect(screen.getByText('Kein Termin.')).toBeVisible();
+  });
+
   it('„Nichts wartet“ steht nur, wenn alles geladen ist', async () => {
     rendere();
     expect(await screen.findByText(/^Nichts wartet, Stand \d{4}\.$/)).toBeVisible();
@@ -163,6 +187,7 @@ describe('was dasteht', () => {
     rendere();
     const start = await gruppe('Einsatz starten');
     expect(within(start).getByText(/^Erledigt: Einsatzabschnitte/)).toBeVisible();
+    expect(gruppenNamen()[0]).toBe('Einsatz starten');
     await userEvent.click(within(start).getByRole('button', { name: 'Ausblenden' }));
     expect(screen.queryByRole('region', { name: 'Einsatz starten' })).toBeNull();
   });

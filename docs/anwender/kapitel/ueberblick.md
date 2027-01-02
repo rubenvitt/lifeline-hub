@@ -114,7 +114,7 @@ jemand tun muss, und ob sich schon jemand kümmert.
 6. „Meine Stelle“ über der Liste zeigt nur, was an die eigene Stelle geht oder keiner Stelle gehört,
    etwa ein kritischer Abschnitt.
 
-In einem neuen Einsatz steht „Einsatz starten“ zuoberst. „Lagebild“ und „Lagebericht“ stehen unter „Mehr“.
+In einem neuen Einsatz steht „Einsatz starten“ zuoberst, sobald etwas offen ist, darunter. „Lagebild“ und „Lagebericht“ stehen unter „Mehr“.
 
 „Nichts wartet“ steht nur, wenn alles geladen und aktuell ist. Fehlt etwas, nennt die Seite es mit „Erneut
 laden“. Module, die für die Person gesperrt sind, stehen am Ende unter „Nicht freigegeben“. Ohne Netz zeigt

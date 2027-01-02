@@ -324,9 +324,19 @@ export function useSachen(
     isStartlisteMoeglich &&
     [abschnitteQ, einheitenQ, personalQ, ersteLageQ].some((q) => q.isLoading);
 
-  /** Was vorbei ist, steht schon unter „Offen“; nur die Lagebesprechung hat dort keine Zeile. */
+  const meldungenDa = new Set(
+    [...sachen.offen, ...sachen.inArbeit].flatMap(({ ding }) =>
+      ding.typ === 'meldung' ? [ding.meldung.id] : [],
+    ),
+  );
+  /**
+   * Was vorbei ist, steht schon unter „Offen“; nur die Lagebesprechung hat dort keine Zeile. Die Frist
+   * einer Meldung steht an ihrer Zeile.
+   */
   const termine = marken.auswahl.marken.filter(
-    (t) => t.art === 'lagebesprechung' || zeitpunkt(t.zeit)!.valueOf() > jetzt.valueOf(),
+    (t) =>
+      !(t.art === 'bestaetigung' && meldungenDa.has(t.id!)) &&
+      (t.art === 'lagebesprechung' || zeitpunkt(t.zeit)!.valueOf() > jetzt.valueOf()),
   );
 
   const freie: [Abfrage, boolean][] = [

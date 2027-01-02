@@ -113,13 +113,22 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
       `${s.bearbeiter.isIch ? 'bei mir' : `bei ${s.bearbeiter.wer}`}${
         s.bearbeiter.seit ? ` seit ${zeit(s.bearbeiter.seit)}` : ''
       }`;
+    const frist =
+      s.ding.typ === 'meldung' &&
+      !s.ding.meldung.ist_bestaetigt &&
+      s.ding.meldung.bestaetigung_frist_at;
     return toZeile(
       s.key,
       ziel,
       {
         zeit: s.seit ? zeit(s.seit) : '',
         text: s.satz,
-        dazu: satz(wer, s.dazu, !ziel && 'Modul nicht freigegeben'),
+        dazu: satz(
+          wer,
+          frist && `bestätigen bis ${zeit(frist)}`,
+          s.dazu,
+          !ziel && 'Modul nicht freigegeben',
+        ),
         staende: wort ? [{ art: s.stand, text: wort, inArbeit: inArbeit.includes(s) }] : [],
       },
       tasten.render(s),
@@ -166,8 +175,10 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
   };
   const ruheText = renderRuhe();
 
+  /** Eine Sofortmeldung wartet nicht hinter dem Einrichten. */
+  const start = startPunkte.length > 0 ? [buildStartgruppe()] : [];
   const gruppen: HalteGruppe<string>[] = [
-    ...(startPunkte.length > 0 ? [buildStartgruppe()] : []),
+    ...(offen.length === 0 ? start : []),
     {
       key: 'offen',
       titel: 'Offen',
@@ -194,6 +205,7 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
           },
         ]
       : []),
+    ...(offen.length > 0 ? start : []),
     {
       key: 'termine',
       titel: 'Nächste Termine',

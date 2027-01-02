@@ -32,3 +32,10 @@
   color: var(--ll-neben);
   font-size: var(--ll-t1);
 }
+
+/* Viele Zeilen haben hier nur eine Textzeile: Ohne das stieße ihre Taste an die nächste Zeile. */
+@container (min-width: 32em) {
+  .ll-ueberblick .ll-zeilen-liste > li:has(> .ll-zeilen-neben) {
+    padding-block-end: var(--ll-a);
+  }
+}

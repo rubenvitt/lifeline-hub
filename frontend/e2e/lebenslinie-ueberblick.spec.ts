@@ -53,7 +53,7 @@ test.beforeAll(async ({ browser }) => {
   for (const [name, lagezustand] of [
     ['Abschnitt Nord', 'kritisch'],
     ['Abschnitt Süd', 'angespannt'],
-    ['Abschnitt Hafen und Umspannwerk', 'stabil'],
+    ['Abschnitt Hafen und Umspannwerk', 'planmaessig'],
   ])
     await sende(page, `${api}/sectors`, { name, lagezustand });
   for (const inhalt of [LANG, 'Trupp im Keller meldet sich nicht'])
@@ -158,7 +158,8 @@ test('zwei Fenster: Was eine Person übernimmt, zeigt das andere, bis sie es abg
 }) => {
   const einzeln: string[] = [];
   page.on('request', (r) => {
-    if (/\/persons\/\d+/.test(r.url())) einzeln.push(r.url());
+    // Die Zeile für den Live-Abgleich (`/row`) schreibt nichts ins Protokoll, die Akte schon.
+    if (/\/persons\/\d+$/.test(r.url())) einzeln.push(r.url());
   });
   await ladeInUmstaenden(page, seite(), HAND);
   await steht(page);
