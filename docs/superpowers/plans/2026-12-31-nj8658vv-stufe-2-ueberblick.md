@@ -26,10 +26,10 @@
 ## Entschieden
 
 1. **Gruppen vom Prototyp:** „Offen“, „In Arbeit“, „Nächste Termine“. Umfang vom Text. Tasten stehen an der Zeile, nicht unten für eine gewählte: So wechselt kein Ziel unter dem Daumen.
-2. **Eine Zeile je Sache** bei Meldung, überfälligem Auftrag, Nachforderung, Erinnerung, Ablösung, kritischem Abschnitt und vermisster Person. **Gebündelt** mit allen Namen: Rückmeldung überfällig, Ausfall, Dienstzeit zu lang, Ruhe zu kurz. Ungelesene Meldungen ohne Dringlichkeit und Aufträge ohne Quittung sind je eine Zeile mit Zahl.
+2. **Eine Zeile je Sache** bei Meldung, überfälligem Auftrag, Nachforderung, Erinnerung, Ablösung, kritischem Abschnitt und bis zu drei vermissten Personen. **Gebündelt** mit allen Namen: Rückmeldung überfällig, Ausfall, Dienstzeit zu lang, Ruhe zu kurz. Ungelesene Meldungen ohne Dringlichkeit und Aufträge ohne Quittung sind je eine Zeile mit Zahl.
 3. **Jede Sache steht einmal.** Eine Sofortmeldung mit überfälliger Bestätigung ist eine Zeile mit dem dringenderen Wort. Eine Frist, die am Bezug schon steht, fehlt (`bezugTraeger`).
 4. **Ist die Liste nicht da, der Zähler aber schon,** steht die Summenzeile aus `buildAlarmZeile` mit ihrem Sprung. So fehlt nie ein Alarm, den die alte Seite zeigt.
-5. **Farbe:** Rot und Gelb wie `ALARM_ROLLE`, mit einer Abweichung: Ausfall ist gelb, wie auf der neuen Kräfteseite und in der Spec (Frage 2). Die Abweichung steht nur in `sachen.ts`.
+5. **Farbe:** Rot und Gelb wie `ALARM_ROLLE`, mit einer Abweichung: Ausfall ist gelb, wie auf der neuen Kräfteseite und in der Spec (Frage 2). Die Abweichung steht nur in `sachen.ts`. Eine überfällige Ablösung ist rot wie heute, eine bald fällige steht nur bei den Terminen.
 6. **Folge:** Rot vor Gelb vor Farblosem, darin `ALARM_FOLGE`, darin die älteste. Ab der achten gelben oder farblosen Zeile „n weitere zeigen“; Rot steht immer ganz da.
 7. **„Auftrag erteilen“ öffnet das vorhandene Formular** (`useErteilenSprung`, sonst `?erteilen=frei`), keine drei Felder in der Zeile: „Ein zweites Formular entsteht nirgends“ geht der Skizze vor. Am kritischen Abschnitt ist der Empfänger nicht vorbelegt; das kann die Adresse heute nicht.
 8. **Tasten je Art:** Sofort und dringend: erster Schritt aus `getNaechsterSchritt`; Auftrag überfällig: `getZeilenSchritt`, sonst „Auftrag öffnen“; vermisst: „Ansehen“, öffnet den Seitenblick, nie die Akte; Abschnitt: „Auftrag erteilen“; Rückmeldung: bei einer Einheit „Rückmeldung eintragen“, sonst „Einheiten ansehen“; Ausfall: „Ersatz anfordern“; Nachforderung: „Nachforderung öffnen“; Erinnerung: „Erledigt“; Dienstzeit, Ruhe, Ablösung, ohne Schicht: „Ablösung planen“. Die Bestätigung des Empfangs fragt wie heute an derselben Stelle nach.
@@ -76,12 +76,12 @@
 
 **Interfaces:**
 - Consumes: `AlarmZeilenInhalt`, `ALARM_FOLGE`, `ALARM_ROLLE` (`lage/alarmZeile.ts`); `vorgangs*`, `*FuerMich`, `MeineStelle` (`pages/fuehrung/offeneVorgaenge.ts`); `bezugTraeger`; `isQuittungUeberfaellig`, `isVollzugUeberfaellig`, `isAltDringend` (`auftraege/schritt.ts`); `UebernahmeAnzeige`.
-- Produces: `Sache { key, art, stand: 'handeln' | 'beachten' | 'ruhig', wort, satz, dazu, seit, bezug?, bearbeiter?, ding }`, wobei `ding` das geladene Objekt oder die Kennungen trägt; `buildSachen(eingabe): { offen: Sache[]; inArbeit: Sache[] }`; `buildRuhe(eingabe): 'nichts' | { fehlend: string[] }`.
+- Produces: `Sache { key, art, stand: 'handeln' | 'beachten' | 'ruhig', wort, satz, dazu, seit, bezug?, bearbeiter?, ding }`, wobei `ding` das geladene Objekt oder die Kennungen trägt; `buildSachen(eingabe): { offen: Sache[]; inArbeit: Sache[] }`; `buildRuhe(alarm, weitere): { isRuhig, fehlend, laedt }`.
 
-- [ ] **Step 1:** Tests: eine Zeile je Sache; sofort und überfällig einmal; Erinnerung am Bezug fehlt; Folge und Stabilität bei gleicher Zeit; Ausfall gelb, alle anderen wie `ALARM_ROLLE` (über alle Arten der `ALARM_FOLGE`, damit eine neue Art bricht).
-- [ ] **Step 2:** Tests: Liste fehlt, Zähler da, Summenzeile; Zähler größer als Liste, Zeilen plus Rest; Liste größer als Zähler, nur Zeilen.
-- [ ] **Step 3:** Tests: Übernahme verschiebt nach „In Arbeit“; abgelaufen, unbekannt oder alt bleibt „Offen“; „Meine Stelle“ lässt Rot ohne Stellenbezug stehen; `buildRuhe` je Quelle lädt, gescheitert, veraltet, gesperrt.
-- [ ] **Step 4:** Rot sehen, bauen, grün. Commit.
+- [x] **Step 1:** Tests: eine Zeile je Sache; sofort und überfällig einmal; Erinnerung am Bezug fehlt; Folge und Stabilität bei gleicher Zeit; Ausfall gelb, alle anderen wie `ALARM_ROLLE` (über alle Arten der `ALARM_FOLGE`, damit eine neue Art bricht).
+- [x] **Step 2:** Tests: Liste fehlt, Zähler da, Summenzeile; Zähler größer als Liste, Zeilen plus Rest; Liste größer als Zähler, nur Zeilen.
+- [x] **Step 3:** Tests: Übernahme verschiebt nach „In Arbeit“; abgelaufen, unbekannt oder alt bleibt „Offen“; „Meine Stelle“ lässt Rot ohne Stellenbezug stehen; `buildRuhe` je Quelle lädt, gescheitert, veraltet, gesperrt.
+- [x] **Step 4:** Rot sehen, bauen, grün. Commit.
 
 ### Task 2: Daten `useSachen.ts`
 
