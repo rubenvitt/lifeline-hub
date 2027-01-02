@@ -180,11 +180,12 @@ describe('Mehr und Akte', () => {
     return screen.getAllByRole('menuitem').map((m) => m.textContent);
   };
 
-  it('die Karte steht unter „Mehr“, die Akte immer daneben', async () => {
+  it('die Karte steht gleich da und nicht unter „Mehr“: kein Griff mehr als in der bisherigen Liste', async () => {
     renderSeite();
     await openBlick(/R-001/);
     expect(taste('Akte öffnen')).toBeVisible();
-    expect(await punkte()).toEqual(['Auf Lagekarte verorten']);
+    expect(taste('Auf Lagekarte verorten')).toBeVisible();
+    expect(inBlick().queryByRole('button', { name: /^Mehr/ })).toBeNull();
   });
 
   it.each(['Maßnahme', 'Verletzung', 'Transport'])('„%s“ führt in die Akte', async (name) => {
@@ -197,8 +198,7 @@ describe('Mehr und Akte', () => {
   it('die Karte kennt den Weg zurück in den Seitenblick', async () => {
     renderSeite();
     await openBlick(/R-001/);
-    await punkte();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Auf Lagekarte verorten' }));
+    await tippe('Auf Lagekarte verorten');
     expect(ort()).toBe('lagekarte?platzieren=person:101&zurueck=blick');
   });
 

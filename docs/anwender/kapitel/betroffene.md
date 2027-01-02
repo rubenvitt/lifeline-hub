@@ -502,8 +502,8 @@ heißt hier „Akte“ und ist dieselbe wie bisher. Wer nur lesen darf, sieht da
    „Vermisst melden“ steht unter „Mehr“, ebenso die Gliederung der Liste („Nach Sichtung gliedern“,
    „Nach Ort gliedern“, „Nicht gliedern“), „Karte“, „Vermisste abgleichen“, „Transport anmelden“ und
    „Drucken und exportieren“. Die letzten vier führen auf die bekannten Seiten.
-8. Bei einer Person stehen unter „Mehr“ „Auf Lagekarte verorten“ und bei Vermissten „Abgleich
-   vorschlagen“. Nach dem Verorten führt „Zurück zu R-…“ wieder neben die Liste, nicht in die Akte.
+8. Bei einer Person steht „Auf Lagekarte verorten“ neben den Tasten zum Verbleib, bei Vermissten unter
+   „Mehr“ dazu „Abgleich vorschlagen“. Nach dem Verorten führt „Zurück zu R-…“ wieder neben die Liste, nicht in die Akte.
 
 Mit der Tastatur wählen 1 bis 4, T und U die Kategorie, die Pfeile führen zur vorigen oder nächsten Person,
 und ↵ öffnet die Akte. Solange ein Verbleib, eine Übergabe oder eine Aufnahme offen ist, tun sie nichts.

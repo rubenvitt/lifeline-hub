@@ -490,6 +490,8 @@ export function useUebergabe({
         />
         <Feld
           name="Ziel"
+          // Leer gilt das bisherige (`uebergabeBody`), so wie „jetzt“ bei der Zeit.
+          beispiel={p.aktuelles_verbleib_ziel ?? undefined}
           wert={werte.ziel}
           onWert={(neu) => change({ ziel: neu })}
           laeuft={laeuft}

@@ -260,12 +260,11 @@ test('vermisst: nur der Abgleich, und auch er lädt niemanden', async ({ page, b
   await leitung.close();
 });
 
-/** Setzt die Person über „Mehr“ auf die Karte; danach wartet die Karte auf den Punkt. */
+/** Setzt die Person auf die Karte; danach wartet die Karte auf den Punkt. */
 const openKarte = async (page: Page) => {
-  await press(page, /^Mehr/, page.getByRole('menuitem').first());
-  const punkt = page.getByRole('menuitem', { name: 'Auf Lagekarte verorten' });
+  const taste = page.getByRole('button', { name: 'Auf Lagekarte verorten', exact: true });
   await expect(async () => {
-    if (await punkt.isVisible()) await punkt.click({ timeout: 1000 });
+    if (await taste.isVisible()) await taste.click({ timeout: 1000 });
     await expect(page).toHaveURL(/\/lagekarte/, { timeout: 1000 });
   }).toPass();
   await expect(page.getByText('Platzieren · Betroffene Person').first()).toBeVisible();

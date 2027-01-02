@@ -243,15 +243,6 @@ export function Seitenblick({
   const isHierZuSagen = (grund: string) => !isAbgleich || grund !== handlung.grundVon('abgleich');
   const darf = !lage.sperre && !lage.isLadend;
   const mehr: MenuePunkt[] = [
-    ...(darf
-      ? [
-          {
-            text: 'Auf Lagekarte verorten',
-            onWahl: karte.onOeffnen,
-            gesperrt: lage.direktSperre ?? karte.gesperrt,
-          },
-        ]
-      : []),
     ...(gefundene
       ? [
           {
@@ -282,6 +273,13 @@ export function Seitenblick({
             Austragen
           </Taste>
         )}
+        <Taste
+          gesperrt={lage.direktSperre ?? karte.gesperrt}
+          laeuft={laeuft}
+          onClick={press(karte.onOeffnen)}
+        >
+          Auf Lagekarte verorten
+        </Taste>
       </div>
       {uhsName && !lage.uhsSperre && (
         <p className="ll-akte-satz ll-akte-neben">Austragen gilt sofort und kommt ins Tagebuch.</p>

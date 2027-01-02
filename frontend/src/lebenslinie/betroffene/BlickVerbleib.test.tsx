@@ -331,6 +331,18 @@ describe('Übergabe', () => {
     expect(stand.verbleibe[0]).not.toHaveProperty('zeitpunkt_at');
   });
 
+  it('ein geleertes Ziel sagt, welches gilt', async () => {
+    stand.personen = [person(1, UNTERWEGS)];
+    renderSeite();
+    await openBlick(/R-001/);
+    await tippe('Übergabe quittieren');
+    await userEvent.clear(feld('Ziel'));
+    expect(feld('Ziel')).toHaveAttribute('placeholder', 'Klinikum Mitte');
+    await tippe('Übergabe von R-001 quittieren');
+    await quittung('R-001: Übergabe quittiert');
+    expect(stand.verbleibe).toEqual([expect.objectContaining({ ziel: 'Klinikum Mitte' })]);
+  });
+
   it('eine unlesbare Zeit hält sie auf', async () => {
     stand.personen = [person(1, UNTERWEGS)];
     renderSeite();
