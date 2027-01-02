@@ -65,11 +65,11 @@
 **Interfaces:**
 - Produces: `Sichtung({ kategorie })` (Marke mit Ziffer und Wort); `getSichtungszahlen(personen)` mit `nichtGesichtet` nur aus Angetroffenen; `buildGruppen(personen, gliederung)`; `isAlteBetroffeneAnsicht(pfad, suche)`.
 
-- [ ] **Step 1:** Tests für `getSichtungszahlen` (Vermisste, Stornierte und Abgemeldete zählen nicht als „nicht gesichtet“; unbekannte Kategorie steht als eigenes Wort da, nicht als „nicht gesichtet“) und `buildGruppen` (nicht gesichtet zuerst, dann `SK_REIHE`; innen älteste Sichtung zuerst).
-- [ ] **Step 2:** Tests für Weiche und `isNeueSeite`: Druck, Karte, Anmeldung, Aufnahme und Akte behalten Licht und Gerippe der alten; Geräteroute unverändert.
-- [ ] **Step 3:** Rot sehen, bauen. Zeile: Marke, Name (sonst „Unbekannt“), Nummer mit Alter und Geschlecht, Zustand zweizeilig, Ort, „Verbleib offen“. UHS-Namen aus deren Liste, ohne deren Recht nur „Hilfsstelle“. Suche über Nummern, Name, Fundort, nie in der Adresse.
-- [ ] **Step 4:** Alte Filter in der Adresse abbilden (`filter=`, `luecken=`, `abgeschlossen=`) als „4 von 12: Verbleib offen, aufheben“; „3 Abgeschlossene nicht gezeigt“ am Listenende.
-- [ ] **Step 5:** Zustände: lädt, Fehler, leer mit „Person erfassen“ und „Vermisst melden“, ohne Treffer, ohne Netz mit vorgemerkten Personen, kein Recht, geschwärzt, 1000 Personen. Browsertest mit Maßen, beide Hände. Commit.
+- [x] **Step 1:** Tests für `getSichtungszahlen` (Vermisste, Stornierte und Abgemeldete zählen nicht als „nicht gesichtet“; unbekannte Kategorie steht als eigenes Wort da, nicht als „nicht gesichtet“) und `buildGruppen` (nicht gesichtet zuerst, dann `SK_REIHE`; innen älteste Sichtung zuerst).
+- [x] **Step 2:** Tests für Weiche und `isNeueSeite`: Druck, Karte, Anmeldung, Aufnahme und Akte behalten Licht und Gerippe der alten; Geräteroute unverändert.
+- [x] **Step 3:** Rot sehen, bauen. Zeile: Marke, Name (sonst „Unbekannt“), Nummer mit Alter und Geschlecht, Zustand zweizeilig, Ort, „Verbleib offen“. UHS-Namen aus deren Liste, ohne deren Recht nur „Hilfsstelle“. Suche über Nummern, Name, Fundort, nie in der Adresse.
+- [x] **Step 4:** Alte Filter in der Adresse abbilden (`filter=`, `luecken=`, `abgeschlossen=`) als „4 von 12: Verbleib offen, aufheben“; „3 Abgeschlossene nicht gezeigt“ am Listenende.
+- [x] **Step 5:** Zustände: lädt, Fehler, leer mit „Person erfassen“ und „Vermisst melden“, ohne Treffer, ohne Netz mit vorgemerkten Personen, kein Recht, geschwärzt, 1000 Personen. Browsertest mit Maßen, beide Hände. Commit.
 
 ### Task 2: Seitenblick und Sichten
 
@@ -78,11 +78,11 @@
 **Interfaces:**
 - Produces: `Sichten({ person, onFertig })`; `usePersonSchritte(einsatzId)` mit `sichte(person, kategorie, { grund, istVerstorben })`, erweitert in Task 3.
 
-- [ ] **Step 1:** Tests: nichts vorgewählt, Fokus auf der Gruppe; Taste nennt Nummer und Kategorie; zweiter Druck in der Riegelzeit wirkt nicht; „tot“ mit und ohne Häkchen, zweiter Aufruf scheitert; fremde Sichtung während der Wahl; 422 (abgemeldet) und 409 (storniert) behalten die Wahl und sperren die Taste mit Grund; ohne Netz „vormerken“.
-- [ ] **Step 2:** Test: Kein Abruf von `/persons/{pid}` beim Öffnen, Blättern, Sichten und nach 409.
-- [ ] **Step 3:** Rot sehen, bauen. Wechsel der Person setzt Wahl und Gründe zurück, ein begonnener Text bleibt an seiner Person und wird an der Zeile genannt. Nach dem Sichten hält die Liste still wie bei Meldungen.
-- [ ] **Step 4:** Tasten 1 bis 4, T, U nur bei offenem Seitenblick und außerhalb von Feldern; Pfeile blättern, Eingabetaste öffnet die Akte.
-- [ ] **Step 5:** Browsertest gegen das echte Backend: Zeilen im Zugriffsprotokoll zählen (Seitenblick 0, Sichten 0, Akte 1). Commit.
+- [x] **Step 1:** Tests: nichts vorgewählt, Fokus auf der Gruppe; Taste nennt Nummer und Kategorie; zweiter Druck in der Riegelzeit wirkt nicht; „tot“ mit und ohne Häkchen, zweiter Aufruf scheitert; fremde Sichtung während der Wahl; 422 (abgemeldet) und 409 (storniert) behalten die Wahl und sperren die Taste mit Grund; ohne Netz „vormerken“.
+- [x] **Step 2:** Test: Kein Abruf von `/persons/{pid}` beim Öffnen, Blättern, Sichten und nach 409.
+- [x] **Step 3:** Rot sehen, bauen. Wechsel der Person setzt Wahl und Gründe zurück, ein begonnener Text bleibt an seiner Person und wird an der Zeile genannt. Nach dem Sichten hält die Liste still wie bei Meldungen.
+- [x] **Step 4:** Tasten 1 bis 4, T, U nur bei offenem Seitenblick und außerhalb von Feldern; Pfeile blättern, Eingabetaste öffnet die Akte.
+- [x] **Step 5:** Browsertest gegen das echte Backend: Zeilen im Zugriffsprotokoll zählen (Seitenblick 0, Sichten 0, Akte 1). Commit.
 
 ### Task 3: Handlungen im Seitenblick
 
@@ -90,15 +90,15 @@
 
 Griffe heute, ab der Liste (nicht mehr): Zustand 4, Notiz 3, Übergabe quittieren 3, Verbleib ohne Ziel 5, In Hilfsstelle aufnehmen 5, Austragen 2, Maßnahme 4, Verletzung 4, Transportpriorität 4, Zielklinik 5.
 
-- [ ] **Step 1:** Tests je Handlung: Zustand am Wort mit altem Wert, 409 zeigt beide Werte aus der Liste; Verbleib mit Art als Flächen, danach nur die Felder dieser Art; Übergabe nur bei laufendem Eigentransport; Aufnehmen, Verlegen und Austragen nach beiden Rechten, Austragen mit „Rückgängig“; Notiz; Vermisste ohne diese Handlungen.
-- [ ] **Step 2:** Bauen. Höchstens zwei Tasten im Fuß, Rest unter „Mehr“; Austragen und Notiz nicht unter „Mehr“. „Auf Lagekarte verorten“ und „Abgleich vorschlagen“ (vorhandener Dialog) unter „Mehr“, „Akte öffnen“ immer sichtbar mit „wird protokolliert“. „Maßnahme“, „Verletzung“ und „Transport“ stehen als sichtbare Verweise da und öffnen die Akte mit genau diesem Vorgang (`?vorgang=`), so bleibt es bei vier Griffen. Bis PR 3 öffnen sie die alte Akte und kosten dort einen Griff mehr; das steht im PR.
-- [ ] **Step 3:** Ohne Netz: vormerkbar nur `PERSON_EINTRAG_ARTEN`, alles andere gesperrt mit Grund. Unter jeder Taste steht, ob ein Tagebuchsatz entsteht. Commit.
+- [x] **Step 1:** Tests je Handlung: Zustand am Wort mit altem Wert, 409 zeigt beide Werte aus der Liste; Verbleib mit Art als Flächen, danach nur die Felder dieser Art; Übergabe nur bei laufendem Eigentransport; Aufnehmen, Verlegen und Austragen nach beiden Rechten, Austragen mit „Rückgängig“; Notiz; Vermisste ohne diese Handlungen.
+- [x] **Step 2:** Bauen. Höchstens zwei Tasten im Fuß, Rest unter „Mehr“; Austragen und Notiz nicht unter „Mehr“. „Auf Lagekarte verorten“ als Taste beim Verbleib (unter „Mehr“ wäre es ein Griff mehr als heute), „Abgleich vorschlagen“ (vorhandener Dialog) unter „Mehr“, „Akte öffnen“ immer sichtbar mit „wird protokolliert“. „Maßnahme“, „Verletzung“ und „Transport“ stehen als sichtbare Verweise da und öffnen die Akte mit genau diesem Vorgang (`?vorgang=`), so bleibt es bei vier Griffen. Bis PR 3 öffnen sie die alte Akte und kosten dort einen Griff mehr; das steht im PR.
+- [x] **Step 3:** Ohne Netz: vormerkbar nur `PERSON_EINTRAG_ARTEN`, alles andere gesperrt mit Grund. Unter jeder Taste steht, ob ein Tagebuchsatz entsteht. Commit.
 
 ### Task 4: Nachweise PR 1
 
-- [ ] **Step 1:** Bestehende Browsertests umstellen (Bestandskarte, Abschnitt 8); Grenze 300 px nicht heben.
-- [ ] **Step 2:** In der App ansehen: hell und dunkel, alle Größen, Handschuh, quer. Griffe zählen. Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku, Bilder vorher und nachher.
-- [ ] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten (Anlass: Datenschutz), PR gegen `alpha` mit `voll`.
+- [x] **Step 1:** Bestehende Browsertests umstellen (Bestandskarte, Abschnitt 8); Grenze 300 px nicht heben.
+- [x] **Step 2:** In der App ansehen: hell und dunkel, alle Größen, Handschuh, quer. Griffe zählen. Regeln in `lebenslinie/AGENTS.md`, Anwenderdoku, Bilder vorher und nachher.
+- [x] **Step 3:** `./scripts/check-all.sh --geaendert --ohne-e2e`, Review durch einen Agenten (Anlass: Datenschutz), PR gegen `alpha` mit `voll`.
 
 ## PR 2: Aufnahme
 
