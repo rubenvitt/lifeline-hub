@@ -433,7 +433,8 @@ geht hier die Spec vor; alles andere aus `frontend/AGENTS.md` gilt weiter.
 - **Der Überblick** (`ueberblick/`) sagt, was jetzt jemand tun muss, und ob sich schon jemand kümmert:
   - **Jede Sache steht einmal** (`sachen.ts`, rein). Was den Alarm trägt, entscheidet `buildAlarmZeile`;
     Farben wie `ALARM_ROLLE`, nur ein Ausfall ist gelb. Nennt der Zähler mehr als die Liste, steht der
-    Rest als Zeile da: Kein Alarm fehlt, weil eine Liste fehlt.
+    Rest als Zeile da: Kein Alarm fehlt, weil eine Liste fehlt. In „Meine Stelle“ bleibt Rotes stehen, das
+    an keine Stelle geht. Eine gelesene Meldung bleibt, bis sich jemand kümmert.
   - **Rot steht immer ganz da.** Eingeklappt wird nur Gelbes und Farbloses, ab der achten Zeile.
   - **„Nichts wartet“ nur mit `ruhe.isRuhig`:** jede erlaubte Quelle geladen und aktuell, auch die
     Übernahmen. Sonst nennt die Seite, was fehlt; Gesperrtes wird nie gefragt und am Ende genannt.

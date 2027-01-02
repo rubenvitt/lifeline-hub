@@ -28,6 +28,7 @@ import {
   isSofortOffen,
   isUnbearbeitet,
   istAlarmiert,
+  isVergeben,
 } from '../../meldungen/meldungKennzahlen';
 import { istSofort } from '../../meldungen/meldungKorrekturKern';
 import { adressatText, nachforderungName } from '../../nachforderungen/nachforderungName';
@@ -50,11 +51,20 @@ import {
   isVollzugUeberfaellig,
 } from '../auftraege/schritt';
 import { auftragName, joinNamen } from '../auftraege/zeilenText';
+import { betroffenWeg } from '../kraefte/useRueckwege';
 import { getBearbeiter, toBearbeiter, type Bearbeiter } from '../meldungen/naechsterSchritt';
 
 /** Die Arten der Alarmzeile und was nur der Überblick nennt. */
 export type SacheArt =
-  AlarmArt | 'abloesung' | 'ohne_quittung' | 'ohne_schicht' | 'neu' | 'laeuft' | 'unterwegs';
+  | AlarmArt
+  | 'abloesung'
+  | 'ohne_quittung'
+  | 'ohne_schicht'
+  | 'neu'
+  | 'ohne_bearbeiter'
+  | 'bearbeitet'
+  | 'laeuft'
+  | 'unterwegs';
 
 /** Wovon eine Zeile handelt; `mehrere` sind eine Menge, die ihr Modul zeigt. */
 export type SacheDing =
@@ -80,8 +90,8 @@ export interface Sache {
   ding: SacheDing;
   /** Worauf sich „Ich übernehme das“ bezieht. Mehr Arten kennt der Server nicht (LLH-2814). */
   bezug?: TakeoverReference;
-  /** `uebernahmeId` fehlt, wenn jemand sie ohne laufende Übernahme bearbeitet. */
-  bearbeiter?: Bearbeiter & { uebernahmeId?: number };
+  /** `uebernahme` fehlt, wenn jemand sie ohne laufende Übernahme bearbeitet. */
+  bearbeiter?: Bearbeiter & { uebernahme?: UebernahmeAnzeige };
 }
 
 /** `undefined`: nicht geladen. `null`: für die Person nicht freigegeben. */
@@ -124,6 +134,8 @@ export const STAND_JE_ART: Record<SacheArt, Sache['stand']> = {
   ohne_quittung: 'beachten',
   ohne_schicht: 'beachten',
   neu: 'ruhig',
+  ohne_bearbeiter: 'ruhig',
+  bearbeitet: 'ruhig',
   laeuft: 'ruhig',
   unterwegs: 'ruhig',
 };
@@ -134,6 +146,8 @@ const FOLGE: readonly SacheArt[] = [
   'ohne_quittung',
   'ohne_schicht',
   'neu',
+  'ohne_bearbeiter',
+  'bearbeitet',
   'laeuft',
   'unterwegs',
 ];
@@ -204,7 +218,7 @@ export function buildSachen({
     { bearbeiter, isVergeben = false }: { bearbeiter?: Bearbeiter; isVergeben?: boolean } = {},
   ) => {
     const u = sache.bezug && findUebernahme(sache.bezug);
-    const wer = u ? { ...toBearbeiter(u), uebernahmeId: u.id } : bearbeiter;
+    const wer = u ? { ...toBearbeiter(u), uebernahme: u } : bearbeiter;
     (wer || isVergeben ? inArbeit : offen).push({
       ...sache,
       stand: STAND_JE_ART[sache.art],
@@ -234,7 +248,16 @@ export function buildSachen({
   };
   const meine = <T>(liste: readonly T[], isMeins: (t: T, s: MeineStelle) => boolean) =>
     sicht === 'meine' ? liste.filter((t) => isMeins(t, stelle)) : liste;
-  /** Die Summe der Alarmzeile, soweit die Liste sie nicht zeigt; in „meine Stelle“ sagt sie nichts. */
+  /** Rotes, das an keine Stelle geht, geht alle an. */
+  const meineRoten = <T>(
+    liste: readonly T[],
+    isMeins: (t: T, s: MeineStelle) => boolean,
+    hasStelle: (t: T) => boolean,
+  ) => meine(liste, (t, s) => isMeins(t, s) || !hasStelle(t));
+  /**
+   * Die Summe der Alarmzeile, soweit die Liste sie nicht zeigt. An welche Stelle der Rest geht, weiß
+   * niemand: In „meine Stelle“ steht deshalb nur der rote da.
+   */
   const addRest = (art: AlarmArt, gezeigt: number | null) => {
     const eintrag = alarme.find((a) => a.art === art);
     if (gezeigt === null) {
@@ -243,23 +266,34 @@ export function buildSachen({
     }
     const rest = (zaehler[art] ?? 0) - gezeigt;
     const name = REST[art];
-    if (sicht === 'alle' && rest > 0 && name)
+    if ((sicht === 'alle' || STAND_JE_ART[art] === 'handeln') && rest > 0 && name)
       addMehrere(art, `${anzahl(rest, ...name)}, noch nicht geladen`);
   };
 
   const { meldungen, auftraege, nachforderungen, erinnerungen, abloesungen, personen } = listen;
 
   if (meldungen) {
-    for (const m of meine(meldungen, meldungFuerMich)) {
-      if (!m.ist_offen) continue;
-      const art = isBestaetigungUeberfaellig(m, date)
+    // Dringend bleibt dringend, auch gelesen: Sonst verschwände sie, bevor sich jemand kümmert.
+    const artVon = (m: Meldung) =>
+      isBestaetigungUeberfaellig(m, date)
         ? 'bestaetigung'
         : istSofort(m)
           ? 'sofort'
-          : isDringendOffen(m)
+          : m.prioritaet === 'dringend'
             ? 'dringend'
             : null;
-      if (!art) continue;
+    const offene = meldungen.filter((m) => m.ist_offen);
+    const rote = offene.filter((m) => ['bestaetigung', 'sofort'].includes(artVon(m) ?? ''));
+    const uebrige = meine(
+      offene.filter((m) => !rote.includes(m)),
+      meldungFuerMich,
+    );
+    const einzelne = [
+      ...meineRoten(rote, meldungFuerMich, (m) => !!m.empfaenger_funktion),
+      ...uebrige.filter(artVon),
+    ];
+    for (const m of einzelne) {
+      const art = artVon(m)!;
       const bearbeiter = getBearbeiter(m, undefined, stelle.benutzerId ?? undefined) ?? undefined;
       const hasAuftrag = hasGeltendenAuftrag(m);
       add(
@@ -273,7 +307,11 @@ export function buildSachen({
           dazu: [
             m.absender && `von ${m.absender}`,
             hasAuftrag && 'Auftrag erteilt',
-            m.ist_bestaetigt && !bearbeiter && !hasAuftrag && 'bestätigt, niemand bearbeitet sie',
+            !bearbeiter &&
+              !hasAuftrag &&
+              (m.ist_bestaetigt
+                ? 'bestätigt, niemand bearbeitet sie'
+                : !isUnbearbeitet(m) && 'gelesen, niemand bearbeitet sie'),
           ]
             .filter(Boolean)
             .join(', '),
@@ -284,13 +322,25 @@ export function buildSachen({
         { bearbeiter, isVergeben: hasAuftrag },
       );
     }
-    const neue = meine(meldungen, meldungFuerMich).filter(
-      (m) =>
-        isUnbearbeitet(m) &&
-        !istSofort(m) &&
-        !isDringendOffen(m) &&
-        !isBestaetigungUeberfaellig(m, date),
-    );
+    const gewoehnliche = uebrige.filter((m) => !artVon(m));
+    const hatJemand = (m: Meldung) =>
+      isVergeben(m) || !!findUebernahme({ reference_type: 'meldung', reference_id: m.id });
+    const neue = gewoehnliche.filter((m) => isUnbearbeitet(m) && !hatJemand(m));
+    const liegende = gewoehnliche.filter((m) => !isUnbearbeitet(m) && !hatJemand(m));
+    const vergebene = gewoehnliche.filter(hatJemand);
+    if (liegende.length > 0)
+      addMehrere(
+        'ohne_bearbeiter',
+        `${anzahl(liegende.length, 'Meldung', 'Meldungen')} gelesen, ohne Bearbeiter`,
+        { seit: fruehestes(liegende.map((m) => m.eingang_at)) },
+      );
+    if (vergebene.length > 0)
+      addMehrere(
+        'bearbeitet',
+        anzahl(vergebene.length, 'Meldung in Bearbeitung', 'Meldungen in Bearbeitung'),
+        {},
+        true,
+      );
     if (neue.length > 0)
       addMehrere('neu', anzahl(neue.length, 'neue Meldung', 'neue Meldungen'), {
         seit: fruehestes(neue.map((m) => m.eingang_at)),
@@ -306,9 +356,11 @@ export function buildSachen({
     addRest(art, meldungen ? meldungen.filter(isImZaehler[art]).length : null);
 
   if (auftraege) {
-    const laufende = meine(auftraege, auftragFuerMich).filter(isOffen);
+    const offene = auftraege.filter(isOffen);
     const isSpaet = (a: Auftrag) => isQuittungUeberfaellig(a) || isVollzugUeberfaellig(a);
-    for (const a of laufende.filter(isSpaet))
+    for (const a of meineRoten(offene.filter(isSpaet), auftragFuerMich, (a) =>
+      a.empfaenger.some((e) => e.funktion),
+    ))
       add({
         key: `auftrag-${a.id}`,
         art: 'auftrag',
@@ -321,7 +373,10 @@ export function buildSachen({
         ding: { typ: 'auftrag', auftrag: a },
         bezug: { reference_type: 'auftrag', reference_id: a.id },
       });
-    const ruhige = laufende.filter((a) => !isSpaet(a));
+    const ruhige = meine(
+      offene.filter((a) => !isSpaet(a)),
+      auftragFuerMich,
+    );
     const alte = ruhige.filter((a) => isAltDringend(a, date));
     if (alte.length > 0)
       addMehrere(
@@ -346,7 +401,7 @@ export function buildSachen({
   else if (alleVermissten)
     for (const p of alleVermissten)
       add({
-        key: `person-${p.id}`,
+        key: betroffenWeg(p.id),
         art: 'vermisst',
         wort: 'Vermisst',
         // Ohne Namen: Die Seite steht oft offen im Raum.

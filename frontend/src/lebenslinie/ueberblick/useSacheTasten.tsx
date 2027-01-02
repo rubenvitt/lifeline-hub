@@ -6,7 +6,7 @@ import { einsatzKeys } from '../../api/queryKeys';
 import type { EinsatzAnzeige, ModulFreigaben } from '../../api/types';
 import { returnUebernahme, startUebernahme } from '../../api/uebernahmen';
 import { useAuth } from '../../auth/AuthContext';
-import type { ModulKey } from '../../einsatz/modulRegistry';
+import { istSprungGesperrt, type ModulKey } from '../../einsatz/modulRegistry';
 import { darfZielmodulSchreiben } from '../../einsatz/schreibrecht';
 import { useGeraetDarf } from '../../geraet/geraetSicht';
 import {
@@ -93,7 +93,7 @@ export function useSacheTasten(
         end(s.key, `${nameVon(s)}: übernommen`);
       }),
       gibAb: thenReload(async (s: Sache) => {
-        await returnUebernahme(einsatzId, s.bearbeiter!.uebernahmeId!);
+        await returnUebernahme(einsatzId, s.bearbeiter!.uebernahme!.id);
         end(s.key, `${nameVon(s)}: abgegeben`);
       }),
       erledige: thenReload(async (s: Sache, id: number) => {
@@ -152,16 +152,16 @@ export function useSacheTasten(
       uebernehmen: () => renderSchritt(s, 'Ich übernehme das', () => meldungen.uebernimm(m)),
       erledigen: () => renderSchritt(s, 'Erledigt', () => meldungen.erledige(m)),
     };
-    const id = s.bearbeiter?.uebernahmeId;
+    const uebernahme = s.bearbeiter?.uebernahme;
     // Was jemand anders hat, nimmt ihm niemand von hier ab: Das fragt in der Akte nach.
     if (s.bearbeiter && !s.bearbeiter.isIch) return [];
-    const [erster] = getNaechsterSchritt(m, undefined, { darf: true, benutzerId }).fuss;
+    const [erster] = getNaechsterSchritt(m, uebernahme, { darf: true, benutzerId }).fuss;
     return [
       je[erster]?.(),
       s.bearbeiter?.isIch &&
-        id !== undefined &&
+        uebernahme &&
         erster !== 'bestaetigen' &&
-        renderSchritt(s, 'Abgeben', () => meldungen.gibAb(m, id)),
+        renderSchritt(s, 'Abgeben', () => meldungen.gibAb(m, uebernahme.id)),
     ];
   };
 
@@ -171,7 +171,7 @@ export function useSacheTasten(
     if (!s.bearbeiter) return renderSchritt(s, 'Ich übernehme das', () => allgemein.uebernimm(s));
     return (
       s.bearbeiter.isIch &&
-      s.bearbeiter.uebernahmeId !== undefined &&
+      s.bearbeiter.uebernahme &&
       renderSchritt(s, 'Abgeben', () => allgemein.gibAb(s))
     );
   };
@@ -205,6 +205,7 @@ export function useSacheTasten(
         return [
           ding.bezug.length === 1 &&
             darf('meldungen') &&
+            !istSprungGesperrt('kraefteuebersicht', freigaben) &&
             renderWeg(
               s,
               'Rückmeldung eintragen',

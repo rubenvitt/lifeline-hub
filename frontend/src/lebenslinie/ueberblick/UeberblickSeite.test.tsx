@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
@@ -172,7 +172,7 @@ describe('was dasteht', () => {
 
   it('„Meine Stelle“ steht in der Adresse und lässt Alarme ohne Stelle stehen', async () => {
     stand['/sectors'] = [KRITISCH];
-    stand['/reports'] = [meldung(1, { ...SOFORT, empfaenger: 'S4' })];
+    stand['/reports'] = [meldung(1, { ...SOFORT, empfaenger_funktion: 's4' })];
     rendere();
     await zeile(/Wortlaut 1/);
     await userEvent.click(screen.getByRole('radio', { name: 'Meine Stelle' }));
@@ -203,6 +203,50 @@ describe('was dasteht', () => {
 });
 
 describe('der Schritt an der Zeile', () => {
+  it('ein Alarm steht da, auch wenn die Startliste noch lädt', async () => {
+    localStorage.clear();
+    stand['/reports'] = [meldung(1, PFLICHT_OFFEN)];
+    server.use(http.get(`${API}/personnel`, () => new Promise<never>(() => undefined)));
+    rendere();
+    expect(await zeile(/Wortlaut 1/)).toBeVisible();
+  });
+
+  it('was jemand anders erledigt hat, verliert seine Taste, solange jemand auf die Liste zielt', async () => {
+    const DRINGEND = { meldungsart: 'lagemeldung', prioritaet: 'dringend' } as const;
+    stand['/reports'] = [meldung(1, DRINGEND)];
+    const { client } = rendere();
+    await userEvent.hover(await taste(/^Gelesen/));
+    stand['/reports'] = [];
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText('nicht mehr offen')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Gelesen/ })).toBeNull();
+  });
+
+  it('was ich schon habe, biete ich mir nicht noch einmal an', async () => {
+    stand['/reports'] = [meldung(1, { ...SOFORT, ...BESTAETIGT, status: 'gesichtet' })];
+    stand['/takeovers'] = [uebernommen({ mine: true })];
+    rendere();
+    expect(await taste(/^Abgeben/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Ich übernehme das/ })).toBeNull();
+  });
+
+  it('scheitert der Pegel, heißt es nicht „kein Pegel“ und nicht „kein Termin“', async () => {
+    stand['/gauges'] = 500;
+    rendere();
+    expect(await screen.findByText(/Pegel: Stand unbekannt/)).toBeVisible();
+    expect(await screen.findByText(/^Noch nicht geladen: .*Pegel/)).toBeVisible();
+    expect(screen.queryByText('Kein Termin.')).toBeNull();
+  });
+
+  it('eine abgelaufene Auftragsfrist bleibt stehen, bis der Server sie überfällig nennt', async () => {
+    stand['/tasks'] = [
+      auftrag(4, { frist_at: '2026-01-01 11:00:00', empfaenger: [empfaenger(1)] }),
+    ];
+    rendere();
+    const termine = await gruppe('Nächste Termine');
+    expect(await within(termine).findByText('überfällig')).toBeVisible();
+  });
+
   it('eine unbestätigte Sofortmeldung wird hier bestätigt, mit Rückfrage', async () => {
     stand['/reports'] = [meldung(1, PFLICHT_OFFEN)];
     server.use(

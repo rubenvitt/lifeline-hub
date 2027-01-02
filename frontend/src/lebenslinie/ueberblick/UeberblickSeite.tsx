@@ -103,6 +103,15 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
       id: key,
       neben,
       inhalt: <Zeile {...teil} spalten={[]} isMitTaste={!!neben} />,
+      // Ohne Taste: Was inzwischen jemand anders erledigt hat, fasst hier niemand mehr an.
+      danach: (
+        <Zeile
+          {...teil}
+          staende={[{ art: 'ruhig', text: 'nicht mehr offen' }]}
+          spalten={[]}
+          isMitTaste={false}
+        />
+      ),
     };
   };
   const toSachenZeile = (s: Sache) => {
@@ -212,7 +221,11 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
       zeilen: termineGezeigt.map(toTermin),
       unten:
         termine.length === 0 ? (
-          <p>Kein Termin.</p>
+          <p>
+            {daten.termineFehlend.length > 0
+              ? `Noch nicht geladen: ${daten.termineFehlend.join(', ')}.`
+              : 'Kein Termin.'}
+          </p>
         ) : (
           termine.length > termineGezeigt.length && (
             <Taste onClick={change(() => setIsTermineGanz(true))}>Alle Termine</Taste>
@@ -269,8 +282,8 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
     onWahl: () => waehle(pfad),
     gesperrt: istSprungGesperrt(modul, freigaben) ? KEINE_BERECHTIGUNG : undefined,
   });
-  // Ein Alarm wartet nicht auf die letzte Quelle.
-  const isBereit = !daten.isLadend && (!ruhe.laedt || erste !== null || rot > 0);
+  // Ein Alarm wartet auf nichts.
+  const isBereit = rot > 0 || (!daten.isLadend && (!ruhe.laedt || erste !== null));
 
   return (
     <Seite

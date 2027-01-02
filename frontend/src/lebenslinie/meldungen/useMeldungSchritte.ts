@@ -79,6 +79,11 @@ export function useMeldungSchritte(einsatzId: number) {
         show(frisch);
         return end(meldungWeg(m.id), `Nr. ${m.lfd_nr} inzwischen ${text}`);
       }
+      // Sonst öffnete „Gelesen“ sie wieder.
+      if (m.ist_offen && !frisch.ist_offen) {
+        show(frisch);
+        return end(meldungWeg(m.id), `Nr. ${m.lfd_nr} inzwischen erledigt`);
+      }
       const neu = await setStatus(m, status);
       addWeg(m, neu, text, async () => void (await setStatus(m, m.status)));
     };

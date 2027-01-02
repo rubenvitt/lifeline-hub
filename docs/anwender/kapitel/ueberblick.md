@@ -111,8 +111,9 @@ jemand tun muss, und ob sich schon jemand kümmert.
    verstrichene Lagebesprechung bleibt bei den Terminen.
 5. Am Rechner daneben, sonst darunter: Warnstufe und Pegel, die Abschnitte mit Stärke und letzter Rückmeldung und die
    letzten Entscheidungen.
-6. „Meine Stelle“ über der Liste zeigt nur, was an die eigene Stelle geht oder keiner Stelle gehört,
-   etwa ein kritischer Abschnitt.
+6. „Meine Stelle“ über der Liste zeigt nur, was an die eigene Stelle geht oder selbst angelegt wurde.
+   Dazu bleibt stehen, was keinen Stellenbezug hat, etwa ein kritischer Abschnitt oder eine Ablösung, und
+   jede rote Meldung und jeder überfällige Auftrag, die an keine Stelle gerichtet sind.
 
 In einem neuen Einsatz steht „Einsatz starten“ zuoberst, sobald etwas offen ist, darunter. „Lagebild“ und „Lagebericht“ stehen unter „Mehr“.
 

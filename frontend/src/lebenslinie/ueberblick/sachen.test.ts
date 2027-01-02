@@ -234,7 +234,12 @@ describe('In Arbeit', () => {
       {
         key: 'meldung-1',
         stand: 'handeln',
-        bearbeiter: { wer: 'S2', isIch: false, seit: '2026-01-01 11:55:00', uebernahmeId: 90 },
+        bearbeiter: {
+          wer: 'S2',
+          isIch: false,
+          seit: '2026-01-01 11:55:00',
+          uebernahme: { id: 90 },
+        },
       },
     ]);
   });
@@ -277,11 +282,48 @@ it('„Meine Stelle“ filtert nur, was eine Stelle hat', () => {
       abschnitte: [{ id: 3, name: 'Nord' }],
       meldungen: [
         meldung(1, { ...PFLICHT_OFFEN, empfaenger_funktion: 's3' }),
-        meldung(2, PFLICHT_OFFEN),
+        meldung(2, { ...PFLICHT_OFFEN, empfaenger_funktion: 's4' }),
+        // An keine Stelle gerichtet: Rot geht dann alle an, Gelb nicht.
+        meldung(3, PFLICHT_OFFEN),
+        meldung(4, { meldungsart: 'lagemeldung', prioritaet: 'dringend' }),
+      ],
+      auftraege: [
+        auftrag(1, { ist_ueberfaellig: true, quittierfrist_ueberschritten: true }),
+        auftrag(2, {
+          ist_ueberfaellig: true,
+          quittierfrist_ueberschritten: true,
+          empfaenger: [empfaenger(2, { empfaenger_typ: 'funktion', funktion: 's4' })],
+        }),
       ],
     },
   });
-  expect(keys(offen)).toEqual(['meldung-1', 'abschnitt-3']);
+  expect(keys(offen)).toEqual(['meldung-1', 'meldung-3', 'abschnitt-3', 'auftrag-1']);
+});
+
+it('„Meine Stelle“ nennt einen roten Rest, den die Liste noch nicht kennt', () => {
+  const { offen } = baue({
+    sicht: 'meine',
+    zaehler: { sofort: 1, dringend: 1 },
+    listen: { meldungen: [] },
+  });
+  expect(offen.map((s) => s.satz)).toEqual(['1 weitere Sofortmeldung, noch nicht geladen']);
+});
+
+it('eine gelesene Meldung bleibt, bis sich jemand kümmert', () => {
+  const GELESEN = { status: 'gesichtet' } as const;
+  const { offen, inArbeit } = baue({
+    listen: {
+      meldungen: [
+        meldung(1, { ...GELESEN, prioritaet: 'dringend' }),
+        meldung(2, GELESEN),
+        meldung(3, { ...IN_ARBEIT, prioritaet: 'dringend' }),
+        meldung(4, IN_ARBEIT),
+      ],
+    },
+  });
+  expect(offen.map((s) => s.satz)).toEqual(['Wortlaut 1', '1 Meldung gelesen, ohne Bearbeiter']);
+  expect(offen[0].dazu).toContain('gelesen, niemand bearbeitet sie');
+  expect(inArbeit.map((s) => s.satz)).toEqual(['Wortlaut 3', '1 Meldung in Bearbeitung']);
 });
 
 describe('buildRuhe', () => {

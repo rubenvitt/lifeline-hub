@@ -324,19 +324,29 @@ export function useSachen(
     isStartlisteMoeglich &&
     [abschnitteQ, einheitenQ, personalQ, ersteLageQ].some((q) => q.isLoading);
 
-  const meldungenDa = new Set(
-    [...sachen.offen, ...sachen.inArbeit].flatMap(({ ding }) =>
-      ding.typ === 'meldung' ? [ding.meldung.id] : [],
-    ),
-  );
+  const da = new Set([...sachen.offen, ...sachen.inArbeit].map((s) => s.key));
   /**
-   * Was vorbei ist, steht schon unter „Offen“; nur die Lagebesprechung hat dort keine Zeile. Die Frist
-   * einer Meldung steht an ihrer Zeile.
+   * Was vorbei ist, steht schon unter „Offen“; nur die Lagebesprechung hat dort keine Zeile, und die
+   * Frist eines Auftrags gilt erst, wenn der Server sie überfällig nennt: Bis dahin bleibt sie hier. Die
+   * Frist einer Meldung steht an ihrer Zeile.
    */
-  const termine = marken.auswahl.marken.filter(
-    (t) =>
-      !(t.art === 'bestaetigung' && meldungenDa.has(t.id!)) &&
-      (t.art === 'lagebesprechung' || zeitpunkt(t.zeit)!.valueOf() > jetzt.valueOf()),
+  const termine = marken.auswahl.marken.filter((t) => {
+    if (t.art === 'bestaetigung') return !da.has(`meldung-${t.id}`);
+    if (t.art === 'auftrag' && !da.has(`auftrag-${t.id}`)) return true;
+    return t.art === 'lagebesprechung' || zeitpunkt(t.zeit)!.valueOf() > jetzt.valueOf();
+  });
+  /** Ohne sie hieße „kein Termin“ mehr, als jemand weiß. */
+  const termineFehlend = (
+    [
+      ['Aufträge', marken.quellen.auftraege, marken.frei.auftraege],
+      ['Erinnerungen', marken.quellen.erinnerungen, marken.frei.erinnerungen],
+      ['Ablösung', marken.quellen.abloesungen, isAbloesungFrei],
+      ['Programm', marken.quellen.programm, true],
+      ['Pegel', marken.quellen.pegel, true],
+      ['Wetter', marken.quellen.wetter, marken.frei.wetter],
+    ] as const
+  ).flatMap(([name, q, isFrei]) =>
+    isFrei && geladeneDaten<unknown>(q) === undefined ? [name] : [],
   );
 
   const freie: [Abfrage, boolean][] = [
@@ -386,6 +396,7 @@ export function useSachen(
     ...sachen,
     ruhe,
     termine,
+    termineFehlend,
     terminQuellen: marken.quellen,
     uebernahmen: geladeneDaten(uebernahmenQ),
     abschnitte: { zustand: abschnitteZustand, zeilen: abschnittsZeilen },

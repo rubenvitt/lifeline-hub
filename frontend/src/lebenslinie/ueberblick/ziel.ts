@@ -40,6 +40,8 @@ export function getZiel(
   }
   const je: Partial<Record<Sache['art'], [modul: string, pfad: string]>> = {
     neu: ['meldungen', meldungenPfad(einsatzId, { nur: 'unbearbeitet' })],
+    ohne_bearbeiter: ['meldungen', meldungenPfad(einsatzId)],
+    bearbeitet: ['meldungen', meldungenPfad(einsatzId)],
     ohne_quittung: ['auftraege', auftraegePfad(einsatzId)],
     laeuft: ['auftraege', auftraegePfad(einsatzId)],
     unterwegs: ['nachforderungen', nachforderungenPfad(einsatzId)],

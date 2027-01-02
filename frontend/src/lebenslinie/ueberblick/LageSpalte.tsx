@@ -1,7 +1,7 @@
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import { useAnzeigeKonventionen } from '../../anzeige/AnzeigeKonventionenContext';
-import { ZUSTAND_GRUND, type AbrufZustand } from '../../api/abrufZustand';
+import { ZUSTAND_GRUND, type AbrufZustand, geladeneDaten } from '../../api/abrufZustand';
 import { juengsteBerichtigung } from '../../etb/berichtigung';
 import { verfasserText } from '../../etb/verfasser';
 import { istSprungGesperrt } from '../../einsatz/modulRegistry';
@@ -9,7 +9,7 @@ import { darfImEinsatzSchreiben } from '../../einsatz/schreibrecht';
 import { grundWort } from '../../kraefte/meldebildRaster';
 import { abschnittGruende, folgeText } from '../../pages/fuehrung/ueberblickDaten';
 import { UNBESTAETIGT } from '../../pages/gefahren/beurteilung';
-import { pegelNotizKurz } from '../../pegel/pegelKennzahl';
+import { pegelNotizKurz, PEGEL_STAND_UNBEKANNT } from '../../pegel/pegelKennzahl';
 import {
   einsatzabschnittePfad,
   einsatzModulPfad,
@@ -77,6 +77,7 @@ export function LageSpalte({ einsatzId, daten, jetzt, zeit, onZiel }: LageSpalte
   const pegel = daten.terminQuellen.pegel;
   const pegelText =
     pegel.data && pegel.data.length > 0 ? pegelNotizKurz(pegel.data, jetzt.valueOf()) : null;
+  const hasPegelStand = geladeneDaten(pegel) !== undefined;
   const isWarnung = warnung.zustand === 'daten' && warnung.anzahlAktiv + warnung.nichtBeurteilt > 0;
 
   const gruppen: ZeilenGruppe<string>[] = [
@@ -85,7 +86,14 @@ export function LageSpalte({ einsatzId, daten, jetzt, zeit, onZiel }: LageSpalte
       titel: 'Lage',
       unten: renderFehlt(
         warnung.zustand,
-        !isWarnung && !pegelText ? <p>Keine Warnstufe, kein Pegel festgelegt.</p> : null,
+        !isWarnung && !pegelText ? (
+          <p>
+            Keine Warnstufe,{' '}
+            {hasPegelStand ? 'kein Pegel festgelegt' : `Pegel: ${PEGEL_STAND_UNBEKANNT}`}.
+          </p>
+        ) : !hasPegelStand ? (
+          <p>Pegel: {PEGEL_STAND_UNBEKANNT}.</p>
+        ) : null,
       ),
       zeilen: [
         ...(isWarnung
