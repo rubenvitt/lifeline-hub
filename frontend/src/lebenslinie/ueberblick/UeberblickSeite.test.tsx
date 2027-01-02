@@ -209,6 +209,8 @@ describe('der Schritt an der Zeile', () => {
     server.use(http.get(`${API}/personnel`, () => new Promise<never>(() => undefined)));
     rendere();
     expect(await zeile(/Wortlaut 1/)).toBeVisible();
+    // Der Rest kommt erst, wenn er ganz da ist: Sonst rückte alles nach.
+    expect(gruppenNamen()).toEqual(['Offen']);
   });
 
   it('was jemand anders erledigt hat, verliert seine Taste, solange jemand auf die Liste zielt', async () => {

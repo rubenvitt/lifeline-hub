@@ -282,8 +282,9 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
     onWahl: () => waehle(pfad),
     gesperrt: istSprungGesperrt(modul, freigaben) ? KEINE_BERECHTIGUNG : undefined,
   });
-  // Ein Alarm wartet auf nichts.
-  const isBereit = rot > 0 || (!daten.isLadend && (!ruhe.laedt || erste !== null));
+  const isGanz = !daten.isLadend && (!ruhe.laedt || erste !== null);
+  // Ein Alarm wartet auf nichts. Bis alles da ist, steht er allein: Sonst rückte darunter alles nach.
+  const isBereit = isGanz || rot > 0;
 
   return (
     <Seite
@@ -292,7 +293,7 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
         buildWeg('lageberichte', lageberichtePfad(einsatzId)),
       )}
       inhalt={
-        <div className="ll-listenseite ll-ueberblick" aria-busy={isBereit ? undefined : true}>
+        <div className="ll-listenseite ll-ueberblick" aria-busy={isGanz ? undefined : true}>
           <SichtWahl sicht={sicht} onSicht={changeSicht} />
           {(isOhneNetz || daten.isAlt) && (
             <AlterStand
@@ -306,7 +307,7 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
             <div className="ll-ueberblick-spalten">
               <div>
                 <GehalteneZeilen<string>
-                  gruppen={gruppen}
+                  gruppen={isGanz ? gruppen : gruppen.filter((g) => g.key === 'offen')}
                   uebrige={verdeckt.map(toSachenZeile)}
                   sofort="offen"
                   alle={alle}
@@ -326,13 +327,15 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
                 />
               </div>
               <div>
-                <LageSpalte
-                  einsatzId={einsatzId}
-                  daten={daten}
-                  jetzt={jetzt}
-                  zeit={zeit}
-                  onZiel={waehle}
-                />
+                {isGanz && (
+                  <LageSpalte
+                    einsatzId={einsatzId}
+                    daten={daten}
+                    jetzt={jetzt}
+                    zeit={zeit}
+                    onZiel={waehle}
+                  />
+                )}
                 {einsatz && !darfImEinsatzSchreiben(einsatz, null) && (
                   <p className="ll-ueberblick-text">Nur lesen, {ueberblickRechteText(einsatz)}.</p>
                 )}
