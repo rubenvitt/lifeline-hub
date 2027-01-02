@@ -188,7 +188,13 @@ test('zwei Fenster: Was eine Person übernimmt, zeigt das andere, bis sie es abg
   expect(einzeln).toEqual([]);
 });
 
-for (const spaet of ['reminders', 'etb*'])
+for (const [spaet, da] of [
+  ['reminders', 'Trupp im Keller meldet sich nicht'],
+  ['etb*', 'Trupp im Keller meldet sich nicht'],
+  ['reports*', 'R-002 wird vermisst'],
+  ['persons', 'Trupp im Keller meldet sich nicht'],
+  ['sectors', 'R-002 wird vermisst'],
+])
   test(`kommt eine Quelle spät, steht der Alarm schon da und bleibt an seiner Stelle: ${spaet}`, async ({
     page,
   }) => {
@@ -200,10 +206,10 @@ for (const spaet of ['reminders', 'etb*'])
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(seite());
-    const alarm = zeile(page, 'Trupp im Keller meldet sich nicht');
+    const alarm = zeile(page, da);
     await expect(alarm).toBeVisible();
-    // Alle anderen Quellen sind da: Erst dann steht fest, was beim Warten zu sehen ist.
-    await expect(inhalt(page).getByText('wird vermisst').first()).toBeVisible();
+    // Was sonst noch kommt, soll da sein: Gemessen wird nur, was die späte Quelle verschiebt.
+    await page.waitForTimeout(1000);
     await expect(inhalt(page)).toHaveAttribute('aria-busy', 'true');
     await expect(inhalt(page).getByRole('heading', { level: 2 })).toHaveText([/^Offen/]);
     await expect(inhalt(page).getByText('Abschnitt Süd')).toHaveCount(0);

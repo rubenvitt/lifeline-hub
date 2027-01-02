@@ -203,6 +203,28 @@ describe('was dasteht', () => {
 });
 
 describe('der Schritt an der Zeile', () => {
+  it('lädt eine Liste noch, fehlt ihre bloße Zahl; scheitert sie, steht die Zahl da', async () => {
+    stand['/module-counts'] = {
+      ...ZAEHLER,
+      meldungen: { ...ZAEHLER.meldungen, sofort_offen: 2 },
+    };
+    stand['/sectors'] = [KRITISCH];
+    let scheitere = () => {};
+    const warten = new Promise<void>((r) => (scheitere = r));
+    server.use(
+      http.get(`${API}/reports`, async () => {
+        await warten;
+        return HttpResponse.json({ error: 'Störung' }, { status: 500 });
+      }),
+    );
+    rendere();
+    expect(await zeile(/^Nord ist kritisch$/)).toBeVisible();
+    await waitFor(() => expect(abrufe).toContain('/module-counts'));
+    expect(screen.queryByText(/2 Sofortmeldungen/)).toBeNull();
+    scheitere();
+    expect(await zeile(/2 Sofortmeldungen/)).toBeVisible();
+  });
+
   it('ein Alarm steht da, auch wenn die Startliste noch lädt', async () => {
     localStorage.clear();
     stand['/reports'] = [meldung(1, PFLICHT_OFFEN), meldung(2, { prioritaet: 'dringend' })];

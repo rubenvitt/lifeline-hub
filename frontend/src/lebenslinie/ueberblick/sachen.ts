@@ -88,6 +88,8 @@ export interface Sache {
   /** Zeit vom Server; `null`, wo es keine gibt. */
   seit: string | null;
   ding: SacheDing;
+  /** Nur die Zahl der Alarmzeile: Kommt die Liste, lösen ihre Zeilen sie ab. */
+  isVorlaeufig?: boolean;
   /** Worauf sich „Ich übernehme das“ bezieht. Mehr Arten kennt der Server nicht (LLH-2814). */
   bezug?: TakeoverReference;
   /** `uebernahme` fehlt, wenn jemand sie ohne laufende Übernahme bearbeitet. */
@@ -228,7 +230,9 @@ export function buildSachen({
   const addMehrere = (
     art: SacheArt,
     satz: string,
-    teil: Partial<Pick<Sache, 'dazu' | 'seit' | 'wort'>> & { bezug?: readonly number[] } = {},
+    teil: Partial<Pick<Sache, 'dazu' | 'seit' | 'wort' | 'isVorlaeufig'>> & {
+      bezug?: readonly number[];
+    } = {},
     isVergeben = false,
   ) => {
     const { bezug = [], ...rest } = teil;
@@ -261,13 +265,13 @@ export function buildSachen({
   const addRest = (art: AlarmArt, gezeigt: number | null) => {
     const eintrag = alarme.find((a) => a.art === art);
     if (gezeigt === null) {
-      if (eintrag) addMehrere(art, eintrag.voll, { bezug: eintrag.bezug });
+      if (eintrag) addMehrere(art, eintrag.voll, { bezug: eintrag.bezug, isVorlaeufig: true });
       return;
     }
     const rest = (zaehler[art] ?? 0) - gezeigt;
     const name = REST[art];
     if ((sicht === 'alle' || STAND_JE_ART[art] === 'handeln') && rest > 0 && name)
-      addMehrere(art, `${anzahl(rest, ...name)}, noch nicht geladen`);
+      addMehrere(art, `${anzahl(rest, ...name)}, noch nicht geladen`, { isVorlaeufig: true });
   };
 
   const { meldungen, auftraege, nachforderungen, erinnerungen, abloesungen, personen } = listen;

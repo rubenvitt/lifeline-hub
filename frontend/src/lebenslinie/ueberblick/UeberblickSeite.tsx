@@ -43,6 +43,19 @@ const TERMINE_MAX = 4;
 const WORT = { handeln: 'jetzt handeln', beachten: 'beachten', ruhig: '' } as const;
 const TON = { alarm: 'handeln', achtung: 'beachten', neutral: 'ruhig' } as const;
 
+function sortVorab(offen: readonly Sache[], vorab: readonly string[]): Sache[] {
+  const readStelle = ({ key, stand }: Sache) => {
+    if (stand !== 'handeln') return Infinity;
+    const i = vorab.indexOf(key);
+    return i < 0 ? vorab.length : i;
+  };
+  const stellen = new Map(offen.map((s) => [s, readStelle(s)]));
+  return [...offen].sort((a, b) => {
+    const [x, y] = [stellen.get(a)!, stellen.get(b)!];
+    return x === y ? 0 : x - y;
+  });
+}
+
 /** Was jetzt jemand tun muss, und ob sich schon jemand kümmert. */
 export default function UeberblickSeite() {
   const einsatzId = Number(useParams().id);
@@ -74,7 +87,7 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
   // Erst der State, dann der Speicher: Ist er gesperrt, bleibt sie bis zum Neuladen weg.
   const [isStartlisteAus, setIsStartlisteAus] = useState(() => isStartlisteAusgeblendet(einsatzId));
   const daten = useSachen(einsatzId, { sicht, jetzt, isStartlisteAus });
-  const { offen, inArbeit, ruhe, einsatz, freigaben, termine, startPunkte } = daten;
+  const { inArbeit, ruhe, einsatz, freigaben, termine, startPunkte } = daten;
   const tasten = useSacheTasten(einsatzId, { einsatz, freigaben, isOhneNetz });
 
   const [isOffenGanz, setIsOffenGanz] = useState(false);
@@ -87,8 +100,20 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
   };
   /** Was beim Laden nach und nach kommt, ist nicht neu. */
   const [erste, setErste] = useState<readonly string[] | null>(null);
-  const alle = [...offen, ...inArbeit].map((s) => s.key);
+  const alle = [...daten.offen, ...inArbeit].map((s) => s.key);
   if (!erste && !ruhe.laedt) setErste(alle);
+  const isGanz = !daten.isLadend && (!ruhe.laedt || erste !== null);
+  // Was die Liste gleich ablöst, rückte nach. Die Zahl steht schon an der Glocke.
+  const sicher = isGanz ? daten.offen : daten.offen.filter((s) => !s.isVorlaeufig);
+  const rote = sicher.filter((s) => s.stand === 'handeln').map((s) => s.key);
+  const rot = rote.length;
+  /** Rotes in der Folge, in der es beim Laden kam: Späteres steht darunter und schiebt nichts weg. */
+  const [vorab, setVorab] = useState<readonly string[]>([]);
+  const spaetere = isGanz ? [] : rote.filter((key) => !vorab.includes(key));
+  if (spaetere.length > 0) setVorab([...vorab, ...spaetere]);
+  // Kommt danach ein neuer Alarm, gilt wieder die Folge nach Dringlichkeit.
+  const isVorab = vorab.length > 0 && (!erste || rote.every((key) => erste.includes(key)));
+  const offen = isVorab ? sortVorab(sicher, vorab) : sicher;
 
   const ziele = new Map<string, string>();
   const toZeile = (
@@ -153,8 +178,6 @@ function Ueberblick({ einsatzId }: { einsatzId: number }) {
       { zeit: zeit(m.zeit), text: m.text, dazu: '', staende: [{ art: TON[m.ton], text: m.wort }] },
     );
 
-  const rot = offen.filter((s) => s.stand === 'handeln').length;
-  const isGanz = !daten.isLadend && (!ruhe.laedt || erste !== null);
   // Ein Alarm wartet auf nichts. Bis alles da ist, steht nur Rotes: Gelbes und Termine rückten sonst nach.
   const isBereit = isGanz || rot > 0;
   const gezeigt = isOffenGanz ? offen : offen.slice(0, rot + (isGanz ? OFFEN_MAX : 0));
