@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bereiteMessungVor,
+  drueckeBis,
   expectGanzImBild,
   ladeInUmstaenden,
   messeStand,
@@ -136,7 +137,10 @@ for (const u of UMSTAENDE)
     await expectTreffbar(taste('Verschieben'));
     // Am Rechner liegt sie auf den Feldern der Schreibzeile; ein Druck auf sie gibt sie frei.
     const quittung = page.getByRole('status', { name: 'Quittung' });
-    if (u.hand === 'maus') await quittung.getByText('Trupp 1 → Abschnitt 5').click();
+    if (u.hand === 'maus')
+      await drueckeBis(quittung.getByText('Trupp 1 → Abschnitt 5'), () =>
+        expect(quittung).toHaveText('', { timeout: 1000 }),
+      );
     await messeStand(page, u, 'verschoben');
   });
 

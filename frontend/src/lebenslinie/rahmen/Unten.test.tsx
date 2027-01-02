@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { armRiegel } from '../../test/riegel';
-import { QuittungProvider, useQuittung } from '../bausteine';
+import { QuittungPlatz, QuittungProvider, useQuittung } from '../bausteine';
 import { Unten } from './Unten';
 
 afterEach(() => {
@@ -15,6 +15,18 @@ function Ausloeser() {
   return (
     <button type="button" onClick={() => melde({ text: 'R-001 ausgetragen', zuruecknehmen })}>
       Austragen
+    </button>
+  );
+}
+
+const berichtigen = vi.fn();
+
+function Eintragen() {
+  const melde = useQuittung();
+  const handlung = { text: 'Berichtigen', onClick: berichtigen };
+  return (
+    <button type="button" onClick={() => melde({ text: 'Nr. 168 eingetragen', handlung })}>
+      Eintragen
     </button>
   );
 }
@@ -44,6 +56,25 @@ describe('Ein Doppeltipp auf die Taste, an deren Stelle danach die Quittung lieg
     await druecke('Zurücknehmen');
     expect(zuruecknehmen).toHaveBeenCalledTimes(1);
     fireEvent.click(quittung());
+    expect(quittung()).toBeEmptyDOMElement();
+  });
+
+  it('löst auch den nächsten Schritt an ihr nicht aus, ein Druck danach schon', async () => {
+    const warteRiegel = armRiegel();
+    render(
+      <QuittungProvider>
+        <Eintragen />
+        <QuittungPlatz />
+      </QuittungProvider>,
+    );
+    await druecke('Eintragen');
+    await druecke('Berichtigen');
+    expect(quittung()).toHaveTextContent('Nr. 168 eingetragen');
+    expect(berichtigen).not.toHaveBeenCalled();
+
+    warteRiegel();
+    await druecke('Berichtigen');
+    expect(berichtigen).toHaveBeenCalledTimes(1);
     expect(quittung()).toBeEmptyDOMElement();
   });
 });

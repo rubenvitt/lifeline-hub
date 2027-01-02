@@ -3,6 +3,7 @@ import { dialogSteht, eingeblendet } from './dialog-kern';
 import { etbMitSystem } from './etb-kern';
 import {
   bereiteMessungVor,
+  drueckeBis,
   expectGanzImBild,
   ladeInUmstaenden,
   trageEin,
@@ -146,16 +147,6 @@ async function expectFrei(ziel: Locator) {
   });
   expect(darueber, 'Nichts liegt darauf').toEqual([]);
 }
-
-/**
- * Was eben erst dasteht, nimmt 400 ms nichts an, damit der zweite Klick eines Doppelklicks nichts
- * auslöst (`ungewoehnlichRiegel.ts`): Gedrückt wird, bis es gilt.
- */
-const drueckeBis = (taste: Locator, gilt: () => Promise<void>) =>
-  expect(async () => {
-    if (await taste.count()) await taste.click({ timeout: 1000 });
-    await gilt();
-  }).toPass();
 
 for (const u of [RECHNER, HANDY])
   test.describe(`${u.breite}, ${u.hand}`, () => {

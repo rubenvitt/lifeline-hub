@@ -1,7 +1,7 @@
 import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ladeInUmstaenden, trageEin, type Umstaende } from './lebenslinie-kern';
+import { drueckeBis, ladeInUmstaenden, trageEin, type Umstaende } from './lebenslinie-kern';
 import { oeffneAbmeldenRueckfrage, oeffneMenue } from './menue-kern';
 import {
   anmeldenAls,
@@ -305,7 +305,9 @@ for (const u of [
     await page.getByRole('combobox', { name: 'An', exact: true }).fill('ELW 1');
     await vorher.text.fill('Pegel 3,50 m');
     await vorher.senden.click();
-    await vorher.taste('Berichtigen').click();
+    await drueckeBis(vorher.taste('Berichtigen'), () =>
+      expect(vorher.quittung).toHaveText('', { timeout: 1000 }),
+    );
     await vorher.text.fill('Pegel 3,60 m');
     await layAside(page);
     await vorher.text.fill('Straße gesperrt');

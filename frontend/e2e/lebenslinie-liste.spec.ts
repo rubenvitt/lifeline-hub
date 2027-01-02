@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { erteile, sende, wireVor } from './lebenslinie-auftraege-kern';
 import {
   bereiteMessungVor,
+  drueckeBis,
   ladeInUmstaenden,
   messeStand,
   stelleAlarme,
@@ -105,8 +106,9 @@ for (const [breite, hand] of [
     await bild(page, `quittung-ohne-netz-${breite}-${hand}`);
     await page.context().setOffline(false);
     await expect(zurueck).not.toHaveAccessibleDescription('ohne Netz');
-    await zurueck.click();
-    await expect(quittung).toContainText('Zurückgenommen');
+    await drueckeBis(zurueck, () =>
+      expect(quittung).toContainText('Zurückgenommen', { timeout: 1000 }),
+    );
   });
 
 /** Zwei Bilder weiter: Was der Rahmen an Höhe verliert, misst er im nächsten. */

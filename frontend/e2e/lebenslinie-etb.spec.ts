@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dialogSteht } from './dialog-kern';
 import {
   bereiteMessungVor,
+  drueckeBis,
   KOPF_BEI_360,
   ladeInUmstaenden,
   messeSeite,
@@ -357,9 +358,10 @@ for (const umstaende of [HANDY, RECHNER])
         window.addEventListener('pointerdown', merke, { capture: true, once: true });
         return lage;
       });
-      await weiter.click();
+      await drueckeBis(weiter, () =>
+        expect(page).not.toHaveURL(/typ=|q=|eintrag=/, { timeout: 1000 }),
+      );
       const vorher = await beimTippen.evaluate(({ y }) => y);
-      await expect(page).not.toHaveURL(/typ=|q=|eintrag=/);
       await expect(gelesen).toHaveAttribute('aria-expanded', 'false');
       await ruhe(page);
       expect(Math.abs((await gelesen.boundingBox())!.y - vorher)).toBeGreaterThan(10);
@@ -820,7 +822,9 @@ for (const umstaende of [HANDY, HANDSCHUH_QUER, RECHNER]) {
     await trageEin(page, umstaende, inhalt);
     await expect(quittung(page)).toHaveText(/^Nr\. \d+ eingetragen, .+, außerhalb des Filters$/);
     await bild(page, umstaende, 'ausserhalb');
-    await taste(page, 'Ansehen').click();
+    await drueckeBis(taste(page, 'Ansehen'), () =>
+      expect(quittung(page)).toHaveText('', { timeout: 1000 }),
+    );
     const eigene = page.locator('[data-zeile]', { hasText: inhalt }).getByRole('button').first();
     await expect(eigene).toHaveAttribute('aria-expanded', 'true');
     await expect(eigene).toBeInViewport();
@@ -862,7 +866,9 @@ test('„Ansehen“ nach dem Filtern wartet auf die Liste, statt etwas zu behaup
     await route.continue();
   });
   const abruf = page.waitForRequest((r) => ungefiltert(new URL(r.url())));
-  await taste(page, 'Ansehen').click();
+  await drueckeBis(taste(page, 'Ansehen'), () =>
+    expect(quittung(page)).toHaveText('', { timeout: 1000 }),
+  );
   await abruf;
   // So lange steht die Liste von vorher da, ohne den Neuen.
   await expect(zeile(page, 30)).toBeVisible();

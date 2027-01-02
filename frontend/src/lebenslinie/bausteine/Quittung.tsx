@@ -58,6 +58,8 @@ const StandContext = createContext<{
   close: () => void;
   tap: () => void;
   retract: () => void;
+  /** Der nächste Schritt an der Quittung: Sie geht, er beginnt. */
+  proceed: () => void;
 } | null>(null);
 
 /**
@@ -155,6 +157,11 @@ export function QuittungProvider({ children }: { children: ReactNode }) {
             if (!riegel.gesperrt()) setStand((s) => (isVergaenglich(s) ? null : s));
           },
           retract: () => void retract(),
+          proceed: () => {
+            if (riegel.gesperrt()) return;
+            setStand(null);
+            stand?.handlung?.onClick();
+          },
         }}
       >
         <BelegtContext value={isBelegt}>
@@ -241,7 +248,7 @@ export function useTapQuittung(): () => void {
 export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean }) {
   const kontext = useContext(StandContext);
   if (!kontext) throw new Error('QuittungPlatz muss innerhalb von <QuittungProvider> stehen');
-  const { stand, isGehalten, ort, close, retract } = kontext;
+  const { stand, isGehalten, ort, close, retract, proceed } = kontext;
   const fokus = useFokusZurueck(stand);
   const isOhneNetz = useOhneVerbindung();
   const laeuft = stand?.phase === 'laeuft' || isGehalten;
@@ -277,16 +284,7 @@ export function QuittungPlatz({ ohneHandlung = false }: { ohneHandlung?: boolean
           Zurücknehmen
         </Taste>
       )}
-      {stand?.handlung && !ohneHandlung && (
-        <Taste
-          onClick={() => {
-            close();
-            stand.handlung!.onClick();
-          }}
-        >
-          {stand.handlung.text}
-        </Taste>
-      )}
+      {stand?.handlung && !ohneHandlung && <Taste onClick={proceed}>{stand.handlung.text}</Taste>}
       {stand?.phase === 'gescheitert' && <Taste onClick={close}>Schließen</Taste>}
     </div>
   );
