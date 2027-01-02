@@ -113,6 +113,7 @@ import BetroffeneWeiche from './pages/BetroffeneWeiche';
 import PersonenPage from './pages/PersonenPage';
 import LageDashboardPage from './pages/lage-dashboard/LageDashboardPage';
 import UeberblickPage from './pages/fuehrung/UeberblickPage';
+import UeberblickWeiche from './pages/UeberblickWeiche';
 import TierePage from './pages/TierePage';
 import TiereDetailPage from './pages/TiereDetailPage';
 import SchaedenPage from './pages/SchaedenPage';
@@ -225,7 +226,7 @@ const ArchivAktePage = lazy(() => import('./aufbewahrung/ArchivAktePage'));
  * Gekeyt nach `ModulEintrag.key`, nicht nach `route` — bei `gefahrenzonen` weichen beide ab.
  */
 const MODUL_ELEMENTE: Record<string, ReactElement> = {
-  ueberblick: <UeberblickPage />,
+  ueberblick: <UeberblickWeiche alt={<UeberblickPage />} />,
   'lage-dashboard': <LageDashboardPage />,
   etb: <EtbWeiche alt={<EtbPage />} />,
   chat: <ChatPage />,

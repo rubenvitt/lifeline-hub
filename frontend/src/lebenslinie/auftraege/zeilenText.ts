@@ -45,7 +45,7 @@ export interface StandUhr {
   zeit: (utc: string) => string;
 }
 
-const satz = (...teile: (string | null | undefined | false)[]): string =>
+export const satz = (...teile: (string | null | undefined | false)[]): string =>
   teile.filter(Boolean).join(', ');
 const seit = (at: string, jetzt: Date): string =>
   `seit ${dauerZwischen(at, null, jetzt.getTime())}`;
