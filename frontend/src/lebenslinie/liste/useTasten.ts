@@ -3,13 +3,15 @@ import { istEingabefeld } from '../../alarm/useEingangshinweis';
 
 /** Hier gilt jede Taste dem Bauteil selbst, oder eine Rückfrage wartet auf ihre Antwort. */
 const EIGENE = '[role="menu"], [role="dialog"], [role="listbox"], dialog';
+const GEDRUECKT = 'button, a, summary';
 const FRAGE = '.ll-rueckfrage-frage:not(.ll-rueckfrage-fehler)';
 
 /**
  * Tastenkürzel, solange der Fokus in `flaeche` steht. Nie in Feldern, Menüs und Fenstern, nie mit Strg,
  * Alt oder Meta, und nicht, solange dort eine Rückfrage offen ist: Wer Kürzel tippt, hat sie nicht
  * gelesen. Hört am Dokument, also nach jedem Bauteil, das die Taste selbst braucht. `tasten` stehen klein
- * da („arrowdown“); `tu` sagt, ob es die Taste genommen hat.
+ * da („arrowdown“); `tu` sagt, ob es die Taste genommen hat. Die Eingabetaste gehört immer dem, was sie
+ * selbst drückt oder aufklappt.
  */
 export function useTasten<K extends string>(
   tasten: ReadonlySet<K>,
@@ -26,6 +28,7 @@ export function useTasten<K extends string>(
     const wo = flaeche();
     if (!(target instanceof Element) || !wo?.contains(target)) return;
     if (istEingabefeld(target) || target.closest(EIGENE) || wo.querySelector(FRAGE)) return;
+    if (taste === 'enter' && target.closest(GEDRUECKT)) return;
     if (tu(taste, target)) e.preventDefault();
   });
   useEffect(() => {
