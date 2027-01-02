@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rechteFuer } from '../../test/rechte';
 import { armRiegel } from '../../test/riegel';
+import { queueLeerenFuerTests } from '../../offline/queue';
 import { setzeOnline } from '../../test/utils';
 import { change, gruppen, renderSeite, stand } from './betroffeneUmgebung';
 import {
@@ -150,6 +151,48 @@ describe('„tot“', () => {
     expect(inBlick().queryByRole('alert')).toBeNull();
   });
 
+  it.each([
+    ['einer Hilfsstelle', { aktuelle_uhs_id: 3 }, 'Trägt auch aus UHS Nord aus.'],
+    [
+      'einer Betreuungsstelle',
+      { aktuelle_verbleib_art: 'notunterkunft', aktuelle_verbleib_betreuungsstelle_id: 6 },
+      'Trägt auch aus der Betreuungsstelle aus.',
+    ],
+    [
+      'beiden',
+      {
+        aktuelle_uhs_id: 3,
+        aktuelle_verbleib_art: 'notunterkunft',
+        aktuelle_verbleib_betreuungsstelle_id: 6,
+      },
+      'Trägt auch aus UHS Nord und der Betreuungsstelle aus.',
+    ],
+  ] as const)('liegt sie in %s, sagt das Häkchen, was es beendet', async (_, wo, satz) => {
+    change(101, () => wo);
+    renderSeite();
+    await waehleTot();
+    expect(blick()).not.toHaveTextContent('Trägt auch');
+    expect(blick()).toHaveTextContent('Zurück geht es nur mit einer neuen Sichtung.');
+    await userEvent.click(haekchen());
+    await waitFor(() => expect(blick()).toHaveTextContent(satz));
+    expect(blick()).toHaveTextContent(
+      'Zurück geht es nur mit einer neuen Sichtung, beim Status nur in der Akte.',
+    );
+  });
+
+  it('fehlt nur noch der Status, steht an seiner Taste dasselbe', async () => {
+    change(101, () => ({ aktuelle_uhs_id: 3 }));
+    stand.ablehnung.status = [409, 'Nein'];
+    renderSeite();
+    await waehleTot();
+    await userEvent.click(haekchen());
+    await userEvent.click(sichten());
+    await inBlick().findByRole('button', { name: 'R-001 auf verstorben setzen' });
+    expect(blick()).toHaveTextContent(
+      'Kommt ins Tagebuch. Trägt auch aus UHS Nord aus. Zurück geht der Status nur in der Akte.',
+    );
+  });
+
   it('scheitert schon die Sichtung, geht der Status nicht hinaus', async () => {
     stand.ablehnung.sichte = [409, 'Nein'];
     renderSeite();
@@ -278,6 +321,28 @@ describe('Ohne Netz', () => {
     expect(document.getElementById('person-101')).toHaveTextContent('SK I vorgemerkt');
     expect(gruppen()).toContain('Nicht gesichtet 1: person-101');
     expect(stand.schritte).toEqual([]);
+  });
+
+  it('kommt die eigene vorgemerkte beim Server an, ist sie keine fremde', async () => {
+    renderSeite();
+    await openBlick(/R-001/);
+    act(() => setzeOnline(false));
+    await waehle('SK I, akut');
+    await userEvent.click(sichten());
+    await waitFor(() => expect(blick()).toHaveTextContent('SK I vorgemerkt'));
+    // Auch nach dem Schließen: Was dieses Gerät vorgemerkt hat, ist nicht fremd.
+    await userEvent.click(inBlick().getByRole('button', { name: 'Schließen' }));
+    await openBlick(/R-001/);
+    await act(() => queueLeerenFuerTests());
+    change(101, () => gesichtet('sk1', '18:20'));
+    act(() => setzeOnline(true));
+    await reload();
+    await waitFor(() => expect(gruppen().join()).toContain('Nicht gesichtet 0'));
+    expect(inBlick().queryByText(/inzwischen/)).toBeNull();
+    // Eine fremde danach schon.
+    change(101, () => gesichtet('sk3', '18:25'));
+    await reload();
+    expect(await inBlick().findByText(/^inzwischen SK III, /)).toBeVisible();
   });
 
   it('von der Platte heißt Fehlendes „nicht geladen“', async () => {

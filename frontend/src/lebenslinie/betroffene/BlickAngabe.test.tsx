@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { rechteFuer } from '../../test/rechte';
 import { setzeOnline } from '../../test/utils';
-import { change, renderSeite, stand } from './betroffeneUmgebung';
+import { change, ort, renderSeite, stand } from './betroffeneUmgebung';
 import {
   blick,
   feld,
@@ -11,6 +11,7 @@ import {
   inBlick,
   openBlick,
   quittung,
+  reload,
   resetBlick,
   taste,
   tippe,
@@ -191,6 +192,40 @@ describe('Mehr und Akte', () => {
     await openBlick(/R-001/);
     await tippe(new RegExp(`^${name}`));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/personen/101');
+  });
+
+  it('die Karte kennt den Weg zurück in den Seitenblick', async () => {
+    renderSeite();
+    await openBlick(/R-001/);
+    await punkte();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Auf Lagekarte verorten' }));
+    expect(ort()).toBe('lagekarte?platzieren=person:101&zurueck=blick');
+  });
+
+  const schlageVor = async () => {
+    await openBlick(/R-001/);
+    await punkte();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Abgleich vorschlagen' }));
+    await userEvent.click(await screen.findByRole('combobox'));
+    await userEvent.click(await screen.findByText(/R-002/, { selector: '.ant-select-item *' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Vorschlagen' }));
+    await waitFor(() => expect(stand.schritte).toEqual(['abgleich 101 102']));
+  };
+
+  it('wird die Vermisste während des Vorschlags gefunden, bleibt der Grund stehen', async () => {
+    stand.personen = [person(1, { status: 'vermisst' }), person(2, { name: 'Beispiel' })];
+    let weiter = () => undefined as void;
+    stand.halt = new Promise((los) => (weiter = los));
+    stand.ablehnung.abgleich = [422, 'Person ist nicht mehr vermisst'];
+    renderSeite();
+    await schlageVor();
+    change(101, () => ({ status: 'betroffen' }));
+    await reload();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    weiter();
+    expect(await inBlick().findByRole('alert')).toHaveTextContent(
+      'R-001: Abgleich nicht vorgeschlagen: Person ist nicht mehr vermisst',
+    );
   });
 
   it('zu Vermissten geht nur der Abgleich', async () => {

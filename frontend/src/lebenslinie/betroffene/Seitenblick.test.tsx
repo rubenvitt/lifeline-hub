@@ -11,6 +11,7 @@ import {
   inBlick,
   openBlick,
   quittung,
+  reload,
   resetBlick,
   sichten,
   waehle,
@@ -24,6 +25,36 @@ beforeEach(() => {
 afterEach(() => {
   setzeOnline(true);
   vi.restoreAllMocks();
+});
+
+describe('Nach einer Ablehnung der Liste', () => {
+  it('403: nichts von der Person, keine Handlung, aber der Grund; der Text kommt mit dem Recht wieder', async () => {
+    renderSeite();
+    await openBlick(/R-001/);
+    await userEvent.type(inBlick().getByRole('textbox', { name: 'Notiz' }), 'friert');
+    stand.stoerung = 403;
+    await reload();
+    await waitFor(() => expect(blick()).toHaveTextContent(/keine Freigabe/));
+    for (const was of ['R-001', 'Muster', 'Kopfplatzwunde', 'friert'])
+      expect(document.body).not.toHaveTextContent(was);
+    expect(inBlick().queryByRole('radio')).toBeNull();
+    expect(inBlick().queryByRole('button', { name: /sichten|erfassen|Akte/ })).toBeNull();
+    stand.stoerung = undefined;
+    await reload();
+    expect(await inBlick().findByRole('textbox', { name: 'Notiz' })).toHaveValue('friert');
+  });
+
+  it('500: Der alte Stand trägt, und die Wahl bleibt', async () => {
+    renderSeite();
+    await openBlick(/R-001/);
+    await waehle('SK I, akut');
+    stand.stoerung = 500;
+    await reload();
+    await screen.findByText(/^Stand /);
+    expect(blick()).toHaveTextContent('Kopfplatzwunde');
+    expect(flaeche('SK I, akut')).toBeChecked();
+    expect(sichten()).not.toHaveAttribute('aria-disabled');
+  });
 });
 
 describe('Öffnen und Blättern', () => {

@@ -260,6 +260,60 @@ test('vermisst: nur der Abgleich, und auch er lädt niemanden', async ({ page, b
   await leitung.close();
 });
 
+/** Setzt die Person über „Mehr“ auf die Karte; danach wartet die Karte auf den Punkt. */
+const openKarte = async (page: Page) => {
+  await press(page, /^Mehr/, page.getByRole('menuitem').first());
+  const punkt = page.getByRole('menuitem', { name: 'Auf Lagekarte verorten' });
+  await expect(async () => {
+    if (await punkt.isVisible()) await punkt.click({ timeout: 1000 });
+    await expect(page).toHaveURL(/\/lagekarte/, { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByText('Platzieren · Betroffene Person').first()).toBeVisible();
+  await page.waitForFunction(() =>
+    (window as unknown as { __lfhKarte?: { loaded(): boolean } }).__lfhKarte?.loaded(),
+  );
+};
+
+test('auf die Karte gesetzt, geht es zurück in den Seitenblick, nicht in die Akte', async ({
+  page,
+  browser,
+}) => {
+  const p = await addPerson(page);
+  const leitung = await browser.newPage();
+  await anmeldenAlsAdmin(leitung, { startseite: false });
+  const count = await openZaehler(leitung, p);
+  const vorher = await count();
+  await open(page, p, MAUS);
+  await openKarte(page);
+  const { x, y, width, height } = (await page.locator('.maplibregl-canvas').boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.getByRole('button', { name: `Zurück zu ${nr(p)}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/personen\\?blick=${p.id}$`));
+  await expect(flaeche(page, 'SK I, akut')).toBeVisible();
+  expect((await count()).zugriffe).toBe(vorher.zugriffe);
+  await leitung.close();
+});
+
+test('„Abbrechen“ auf der Karte bleibt dort, und „Zurück“ führt in den Seitenblick', async ({
+  page,
+  browser,
+}) => {
+  const p = await addPerson(page);
+  const leitung = await browser.newPage();
+  await anmeldenAlsAdmin(leitung, { startseite: false });
+  const count = await openZaehler(leitung, p);
+  const vorher = await count();
+  await open(page, p);
+  await openKarte(page);
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(page).toHaveURL(/\/lagekarte$/);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/personen\\?blick=${p.id}$`));
+  await expect(blick(page)).toBeVisible();
+  expect(await count()).toEqual(vorher);
+  await leitung.close();
+});
+
 test('nimmt jemand das Bett weg, steht die Ablehnung da und die Wahl bleibt', async ({
   page,
   browser,

@@ -25,6 +25,10 @@ interface SichtenArgs {
   handlung: ReturnType<typeof useHandlung>;
   /** Was sonst noch Tasten verschiebt: Ändert es sich, nimmt kurz keine etwas an. */
   stelle: string;
+  /** Die eigenen, die der Server noch nicht hat. */
+  eigene: readonly Sichtungskategorie[];
+  /** Woraus der Status „verstorben“ sie austrägt: „UHS Nord“; leer, wenn aus nichts. */
+  verlaesst: string;
   /** Ein Versuch ist zu Ende. */
   onEnde: (isGelungen: boolean) => void;
 }
@@ -43,6 +47,8 @@ export function useSichten({
   zeit,
   handlung: { run, laeuftAn },
   stelle,
+  eigene,
+  verlaesst,
   onEnde,
 }: SichtenArgs) {
   const { sperre, isLadend, ohneNetz, isAntrag } = lage;
@@ -59,6 +65,16 @@ export function useSichten({
   const [isNurStatus, setIsNurStatus] = useState(false);
   /** Die Sichtung, die beim Öffnen dastand oder die eigene letzte. Was davon abweicht, kam von anderen. */
   const [gesehen, setGesehen] = useState(standVon(p));
+
+  /** Was von hier vorgemerkt wurde: Kommt es beim Server an, ist es keine fremde. */
+  const [unterwegs, setUnterwegs] = useState(eigene);
+  const merkeUnterwegs = (neue: readonly Sichtungskategorie[]) =>
+    setUnterwegs((alt) => [...new Set([...alt, ...neue])]);
+  if (eigene.some((k) => !unterwegs.includes(k))) merkeUnterwegs(eigene);
+  if (standVon(p) !== gesehen && unterwegs.some((k) => k === p.aktuelle_sichtung)) {
+    setGesehen(standVon(p));
+    setUnterwegs(eigene);
+  }
 
   const laeuft = laeuftAn(sachen);
   const isFremd = !laeuft && !!p.aktuelle_sichtung && standVon(p) !== gesehen;
@@ -98,6 +114,7 @@ export function useSichten({
     return true;
   };
 
+  const isVerstorben = wahl === 'tot' && isMitStatus && !statusSperre;
   const sichte = async () => {
     if (!wahl) return;
     const isGelungen = await run({
@@ -108,13 +125,15 @@ export function useSichten({
         try {
           const neu = await schritte.sichte(p, wahl, {
             grund: text.werte.text,
-            istVerstorben: wahl === 'tot' && isMitStatus && !statusSperre,
+            istVerstorben: isVerstorben,
           });
           if (neu) setGesehen(`${neu.kategorie} ${neu.gesichtet_at}`);
+          else merkeUnterwegs([wahl]);
         } catch (e) {
           if (isAbgelehnt(e)) setAbgelehnt(personStand);
           if (e instanceof StatusFehlt) {
             if (e.sichtung) setGesehen(`${e.sichtung.kategorie} ${e.sichtung.gesichtet_at}`);
+            else merkeUnterwegs([wahl]);
             setWahl(null);
             setIsMitStatus(false);
             setIsNurStatus(true);
@@ -147,18 +166,28 @@ export function useSichten({
   };
 
   const verb = isAntrag ? 'beantragen' : ohneNetz ? 'vormerken' : 'sichten';
+  const renderFolge = (isMitAustritt: boolean, zurueck: string) => (
+    <p className="ll-akte-folge ll-akte-neben ll-blick-folge">
+      {[INS_TAGEBUCH, isMitAustritt && verlaesst && `Trägt auch aus ${verlaesst} aus.`, zurueck]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
+  );
   const renderTaste = (): ReactNode => {
     if (isStatusOffen)
       return (
-        <Taste
-          ref={taste}
-          haupt
-          gesperrt={statusSperre ?? sperre ?? undefined}
-          laeuft={laeuft}
-          onClick={() => !riegel.gesperrt() && void setStatus()}
-        >
-          {nr} auf verstorben setzen
-        </Taste>
+        <>
+          <Taste
+            ref={taste}
+            haupt
+            gesperrt={statusSperre ?? sperre ?? undefined}
+            laeuft={laeuft}
+            onClick={() => !riegel.gesperrt() && void setStatus()}
+          >
+            {nr} auf verstorben setzen
+          </Taste>
+          {renderFolge(true, 'Zurück geht der Status nur in der Akte.')}
+        </>
       );
     return (
       <>
@@ -173,9 +202,10 @@ export function useSichten({
         >
           {wahl ? `${nr} auf ${sichtungKurz(wahl)} ${verb}` : `${nr} ${verb}`}
         </Taste>
-        <p className="ll-akte-folge ll-akte-neben ll-blick-folge">
-          {INS_TAGEBUCH} Zurück geht es nur mit einer neuen Sichtung.
-        </p>
+        {renderFolge(
+          isVerstorben,
+          `Zurück geht es nur mit einer neuen Sichtung${isVerstorben ? ', beim Status nur in der Akte' : ''}.`,
+        )}
       </>
     );
   };

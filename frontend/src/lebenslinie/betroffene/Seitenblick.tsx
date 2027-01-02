@@ -73,6 +73,8 @@ interface SeitenblickProps {
   schritte: PersonSchritte;
   /** „SK I vorgemerkt, Notiz vorgemerkt“. */
   vorgemerkt: string | null;
+  /** Welche Sichtungen davon noch unterwegs sind. */
+  vorgemerkteSichtungen: readonly Sichtungskategorie[];
   /** Wer die vermisste Person sein kann; `null`, wo es nichts abzugleichen gibt. */
   gefundene: readonly Person[] | null;
   /** Setzt die Person auf der Karte; `grund`, wenn das Modul gesperrt ist. */
@@ -100,6 +102,7 @@ export function Seitenblick({
   lage,
   schritte,
   vorgemerkt,
+  vorgemerkteSichtungen,
   gefundene,
   karte,
   onAkte,
@@ -117,6 +120,8 @@ export function Seitenblick({
 
   const [offene, setOffene] = useState<Handlung | null>(null);
   const [isAbgleich, setIsAbgleich] = useState(false);
+  // Wird sie gefunden, geht der Dialog weg und kommt nicht von selbst wieder.
+  if (isAbgleich && !gefundene) setIsAbgleich(false);
   // Eine begonnene Angabe hält ihn über das Schließen hinaus: Auch dann beginnt er mit der Sichtung.
   useLayoutEffect(() => setOffene(null), []);
   /** `null`, sobald er nicht mehr im Bild ist, gleich ob geschlossen oder nur verborgen. */
@@ -142,8 +147,19 @@ export function Seitenblick({
   const isNotiz = useHasEntwurf(handlungZiel(einsatzId, p.id, 'notiz'));
   const isVerbleibBegonnen = useHasEntwurf(handlungZiel(einsatzId, p.id, 'verbleib'));
   const gemeinsam = { einsatzId, person: p, lage, schritte, handlung, onEnde: handleEnde };
+  const uhsName =
+    p.aktuelle_uhs_id == null ? null : (umfeld.uhsName(p.aktuelle_uhs_id) ?? `der ${HILFSSTELLE}`);
   const sichten = useSichten({
     ...gemeinsam,
+    eigene: vorgemerkteSichtungen,
+    verlaesst: [
+      uhsName,
+      p.aktuelle_verbleib_art === 'notunterkunft' &&
+        p.aktuelle_verbleib_betreuungsstelle_id != null &&
+        'der Betreuungsstelle',
+    ]
+      .filter(Boolean)
+      .join(' und '),
     zeit: umfeld.zeit,
     stelle: [
       offene,
@@ -157,8 +173,6 @@ export function Seitenblick({
     ].join(' '),
   });
   const { riegel } = sichten;
-  const uhsName =
-    p.aktuelle_uhs_id == null ? null : (umfeld.uhsName(p.aktuelle_uhs_id) ?? `der ${HILFSSTELLE}`);
   const teile = {
     verbleib: useVerbleib({
       ...gemeinsam,
@@ -211,12 +225,12 @@ export function Seitenblick({
   useTasten(
     TASTEN,
     () => flaeche.current?.closest('.ll-akte'),
-    (taste, ziel) => {
+    (taste) => {
+      // Mitten in einer Handlung führt keine heraus, schon gar nicht in die protokollierte Akte.
+      if (offen) return false;
       const kategorie = KATEGORIE[taste];
-      if (kategorie) return !offen && sichten.chooseMitTaste(kategorie);
+      if (kategorie) return sichten.chooseMitTaste(kategorie);
       if (taste === 'enter') {
-        // Auf einer Taste drückt sie diese.
-        if (ziel.closest('button, a')) return false;
         openAkte();
         return true;
       }
@@ -225,6 +239,8 @@ export function Seitenblick({
     },
   );
 
+  /** Solange der Dialog des Abgleichs offen ist, steht dessen Ablehnung in ihm. */
+  const isHierZuSagen = (grund: string) => !isAbgleich || grund !== handlung.grundVon('abgleich');
   const darf = !lage.sperre && !lage.isLadend;
   const mehr: MenuePunkt[] = [
     ...(darf
@@ -305,7 +321,7 @@ export function Seitenblick({
       mehr={mehr}
       fuss={
         <>
-          {[...new Set(handlung.gruende)].map((grund) => (
+          {[...new Set(handlung.gruende)].filter(isHierZuSagen).map((grund) => (
             <p key={grund} role="alert" className="ll-akte-folge ll-akte-ablehnung">
               {grund}
             </p>
@@ -372,7 +388,7 @@ export function Seitenblick({
           vermisst={p}
           gefundene={gefundene}
           schritte={schritte}
-          onSenden={senden}
+          handlung={handlung}
           onZu={() => setIsAbgleich(false)}
         />
       )}

@@ -184,9 +184,10 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
 
   const { platz, blickId, hasBlick } = adresse;
   const imBlick = personen?.find((p) => p.id === blickId);
-  // Storniert sie jemand, fehlt sie in der nächsten Liste. Der Seitenblick hält dann ihren letzten Stand.
+  // Storniert sie jemand, fehlt sie in der nächsten Liste. Der Seitenblick hält dann ihren letzten Stand, aber
+  // nur neben einer geladenen: Nach 403 darf nichts von ihr stehen bleiben.
   const [letzte, setLetzte] = useState(imBlick);
-  const naechste = imBlick ?? (letzte?.id === blickId ? letzte : undefined);
+  const naechste = imBlick ?? (personen && letzte?.id === blickId ? letzte : undefined);
   if (naechste !== letzte) setLetzte(naechste);
   /** Eben angelegt kennt sie ein alter Stand noch nicht: Erst der neue entscheidet. */
   const isOhnePerson =
@@ -438,7 +439,8 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
           onOeffnen: () =>
             void navigate(
               lagekartePfad(einsatzId, {
-                platzieren: { typ: 'person', id: naechste.id, zurueck: true },
+                // Nicht in die Akte: Die stünde im Protokoll.
+                platzieren: { typ: 'person', id: naechste.id, zurueck: 'blick' },
               }),
             ),
           gesperrt:
@@ -448,6 +450,11 @@ function Betroffene({ einsatzId }: { einsatzId: number }) {
         }}
         schritte={schritte}
         vorgemerkt={findVorgemerkt(naechste.id)}
+        vorgemerkteSichtungen={vorgemerkteEintraege.flatMap(({ aktion }) =>
+          aktion.art === 'sichtung' && aktion.person_id === naechste.id
+            ? [aktion.daten.kategorie]
+            : [],
+        )}
         onAkte={() => openAkte(naechste.id)}
         onBlaettern={blaettere}
         onFertig={() => setFertige((alt) => alt + 1)}
